@@ -44,6 +44,28 @@ pub struct AgentQueryResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct AgentTimelineItem {
+    pub kind: String,
+    pub seq: i64,
+    #[serde(default)]
+    pub round_index: Option<i64>,
+    #[serde(default)]
+    pub text: Option<String>,
+    #[serde(default)]
+    pub call_id: Option<String>,
+    #[serde(default)]
+    pub tool: Option<String>,
+    #[serde(default)]
+    pub arguments: Option<serde_json::Value>,
+    #[serde(default)]
+    pub duration_ms: Option<f64>,
+    #[serde(default)]
+    pub summary: Option<String>,
+    #[serde(default)]
+    pub referenced_finding_ids: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct AgentToolCallTrace {
     pub tool: String,
     pub arguments: serde_json::Value,
@@ -70,6 +92,8 @@ pub struct AgentTurnRecord {
     pub thinking_text: Option<String>,
     #[serde(default)]
     pub tool_calls: Option<Vec<AgentToolCallTrace>>,
+    #[serde(default)]
+    pub timeline: Option<Vec<AgentTimelineItem>>,
     #[serde(default)]
     pub answer: Option<String>,
     #[serde(default)]
@@ -334,6 +358,26 @@ pub struct ScreenResult {
     pub issues: Vec<AggregatedIssue>,
     #[serde(default)]
     pub detector_errors: Option<std::collections::BTreeMap<String, String>>,
+    #[serde(default)]
+    pub steps: Option<Vec<ScreeningStepRecord>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ScreeningStepRecord {
+    pub detector: String,
+    #[serde(default)]
+    pub module_file: Option<String>,
+    #[serde(default)]
+    pub category: Option<String>,
+    #[serde(default)]
+    pub tier: Option<String>,
+    pub status: String,
+    #[serde(default)]
+    pub duration_ms: Option<f64>,
+    #[serde(default)]
+    pub finding_count: Option<i64>,
+    #[serde(default)]
+    pub reason: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

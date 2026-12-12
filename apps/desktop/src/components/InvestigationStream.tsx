@@ -3,8 +3,6 @@ import type { ReactNode } from "react";
 import {
   AlertCircle,
   AlertTriangle,
-  Brain,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
   FileSearch,
@@ -18,8 +16,12 @@ import {
   Square,
   Table2,
   Terminal,
-  Wrench,
 } from "lucide-react";
+import {
+  AgentActionTree,
+  ScreeningActionTree,
+} from "@/components/ActionTraceTree";
+import type { NormalizedAgentNode } from "@/components/ActionTraceTree";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -28,19 +30,30 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { cn } from "@/lib/utils";
+import {
+  formatCompactMs,
+  getDetectorLabel,
+  getSeverityLabel,
+  getToolActionLabel,
+  getUiCopy,
+  getVerdictLabel,
+} from "@/lib/i18n";
 import type {
+  AgentTimelineItem,
   AgentToolCallTrace,
   AgentTurnRecord,
   AggregatedIssue,
   DocumentOverview,
   JobProgressEvent,
   LiveAgentTurn,
+  LiveScreeningStep,
   LiveToolCallStep,
   ScreenResult,
   Severity,
+  UiLanguage,
   Verdict,
 } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 export interface InvestigationStreamProps {
   isRunning: boolean;
@@ -57,6 +70,9 @@ export interface InvestigationStreamProps {
   onSelectFindingId: (findingId: string) => void;
   onRunQuickPrompt: (prompt: string) => void;
   onCancelTurn: () => void;
+  language?: UiLanguage;
+  screeningSteps?: LiveScreeningStep[];
+  screeningElapsedMs?: number | null;
 }
 
 const SEVERITY_ORDER: Record<Severity, number> = {
@@ -65,18 +81,6 @@ const SEVERITY_ORDER: Record<Severity, number> = {
   low: 2,
   info: 3,
 };
-
-const QUICK_PROMPTS = [
-  "Summarize high-risk issues",
-  "Check statistical inconsistencies",
-  "Inspect image duplications",
-] as const;
-
-const CAPABILITY_CHIPS = [
-  { label: "Image Duplication & Blot Forensics", icon: Image },
-  { label: "Statistical Consistency (GRIM / p-value)", icon: FileSearch },
-  { label: "Source Data Table & Formula Audits", icon: Table2 },
-] as const;
 
 type SeverityBadgeVariant = "sevHigh" | "sevMedium" | "sevLow" | "sevInfo";
 type VerdictBadgeVariant = "verdictClean" | "verdictSuspect" | "verdictFlagged";
@@ -107,45 +111,14 @@ function severityLeftBorderClass(severity: Severity): string {
   }
 }
 
-function verdictMeta(verdict: Verdict): {
-  label: string;
-  variant: VerdictBadgeVariant;
-} {
+function verdictBadgeVariant(verdict: Verdict): VerdictBadgeVariant {
   switch (verdict) {
     case "flagged":
-      return { label: "FLAGGED", variant: "verdictFlagged" };
+      return "verdictFlagged";
     case "suspect":
-      return { label: "SUSPECT", variant: "verdictSuspect" };
+      return "verdictSuspect";
     case "clean":
-      return { label: "CLEAN", variant: "verdictClean" };
-  }
-}
-
-function formatMs(ms: number | null | undefined): string {
-  if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0) {
-    return "—";
-  }
-  if (ms === 0) {
-    return "0 ms";
-  }
-  if (ms < 1000) {
-    return `${Math.round(ms)} ms`;
-  }
-  return `${(ms / 1000).toFixed(2)} s`;
-}
-
-function clampPct(value: number): number {
-  if (!Number.isFinite(value)) {
-    return 0;
-  }
-  return Math.min(100, Math.max(0, value));
-}
-
-function stringifyJson(value: unknown): string {
-  try {
-    return JSON.stringify(value, null, 2);
-  } catch {
-    return String(value);
+      return "verdictClean";
   }
 }
 
@@ -380,25 +353,13 @@ function SafeMarkdown({ content }: { content: string }): React.JSX.Element {
   return <div className="text-[13.5px] text-foreground">{blocks}</div>;
 }
 
-interface DisplayToolStep {
-  key: string;
-  tool: string;
-  arguments: Record<string, unknown>;
-  status: "running" | "done" | "error";
-  duration_ms?: number;
-  summary?: string;
-  referenced_finding_ids: string[];
-}
-
 interface DisplayTurn {
   turn_id: string;
   question: string;
   issue_id: string | null;
   mode: "deterministic_offline" | "llm_assisted";
-  thinking_text: string;
-  thinking_started_at: number | null;
-  thinking_finished_at: number | null;
-  tool_calls: DisplayToolStep[];
+  timeline: NormalizedAgentNode[];
+  elapsedMs: number | null;
   answer: string;
   referenced_finding_ids: string[];
   status: "running" | "done" | "failed" | "cancelled";
@@ -406,25 +367,111 @@ interface DisplayTurn {
   isLive: boolean;
 }
 
-function fromRecord(record: AgentTurnRecord): DisplayTurn {
+function buildRecordTimeline(record: AgentTurnRecord): NormalizedAgentNode[] {
+  const allowReasoning = record.mode === "llm_assisted";
+  const persisted: AgentTimelineItem[] = record.timeline ?? [];
+
+  if (persisted.length > 0) {
+    const sorted = [...persisted].sort((a, b) => a.seq - b.seq);
+    const out: NormalizedAgentNode[] = [];
+    for (let idx = 0; idx < sorted.length; idx += 1) {
+      const item = sorted[idx];
+      if (item.kind === "reasoning") {
+        const text = item.text ?? "";
+        if (allowReasoning && text.trim().length > 0) {
+          out.push({
+            kind: "reasoning",
+            key: `${record.turn_id}-r-${item.seq}-${idx}`,
+            round_index: item.round_index ?? 0,
+            text,
+            isStreaming: false,
+            duration_ms: item.duration_ms ?? null,
+          });
+        }
+      } else if (item.kind === "tool_call") {
+        const callId = item.call_id || `${record.turn_id}-tc-${item.seq}-${idx}`;
+        out.push({
+          kind: "tool_call",
+          key: `${record.turn_id}-tc-${item.seq}-${idx}`,
+          round_index: item.round_index ?? 0,
+          call_id: callId,
+          tool: item.tool ?? "",
+          arguments: item.arguments ?? {},
+          status: "done",
+          duration_ms: item.duration_ms ?? null,
+          summary: item.summary ?? null,
+          referenced_finding_ids: dedupeStrings(
+            item.referenced_finding_ids ?? [],
+          ),
+        });
+      }
+    }
+    return out;
+  }
+
+  // Fallback chronological synthesis when persisted timeline is absent.
+  const out: NormalizedAgentNode[] = [];
+  const thinkingText = record.thinking_text ?? "";
+  if (allowReasoning && thinkingText.trim().length > 0) {
+    out.push({
+      kind: "reasoning",
+      key: `${record.turn_id}-r-0`,
+      round_index: 0,
+      text: thinkingText,
+      isStreaming: false,
+      duration_ms: null,
+    });
+  }
+
   const traces: AgentToolCallTrace[] = record.tool_calls ?? [];
-  return {
-    turn_id: record.turn_id,
-    question: record.question,
-    issue_id: record.issue_id ?? null,
-    mode: record.mode,
-    thinking_text: record.thinking_text ?? "",
-    thinking_started_at: null,
-    thinking_finished_at: null,
-    tool_calls: traces.map((tc, idx) => ({
+  for (let idx = 0; idx < traces.length; idx += 1) {
+    const tc = traces[idx];
+    out.push({
+      kind: "tool_call",
       key: `${record.turn_id}-tc-${idx}`,
+      round_index: 0,
+      call_id: `${record.turn_id}-tc-${idx}`,
       tool: tc.tool,
       arguments: tc.arguments ?? {},
       status: "done",
       duration_ms: tc.duration_ms,
       summary: tc.summary,
       referenced_finding_ids: [],
-    })),
+    });
+  }
+  return out;
+}
+
+function computeRecordElapsedMs(
+  record: AgentTurnRecord,
+  timeline: NormalizedAgentNode[],
+): number | null {
+  if (
+    record.finished_at !== null &&
+    record.finished_at !== undefined &&
+    Number.isFinite(record.finished_at) &&
+    Number.isFinite(record.created_at) &&
+    record.finished_at >= record.created_at
+  ) {
+    const diff = record.finished_at - record.created_at;
+    return record.created_at > 1e12 ? Math.round(diff) : Math.round(diff * 1000);
+  }
+  const sum = timeline.reduce(
+    (acc, node) => acc + (node.kind === "tool_call" ? (node.duration_ms ?? 0) : 0),
+    0,
+  );
+  return sum > 0 ? sum : null;
+}
+
+function fromRecord(record: AgentTurnRecord): DisplayTurn {
+  const timeline = buildRecordTimeline(record);
+  return {
+    turn_id: record.turn_id,
+    question: record.question,
+    issue_id: record.issue_id ?? null,
+    mode: record.mode,
+    timeline,
+    elapsedMs: computeRecordElapsedMs(record, timeline),
     answer: record.answer ?? "",
     referenced_finding_ids: dedupeStrings(record.referenced_finding_ids ?? []),
     status: record.status,
@@ -433,24 +480,100 @@ function fromRecord(record: AgentTurnRecord): DisplayTurn {
   };
 }
 
+function buildLiveTimeline(live: LiveAgentTurn): NormalizedAgentNode[] {
+  const allowReasoning = live.mode === "llm_assisted";
+
+  if (live.timeline && live.timeline.length > 0) {
+    const out: NormalizedAgentNode[] = [];
+    for (const node of live.timeline) {
+      if (node.kind === "reasoning") {
+        if (allowReasoning && node.text.trim().length > 0) {
+          const durationMs =
+            node.started_at !== null && node.finished_at !== null
+              ? Math.max(0, node.finished_at - node.started_at)
+              : null;
+          out.push({
+            kind: "reasoning",
+            key: node.key,
+            round_index: node.round_index,
+            text: node.text,
+            isStreaming: node.isStreaming && live.status === "running",
+            duration_ms: durationMs,
+          });
+        }
+      } else {
+        out.push({
+          kind: "tool_call",
+          key: node.key,
+          round_index: node.round_index,
+          call_id: node.call_id,
+          tool: node.tool,
+          arguments: node.arguments ?? {},
+          status: node.status,
+          duration_ms: node.duration_ms ?? null,
+          summary: node.summary ?? null,
+          referenced_finding_ids: dedupeStrings(
+            node.referenced_finding_ids ?? [],
+          ),
+        });
+      }
+    }
+    return out;
+  }
+
+  // Fallback chronological synthesis when live.timeline is absent.
+  const out: NormalizedAgentNode[] = [];
+  const thinkingText = live.thinking_text ?? "";
+  if (allowReasoning && thinkingText.trim().length > 0) {
+    const durationMs =
+      live.thinking_started_at !== null && live.thinking_finished_at !== null
+        ? Math.max(0, live.thinking_finished_at - live.thinking_started_at)
+        : null;
+    out.push({
+      kind: "reasoning",
+      key: `${live.turn_id}-r-0`,
+      round_index: 0,
+      text: thinkingText,
+      isStreaming:
+        live.status === "running" && live.thinking_finished_at === null,
+      duration_ms: durationMs,
+    });
+  }
+
+  for (const tc of live.tool_calls as LiveToolCallStep[]) {
+    out.push({
+      kind: "tool_call",
+      key: tc.call_id,
+      round_index: 0,
+      call_id: tc.call_id,
+      tool: tc.tool,
+      arguments: tc.arguments ?? {},
+      status: tc.status,
+      duration_ms: tc.duration_ms ?? null,
+      summary: tc.summary ?? null,
+      referenced_finding_ids: dedupeStrings(tc.referenced_finding_ids ?? []),
+    });
+  }
+
+  return out;
+}
+
 function fromLive(live: LiveAgentTurn): DisplayTurn {
+  const timeline = buildLiveTimeline(live);
+  const sumMs = timeline.reduce((acc, node) => {
+    if (node.duration_ms !== undefined && node.duration_ms !== null) {
+      return acc + node.duration_ms;
+    }
+    return acc;
+  }, 0);
+
   return {
     turn_id: live.turn_id,
     question: live.question,
     issue_id: live.issue_id,
     mode: live.mode,
-    thinking_text: live.thinking_text ?? "",
-    thinking_started_at: live.thinking_started_at,
-    thinking_finished_at: live.thinking_finished_at,
-    tool_calls: live.tool_calls.map((tc: LiveToolCallStep) => ({
-      key: tc.call_id,
-      tool: tc.tool,
-      arguments: tc.arguments ?? {},
-      status: tc.status,
-      duration_ms: tc.duration_ms,
-      summary: tc.summary,
-      referenced_finding_ids: dedupeStrings(tc.referenced_finding_ids ?? []),
-    })),
+    timeline,
+    elapsedMs: sumMs > 0 ? sumMs : null,
     answer: live.answer ?? "",
     referenced_finding_ids: dedupeStrings(live.referenced_finding_ids ?? []),
     status: live.status,
@@ -459,171 +582,31 @@ function fromLive(live: LiveAgentTurn): DisplayTurn {
   };
 }
 
-function ToolStepRow({
-  step,
-  totalDurationMs,
-  onSelectFindingId,
-}: {
-  step: DisplayToolStep;
-  totalDurationMs: number;
-  onSelectFindingId: (findingId: string) => void;
-}): React.JSX.Element {
-  const [argsOpen, setArgsOpen] = useState(false);
-  const argKeys = Object.keys(step.arguments);
-
-  const waterfallPct =
-    step.duration_ms !== undefined && totalDurationMs > 0
-      ? Math.min(100, Math.max(8, (step.duration_ms / totalDurationMs) * 100))
-      : 0;
-
-  return (
-    <Collapsible open={argsOpen} onOpenChange={setArgsOpen} asChild>
-      <div
-        data-testid="tool-trace-item"
-        className="bg-background transition-colors hover:bg-muted/25"
-      >
-        <div className="flex flex-wrap items-center gap-2 px-2.5 py-1.5">
-          {step.status === "running" ? (
-            <Loader2
-              className="size-3.5 shrink-0 animate-spin text-ring"
-              aria-label="Running"
-            />
-          ) : step.status === "error" ? (
-            <AlertCircle
-              className="size-3.5 shrink-0 text-sev-high"
-              aria-label="Error"
-            />
-          ) : (
-            <CheckCircle2
-              className="size-3.5 shrink-0 text-emerald-600"
-              aria-label="Done"
-            />
-          )}
-
-          <span className="font-mono text-[11.5px] font-semibold text-foreground">
-            {step.tool}
-          </span>
-
-          {step.duration_ms !== undefined ? (
-            <span className="inline-flex items-center gap-1.5">
-              {totalDurationMs > 0 ? (
-                <span
-                  aria-hidden
-                  className="hidden h-1 w-10 overflow-hidden rounded-full bg-secondary sm:inline-block"
-                >
-                  <span
-                    className="block h-full rounded-full bg-emerald-500/70"
-                    style={{ width: `${waterfallPct}%` }}
-                  />
-                </span>
-              ) : null}
-              <Badge
-                variant="duration"
-                className="px-1.5 py-0 text-[10px] leading-4"
-              >
-                {formatMs(step.duration_ms)}
-              </Badge>
-            </span>
-          ) : step.status === "running" ? (
-            <span className="animate-pulse font-mono text-[10.5px] text-ring">
-              running…
-            </span>
-          ) : null}
-
-          <CollapsibleTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              className="ml-auto h-5.5 px-1.5 text-[10.5px] text-muted-foreground hover:text-foreground"
-            >
-              {argsOpen ? (
-                <ChevronDown className="size-3" aria-hidden />
-              ) : (
-                <ChevronRight className="size-3" aria-hidden />
-              )}
-              Arguments{argKeys.length > 0 ? ` (${argKeys.length})` : ""}
-            </Button>
-          </CollapsibleTrigger>
-        </div>
-
-        {step.summary ? (
-          <div className="px-2.5 pb-1.5 pl-8 text-[12px] leading-snug text-foreground/80">
-            {step.summary}
-          </div>
-        ) : null}
-
-        {step.referenced_finding_ids.length > 0 ? (
-          <div className="flex flex-wrap gap-1 px-2.5 pb-2 pl-8">
-            {step.referenced_finding_ids.map((fid) => (
-              <Badge
-                key={fid}
-                variant="sevLow"
-                asChild
-                className="cursor-pointer font-mono text-[10.5px] font-medium normal-case hover:bg-[#dceef8]"
-              >
-                <button
-                  type="button"
-                  onClick={() => onSelectFindingId(fid)}
-                  title={`Inspect finding ${fid}`}
-                >
-                  <FileSearch className="size-2.5" aria-hidden />
-                  {fid.length > 20 ? `${fid.slice(0, 18)}…` : fid}
-                </button>
-              </Badge>
-            ))}
-          </div>
-        ) : null}
-
-        <CollapsibleContent>
-          <pre className="m-0 overflow-x-auto border-t border-border/70 bg-muted/60 px-3 py-2 font-mono text-[11px] leading-relaxed break-words whitespace-pre-wrap text-foreground/80">
-            {stringifyJson(step.arguments)}
-          </pre>
-        </CollapsibleContent>
-      </div>
-    </Collapsible>
-  );
-}
-
 function AgentTurnView({
   turn,
   isMostRecent,
+  language,
   onSelectFindingId,
   onCancelTurn,
 }: {
   turn: DisplayTurn;
   isMostRecent: boolean;
+  language: UiLanguage;
   onSelectFindingId: (findingId: string) => void;
   onCancelTurn: () => void;
 }): React.JSX.Element {
-  const [traceOverride, setTraceOverride] = useState<boolean | null>(null);
-  const traceExpanded = traceOverride ?? (turn.isLive || isMostRecent);
-
-  const isCurrentlyThinking =
-    turn.isLive &&
-    turn.status === "running" &&
-    turn.thinking_finished_at === null &&
-    turn.thinking_text.trim().length > 0;
-
-  const [thinkingOverride, setThinkingOverride] = useState<boolean | null>(
-    null,
+  const copy = getUiCopy(language);
+  const activeToolNode = turn.timeline.find(
+    (node) => node.kind === "tool_call" && node.status === "running",
   );
-  const thinkingExpanded = thinkingOverride ?? isCurrentlyThinking;
-
-  // STRICT INVARIANT: Render Thinking Trace ONLY in llm_assisted mode with non-empty thinking_text.
-  const showThinking =
-    turn.mode === "llm_assisted" && turn.thinking_text.trim().length > 0;
-
-  const activeToolStep = turn.tool_calls.find((tc) => tc.status === "running");
-  const totalToolDurationMs = turn.tool_calls.reduce(
-    (sum, tc) => sum + (tc.duration_ms ?? 0),
-    0,
-  );
-
-  const thinkingElapsedLabel =
-    turn.thinking_started_at !== null && turn.thinking_finished_at !== null
-      ? ` · ${formatMs(Math.max(0, turn.thinking_finished_at - turn.thinking_started_at))}`
-      : "";
+  const activeToolLabel =
+    activeToolNode && activeToolNode.kind === "tool_call"
+      ? getToolActionLabel(
+          activeToolNode.tool,
+          activeToolNode.arguments,
+          language,
+        )
+      : null;
 
   return (
     <article data-testid="agent-turn" className="flex flex-col gap-2.5">
@@ -633,7 +616,7 @@ function AgentTurnView({
             variant="sevLow"
             className="font-mono text-[10.5px] font-medium normal-case"
           >
-            Scoped: {turn.issue_id}
+            {copy.stream.scopedPrefix}: {turn.issue_id}
           </Badge>
         ) : null}
         <div className="max-w-[85%] rounded-2xl rounded-br-sm border border-border bg-secondary px-3.5 py-2 text-[13px] leading-relaxed break-words whitespace-pre-wrap text-foreground">
@@ -642,131 +625,17 @@ function AgentTurnView({
       </div>
 
       <div className="flex flex-col gap-2">
-        {showThinking ? (
-          <Collapsible
-            open={thinkingExpanded}
-            onOpenChange={(open) => setThinkingOverride(open)}
-            asChild
-          >
-            <div
-              data-testid="thinking-trace"
-              className="overflow-hidden rounded-lg border border-border border-l-[3px] border-l-primary bg-muted/50"
-            >
-              <CollapsibleTrigger asChild>
-                <button
-                  type="button"
-                  className="flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left text-[12px] font-medium text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  {isCurrentlyThinking ? (
-                    <Loader2
-                      className="size-3.5 shrink-0 animate-spin text-primary"
-                      aria-hidden
-                    />
-                  ) : (
-                    <Brain
-                      className="size-3.5 shrink-0 text-primary"
-                      aria-hidden
-                    />
-                  )}
-                  <span className="tabular-nums">
-                    {isCurrentlyThinking
-                      ? "Thinking…"
-                      : `Thought · ${turn.thinking_text.length} chars${thinkingElapsedLabel}`}
-                  </span>
-                  <span className="ml-auto inline-flex text-muted-foreground">
-                    {thinkingExpanded ? (
-                      <ChevronDown className="size-3.5" aria-hidden />
-                    ) : (
-                      <ChevronRight className="size-3.5" aria-hidden />
-                    )}
-                  </span>
-                </button>
-              </CollapsibleTrigger>
-
-              <CollapsibleContent>
-                <pre className="m-0 max-h-[260px] overflow-y-auto border-t border-border bg-muted/70 px-3 py-2.5 font-mono text-[11.5px] leading-relaxed break-words whitespace-pre-wrap text-foreground/80">
-                  {turn.thinking_text}
-                </pre>
-              </CollapsibleContent>
-            </div>
-          </Collapsible>
-        ) : null}
-
-        {turn.tool_calls.length > 0 ? (
-          <Collapsible
-            open={traceExpanded}
-            onOpenChange={(open) => setTraceOverride(open)}
-            asChild
-          >
-            <div
-              data-testid="tool-trace-group"
-              className="overflow-hidden rounded-lg border border-border bg-background"
-            >
-              <CollapsibleTrigger asChild>
-                <button
-                  type="button"
-                  data-testid="tool-trace-toggle"
-                  className="flex w-full cursor-pointer items-center gap-2 bg-muted/50 px-2.5 py-1.5 text-left text-[12px] font-medium text-foreground/85 transition-colors hover:bg-accent/70 focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  {activeToolStep ? (
-                    <Loader2
-                      className="size-3.5 shrink-0 animate-spin text-ring"
-                      aria-hidden
-                    />
-                  ) : (
-                    <Wrench
-                      className="size-3.5 shrink-0 text-primary"
-                      aria-hidden
-                    />
-                  )}
-
-                  <span className="truncate">
-                    {activeToolStep ? (
-                      <>
-                        Running{" "}
-                        <span className="font-mono text-foreground">
-                          {activeToolStep.tool}
-                        </span>
-                        …
-                      </>
-                    ) : (
-                      `Used ${turn.tool_calls.length} forensic tool${turn.tool_calls.length === 1 ? "" : "s"}`
-                    )}
-                  </span>
-
-                  {totalToolDurationMs > 0 || !activeToolStep ? (
-                    <Badge
-                      variant="duration"
-                      className="px-1.5 py-0 text-[10.5px] leading-4.5"
-                    >
-                      {formatMs(totalToolDurationMs)}
-                    </Badge>
-                  ) : null}
-
-                  <span className="ml-auto inline-flex text-muted-foreground">
-                    {traceExpanded ? (
-                      <ChevronDown className="size-3.5" aria-hidden />
-                    ) : (
-                      <ChevronRight className="size-3.5" aria-hidden />
-                    )}
-                  </span>
-                </button>
-              </CollapsibleTrigger>
-
-              <CollapsibleContent>
-                <div className="divide-y divide-border/70 border-t border-border">
-                  {turn.tool_calls.map((step) => (
-                    <ToolStepRow
-                      key={step.key}
-                      step={step}
-                      totalDurationMs={totalToolDurationMs}
-                      onSelectFindingId={onSelectFindingId}
-                    />
-                  ))}
-                </div>
-              </CollapsibleContent>
-            </div>
-          </Collapsible>
+        {turn.timeline.length > 0 ? (
+          <AgentActionTree
+            mode={turn.mode}
+            timeline={turn.timeline}
+            isLive={turn.isLive}
+            isRunning={turn.isLive && turn.status === "running"}
+            isMostRecent={isMostRecent}
+            elapsedMs={turn.elapsedMs}
+            language={language}
+            onSelectFindingId={onSelectFindingId}
+          />
         ) : null}
 
         <div data-testid="turn-answer" className="px-0.5 pt-0.5">
@@ -779,9 +648,9 @@ function AgentTurnView({
                 aria-hidden
               />
               <span>
-                {activeToolStep
-                  ? `Inspecting with ${activeToolStep.tool}…`
-                  : "Investigating forensic evidence…"}
+                {activeToolLabel
+                  ? `${activeToolLabel.verb}…`
+                  : copy.stream.investigatingFallback}
               </span>
             </div>
           ) : null}
@@ -796,24 +665,24 @@ function AgentTurnView({
                 aria-hidden
               />
               <span className="font-mono break-words">
-                {turn.error || "This investigation turn failed."}
+                {turn.error || copy.stream.turnFailed}
               </span>
             </div>
           ) : null}
 
           {turn.status === "cancelled" ? (
             <p className="mt-1.5 text-xs text-muted-foreground italic">
-              Turn cancelled by operator.
+              {copy.stream.turnCancelled}
             </p>
           ) : null}
 
           {turn.referenced_finding_ids.length > 0 ? (
             <div
-              aria-label="Referenced findings"
+              aria-label={copy.stream.evidenceLabel}
               className="mt-2 flex flex-wrap items-center gap-1.5"
             >
               <span className="text-[10.5px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">
-                Evidence:
+                {copy.stream.evidenceLabel}:
               </span>
               {turn.referenced_finding_ids.map((fid) => (
                 <Badge
@@ -826,7 +695,7 @@ function AgentTurnView({
                     type="button"
                     data-testid="finding-ref-chip"
                     onClick={() => onSelectFindingId(fid)}
-                    title={`Open finding ${fid} in Evidence Drawer`}
+                    title={`${copy.tree.inspectFindingTitle}: ${fid}`}
                   >
                     <FileSearch className="size-3" aria-hidden />
                     {fid.length > 24 ? `${fid.slice(0, 22)}…` : fid}
@@ -842,12 +711,12 @@ function AgentTurnView({
             {turn.mode === "llm_assisted" ? (
               <>
                 <Sparkles className="size-3" aria-hidden />
-                LLM narrative
+                {copy.stream.llmModeFooter}
               </>
             ) : (
               <>
                 <Terminal className="size-3" aria-hidden />
-                Offline deterministic · read-only tools
+                {copy.stream.offlineModeFooter}
               </>
             )}
           </span>
@@ -860,7 +729,7 @@ function AgentTurnView({
               onClick={onCancelTurn}
             >
               <Square className="size-2.5" aria-hidden />
-              Stop
+              {copy.stream.stop}
             </Button>
           ) : null}
         </div>
@@ -884,7 +753,11 @@ export function InvestigationStream({
   onSelectFindingId,
   onRunQuickPrompt,
   onCancelTurn,
+  language = "en",
+  screeningSteps = [],
+  screeningElapsedMs = null,
 }: InvestigationStreamProps): React.JSX.Element {
+  const copy = getUiCopy(language);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const stickToBottomRef = useRef(true);
   const prevTurnCountRef = useRef(0);
@@ -902,6 +775,47 @@ export function InvestigationStream({
     () => (activeResult ? sortIssues(activeResult.issues) : []),
     [activeResult],
   );
+
+  // Historical case restoration: hydrate screening steps from activeResult.steps when idle and live steps are empty.
+  const effectiveScreeningSteps = useMemo<LiveScreeningStep[]>(() => {
+    if (screeningSteps.length > 0) {
+      return screeningSteps;
+    }
+    if (!isRunning && activeResult?.steps && activeResult.steps.length > 0) {
+      return activeResult.steps.map((step, index) => ({
+        detector: step.detector,
+        module_file: step.module_file ?? "",
+        category: step.category ?? "other",
+        tier: step.tier ?? "",
+        status: step.status,
+        duration_ms: step.duration_ms ?? 0,
+        finding_count: step.finding_count ?? 0,
+        reason: step.reason ?? "",
+        order: index,
+      }));
+    }
+    return [];
+  }, [isRunning, screeningSteps, activeResult?.steps]);
+
+  const effectiveScreeningElapsedMs = useMemo<number | null>(() => {
+    if (
+      screeningElapsedMs !== null &&
+      screeningElapsedMs !== undefined &&
+      Number.isFinite(screeningElapsedMs)
+    ) {
+      return screeningElapsedMs;
+    }
+    if (!isRunning && activeResult && Number.isFinite(activeResult.total_ms)) {
+      return activeResult.total_ms;
+    }
+    if (effectiveScreeningSteps.length > 0) {
+      return effectiveScreeningSteps.reduce(
+        (sum, step) => sum + (step.duration_ms || 0),
+        0,
+      );
+    }
+    return null;
+  }, [isRunning, screeningElapsedMs, activeResult, effectiveScreeningSteps]);
 
   const displayTurns = useMemo(() => {
     const list: DisplayTurn[] = turns.map(fromRecord);
@@ -923,7 +837,7 @@ export function InvestigationStream({
   };
 
   const liveStreamSignature = liveTurn
-    ? `${liveTurn.turn_id}:${liveTurn.status}:${liveTurn.thinking_text.length}:${liveTurn.tool_calls.length}:${liveTurn.tool_calls.map((c) => c.status).join(",")}:${liveTurn.answer.length}`
+    ? `${liveTurn.turn_id}:${liveTurn.status}:${liveTurn.thinking_text.length}:${liveTurn.tool_calls.length}:${liveTurn.timeline?.length ?? 0}:${liveTurn.tool_calls.map((c) => c.status).join(",")}:${liveTurn.answer.length}`
     : "";
 
   useEffect(() => {
@@ -949,16 +863,14 @@ export function InvestigationStream({
     }
   }, [turns.length, liveTurn, liveStreamSignature]);
 
+  const showScreeningTree = isRunning || effectiveScreeningSteps.length > 0;
+
   const isEmptyWelcome =
     !isRunning &&
     !activeResult &&
     !loadingJobResult &&
+    effectiveScreeningSteps.length === 0 &&
     displayTurns.length === 0;
-
-  const progressPct = progressEvent ? clampPct(progressEvent.progress_pct) : 0;
-  const stepsDone = progressEvent?.steps_done ?? 0;
-  const stepsTotal = progressEvent?.steps_total ?? 0;
-  const liveFindingCount = progressEvent?.finding_count ?? 0;
 
   const isAskingLive = liveTurn?.status === "running";
 
@@ -966,12 +878,18 @@ export function InvestigationStream({
     ? Object.entries(activeResult.detector_errors)
     : [];
 
+  const capabilityChips = [
+    { label: copy.stream.capabilityImage, icon: Image },
+    { label: copy.stream.capabilityStat, icon: FileSearch },
+    { label: copy.stream.capabilityTable, icon: Table2 },
+  ];
+
   return (
     <div
       ref={scrollRef}
       onScroll={handleScroll}
       role="region"
-      aria-label="Forensic investigation stream"
+      aria-label={copy.stream.ariaLabel}
       className="min-h-0 flex-1 overflow-y-auto bg-background"
     >
       {isEmptyWelcome ? (
@@ -983,11 +901,10 @@ export function InvestigationStream({
 
             <div className="flex flex-col items-center gap-1.5">
               <h1 className="font-serif text-[25px] leading-tight font-semibold tracking-[-0.015em] text-foreground">
-                Screen a manuscript for forensic integrity
+                {copy.stream.welcomeTitle}
               </h1>
               <p className="max-w-[480px] text-[13.5px] leading-relaxed text-muted-foreground">
-                Drag &amp; drop a PDF (and optional .xlsx/.csv Source Data)
-                anywhere into this window, or browse below.
+                {copy.stream.welcomeSubtitle}
               </p>
             </div>
 
@@ -999,7 +916,7 @@ export function InvestigationStream({
                 className="h-9 px-4 text-[13px] shadow-2xs"
               >
                 <FolderOpen className="size-4" aria-hidden />
-                Choose PDF…
+                {copy.stream.choosePdf}
               </Button>
 
               <Badge
@@ -1016,13 +933,13 @@ export function InvestigationStream({
                   )}
                 />
                 {autoScreenOnDrop
-                  ? "Auto-screen on drop: ON"
-                  : "Auto-screen on drop: OFF — configure in Settings"}
+                  ? copy.stream.autoDropOn
+                  : copy.stream.autoDropOff}
               </Badge>
             </div>
 
             <div className="mt-1 flex flex-wrap justify-center gap-2">
-              {CAPABILITY_CHIPS.map(({ label, icon: Icon }) => (
+              {capabilityChips.map(({ label, icon: Icon }) => (
                 <span
                   key={label}
                   className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-[11.5px] font-medium text-foreground/80"
@@ -1036,74 +953,22 @@ export function InvestigationStream({
         </div>
       ) : (
         <div className="mx-auto flex max-w-[780px] flex-col gap-4 px-5 py-5">
-          {isRunning ? (
-            <Card
-              aria-live="polite"
-              className="gap-2.5 p-3.5 shadow-2xs"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <Badge
-                    variant="sevLow"
-                    className="gap-1.5 px-2 py-0.5 text-[10.5px] font-semibold tracking-normal normal-case"
-                  >
-                    <span className="relative flex size-2" aria-hidden>
-                      <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60" />
-                      <span className="relative inline-flex size-2 rounded-full bg-primary" />
-                    </span>
-                    Running
-                  </Badge>
-                  <div className="min-w-0">
-                    <div className="text-[13.5px] font-semibold text-foreground">
-                      Screening manuscript…
-                    </div>
-                    <div className="truncate text-xs text-muted-foreground">
-                      {progressEvent?.stage
-                        ? `Stage: ${progressEvent.stage}`
-                        : "Starting forensic pipeline…"}
-                      {progressEvent?.message
-                        ? ` · ${progressEvent.message}`
-                        : ""}
-                    </div>
-                  </div>
-                </div>
-
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="xs"
-                  onClick={onCancelScreen}
-                >
-                  <Square className="size-3" aria-hidden />
-                  Cancel
-                </Button>
-              </div>
-
-              <div
-                role="progressbar"
-                aria-valuenow={Math.round(progressPct)}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                className="h-1.5 w-full overflow-hidden rounded-full bg-secondary"
-              >
-                <div
-                  className="h-full rounded-full bg-primary transition-[width] duration-200"
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
-
-              <div className="flex items-center justify-between gap-2 font-mono text-[11.5px] text-muted-foreground tabular-nums">
-                <span>
-                  {stepsTotal > 0
-                    ? `${stepsDone} / ${stepsTotal} steps (${Math.round(progressPct)}%)`
-                    : `${Math.round(progressPct)}%`}
-                </span>
-                <span>
-                  {liveFindingCount} finding
-                  {liveFindingCount === 1 ? "" : "s"} so far
-                </span>
-              </div>
-            </Card>
+          {showScreeningTree ? (
+            <ScreeningActionTree
+              steps={effectiveScreeningSteps}
+              isRunning={isRunning}
+              elapsedMs={effectiveScreeningElapsedMs}
+              progressEvent={progressEvent}
+              findings={isRunning ? [] : (activeResult?.findings ?? [])}
+              language={language}
+              caseKey={
+                isRunning
+                  ? (progressEvent?.job_id ?? "running")
+                  : (activeResult?.job_id ?? null)
+              }
+              onCancelScreen={onCancelScreen}
+              onSelectFindingId={onSelectFindingId}
+            />
           ) : null}
 
           {!isRunning && loadingJobResult && !activeResult ? (
@@ -1112,7 +977,7 @@ export function InvestigationStream({
                 className="size-4 shrink-0 animate-spin text-primary"
                 aria-hidden
               />
-              <span>Loading screening results…</span>
+              <span>{copy.stream.loadingResults}</span>
             </Card>
           ) : null}
 
@@ -1122,10 +987,16 @@ export function InvestigationStream({
               className="gap-3 p-3.5 shadow-2xs"
             >
               {(() => {
-                const vm = verdictMeta(activeResult.verdict);
+                const verdictVariant = verdictBadgeVariant(
+                  activeResult.verdict,
+                );
+                const verdictLabel = getVerdictLabel(
+                  activeResult.verdict,
+                  language,
+                );
                 const filename =
                   overview?.source_filename ||
-                  `Document ${activeResult.doc_hash.slice(0, 12)}`;
+                  `${copy.drawer.screenedDocumentFallback} ${activeResult.doc_hash.slice(0, 12)}`;
                 const visibleIssues = showAllIssues
                   ? sortedIssues
                   : sortedIssues.slice(0, 5);
@@ -1146,16 +1017,20 @@ export function InvestigationStream({
                             {filename}
                           </div>
                           <div className="mt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
-                            parse {formatMs(activeResult.parse_ms)} · total{" "}
-                            {formatMs(activeResult.total_ms)}
-                            {activeResult.cache_hit ? " · cache hit" : ""}
+                            {copy.stream.parseLabel}{" "}
+                            {formatCompactMs(activeResult.parse_ms)} ·{" "}
+                            {copy.stream.totalLabel}{" "}
+                            {formatCompactMs(activeResult.total_ms)}
+                            {activeResult.cache_hit
+                              ? ` · ${copy.stream.cacheHit}`
+                              : ""}
                           </div>
                         </div>
                       </div>
 
                       <div className="flex shrink-0 items-center gap-1.5">
                         <Badge
-                          variant={vm.variant}
+                          variant={verdictVariant}
                           className="px-2.5 py-0.5 text-[11px] font-bold"
                         >
                           {activeResult.verdict === "clean" ? (
@@ -1163,10 +1038,10 @@ export function InvestigationStream({
                           ) : (
                             <ShieldAlert className="size-3" aria-hidden />
                           )}
-                          {vm.label}
+                          {verdictLabel}
                         </Badge>
                         <span
-                          title="Aggregated forensic risk score"
+                          title={copy.rail.riskScoreAria}
                           className="rounded-md border border-border bg-secondary px-2 py-0.5 font-mono text-[12.5px] font-semibold text-foreground tabular-nums"
                         >
                           {activeResult.score.toFixed(3)}
@@ -1176,23 +1051,34 @@ export function InvestigationStream({
 
                     <div className="flex flex-wrap items-center gap-1.5">
                       {[
-                        { label: "pages", value: overview?.page_count ?? "—" },
                         {
-                          label: "figures",
+                          key: "pages",
+                          label: copy.stream.statPages,
+                          value: overview?.page_count ?? "—",
+                        },
+                        {
+                          key: "figures",
+                          label: copy.stream.statFigures,
                           value: overview?.image_count ?? "—",
                         },
                         {
-                          label: "tables",
+                          key: "tables",
+                          label: copy.stream.statTables,
                           value: overview?.table_count ?? "—",
                         },
-                        { label: "issues", value: activeResult.issue_count },
                         {
-                          label: "findings",
+                          key: "issues",
+                          label: copy.stream.statIssues,
+                          value: activeResult.issue_count,
+                        },
+                        {
+                          key: "findings",
+                          label: copy.stream.statFindings,
                           value: activeResult.finding_count,
                         },
                       ].map((stat) => (
                         <div
-                          key={stat.label}
+                          key={stat.key}
                           className="inline-flex items-baseline gap-1 rounded-md border border-border bg-muted/60 px-2 py-0.5 text-[11.5px]"
                         >
                           <span className="font-mono font-semibold text-foreground tabular-nums">
@@ -1212,8 +1098,8 @@ export function InvestigationStream({
                           aria-hidden
                         />
                         <span>
-                          {detectorErrors.length} detector warning
-                          {detectorErrors.length === 1 ? "" : "s"}:{" "}
+                          {detectorErrors.length} {copy.stream.detectorWarnings}
+                          :{" "}
                           <span className="font-mono">
                             {detectorErrors.map(([det]) => det).join(", ")}
                           </span>
@@ -1243,7 +1129,8 @@ export function InvestigationStream({
                               />
                             )}
                             <span>
-                              Prioritized Issues ({sortedIssues.length})
+                              {copy.stream.prioritizedIssues} (
+                              {sortedIssues.length})
                             </span>
                           </button>
                         </CollapsibleTrigger>
@@ -1251,8 +1138,7 @@ export function InvestigationStream({
                         <CollapsibleContent>
                           {sortedIssues.length === 0 ? (
                             <p className="mt-1.5 text-xs text-muted-foreground">
-                              No integrity issues were flagged in this screening
-                              run.
+                              {copy.stream.noIssuesSummary}
                             </p>
                           ) : (
                             <div className="mt-2 flex flex-col gap-1.5">
@@ -1262,7 +1148,7 @@ export function InvestigationStream({
                                   type="button"
                                   onClick={() => onSelectIssue(issue)}
                                   className={cn(
-                                    "group flex w-full cursor-pointer items-center gap-2 rounded-md border border-border border-l-[3px] bg-background px-2.5 py-1.5 text-left transition-colors hover:border-input hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring",
+                                    "group flex w-full cursor-pointer items-center gap-2 rounded-md border border-border border-l-[3px] bg-background px-2.5 py-1.5 text-left transition-colors hover:border-input hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-ring",
                                     severityLeftBorderClass(issue.severity),
                                   )}
                                 >
@@ -1272,7 +1158,7 @@ export function InvestigationStream({
                                     )}
                                     className="px-1.5 py-0 text-[10px] leading-4"
                                   >
-                                    {issue.severity}
+                                    {getSeverityLabel(issue.severity, language)}
                                   </Badge>
                                   <span
                                     className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-foreground"
@@ -1280,8 +1166,14 @@ export function InvestigationStream({
                                   >
                                     {issue.title}
                                   </span>
-                                  <span className="shrink-0 font-mono text-[11px] text-muted-foreground/80">
-                                    {issue.primary_detector}
+                                  <span
+                                    title={issue.primary_detector}
+                                    className="max-w-[160px] shrink-0 truncate font-mono text-[11px] text-muted-foreground/80"
+                                  >
+                                    {getDetectorLabel(
+                                      issue.primary_detector,
+                                      language,
+                                    )}
                                   </span>
                                   <span className="shrink-0 rounded-full bg-secondary px-1.5 py-px font-mono text-[11px] text-muted-foreground tabular-nums">
                                     {issue.member_count}
@@ -1304,8 +1196,8 @@ export function InvestigationStream({
                                   className="self-start text-primary"
                                 >
                                   {showAllIssues
-                                    ? "Show top 5 issues"
-                                    : `Show all ${sortedIssues.length} issues`}
+                                    ? copy.stream.showTop5
+                                    : `${copy.stream.showAllPrefix} ${sortedIssues.length} ${copy.stream.statIssues}`}
                                 </Button>
                               ) : null}
                             </div>
@@ -1315,7 +1207,7 @@ export function InvestigationStream({
                     </Collapsible>
 
                     <div className="flex flex-wrap gap-1.5 border-t border-border pt-2.5">
-                      {QUICK_PROMPTS.map((prompt) => (
+                      {copy.stream.quickPrompts.map((prompt) => (
                         <Button
                           key={prompt}
                           type="button"
@@ -1323,7 +1215,7 @@ export function InvestigationStream({
                           size="xs"
                           disabled={isAskingLive}
                           onClick={() => onRunQuickPrompt(prompt)}
-                          className="h-6.5 rounded-full border-border bg-muted/50 px-2.5 text-[11.5px] font-medium text-foreground/85 shadow-none hover:bg-accent"
+                          className="h-6.5 rounded-full border-border bg-muted/50 px-2.5 text-[11.5px] font-medium text-foreground/85 shadow-none hover:bg-muted/70"
                         >
                           <Sparkles
                             className="size-3 text-primary"
@@ -1344,6 +1236,7 @@ export function InvestigationStream({
               key={turn.turn_id}
               turn={turn}
               isMostRecent={idx === displayTurns.length - 1}
+              language={language}
               onSelectFindingId={onSelectFindingId}
               onCancelTurn={onCancelTurn}
             />

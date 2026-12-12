@@ -5,6 +5,10 @@ type Schemas = components["schemas"];
 export type Severity = CalibratedFinding["severity"];
 export type JobStatus = JobSummary["status"];
 export type Verdict = ScreenResult["verdict"];
+export type UiLanguage = "zh" | "en";
+export type ScreeningStepRecord = Schemas["ScreeningStepRecord"];
+export type DetectorCategory = ScreeningStepRecord["category"];
+export type AgentTimelineItem = Schemas["AgentTimelineItem"];
 
 export type BBox = Schemas["BBox"];
 export type ArtifactRef = Schemas["ArtifactRef"];
@@ -31,6 +35,7 @@ export interface JobProgressEvent {
   event_type:
     | "job_started"
     | "ingest_done"
+    | "detector_started"
     | "detector_done"
     | "detector_skipped"
     | "detector_failed"
@@ -45,6 +50,23 @@ export interface JobProgressEvent {
   duration_ms: number;
   finding_count: number;
   message: string;
+  detector?: string;
+  module_file?: string;
+  category?: DetectorCategory;
+  tier?: "fast" | "heavy" | "ingest" | "";
+  cumulative_findings?: number;
+}
+
+export interface LiveScreeningStep {
+  detector: string;
+  module_file: string;
+  category: DetectorCategory;
+  tier: "fast" | "heavy" | "";
+  status: "running" | "done" | "skipped" | "failed";
+  duration_ms: number;
+  finding_count: number;
+  reason: string;
+  order: number;
 }
 
 export type ProbeRequest = Schemas["ProbeRequest"];
@@ -82,7 +104,31 @@ export interface AgentStreamEvent {
   delta?: string | null;
   referenced_finding_ids?: string[];
   error?: string | null;
+  round_index?: number | null;
 }
+
+export type LiveTimelineNode =
+  | {
+      kind: "reasoning";
+      key: string;
+      round_index: number;
+      text: string;
+      isStreaming: boolean;
+      started_at: number | null;
+      finished_at: number | null;
+    }
+  | {
+      kind: "tool_call";
+      key: string;
+      round_index: number;
+      call_id: string;
+      tool: string;
+      arguments: Record<string, unknown>;
+      status: "running" | "done" | "error";
+      duration_ms?: number;
+      summary?: string;
+      referenced_finding_ids: string[];
+    };
 
 export interface LiveToolCallStep {
   call_id: string;
@@ -104,6 +150,7 @@ export interface LiveAgentTurn {
   thinking_started_at: number | null;
   thinking_finished_at: number | null;
   tool_calls: LiveToolCallStep[];
+  timeline?: LiveTimelineNode[];
   answer: string;
   referenced_finding_ids: string[];
   status: "running" | "done" | "failed" | "cancelled";
@@ -116,6 +163,7 @@ export interface WorkbenchSettings {
   defaultTier: "fast" | "full";
   useLlmDefault: boolean;
   evidenceDrawerWidth: number;
+  language: UiLanguage;
 }
 
 export type HealthResponse = Schemas["HealthResponse"];

@@ -1,12 +1,20 @@
-import type { WorkbenchSettings } from "./types";
+import type { UiLanguage, WorkbenchSettings } from "./types";
 
 export const WORKBENCH_SETTINGS_KEY = "manusift.settings.v2";
+
+export function detectDefaultLanguage(): UiLanguage {
+  if (typeof navigator !== "undefined" && typeof navigator.language === "string") {
+    return navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en";
+  }
+  return "en";
+}
 
 export const DEFAULT_WORKBENCH_SETTINGS: WorkbenchSettings = {
   autoScreenOnDrop: true,
   defaultTier: "full",
   useLlmDefault: false,
   evidenceDrawerWidth: 540,
+  language: detectDefaultLanguage(),
 };
 
 const MIN_EVIDENCE_DRAWER_WIDTH = 360;
@@ -23,17 +31,18 @@ function clampDrawerWidth(value: unknown): number {
 }
 
 export function loadWorkbenchSettings(): WorkbenchSettings {
+  const defaultLanguage = detectDefaultLanguage();
   if (typeof window === "undefined") {
-    return { ...DEFAULT_WORKBENCH_SETTINGS };
+    return { ...DEFAULT_WORKBENCH_SETTINGS, language: defaultLanguage };
   }
   try {
     const raw = window.localStorage.getItem(WORKBENCH_SETTINGS_KEY);
     if (!raw) {
-      return { ...DEFAULT_WORKBENCH_SETTINGS };
+      return { ...DEFAULT_WORKBENCH_SETTINGS, language: defaultLanguage };
     }
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return { ...DEFAULT_WORKBENCH_SETTINGS };
+      return { ...DEFAULT_WORKBENCH_SETTINGS, language: defaultLanguage };
     }
     const record = parsed as Record<string, unknown>;
     return {
@@ -50,9 +59,13 @@ export function loadWorkbenchSettings(): WorkbenchSettings {
           ? record.useLlmDefault
           : DEFAULT_WORKBENCH_SETTINGS.useLlmDefault,
       evidenceDrawerWidth: clampDrawerWidth(record.evidenceDrawerWidth),
+      language:
+        record.language === "zh" || record.language === "en"
+          ? record.language
+          : defaultLanguage,
     };
   } catch {
-    return { ...DEFAULT_WORKBENCH_SETTINGS };
+    return { ...DEFAULT_WORKBENCH_SETTINGS, language: defaultLanguage };
   }
 }
 
@@ -66,6 +79,7 @@ export function saveWorkbenchSettings(settings: WorkbenchSettings): void {
       defaultTier: settings.defaultTier === "fast" ? "fast" : "full",
       useLlmDefault: Boolean(settings.useLlmDefault),
       evidenceDrawerWidth: clampDrawerWidth(settings.evidenceDrawerWidth),
+      language: settings.language === "zh" ? "zh" : "en",
     };
     window.localStorage.setItem(
       WORKBENCH_SETTINGS_KEY,

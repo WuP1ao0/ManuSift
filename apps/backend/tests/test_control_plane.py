@@ -425,10 +425,15 @@ def test_agent_stream_llm_mode_reasoning_and_tools(tmp_path: Path) -> None:
             ]
             assert stream_events[0]["mode"] == "llm_assisted"
             assert stream_events[1]["delta"] == "Checking high-severity findings first."
+            assert stream_events[1]["round_index"] == 0
             assert stream_events[2]["tool"] == "get_document_overview"
+            assert stream_events[2]["round_index"] == 0
             assert stream_events[3]["tool"] == "get_document_overview"
+            assert stream_events[3]["round_index"] == 0
             assert stream_events[4]["delta"] == "Overview confirmed."
+            assert stream_events[4]["round_index"] == 1
             assert stream_events[5]["delta"] == "Grounded LLM answer."
+            assert stream_events[5]["round_index"] == 1
             assert stream_events[6]["mode"] == "llm_assisted"
 
             assert len(state["requests"]) == 2
@@ -437,10 +442,16 @@ def test_agent_stream_llm_mode_reasoning_and_tools(tmp_path: Path) -> None:
             turns = client.get(f"/api/v1/jobs/{job_id}/turns").json()
             assert len(turns) == 1
             assert turns[0]["mode"] == "llm_assisted"
-            assert turns[0]["thinking_text"] == "Checking high-severity findings first.Overview confirmed."
+            assert turns[0]["thinking_text"] == "Checking high-severity findings first.\n\nOverview confirmed."
             assert len(turns[0]["tool_calls"]) >= 1
             assert turns[0]["tool_calls"][0]["tool"] == "get_document_overview"
             assert turns[0]["answer"] == "Grounded LLM answer."
+            tl = turns[0]["timeline"]
+            assert [(item["kind"], item["round_index"], item["seq"]) for item in tl] == [
+                ("reasoning", 0, 0),
+                ("tool_call", 0, 1),
+                ("reasoning", 1, 2),
+            ]
     finally:
         proc.terminate()
         try:
@@ -450,3 +461,439 @@ def test_agent_stream_llm_mode_reasoning_and_tools(tmp_path: Path) -> None:
         mock_server.shutdown()
         mock_server.server_close()
         mock_thread.join(timeout=5)
+
+
+def _write_minimal_test_pdf(pdf_path: Path) -> Path:
+    """Create a self-contained single-page PDF using only pure Python bytes (no heavy imports)."""
+    text = (
+        "Correspondence: sample.author@gmail.com. "
+        "Across n = 10 patients, mean = 5.14, t(18) = 1.12, p = 0.001. "
+        "Data availability: available upon reasonable request."
+    )
+    stream_body = f"BT /F1 11 Tf 50 750 Td ({text}) Tj ET".encode("latin-1")
+    objects = [
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+        (
+            b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
+            b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n"
+        ),
+        b"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+        (
+            f"5 0 obj\n<< /Length {len(stream_body)} >>\nstream\n".encode("latin-1")
+            + stream_body
+            + b"\nendstream\nendobj\n"
+        ),
+    ]
+    out = bytearray(b"%PDF-1.4\n")
+    offsets: list[int] = [0]
+    for obj in objects:
+        offsets.append(len(out))
+        out.extend(obj)
+    xref_pos = len(out)
+    out.extend(f"xref\n0 {len(objects) + 1}\n".encode("latin-1"))
+    out.extend(b"0000000000 65535 f \n")
+    for off in offsets[1:]:
+        out.extend(f"{off:010d} 00000 n \n".encode("latin-1"))
+    out.extend(
+        (
+            f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
+            f"startxref\n{xref_pos}\n%%EOF\n"
+        ).encode("latin-1")
+    )
+    pdf_path.write_bytes(bytes(out))
+    return pdf_path
+
+
+def test_phase7_screen_sse_steps_and_legacy_compat(live_server, tmp_path: Path) -> None:
+    """Verify detector_started pre-events, module_file/category/tier, monotonic cumulative_findings, and persisted steps."""
+    from manusift_server.contracts import ScreenResult
+
+    base, token, _ws_root = live_server
+    headers = {"Authorization": f"Bearer {token}"}
+    pdf_path = _write_minimal_test_pdf(tmp_path / "phase7_screen.pdf")
+
+    with httpx.Client(base_url=base, headers=headers, timeout=120.0, trust_env=False) as client:
+        health = client.get("/health").json()
+        assert health["heavy_modules_loaded"] == []
+
+        sub = client.post(
+            "/api/v1/jobs/screen",
+            json={"pdf_path": str(pdf_path), "tier": "fast"},
+        )
+        assert sub.status_code == 200
+        job_id = sub.json()["job_id"]
+
+        events = _collect_sse(client, f"/api/v1/jobs/{job_id}/events")
+        assert events[0]["event_type"] == "job_started"
+        assert events[-1]["event_type"] == "job_done"
+
+        started_events = [e for e in events if e["event_type"] == "detector_started"]
+        terminal_det_events = [
+            e for e in events if e["event_type"] in ("detector_done", "detector_skipped", "detector_failed")
+        ]
+        assert len(started_events) > 0
+        assert len(terminal_det_events) > 0
+
+        # Non-skipped detectors must emit detector_started strictly before detector_done/failed; skipped must not
+        done_or_failed = [e for e in terminal_det_events if e["event_type"] != "detector_skipped"]
+        skipped = [e for e in terminal_det_events if e["event_type"] == "detector_skipped"]
+        started_names = [e["detector"] for e in started_events]
+        assert set(started_names) == {e["detector"] for e in done_or_failed}
+        for sk in skipped:
+            assert sk["detector"] not in started_names
+
+        for ev in started_events + terminal_det_events:
+            assert ev["detector"]
+            assert ev["module_file"].endswith(".py")
+            assert ev["category"] in {"image", "stat", "table", "pdf", "bio", "text"}
+            assert ev["tier"] in {"fast", "heavy"}
+
+        det_stream = [
+            e
+            for e in events
+            if e["event_type"] in ("detector_started", "detector_done", "detector_skipped", "detector_failed")
+        ]
+        cum_series = [e["cumulative_findings"] for e in det_stream]
+        assert cum_series == sorted(cum_series)
+        assert cum_series[-1] == sum(e["finding_count"] for e in terminal_det_events)
+
+        res = client.get(f"/api/v1/jobs/{job_id}/result").json()
+        assert res["status"] == "done"
+        assert events[-1]["cumulative_findings"] == res["finding_count"]
+        assert len(res["steps"]) == len(terminal_det_events)
+        for st in res["steps"]:
+            assert st["detector"]
+            assert st["module_file"].endswith(".py")
+            assert st["category"] in {"image", "stat", "table", "pdf", "bio", "text"}
+            assert st["tier"] in {"fast", "heavy"}
+            assert st["status"] in {"done", "skipped", "failed"}
+
+        # Backward compatibility: legacy ScreenResult JSON lacking `steps` must still parse cleanly
+        legacy_payload = dict(res)
+        legacy_payload.pop("steps", None)
+        parsed_legacy = ScreenResult.model_validate_json(json.dumps(legacy_payload))
+        assert parsed_legacy.steps == []
+        assert parsed_legacy.job_id == job_id
+
+        # Offline agent stream persists timeline with ONLY tool_call items (zero reasoning)
+        offline_events: list[dict[str, Any]] = []
+        with client.stream(
+            "POST",
+            "/api/v1/agent/stream",
+            json={"job_id": job_id, "question": "Summarize the statistical signals.", "use_llm": False},
+            timeout=60.0,
+        ) as sresp:
+            assert sresp.status_code == 200
+            for line in sresp.iter_lines():
+                if line.startswith("data: "):
+                    offline_events.append(json.loads(line[6:]))
+
+        assert "thinking_delta" not in [e["event_type"] for e in offline_events]
+        turns = client.get(f"/api/v1/jobs/{job_id}/turns").json()
+        assert len(turns) == 1
+        assert turns[0]["mode"] == "deterministic_offline"
+        assert turns[0]["thinking_text"] == ""
+        tl = turns[0]["timeline"]
+        assert len(tl) >= 2
+        assert all(item["kind"] == "tool_call" for item in tl)
+        assert [item["seq"] for item in tl] == list(range(len(tl)))
+        assert all(item["call_id"] for item in tl)
+
+
+def test_phase7_two_round_llm_interleaved_timeline_and_sqlite_migration(tmp_path: Path) -> None:
+    """Verify 2-round LLM emits round_index 0 & 1 and persists interleaved timeline, plus legacy SQLite migration."""
+    import sqlite3
+    from manusift_server.jobs_db import JobStore
+
+    # Verify SQLite migration on a legacy DB missing timeline_json
+    legacy_db_path = tmp_path / "legacy_jobs.db"
+    conn = sqlite3.connect(str(legacy_db_path))
+    with conn:
+        conn.execute(
+            """
+            CREATE TABLE jobs (
+                job_id TEXT PRIMARY KEY,
+                doc_hash TEXT NOT NULL,
+                pdf_path TEXT NOT NULL,
+                companion_paths_json TEXT NOT NULL,
+                tier TEXT NOT NULL,
+                status TEXT NOT NULL,
+                verdict TEXT,
+                score REAL,
+                finding_count INTEGER NOT NULL DEFAULT 0,
+                issue_count INTEGER NOT NULL DEFAULT 0,
+                progress_pct INTEGER NOT NULL DEFAULT 0,
+                stage TEXT NOT NULL DEFAULT 'queued',
+                error TEXT,
+                result_path TEXT NOT NULL,
+                created_at REAL NOT NULL,
+                updated_at REAL NOT NULL,
+                finished_at REAL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE agent_turns (
+                turn_id TEXT PRIMARY KEY,
+                job_id TEXT NOT NULL,
+                question TEXT NOT NULL,
+                issue_id TEXT,
+                mode TEXT NOT NULL,
+                thinking_text TEXT NOT NULL DEFAULT '',
+                tool_calls_json TEXT NOT NULL DEFAULT '[]',
+                answer TEXT NOT NULL DEFAULT '',
+                referenced_finding_ids_json TEXT NOT NULL DEFAULT '[]',
+                status TEXT NOT NULL DEFAULT 'done',
+                created_at REAL NOT NULL,
+                finished_at REAL
+            )
+            """
+        )
+        tc_json = json.dumps([
+            {"tool": "get_document_overview", "arguments": {"doc_hash": "abc"}, "duration_ms": 1.2, "summary": "ok"}
+        ])
+        conn.execute(
+            """
+            INSERT INTO agent_turns (
+                turn_id, job_id, question, issue_id, mode, thinking_text,
+                tool_calls_json, answer, referenced_finding_ids_json, status, created_at, finished_at
+            ) VALUES
+            ('t_llm', 'job_legacy', 'Q1', NULL, 'llm_assisted', 'Legacy thought', ?, 'A1', '[]', 'done', 1.0, 2.0),
+            ('t_off', 'job_legacy', 'Q2', NULL, 'deterministic_offline', 'Should be ignored', ?, 'A2', '[]', 'done', 3.0, 4.0)
+            """,
+            (tc_json, tc_json),
+        )
+    conn.close()
+
+    store = JobStore(legacy_db_path)
+    try:
+        migrated_turns = store.list_turns("job_legacy")
+        assert len(migrated_turns) == 2
+        llm_legacy, off_legacy = migrated_turns[0], migrated_turns[1]
+        assert [i.kind for i in llm_legacy.timeline] == ["reasoning", "tool_call"]
+        assert llm_legacy.timeline[0].text == "Legacy thought"
+        assert llm_legacy.timeline[1].tool == "get_document_overview"
+        # Offline legacy turn MUST NEVER synthesize a reasoning item
+        assert [i.kind for i in off_legacy.timeline] == ["tool_call"]
+        assert off_legacy.timeline[0].tool == "get_document_overview"
+    finally:
+        store.close()
+
+    # Verify live 2-round LLM SSE stream persists interleaved reasoning/tool_call timeline
+    state: dict[str, Any] = {"doc_hash": "", "job_id": "", "call_count": 0}
+
+    class _TwoRoundMockOpenAI(BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+            return
+
+        def do_POST(self) -> None:  # noqa: N802
+            length = int(self.headers.get("Content-Length", "0"))
+            _ = self.rfile.read(length) if length > 0 else b"{}"
+            req_idx = state["call_count"]
+            state["call_count"] += 1
+
+            if req_idx == 0:
+                chunks = [
+                    {
+                        "id": "r0",
+                        "object": "chat.completion.chunk",
+                        "choices": [{"index": 0, "delta": {"role": "assistant", "reasoning_content": "Round 0 reasoning."}, "finish_reason": None}],
+                    },
+                    {
+                        "id": "r0",
+                        "object": "chat.completion.chunk",
+                        "choices": [
+                            {
+                                "index": 0,
+                                "delta": {
+                                    "tool_calls": [
+                                        {
+                                            "index": 0,
+                                            "id": "call_r0",
+                                            "type": "function",
+                                            "function": {
+                                                "name": "get_document_overview",
+                                                "arguments": json.dumps({"doc_hash": state["doc_hash"]}),
+                                            },
+                                        }
+                                    ]
+                                },
+                                "finish_reason": None,
+                            }
+                        ],
+                    },
+                    {"id": "r0", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]},
+                ]
+            elif req_idx == 1:
+                chunks = [
+                    {
+                        "id": "r1",
+                        "object": "chat.completion.chunk",
+                        "choices": [{"index": 0, "delta": {"role": "assistant", "reasoning_content": "Round 1 reasoning."}, "finish_reason": None}],
+                    },
+                    {
+                        "id": "r1",
+                        "object": "chat.completion.chunk",
+                        "choices": [
+                            {
+                                "index": 0,
+                                "delta": {
+                                    "tool_calls": [
+                                        {
+                                            "index": 0,
+                                            "id": "call_r1",
+                                            "type": "function",
+                                            "function": {
+                                                "name": "list_issues",
+                                                "arguments": json.dumps({"job_id": state["job_id"]}),
+                                            },
+                                        }
+                                    ]
+                                },
+                                "finish_reason": None,
+                            }
+                        ],
+                    },
+                    {"id": "r1", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]},
+                ]
+            else:
+                chunks = [
+                    {
+                        "id": "r2",
+                        "object": "chat.completion.chunk",
+                        "choices": [{"index": 0, "delta": {"role": "assistant", "content": "Two-round verified answer."}, "finish_reason": None}],
+                    },
+                    {"id": "r2", "object": "chat.completion.chunk", "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]},
+                ]
+
+            payload = "".join(f"data: {json.dumps(c)}\n\n" for c in chunks) + "data: [DONE]\n\n"
+            encoded = payload.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Content-Length", str(len(encoded)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(encoded)
+            self.wfile.flush()
+
+    mock_server = ThreadingHTTPServer(("127.0.0.1", 0), _TwoRoundMockOpenAI)
+    mock_port = mock_server.server_address[1]
+    mock_thread = threading.Thread(target=mock_server.serve_forever, daemon=True)
+    mock_thread.start()
+
+    port = _free_port()
+    token = "test-2round-token"
+    ws_dir = tmp_path / "ws_2round"
+    pdf_path = _write_minimal_test_pdf(tmp_path / "two_round.pdf")
+
+    env = os.environ.copy()
+    env["MANUSIFT_CONTROL_PORT"] = str(port)
+    env["MANUSIFT_V2_WORKSPACE"] = str(ws_dir)
+    env["MANUSIFT_AUTH_TOKEN"] = token
+    env["MANUSIFT_WORKER_PYTHON"] = sys.executable
+    env["MANUSIFT_LLM_API_KEY"] = "test-2round-key"
+    env["MANUSIFT_LLM_BASE_URL"] = f"http://127.0.0.1:{mock_port}/v1"
+
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "manusift_server.app", "--port", str(port), "--workspace", str(ws_dir)],
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+    )
+    base = f"http://127.0.0.1:{port}"
+    headers = {"Authorization": f"Bearer {token}"}
+
+    try:
+        with httpx.Client(base_url=base, timeout=10.0, trust_env=False) as c:
+            ready = False
+            for _ in range(120):
+                try:
+                    if c.get("/health").status_code == 200:
+                        ready = True
+                        break
+                except Exception:
+                    pass
+                time.sleep(0.05)
+            assert ready, "manusift_server failed to start in 6s"
+
+        with httpx.Client(base_url=base, headers=headers, timeout=120.0, trust_env=False) as client:
+            assert client.get("/health").json()["heavy_modules_loaded"] == []
+
+            sub = client.post("/api/v1/jobs/screen", json={"pdf_path": str(pdf_path), "tier": "fast"})
+            assert sub.status_code == 200
+            job_id = sub.json()["job_id"]
+            doc_hash = sub.json()["doc_hash"]
+            state["job_id"] = job_id
+            state["doc_hash"] = doc_hash
+
+            events = _collect_sse(client, f"/api/v1/jobs/{job_id}/events")
+            assert events[-1]["event_type"] == "job_done"
+
+            stream_events: list[dict[str, Any]] = []
+            with client.stream(
+                "POST",
+                "/api/v1/agent/stream",
+                json={"job_id": job_id, "question": "Inspect overview and list issues.", "use_llm": True},
+                timeout=60.0,
+            ) as sresp:
+                assert sresp.status_code == 200
+                for line in sresp.iter_lines():
+                    if line.startswith("data: "):
+                        stream_events.append(json.loads(line[6:]))
+
+            summary_seq = [(e["event_type"], e.get("round_index")) for e in stream_events]
+            assert summary_seq == [
+                ("turn_started", None),
+                ("thinking_delta", 0),
+                ("tool_call_started", 0),
+                ("tool_call_finished", 0),
+                ("thinking_delta", 1),
+                ("tool_call_started", 1),
+                ("tool_call_finished", 1),
+                ("answer_delta", 2),
+                ("turn_done", None),
+            ]
+
+            turns = client.get(f"/api/v1/jobs/{job_id}/turns").json()
+            assert len(turns) == 1
+            turn = turns[0]
+            assert turn["mode"] == "llm_assisted"
+            assert turn["thinking_text"] == "Round 0 reasoning.\n\nRound 1 reasoning."
+            assert turn["answer"] == "Two-round verified answer."
+
+            tl = turn["timeline"]
+            assert [(item["kind"], item["round_index"], item["seq"]) for item in tl] == [
+                ("reasoning", 0, 0),
+                ("tool_call", 0, 1),
+                ("reasoning", 1, 2),
+                ("tool_call", 1, 3),
+            ]
+            assert tl[0]["text"] == "Round 0 reasoning."
+            assert tl[1]["call_id"] == "call_r0" and tl[1]["tool"] == "get_document_overview"
+            assert tl[2]["text"] == "Round 1 reasoning."
+            assert tl[3]["call_id"] == "call_r1" and tl[3]["tool"] == "list_issues"
+
+            assert client.get("/health").json()["heavy_modules_loaded"] == []
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except Exception:
+            proc.kill()
+        mock_server.shutdown()
+        mock_server.server_close()
+        mock_thread.join(timeout=5)
+
+
+def test_control_plane_import_has_zero_heavy_modules() -> None:
+    """Importing manusift_server.app in a fresh interpreter must load zero heavy forensic modules."""
+    code = (
+        "import json, sys; "
+        "import manusift_server.app as app_mod; "
+        "loaded = [m for m in app_mod.HEAVY_FORBIDDEN_MODULES if m in sys.modules]; "
+        "print(json.dumps(loaded))"
+    )
+    proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert json.loads(proc.stdout.strip()) == []

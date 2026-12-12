@@ -344,6 +344,37 @@ export interface components {
             /** Referenced Finding Ids */
             referenced_finding_ids?: string[];
         };
+        /** AgentTimelineItem */
+        AgentTimelineItem: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "reasoning" | "tool_call";
+            /** Seq */
+            seq: number;
+            /**
+             * Round Index
+             * @default 0
+             */
+            round_index: number;
+            /** Text */
+            text?: string | null;
+            /** Call Id */
+            call_id?: string | null;
+            /** Tool */
+            tool?: string | null;
+            /** Arguments */
+            arguments?: {
+                [key: string]: unknown;
+            };
+            /** Duration Ms */
+            duration_ms?: number | null;
+            /** Summary */
+            summary?: string | null;
+            /** Referenced Finding Ids */
+            referenced_finding_ids?: string[];
+        };
         /** AgentToolCallTrace */
         AgentToolCallTrace: {
             /** Tool */
@@ -390,6 +421,8 @@ export interface components {
             thinking_text: string;
             /** Tool Calls */
             tool_calls?: components["schemas"]["AgentToolCallTrace"][];
+            /** Timeline */
+            timeline?: components["schemas"]["AgentTimelineItem"][];
             /**
              * Answer
              * @default
@@ -789,6 +822,50 @@ export interface components {
             detector_errors?: {
                 [key: string]: string;
             };
+            /** Steps */
+            steps?: components["schemas"]["ScreeningStepRecord"][];
+        };
+        /** ScreeningStepRecord */
+        ScreeningStepRecord: {
+            /** Detector */
+            detector: string;
+            /**
+             * Module File
+             * @default
+             */
+            module_file: string;
+            /**
+             * Category
+             * @default other
+             * @enum {string}
+             */
+            category: "image" | "stat" | "table" | "pdf" | "bio" | "text" | "other";
+            /**
+             * Tier
+             * @default
+             * @enum {string}
+             */
+            tier: "fast" | "heavy" | "";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "done" | "skipped" | "failed";
+            /**
+             * Duration Ms
+             * @default 0
+             */
+            duration_ms: number;
+            /**
+             * Finding Count
+             * @default 0
+             */
+            finding_count: number;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
         };
         /** StatCheckEvidence */
         StatCheckEvidence: {
@@ -1451,6 +1528,8 @@ export interface operations {
                          * @enum {string}
                          */
                         mode: "deterministic_offline" | "llm_assisted";
+                        /** Round Index */
+                        round_index?: number | null;
                         /** Call Id */
                         call_id?: string | null;
                         /** Tool */

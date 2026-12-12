@@ -36,6 +36,7 @@ from manusift_server.contracts import (
     PageRenderResponse,
     ProbeResult,
     ScreenResult,
+    ScreeningStepRecord,
     TableSliceResponse,
     TableSummary,
 )
@@ -250,6 +251,7 @@ def cmd_screen(args: argparse.Namespace) -> None:
             event_type="job_started",
             job_id=args.job_id,
             stage="ingest",
+            tier="ingest",
             progress_pct=0,
             message=f"Starting {args.tier} forensic screen",
         ))
@@ -261,16 +263,43 @@ def cmd_screen(args: argparse.Namespace) -> None:
             event_type="ingest_done",
             job_id=args.job_id,
             stage="ingest",
+            tier="ingest",
             progress_pct=5,
             duration_ms=parse_ms,
             message=f"Ingest {'cache hit' if cache_hit else 'fresh parse'} ({parse_ms}ms)",
         ))
 
+        cumulative_findings = 0
+
+        def _on_step_start(
+            dname: str,
+            module_file: str,
+            category: str,
+            det_tier: str,
+            idx: int,
+            total: int,
+        ) -> None:
+            ch.emit(JobProgressEvent(
+                event_type="detector_started",
+                job_id=args.job_id,
+                stage=dname,
+                detector=dname,
+                module_file=module_file,
+                category=category,
+                tier=det_tier,
+                steps_done=idx - 1,
+                steps_total=total,
+                progress_pct=min(95, 5 + int(90 * (idx - 1) / max(total, 1))),
+                cumulative_findings=cumulative_findings,
+            ))
+
         def _on_step(step: Any, idx: int, total: int) -> None:
+            nonlocal cumulative_findings
             if args.inject_delay_ms > 0:
                 time.sleep(args.inject_delay_ms / 1000.0)
             if args.inject_crash_detector and step.detector == args.inject_crash_detector:
                 os._exit(137)
+            cumulative_findings += int(getattr(step, "finding_count", 0) or 0)
             ev_type = (
                 "detector_done"
                 if step.status == "done"
@@ -280,18 +309,29 @@ def cmd_screen(args: argparse.Namespace) -> None:
                 event_type=ev_type,
                 job_id=args.job_id,
                 stage=step.detector,
+                detector=step.detector,
+                module_file=getattr(step, "module_file", ""),
+                category=getattr(step, "category", "other"),
+                tier=getattr(step, "tier", ""),
                 steps_done=idx,
                 steps_total=total,
                 progress_pct=min(95, 5 + int(90 * idx / max(total, 1))),
                 duration_ms=step.duration_ms,
                 finding_count=step.finding_count,
+                cumulative_findings=cumulative_findings,
                 message=step.reason,
             ))
 
         if args.inject_crash_detector == "__before_screen__":
             os._exit(137)
 
-        outcome = run_screening(doc, tier=args.tier, config=cfg, on_step=_on_step)
+        outcome = run_screening(
+            doc,
+            tier=args.tier,
+            config=cfg,
+            on_step=_on_step,
+            on_step_start=_on_step_start,
+        )
 
         typed_findings = [
             CalibratedFinding.model_validate(normalize_finding(f, art_map))
@@ -316,6 +356,19 @@ def cmd_screen(args: argparse.Namespace) -> None:
             )
             for iss in outcome.issues
         ]
+        typed_steps = [
+            ScreeningStepRecord(
+                detector=s.detector,
+                module_file=getattr(s, "module_file", ""),
+                category=getattr(s, "category", "other"),
+                tier=getattr(s, "tier", ""),
+                status=s.status,
+                duration_ms=s.duration_ms,
+                finding_count=s.finding_count,
+                reason=s.reason,
+            )
+            for s in outcome.steps
+        ]
 
         result = ScreenResult(
             job_id=args.job_id,
@@ -331,6 +384,7 @@ def cmd_screen(args: argparse.Namespace) -> None:
             findings=typed_findings,
             issues=typed_issues,
             detector_errors=outcome.detector_errors,
+            steps=typed_steps,
         )
         _atomic_write_text(Path(args.result_out), result.model_dump_json(indent=2))
 
@@ -343,6 +397,7 @@ def cmd_screen(args: argparse.Namespace) -> None:
             progress_pct=100,
             duration_ms=result.total_ms,
             finding_count=result.finding_count,
+            cumulative_findings=result.finding_count,
             message=f"verdict={result.verdict}, score={result.score}, issues={result.issue_count}",
         ))
     finally:

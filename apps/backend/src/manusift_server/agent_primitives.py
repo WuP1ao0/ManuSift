@@ -17,6 +17,7 @@ from .contracts import (
     AgentQueryRequest,
     AgentQueryResponse,
     AgentStreamEvent,
+    AgentTimelineItem,
     AgentToolCallTrace,
     AgentToolSpec,
     AgentTurnRecord,
@@ -893,7 +894,8 @@ class ForensicAgentService:
 
         traces: list[AgentToolCallTrace] = []
         ref_ids: list[str] = []
-        thinking_chunks: list[str] = []
+        round_thinkings: list[str] = []
+        timeline: list[AgentTimelineItem] = []
         answer_chunks: list[str] = []
         status: Any = "done"
 
@@ -917,7 +919,8 @@ class ForensicAgentService:
                     api_key=api_key,
                     traces=traces,
                     ref_ids=ref_ids,
-                    thinking_chunks=thinking_chunks,
+                    round_thinkings=round_thinkings,
+                    timeline=timeline,
                     answer_chunks=answer_chunks,
                 ):
                     yield line
@@ -950,6 +953,7 @@ class ForensicAgentService:
                         turn_id=turn_id,
                         job_id=req.job_id,
                         mode=mode,
+                        round_index=0,
                         call_id=cid,
                         tool=tname,
                         arguments=targs,
@@ -961,11 +965,25 @@ class ForensicAgentService:
                     for r_id in step_refs:
                         if r_id not in ref_ids:
                             ref_ids.append(r_id)
+                    timeline.append(
+                        AgentTimelineItem(
+                            kind="tool_call",
+                            seq=len(timeline),
+                            round_index=0,
+                            call_id=cid,
+                            tool=tname,
+                            arguments=targs,
+                            duration_ms=trace.duration_ms,
+                            summary=trace.summary,
+                            referenced_finding_ids=step_refs[:12],
+                        )
+                    )
                     yield _sse(AgentStreamEvent(
                         event_type="tool_call_finished",
                         turn_id=turn_id,
                         job_id=req.job_id,
                         mode=mode,
+                        round_index=0,
                         call_id=cid,
                         tool=tname,
                         arguments=targs,
@@ -1067,8 +1085,9 @@ class ForensicAgentService:
                     question=req.question,
                     issue_id=req.issue_id,
                     mode=mode,
-                    thinking_text="".join(thinking_chunks),
+                    thinking_text="\n\n".join(round_thinkings),
                     tool_calls=traces,
+                    timeline=timeline,
                     answer="".join(answer_chunks),
                     referenced_finding_ids=list(dict.fromkeys(ref_ids)),
                     status=status,
@@ -1087,7 +1106,8 @@ class ForensicAgentService:
         api_key: str,
         traces: list[AgentToolCallTrace],
         ref_ids: list[str],
-        thinking_chunks: list[str],
+        round_thinkings: list[str],
+        timeline: list[AgentTimelineItem],
         answer_chunks: list[str],
     ) -> AsyncIterator[str]:
         base_url = os.environ.get("MANUSIFT_LLM_BASE_URL", "https://api.openai.com/v1").rstrip("/")
@@ -1096,6 +1116,22 @@ class ForensicAgentService:
 
         def _sse(ev: AgentStreamEvent) -> str:
             return f"data: {ev.model_dump_json()}\n\n"
+
+        def _flush_round_thinking(round_index: int, chunks: list[str]) -> None:
+            if not chunks:
+                return
+            text = "".join(chunks)
+            chunks.clear()
+            if text.strip():
+                round_thinkings.append(text)
+                timeline.append(
+                    AgentTimelineItem(
+                        kind="reasoning",
+                        seq=len(timeline),
+                        round_index=round_index,
+                        text=text,
+                    )
+                )
 
         sys_prompt = (
             "You are ManuSift, an academic-integrity screening investigator. "
@@ -1113,9 +1149,11 @@ class ForensicAgentService:
             client: httpx.AsyncClient,
             *,
             tool_choice: str,
+            round_index: int,
         ) -> tuple[dict[int, dict[str, str]], list[str], list[str]]:
             tool_buf: dict[int, dict[str, str]] = {}
             round_content: list[str] = []
+            round_thinking_chunks: list[str] = []
             sse_lines: list[str] = []
             body: dict[str, Any] = {
                 "model": model,
@@ -1134,6 +1172,7 @@ class ForensicAgentService:
                 resp.raise_for_status()
                 async for raw_line in resp.aiter_lines():
                     if self._is_cancelled(turn_id):
+                        _flush_round_thinking(round_index, round_thinking_chunks)
                         return tool_buf, round_content, sse_lines
                     if not raw_line.startswith("data:"):
                         continue
@@ -1151,12 +1190,13 @@ class ForensicAgentService:
 
                     reasoning = delta.get("reasoning_content") or delta.get("reasoning")
                     if isinstance(reasoning, str) and reasoning:
-                        thinking_chunks.append(reasoning)
+                        round_thinking_chunks.append(reasoning)
                         sse_lines.append(_sse(AgentStreamEvent(
                             event_type="thinking_delta",
                             turn_id=turn_id,
                             job_id=req.job_id,
                             mode="llm_assisted",
+                            round_index=round_index,
                             delta=reasoning,
                         )))
 
@@ -1169,6 +1209,7 @@ class ForensicAgentService:
                             turn_id=turn_id,
                             job_id=req.job_id,
                             mode="llm_assisted",
+                            round_index=round_index,
                             delta=content,
                         )))
 
@@ -1182,6 +1223,7 @@ class ForensicAgentService:
                             entry["name"] += str(fn["name"])
                         if fn.get("arguments"):
                             entry["arguments"] += str(fn["arguments"])
+            _flush_round_thinking(round_index, round_thinking_chunks)
             return tool_buf, round_content, sse_lines
 
         is_local = any(h in base_url for h in ("127.0.0.1", "localhost", "[::1]"))
@@ -1192,6 +1234,7 @@ class ForensicAgentService:
                     return
                 tool_buf: dict[int, dict[str, str]] = {}
                 round_content: list[str] = []
+                round_thinking_chunks: list[str] = []
 
                 async with client.stream(
                     "POST",
@@ -1209,6 +1252,7 @@ class ForensicAgentService:
                     resp.raise_for_status()
                     async for raw_line in resp.aiter_lines():
                         if self._is_cancelled(turn_id):
+                            _flush_round_thinking(_round, round_thinking_chunks)
                             return
                         if not raw_line.startswith("data:"):
                             continue
@@ -1226,12 +1270,13 @@ class ForensicAgentService:
 
                         reasoning = delta.get("reasoning_content") or delta.get("reasoning")
                         if isinstance(reasoning, str) and reasoning:
-                            thinking_chunks.append(reasoning)
+                            round_thinking_chunks.append(reasoning)
                             yield _sse(AgentStreamEvent(
                                 event_type="thinking_delta",
                                 turn_id=turn_id,
                                 job_id=req.job_id,
                                 mode="llm_assisted",
+                                round_index=_round,
                                 delta=reasoning,
                             ))
 
@@ -1244,6 +1289,7 @@ class ForensicAgentService:
                                 turn_id=turn_id,
                                 job_id=req.job_id,
                                 mode="llm_assisted",
+                                round_index=_round,
                                 delta=content,
                             ))
 
@@ -1257,6 +1303,8 @@ class ForensicAgentService:
                                 entry["name"] += str(fn["name"])
                             if fn.get("arguments"):
                                 entry["arguments"] += str(fn["arguments"])
+
+                _flush_round_thinking(_round, round_thinking_chunks)
 
                 if not tool_buf:
                     exhausted_tool_rounds = False
@@ -1285,6 +1333,7 @@ class ForensicAgentService:
                         turn_id=turn_id,
                         job_id=req.job_id,
                         mode="llm_assisted",
+                        round_index=_round,
                         call_id=cid,
                         tool=tname,
                         arguments=parsed_args,
@@ -1296,11 +1345,25 @@ class ForensicAgentService:
                         for r_id in step_refs:
                             if r_id not in ref_ids:
                                 ref_ids.append(r_id)
+                        timeline.append(
+                            AgentTimelineItem(
+                                kind="tool_call",
+                                seq=len(timeline),
+                                round_index=_round,
+                                call_id=cid,
+                                tool=tname,
+                                arguments=parsed_args,
+                                duration_ms=trace.duration_ms,
+                                summary=trace.summary,
+                                referenced_finding_ids=step_refs[:12],
+                            )
+                        )
                         yield _sse(AgentStreamEvent(
                             event_type="tool_call_finished",
                             turn_id=turn_id,
                             job_id=req.job_id,
                             mode="llm_assisted",
+                            round_index=_round,
                             call_id=cid,
                             tool=tname,
                             arguments=parsed_args,
@@ -1321,11 +1384,25 @@ class ForensicAgentService:
                             cid,
                         )
                         err_msg = f"{type(exc).__name__}: {exc}"
+                        timeline.append(
+                            AgentTimelineItem(
+                                kind="tool_call",
+                                seq=len(timeline),
+                                round_index=_round,
+                                call_id=cid,
+                                tool=tname,
+                                arguments=parsed_args,
+                                duration_ms=0.0,
+                                summary=f"error: {err_msg}",
+                                referenced_finding_ids=[],
+                            )
+                        )
                         yield _sse(AgentStreamEvent(
                             event_type="tool_call_finished",
                             turn_id=turn_id,
                             job_id=req.job_id,
                             mode="llm_assisted",
+                            round_index=_round,
                             call_id=cid,
                             tool=tname,
                             arguments=parsed_args,
@@ -1347,7 +1424,7 @@ class ForensicAgentService:
                 messages.extend(tool_results_msgs)
 
             if exhausted_tool_rounds and not self._is_cancelled(turn_id):
-                _, _, final_sse = await _stream_completion(client, tool_choice="none")
+                _, _, final_sse = await _stream_completion(client, tool_choice="none", round_index=5)
                 for line in final_sse:
                     yield line
 

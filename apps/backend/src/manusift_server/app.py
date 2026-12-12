@@ -94,6 +94,7 @@ def create_app(
 
     app = FastAPI(
         title="ManuSift v2 Control Plane",
+        description="Local-first academic-integrity screening control plane, CAS artifact server, and read-only forensic agent API.",
         version=__version__,
         lifespan=lifespan,
     )

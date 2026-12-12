@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "manusift-server"
-version = "0.3.0"
-description = "ManuSift v2 lightweight async control plane, isolated worker pool, CAS store, and converged agent primitives"
+version = "0.3.1"
+description = "ManuSift lightweight async FastAPI control plane, isolated worker pool, CAS store, SSE streaming, and 9 read-only forensic agent tools."
 requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = [

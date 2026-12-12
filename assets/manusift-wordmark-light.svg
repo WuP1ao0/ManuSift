@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 72" width="360" height="72" fill="none" role="img" aria-label="ManuSift">
+  <!-- Minimalist forensic document-sieve prism emblem (light theme) -->
+  <g transform="translate(56, 9)">
+    <!-- Subtle geometric backdrop & alignment hairlines -->
+    <path d="M 5 5 H 34 L 45 16 V 38 L 25 50 L 5 38 Z" fill="#17557a" fill-opacity="0.06" />
+    <line x1="0" y1="25" x2="5" y2="25" stroke="#cbd5e1" stroke-width="1.4" stroke-linecap="round" />
+    <line x1="45" y1="25" x2="50" y2="25" stroke="#cbd5e1" stroke-width="1.4" stroke-linecap="round" />
+
+    <!-- Chamfered manuscript-shield prism frame -->
+    <path d="M 5 5 H 34 L 45 16 V 38 L 25 50 L 5 38 Z" stroke="#17557a" stroke-width="2.1" stroke-linejoin="round" />
+    <!-- Precision corner fold -->
+    <path d="M 34 5 V 16 H 45" stroke="#17557a" stroke-width="1.6" stroke-linejoin="round" />
+
+    <!-- Calibrated forensic sieve lines -->
+    <line x1="12.5" y1="18.5" x2="28.5" y2="18.5" stroke="#cbd5e1" stroke-width="1.9" stroke-linecap="round" />
+    <line x1="12.5" y1="25" x2="37.5" y2="25" stroke="#17557a" stroke-width="1.9" stroke-linecap="round" />
+    <line x1="12.5" y1="31.5" x2="25" y2="31.5" stroke="#0284c7" stroke-width="1.9" stroke-linecap="round" />
+
+    <!-- Precision inspection reticle & verification prism accent -->
+    <circle cx="34.5" cy="33" r="4.8" fill="#ffffff" stroke="#0f766e" stroke-width="1.85" />
+    <circle cx="34.5" cy="33" r="1.5" fill="#0284c7" />
+    <path d="M 20.5 40.5 L 25 43.2 L 29.5 40.5" stroke="#0f766e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+
+  <!-- Crisp geometric sans wordmark -->
+  <text
+    x="122"
+    y="50.5"
+    fill="#111827"
+    font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif"
+    font-size="43"
+    font-weight="700"
+    letter-spacing="-1.0"
+  >ManuSift</text>
+</svg>

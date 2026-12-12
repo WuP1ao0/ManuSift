@@ -1,6 +1,6 @@
 [project]
 name = "manusift-workspace"
-version = "2.0.0-alpha.1"
+version = "0.3.0"
 description = "ManuSift v2 monorepo: Tauri desktop workbench + Python lightweight control plane + isolated forensic kernel"
 requires-python = ">=3.11"
 dependencies = []

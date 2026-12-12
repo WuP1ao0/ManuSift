@@ -31,6 +31,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { getUiCopy, getVerdictLabel } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type {
   BackendConnectionInfo,
@@ -60,16 +61,13 @@ export interface TitleBarProps {
 
 type OpenPopover = "sidecar" | "settings" | null;
 
-const VERDICT_META: Record<
+const VERDICT_VARIANT: Record<
   ScreenResult["verdict"],
-  {
-    label: string;
-    variant: "verdictFlagged" | "verdictSuspect" | "verdictClean";
-  }
+  "verdictFlagged" | "verdictSuspect" | "verdictClean"
 > = {
-  flagged: { label: "FLAGGED", variant: "verdictFlagged" },
-  suspect: { label: "SUSPECT", variant: "verdictSuspect" },
-  clean: { label: "CLEAN", variant: "verdictClean" },
+  flagged: "verdictFlagged",
+  suspect: "verdictSuspect",
+  clean: "verdictClean",
 };
 
 function TelemetryRow({
@@ -205,11 +203,13 @@ export function TitleBar({
     }
   }, [isTauri]);
 
+  const lang = settings.language;
+  const copy = getUiCopy(lang);
   const isOnline = Boolean(health && health.ok);
   const modeLabel =
     backendInfo?.mode === "tauri" || (isTauri && !backendInfo)
-      ? "Tauri Sidecar"
-      : "Browser";
+      ? copy.sidecar.modeTauri
+      : copy.sidecar.modeBrowser;
   const resolvedPid = health?.pid || backendInfo?.pid || 0;
   const resolvedBootMs =
     health !== null
@@ -219,7 +219,10 @@ export function TitleBar({
         : null;
   const resolvedCasRoot = health?.cas_root || backendInfo?.cas_root || "";
   const heavyModules = health?.heavy_modules_loaded ?? null;
-  const verdictMeta = activeVerdict ? VERDICT_META[activeVerdict] : null;
+  const verdictVariant = activeVerdict ? VERDICT_VARIANT[activeVerdict] : null;
+  const verdictLabel = activeVerdict
+    ? getVerdictLabel(activeVerdict, lang)
+    : null;
 
   return (
     <TooltipProvider delayDuration={300}>
@@ -238,7 +241,7 @@ export function TitleBar({
                 variant="ghost"
                 size="icon-xs"
                 className="border border-transparent"
-                aria-label="Toggle cases sidebar"
+                aria-label={copy.titleBar.toggleCasesAria}
                 aria-expanded={leftRailOpen}
                 data-active={leftRailOpen ? "true" : undefined}
                 data-testid="toggle-left-rail"
@@ -252,7 +255,7 @@ export function TitleBar({
               </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom">
-              {leftRailOpen ? "Hide cases sidebar" : "Show cases sidebar"}
+              {leftRailOpen ? copy.titleBar.hideCases : copy.titleBar.showCases}
             </TooltipContent>
           </Tooltip>
 
@@ -262,7 +265,7 @@ export function TitleBar({
               aria-hidden
             />
             <span className="text-[13px] font-semibold leading-none tracking-[-0.01em] text-foreground">
-              ManuSift
+              {copy.titleBar.brand}
             </span>
           </div>
 
@@ -285,11 +288,11 @@ export function TitleBar({
                   className="animate-pulse text-[11px] normal-case tracking-normal"
                 >
                   <Loader2 className="size-3 animate-spin" aria-hidden />
-                  Screening…
+                  {copy.titleBar.screeningBadge}
                 </Badge>
-              ) : verdictMeta ? (
-                <Badge variant={verdictMeta.variant} className="text-[10.5px]">
-                  {verdictMeta.label}
+              ) : verdictVariant && verdictLabel ? (
+                <Badge variant={verdictVariant} className="text-[10.5px]">
+                  {verdictLabel}
                 </Badge>
               ) : null}
             </>
@@ -332,7 +335,7 @@ export function TitleBar({
                       aria-hidden
                     />
                     <span className="text-[11.5px] font-medium text-sev-medium">
-                      Connecting…
+                      {copy.titleBar.connecting}
                     </span>
                   </>
                 ) : isOnline && health ? (
@@ -342,7 +345,8 @@ export function TitleBar({
                       className="size-[7px] shrink-0 rounded-full bg-[#12b76a] ring-2 ring-[#12b76a]/20"
                     />
                     <span className="font-mono text-[11.5px] tabular-nums text-foreground">
-                      Ready · {Math.round(health.boot_ms)}ms
+                      {copy.titleBar.readyPrefix} · {Math.round(health.boot_ms)}
+                      ms
                     </span>
                   </>
                 ) : (
@@ -352,7 +356,7 @@ export function TitleBar({
                       className="size-[7px] shrink-0 rounded-full bg-[#d92d20] ring-2 ring-[#d92d20]/15"
                     />
                     <span className="text-[11.5px] font-medium text-sev-high">
-                      Offline
+                      {copy.titleBar.offline}
                     </span>
                   </>
                 )}
@@ -362,7 +366,7 @@ export function TitleBar({
             <PopoverContent
               align="end"
               sideOffset={6}
-              aria-label="Sidecar backend status"
+              aria-label={copy.sidecar.ariaLabel}
               data-testid="sidecar-popover"
               className="flex w-[332px] flex-col gap-2.5 rounded-[6px] p-3.5"
             >
@@ -380,7 +384,7 @@ export function TitleBar({
                     )}
                   />
                   <span className="text-[13px] font-semibold text-foreground">
-                    Backend Sidecar
+                    {copy.sidecar.title}
                   </span>
                 </div>
                 {health?.version ? (
@@ -393,13 +397,17 @@ export function TitleBar({
               <Separator />
 
               <div className="flex flex-col gap-1.5">
-                <TelemetryRow label="Mode" value={modeLabel} mono={false} />
                 <TelemetryRow
-                  label="PID"
+                  label={copy.sidecar.mode}
+                  value={modeLabel}
+                  mono={false}
+                />
+                <TelemetryRow
+                  label={copy.sidecar.pid}
                   value={resolvedPid > 0 ? resolvedPid : "—"}
                 />
                 <TelemetryRow
-                  label="boot_ms"
+                  label={copy.sidecar.bootMs}
                   value={
                     resolvedBootMs !== null
                       ? `${Math.round(resolvedBootMs)} ms`
@@ -407,11 +415,11 @@ export function TitleBar({
                   }
                 />
                 <TelemetryRow
-                  label="active_workers"
+                  label={copy.sidecar.activeWorkers}
                   value={health ? health.active_workers : "—"}
                 />
                 <TelemetryRow
-                  label="heavy_modules_loaded"
+                  label={copy.sidecar.heavyModules}
                   value={
                     heavyModules === null ? (
                       "—"
@@ -420,7 +428,7 @@ export function TitleBar({
                         variant="verdictClean"
                         className="font-mono text-[11px] normal-case tracking-normal tabular-nums"
                       >
-                        0 (lazy)
+                        {copy.sidecar.lazyZero}
                       </Badge>
                     ) : (
                       <span
@@ -433,16 +441,16 @@ export function TitleBar({
                   }
                 />
                 <TelemetryRow
-                  label="detectors"
+                  label={copy.sidecar.detectors}
                   value={detectorCount > 0 || health ? detectorCount : "—"}
                 />
                 <TelemetryRow
-                  label="base_url"
+                  label={copy.sidecar.baseUrl}
                   value={backendInfo?.base_url || "—"}
                   title={backendInfo?.base_url ?? undefined}
                 />
                 <TelemetryRow
-                  label="cas_root"
+                  label={copy.sidecar.casRoot}
                   value={resolvedCasRoot || "—"}
                   title={resolvedCasRoot || undefined}
                 />
@@ -464,7 +472,7 @@ export function TitleBar({
                     }}
                   >
                     <RotateCcw className="size-3.5" aria-hidden />
-                    Restart backend
+                    {copy.sidecar.restartBackend}
                   </Button>
                 ) : (
                   <Button
@@ -479,7 +487,7 @@ export function TitleBar({
                     }}
                   >
                     <RefreshCw className="size-3.5" aria-hidden />
-                    Reconnect
+                    {copy.sidecar.reconnect}
                   </Button>
                 )}
               </div>
@@ -502,7 +510,7 @@ export function TitleBar({
                     variant="ghost"
                     size="icon-xs"
                     className="border border-transparent"
-                    aria-label="Workbench settings"
+                    aria-label={copy.titleBar.settingsAria}
                     data-active={
                       openPopover === "settings" ? "true" : undefined
                     }
@@ -512,36 +520,82 @@ export function TitleBar({
                   </Button>
                 </PopoverTrigger>
               </TooltipTrigger>
-              <TooltipContent side="bottom">Workbench settings</TooltipContent>
+              <TooltipContent side="bottom">
+                {copy.titleBar.settingsTooltip}
+              </TooltipContent>
             </Tooltip>
 
             <PopoverContent
               align="end"
               sideOffset={6}
-              aria-label="Workbench settings"
+              aria-label={copy.settings.ariaLabel}
               data-testid="settings-popover"
               className="flex w-[348px] flex-col gap-3 rounded-[6px] p-3.5"
             >
               <div className="text-[13px] font-semibold text-foreground">
-                Workbench Settings
+                {copy.settings.title}
               </div>
 
               <Separator />
 
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="text-[12.5px] font-medium text-foreground">
-                      Auto-screen on file drop
-                    </div>
-                    <div className="text-[11.5px] text-[#374151]">
-                      拖入文件后自动开始离线排查
-                    </div>
+                  <span className="text-[12.5px] font-medium text-foreground">
+                    {copy.settings.languageLabel}
+                  </span>
+
+                  <div
+                    role="group"
+                    aria-label={copy.settings.languageLabel}
+                    data-testid="language-switcher"
+                    className="inline-flex items-center gap-0.5 rounded-[6px] border border-border bg-secondary p-0.5"
+                  >
+                    {(["zh", "en"] as const).map((langOption) => {
+                      const selected = lang === langOption;
+                      const label =
+                        langOption === "zh"
+                          ? copy.settings.languageZh
+                          : copy.settings.languageEn;
+                      return (
+                        <button
+                          key={langOption}
+                          type="button"
+                          data-testid={
+                            langOption === "zh" ? "lang-zh" : "lang-en"
+                          }
+                          aria-pressed={selected}
+                          onClick={() =>
+                            onUpdateSettings({ language: langOption })
+                          }
+                          className={cn(
+                            "cursor-pointer rounded-[4px] border px-2.5 py-0.5 text-xs transition-colors",
+                            selected
+                              ? "border-border bg-background font-semibold text-foreground shadow-2xs"
+                              : "border-transparent bg-transparent font-medium text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
                   </div>
+                </div>
+                <p className="m-0 text-[11.5px] leading-[1.4] text-muted-foreground">
+                  {copy.settings.languageDescription}
+                </p>
+              </div>
+
+              <Separator />
+
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[12.5px] font-medium text-foreground">
+                    {copy.settings.autoScreenLabel}
+                  </span>
                   <Switch
                     size="sm"
                     checked={settings.autoScreenOnDrop}
-                    aria-label="Auto-screen on file drop"
+                    aria-label={copy.settings.autoScreenLabel}
                     data-testid="setting-auto-screen-drop"
                     onCheckedChange={(checked) =>
                       onUpdateSettings({ autoScreenOnDrop: checked })
@@ -549,8 +603,7 @@ export function TitleBar({
                   />
                 </div>
                 <p className="m-0 text-[11.5px] leading-[1.4] text-muted-foreground">
-                  Drag a PDF or Source Data onto the window to start offline
-                  screening immediately.
+                  {copy.settings.autoScreenDescription}
                 </p>
               </div>
 
@@ -558,18 +611,21 @@ export function TitleBar({
 
               <div className="flex items-center justify-between gap-3">
                 <span className="text-[12.5px] font-medium text-foreground">
-                  Default screening tier
+                  {copy.settings.defaultTierLabel}
                 </span>
 
                 <div
                   role="group"
-                  aria-label="Default screening tier"
+                  aria-label={copy.settings.defaultTierLabel}
                   data-testid="setting-default-tier"
                   className="inline-flex items-center gap-0.5 rounded-[6px] border border-border bg-secondary p-0.5"
                 >
                   {(["fast", "full"] as const).map((tierValue) => {
                     const selected = settings.defaultTier === tierValue;
-                    const label = tierValue === "fast" ? "Fast" : "Full";
+                    const label =
+                      tierValue === "fast"
+                        ? copy.settings.tierFast
+                        : copy.settings.tierFull;
                     return (
                       <button
                         key={tierValue}
@@ -597,12 +653,12 @@ export function TitleBar({
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-[12.5px] font-medium text-foreground">
-                    Default LLM narrative
+                    {copy.settings.defaultLlmLabel}
                   </span>
                   <Switch
                     size="sm"
                     checked={settings.useLlmDefault}
-                    aria-label="Default LLM narrative"
+                    aria-label={copy.settings.defaultLlmLabel}
                     data-testid="setting-default-llm"
                     onCheckedChange={(checked) =>
                       onUpdateSettings({ useLlmDefault: checked })
@@ -610,8 +666,7 @@ export function TitleBar({
                   />
                 </div>
                 <p className="m-0 text-[11.5px] leading-[1.4] text-muted-foreground">
-                  Offline mode displays tool-call traces only; LLM mode requires
-                  an API key.
+                  {copy.settings.defaultLlmDescription}
                 </p>
               </div>
             </PopoverContent>
@@ -626,7 +681,7 @@ export function TitleBar({
                 variant="ghost"
                 size="xs"
                 className="border border-transparent"
-                aria-label="Toggle evidence drawer"
+                aria-label={copy.titleBar.toggleEvidenceAria}
                 aria-expanded={evidenceOpen}
                 data-active={evidenceOpen ? "true" : undefined}
                 data-testid="toggle-evidence-drawer"
@@ -637,11 +692,13 @@ export function TitleBar({
                 ) : (
                   <PanelRightOpen className="size-[15px]" aria-hidden />
                 )}
-                <span>Evidence</span>
+                <span>{copy.titleBar.evidenceButton}</span>
               </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom">
-              {evidenceOpen ? "Hide evidence drawer" : "Show evidence drawer"}
+              {evidenceOpen
+                ? copy.titleBar.hideEvidence
+                : copy.titleBar.showEvidence}
             </TooltipContent>
           </Tooltip>
 
@@ -650,9 +707,9 @@ export function TitleBar({
               <button
                 type="button"
                 className="inline-flex h-[38px] w-[46px] cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[#374151] transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                aria-label="Minimize window"
+                aria-label={copy.titleBar.minimizeWindow}
                 data-testid="win-minimize"
-                title="Minimize"
+                title={copy.titleBar.minimizeTitle}
                 onClick={() => void handleMinimize()}
               >
                 <Minus className="size-3.5" aria-hidden />
@@ -661,9 +718,17 @@ export function TitleBar({
               <button
                 type="button"
                 className="inline-flex h-[38px] w-[46px] cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[#374151] transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                aria-label={isMaximized ? "Restore window" : "Maximize window"}
+                aria-label={
+                  isMaximized
+                    ? copy.titleBar.restoreWindow
+                    : copy.titleBar.maximizeWindow
+                }
                 data-testid="win-maximize"
-                title={isMaximized ? "Restore" : "Maximize"}
+                title={
+                  isMaximized
+                    ? copy.titleBar.restoreTitle
+                    : copy.titleBar.maximizeTitle
+                }
                 onClick={() => void handleToggleMaximize()}
               >
                 {isMaximized ? (
@@ -676,9 +741,9 @@ export function TitleBar({
               <button
                 type="button"
                 className="inline-flex h-[38px] w-[46px] cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[#374151] transition-colors duration-100 hover:bg-[#e81123] hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                aria-label="Close window"
+                aria-label={copy.titleBar.closeWindow}
                 data-testid="win-close"
-                title="Close"
+                title={copy.titleBar.closeTitle}
                 onClick={() => void handleClose()}
               >
                 <X className="size-3.5" aria-hidden />

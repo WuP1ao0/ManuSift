@@ -32,6 +32,13 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  getDetectorLabel,
+  getSeverityLabel,
+  getUiCopy,
+  getVerdictLabel,
+  type UiCopy,
+} from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type {
   AggregatedIssue,
@@ -39,6 +46,7 @@ import type {
   JobSummary,
   ScreenResult,
   Severity,
+  UiLanguage,
 } from "@/lib/types";
 
 export interface LeftCaseRailProps {
@@ -54,6 +62,7 @@ export interface LeftCaseRailProps {
   onSelectIssue: (issue: AggregatedIssue) => void;
   onSelectFinding: (finding: CalibratedFinding, parentIssueId?: string) => void;
   onAskAboutIssue: (issue: AggregatedIssue) => void;
+  language?: UiLanguage;
 }
 
 const SEVERITIES: Severity[] = ["high", "medium", "low", "info"];
@@ -99,7 +108,10 @@ function basename(path: string, fallback: string): string {
   return parts.length > 0 ? parts[parts.length - 1] : fallback;
 }
 
-function formatJobTime(epoch: number | null | undefined): string {
+function formatJobTime(
+  epoch: number | null | undefined,
+  lang: UiLanguage,
+): string {
   if (epoch == null || !Number.isFinite(epoch) || epoch <= 0) {
     return "";
   }
@@ -108,15 +120,19 @@ function formatJobTime(epoch: number | null | undefined): string {
   if (Number.isNaN(date.getTime())) {
     return "";
   }
+  const locale = lang === "zh" ? "zh-CN" : "en-US";
   const now = new Date();
   const sameDay =
     date.getFullYear() === now.getFullYear() &&
     date.getMonth() === now.getMonth() &&
     date.getDate() === now.getDate();
   if (sameDay) {
-    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return date.toLocaleTimeString(locale, {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   }
-  return date.toLocaleDateString([], { month: "short", day: "numeric" });
+  return date.toLocaleDateString(locale, { month: "short", day: "numeric" });
 }
 
 function formatMs(ms: number): string {
@@ -136,30 +152,39 @@ function scorePct(score: number): number {
   return Math.min(100, Math.max(0, score * 100));
 }
 
-function verdictConfig(verdict: ScreenResult["verdict"]): {
+function formatEvidenceKind(kind: string, copy: UiCopy): string {
+  const map = copy.drawer.modality as Record<string, string>;
+  return map[kind] ?? kind;
+}
+
+function verdictConfig(
+  verdict: ScreenResult["verdict"],
+  lang: UiLanguage,
+): {
   label: string;
   variant: VerdictBadgeVariant;
   barClass: string;
   Icon: typeof ShieldCheck;
 } {
+  const label = getVerdictLabel(verdict, lang);
   switch (verdict) {
     case "clean":
       return {
-        label: "CLEAN",
+        label,
         variant: "verdictClean",
         barClass: "bg-verdict-clean",
         Icon: ShieldCheck,
       };
     case "suspect":
       return {
-        label: "SUSPECT",
+        label,
         variant: "verdictSuspect",
         barClass: "bg-verdict-suspect",
         Icon: ShieldQuestion,
       };
     case "flagged":
       return {
-        label: "FLAGGED",
+        label,
         variant: "verdictFlagged",
         barClass: "bg-verdict-flagged",
         Icon: ShieldAlert,
@@ -174,11 +199,12 @@ interface JobBadgeSpec {
   spinning: boolean;
 }
 
-function jobBadgeSpec(job: JobSummary): JobBadgeSpec {
+function jobBadgeSpec(job: JobSummary, lang: UiLanguage): JobBadgeSpec {
+  const copy = getUiCopy(lang);
   if (job.status === "done") {
     if (job.verdict === "flagged") {
       return {
-        label: "FLAGGED",
+        label: getVerdictLabel("flagged", lang),
         dotClass: "bg-verdict-flagged",
         variant: "verdictFlagged",
         spinning: false,
@@ -186,14 +212,14 @@ function jobBadgeSpec(job: JobSummary): JobBadgeSpec {
     }
     if (job.verdict === "suspect") {
       return {
-        label: "SUSPECT",
+        label: getVerdictLabel("suspect", lang),
         dotClass: "bg-verdict-suspect",
         variant: "verdictSuspect",
         spinning: false,
       };
     }
     return {
-      label: "CLEAN",
+      label: getVerdictLabel("clean", lang),
       dotClass: "bg-verdict-clean",
       variant: "verdictClean",
       spinning: false,
@@ -201,7 +227,10 @@ function jobBadgeSpec(job: JobSummary): JobBadgeSpec {
   }
   if (job.status === "running" || job.status === "queued") {
     return {
-      label: job.status === "running" ? "RUNNING" : "QUEUED",
+      label:
+        job.status === "running"
+          ? copy.rail.statusRunning
+          : copy.rail.statusQueued,
       dotClass: "text-primary",
       variant: "sevLow",
       spinning: true,
@@ -209,14 +238,14 @@ function jobBadgeSpec(job: JobSummary): JobBadgeSpec {
   }
   if (job.status === "failed") {
     return {
-      label: "FAILED",
+      label: copy.rail.statusFailed,
       dotClass: "bg-sev-high",
       variant: "sevHigh",
       spinning: false,
     };
   }
   return {
-    label: "CANCELLED",
+    label: copy.rail.statusCancelled,
     dotClass: "bg-muted-foreground/50",
     variant: "sevInfo",
     spinning: false,
@@ -236,7 +265,9 @@ export function LeftCaseRail({
   onSelectIssue,
   onSelectFinding,
   onAskAboutIssue,
+  language = "en",
 }: LeftCaseRailProps): React.JSX.Element {
+  const copy = getUiCopy(language);
   const [casesExpanded, setCasesExpanded] = useState(true);
   const [triageExpanded, setTriageExpanded] = useState(true);
   const [severityFilter, setSeverityFilter] = useState<Set<Severity>>(
@@ -401,7 +432,7 @@ export function LeftCaseRail({
     <TooltipProvider delayDuration={250}>
       <aside
         data-testid="left-case-rail"
-        aria-label="Cases and triage"
+        aria-label={copy.rail.ariaLabel}
         className="flex min-h-0 w-[256px] shrink-0 flex-col overflow-hidden border-r border-border bg-sidebar"
       >
         <div className="shrink-0 border-b border-border px-2.5 py-2">
@@ -414,7 +445,7 @@ export function LeftCaseRail({
             className="h-8 w-full justify-start rounded-md border-border bg-background px-2.5 text-[12.5px] font-medium text-foreground shadow-2xs hover:bg-accent/70"
           >
             <Plus className="size-3.5 shrink-0 text-primary" aria-hidden />
-            <span>New Screening</span>
+            <span>{copy.rail.newScreening}</span>
           </Button>
         </div>
 
@@ -424,7 +455,7 @@ export function LeftCaseRail({
           asChild
         >
           <section
-            aria-label="Recent screening cases"
+            aria-label={copy.rail.recentCasesAria}
             className={cn(
               "flex min-h-0 flex-col",
               casesTakesFlex ? "flex-1" : "shrink-0",
@@ -441,7 +472,7 @@ export function LeftCaseRail({
                   ) : (
                     <ChevronRight className="size-3 shrink-0" aria-hidden />
                   )}
-                  <span>Cases</span>
+                  <span>{copy.rail.casesHeading}</span>
                   <span className="inline-flex h-4 min-w-[18px] items-center justify-center rounded-full bg-border/80 px-1.5 font-mono text-[10px] font-semibold tracking-normal text-foreground/80 normal-case tabular-nums">
                     {jobs.length}
                   </span>
@@ -455,8 +486,8 @@ export function LeftCaseRail({
                 data-testid="refresh-cases-btn"
                 onClick={onRefreshJobs}
                 disabled={jobsLoading}
-                title="Refresh cases"
-                aria-label="Refresh cases"
+                title={copy.rail.refreshCases}
+                aria-label={copy.rail.refreshCases}
                 className="size-5.5 shrink-0 text-muted-foreground hover:text-foreground"
               >
                 <RefreshCw
@@ -482,7 +513,7 @@ export function LeftCaseRail({
                         className="size-3.5 animate-spin text-primary"
                         aria-hidden
                       />
-                      Loading cases…
+                      {copy.rail.loadingCases}
                     </span>
                   ) : (
                     <div className="flex flex-col items-center gap-1">
@@ -491,10 +522,10 @@ export function LeftCaseRail({
                         aria-hidden
                       />
                       <span className="font-medium text-foreground/85">
-                        No cases yet
+                        {copy.rail.noCasesTitle}
                       </span>
                       <span className="text-[11px] text-muted-foreground/80">
-                        Start a screening or drop a PDF
+                        {copy.rail.noCasesHint}
                       </span>
                     </div>
                   )}
@@ -503,10 +534,11 @@ export function LeftCaseRail({
                 <div className="flex flex-col gap-0.5">
                   {jobs.map((job) => {
                     const isActive = job.job_id === activeJobId;
-                    const badge = jobBadgeSpec(job);
+                    const badge = jobBadgeSpec(job, language);
                     const filename = basename(job.pdf_path, job.job_id);
                     const timestamp = formatJobTime(
                       job.finished_at ?? job.updated_at ?? job.created_at,
+                      language,
                     );
 
                     return (
@@ -571,7 +603,7 @@ export function LeftCaseRail({
                           <span className="truncate font-mono tabular-nums">
                             {badge.spinning && job.progress_pct > 0
                               ? `${Math.round(job.progress_pct)}% · ${job.stage}`
-                              : `${job.issue_count}i / ${job.finding_count}f`}
+                              : `${job.issue_count} ${copy.rail.issuesUnit} / ${job.finding_count} ${copy.rail.findingsUnit}`}
                           </span>
                           {timestamp ? (
                             <span className="shrink-0 font-mono text-[10px] text-muted-foreground/75 tabular-nums">
@@ -595,7 +627,7 @@ export function LeftCaseRail({
             asChild
           >
             <section
-              aria-label="Active case triage issues"
+              aria-label={copy.rail.triageAria}
               className={cn(
                 "flex min-h-0 flex-col border-t border-border",
                 triageExpanded ? "flex-1" : "shrink-0",
@@ -612,7 +644,7 @@ export function LeftCaseRail({
                     ) : (
                       <ChevronRight className="size-3 shrink-0" aria-hidden />
                     )}
-                    <span>Triage Issues</span>
+                    <span>{copy.rail.triageHeading}</span>
                     <span className="inline-flex h-4 min-w-[18px] items-center justify-center rounded-full bg-border/80 px-1.5 font-mono text-[10px] font-semibold tracking-normal text-foreground/80 normal-case tabular-nums">
                       {filtersActive
                         ? `${visibleIssues.length}/${activeResult.issue_count}`
@@ -623,16 +655,19 @@ export function LeftCaseRail({
 
                 <span
                   className="shrink-0 pr-0.5 font-mono text-[10px] text-muted-foreground/80 tabular-nums"
-                  title={`${activeResult.finding_count} calibrated finding(s)`}
+                  title={`${activeResult.finding_count} ${copy.rail.findingsUnit}`}
                 >
-                  {activeResult.finding_count}f
+                  {activeResult.finding_count} {copy.rail.findingsUnit}
                 </span>
               </div>
 
               <CollapsibleContent className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
                 <div className="flex flex-col gap-2">
                   {(() => {
-                    const verdict = verdictConfig(activeResult.verdict);
+                    const verdict = verdictConfig(
+                      activeResult.verdict,
+                      language,
+                    );
                     const VerdictIcon = verdict.Icon;
                     const pct = scorePct(activeResult.score);
                     const clampedScore = Math.min(
@@ -658,7 +693,7 @@ export function LeftCaseRail({
 
                           <span
                             className="font-mono text-xs font-semibold text-foreground tabular-nums"
-                            title={`Risk score ${activeResult.score.toFixed(3)} (${Math.round(pct)}%)`}
+                            title={`${copy.rail.riskScoreAria} ${activeResult.score.toFixed(3)} (${Math.round(pct)}%)`}
                           >
                             {activeResult.score.toFixed(3)}
                           </span>
@@ -666,7 +701,7 @@ export function LeftCaseRail({
 
                         <div
                           role="meter"
-                          aria-label="Severity-weighted risk score"
+                          aria-label={copy.rail.riskScoreAria}
                           aria-valuemin={0}
                           aria-valuemax={1}
                           aria-valuenow={clampedScore}
@@ -689,7 +724,7 @@ export function LeftCaseRail({
                           </span>
                           {activeResult.cache_hit ? (
                             <span className="font-semibold text-sev-low">
-                              cached
+                              {copy.rail.cached}
                             </span>
                           ) : null}
                         </div>
@@ -700,18 +735,23 @@ export function LeftCaseRail({
                   <div className="flex flex-col gap-1.5">
                     <div
                       role="group"
-                      aria-label="Filter issues by severity"
+                      aria-label={copy.rail.filterSeverityAria}
                       className="flex flex-wrap gap-1"
                     >
                       {SEVERITIES.map((severity) => {
                         const active = severityFilter.has(severity);
+                        const sevLabel = getSeverityLabel(severity, language);
                         return (
                           <button
                             key={severity}
                             type="button"
                             aria-pressed={active}
                             onClick={() => toggleSeverity(severity)}
-                            title={`${active ? "Hide" : "Show"} ${severity} issues`}
+                            title={
+                              language === "zh"
+                                ? `${active ? "隐藏" : "显示"}${sevLabel}严重度异常`
+                                : `${active ? "Hide" : "Show"} ${sevLabel} issues`
+                            }
                             className={cn(
                               badgeVariants({
                                 variant: severityBadgeVariant(severity),
@@ -720,7 +760,7 @@ export function LeftCaseRail({
                               active ? "opacity-100" : "opacity-35 line-through",
                             )}
                           >
-                            {severity} {severityCounts[severity]}
+                            {sevLabel} {severityCounts[severity]}
                           </button>
                         );
                       })}
@@ -730,16 +770,20 @@ export function LeftCaseRail({
                       <Select value={kindFilter} onValueChange={setKindFilter}>
                         <SelectTrigger
                           size="xs"
-                          aria-label="Filter by evidence kind"
+                          aria-label={copy.rail.filterKindAria}
                           className="min-w-0 flex-1 border-border bg-background text-[11px]"
                         >
-                          <SelectValue placeholder="All evidence kinds" />
+                          <SelectValue
+                            placeholder={copy.rail.allEvidenceKinds}
+                          />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="all">All evidence kinds</SelectItem>
+                          <SelectItem value="all">
+                            {copy.rail.allEvidenceKinds}
+                          </SelectItem>
                           {kindOptions.map((kind) => (
                             <SelectItem key={kind} value={kind}>
-                              {kind}
+                              {formatEvidenceKind(kind, copy)}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -753,7 +797,7 @@ export function LeftCaseRail({
                           onClick={clearFilters}
                           className="h-6 shrink-0 px-1.5 text-[11px] text-primary"
                         >
-                          Reset
+                          {copy.rail.resetFilters}
                         </Button>
                       ) : null}
                     </div>
@@ -762,7 +806,7 @@ export function LeftCaseRail({
                   {detectorErrors.length > 0 ? (
                     <div
                       role="alert"
-                      aria-label="Detector errors"
+                      aria-label={copy.rail.detectorErrorsTitle}
                       className="rounded-md border border-sev-medium-border bg-sev-medium-bg p-2 text-[11px]"
                     >
                       <div className="flex items-center gap-1.5 font-semibold text-sev-medium">
@@ -771,23 +815,26 @@ export function LeftCaseRail({
                           aria-hidden
                         />
                         <span>
-                          {detectorErrors.length} detector error
-                          {detectorErrors.length === 1 ? "" : "s"}
+                          {copy.rail.detectorErrorsTitle} (
+                          {detectorErrors.length})
                         </span>
                       </div>
                       <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-4 font-mono text-[10px] text-foreground/80">
-                        {detectorErrors.map(([detector, message]) => (
-                          <li
-                            key={detector}
-                            title={`${detector}: ${message}`}
-                            className="break-words"
-                          >
-                            <strong className="font-semibold">
-                              {detector}:
-                            </strong>{" "}
-                            {message}
-                          </li>
-                        ))}
+                        {detectorErrors.map(([detector, message]) => {
+                          const detLabel = getDetectorLabel(detector, language);
+                          return (
+                            <li
+                              key={detector}
+                              title={`${detLabel} (${detector}): ${message}`}
+                              className="break-words"
+                            >
+                              <strong className="font-semibold">
+                                {detLabel}:
+                              </strong>{" "}
+                              {message}
+                            </li>
+                          );
+                        })}
                       </ul>
                     </div>
                   ) : null}
@@ -799,16 +846,16 @@ export function LeftCaseRail({
                         aria-hidden
                       />
                       <p className="mt-1.5 text-xs font-semibold text-foreground">
-                        No issues found
+                        {copy.rail.noIssuesTitle}
                       </p>
                       <p className="mt-0.5 text-[11px] text-muted-foreground">
-                        Screening completed cleanly.
+                        {copy.rail.noIssuesHint}
                       </p>
                     </div>
                   ) : visibleIssues.length === 0 ? (
                     <div className="flex flex-col items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-3 text-center">
                       <p className="text-xs font-semibold text-foreground">
-                        No matching issues
+                        {copy.rail.noMatchingIssues}
                       </p>
                       <Button
                         type="button"
@@ -816,7 +863,7 @@ export function LeftCaseRail({
                         size="xs"
                         onClick={clearFilters}
                       >
-                        Clear filters
+                        {copy.rail.resetFilters}
                       </Button>
                     </div>
                   ) : (
@@ -825,6 +872,10 @@ export function LeftCaseRail({
                         const isSelected = issue.issue_id === selectedIssueId;
                         const isExpanded = expandedIssueIds.has(issue.issue_id);
                         const members = memberFindings(issue);
+                        const primaryDetectorLabel = getDetectorLabel(
+                          issue.primary_detector,
+                          language,
+                        );
 
                         return (
                           <article
@@ -849,7 +900,11 @@ export function LeftCaseRail({
                                 variant="ghost"
                                 size="icon-xs"
                                 aria-expanded={isExpanded}
-                                aria-label={`${isExpanded ? "Collapse" : "Expand"} member findings for ${issue.title}`}
+                                aria-label={
+                                  language === "zh"
+                                    ? `${isExpanded ? "收起" : "展开"}「${issue.title}」的关联发现`
+                                    : `${isExpanded ? "Collapse" : "Expand"} member findings for ${issue.title}`
+                                }
                                 onClick={() =>
                                   toggleIssueExpanded(issue.issue_id)
                                 }
@@ -881,7 +936,7 @@ export function LeftCaseRail({
                                     )}
                                     className="px-1.5 py-0 text-[9.5px] leading-4"
                                   >
-                                    {issue.severity}
+                                    {getSeverityLabel(issue.severity, language)}
                                   </Badge>
                                   <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
                                     ×{issue.member_count}
@@ -893,10 +948,10 @@ export function LeftCaseRail({
                                 </span>
 
                                 <span
-                                  className="mt-0.5 block truncate font-mono text-[10px] text-muted-foreground"
-                                  title={`${issue.primary_detector} · ${issue.kind}`}
+                                  className="mt-0.5 block truncate text-[10.5px] text-muted-foreground"
+                                  title={`${primaryDetectorLabel} (${issue.primary_detector}) · ${formatEvidenceKind(issue.kind, copy)}`}
                                 >
-                                  {issue.primary_detector}
+                                  {primaryDetectorLabel}
                                 </span>
                               </button>
 
@@ -907,7 +962,7 @@ export function LeftCaseRail({
                                     variant="ghost"
                                     size="icon-xs"
                                     data-testid="ask-issue-btn"
-                                    aria-label={`Ask about ${issue.title}`}
+                                    aria-label={`${copy.rail.askAboutIssue}: ${issue.title}`}
                                     onClick={() => onAskAboutIssue(issue)}
                                     className="size-5.5 shrink-0 text-muted-foreground hover:text-primary"
                                   >
@@ -918,7 +973,7 @@ export function LeftCaseRail({
                                   </Button>
                                 </TooltipTrigger>
                                 <TooltipContent side="right">
-                                  Ask assistant about this issue
+                                  {copy.rail.askAboutIssue}
                                 </TooltipContent>
                               </Tooltip>
                             </div>
@@ -929,6 +984,11 @@ export function LeftCaseRail({
                                   members.map((finding) => {
                                     const isFindingSelected =
                                       finding.finding_id === selectedFindingId;
+                                    const findingDetectorLabel =
+                                      getDetectorLabel(
+                                        finding.detector,
+                                        language,
+                                      );
                                     return (
                                       <button
                                         key={finding.finding_id}
@@ -956,10 +1016,16 @@ export function LeftCaseRail({
                                             )}
                                             className="px-1.5 py-0 text-[9px] leading-3.5"
                                           >
-                                            {finding.severity}
+                                            {getSeverityLabel(
+                                              finding.severity,
+                                              language,
+                                            )}
                                           </Badge>
-                                          <span className="font-mono text-[9.5px] text-muted-foreground">
-                                            {finding.evidence.kind}
+                                          <span className="text-[9.5px] text-muted-foreground">
+                                            {formatEvidenceKind(
+                                              finding.evidence.kind,
+                                              copy,
+                                            )}
                                           </span>
                                         </span>
                                         <span className="mt-0.5 block text-[11px] leading-snug font-medium break-words text-foreground">
@@ -967,18 +1033,23 @@ export function LeftCaseRail({
                                         </span>
                                         <span
                                           className="mt-0.5 block truncate font-mono text-[10px] text-muted-foreground/80"
-                                          title={`${finding.location || finding.finding_id} · ${finding.detector}`}
+                                          title={`${finding.location || finding.finding_id} · ${findingDetectorLabel} (${finding.detector})`}
                                         >
-                                          {finding.location || finding.detector}
+                                          {finding.location ||
+                                            findingDetectorLabel}
                                         </span>
                                       </button>
                                     );
                                   })
                                 ) : (
                                   <p className="text-[11px] text-muted-foreground">
-                                    {issue.member_count > 0
-                                      ? `${issue.member_count} member finding(s) unavailable.`
-                                      : "No member findings."}
+                                    {language === "zh"
+                                      ? issue.member_count > 0
+                                        ? `有 ${issue.member_count} 条关联发现暂不可用。`
+                                        : "暂无关联发现。"
+                                      : issue.member_count > 0
+                                        ? `${issue.member_count} member finding(s) unavailable.`
+                                        : "No member findings."}
                                   </p>
                                 )}
                               </div>

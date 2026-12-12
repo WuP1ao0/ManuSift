@@ -34,9 +34,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { getDetectorLabel, getSeverityLabel, getUiCopy } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { ManuSiftApiClient } from "@/lib/api";
-import type { AggregatedIssue, ProbeResult, Severity } from "@/lib/types";
+import type {
+  AggregatedIssue,
+  ProbeResult,
+  Severity,
+  UiLanguage,
+} from "@/lib/types";
 
 export interface WorkbenchComposerProps {
   api: ManuSiftApiClient | null;
@@ -63,6 +69,7 @@ export interface WorkbenchComposerProps {
   onCancelTurn: () => void;
   availableDetectors: string[];
   onSelectFindingId: (findingId: string) => void;
+  language?: UiLanguage;
 }
 
 const FALLBACK_DETECTORS = [
@@ -144,7 +151,9 @@ export function WorkbenchComposer({
   onCancelTurn,
   availableDetectors,
   onSelectFindingId,
+  language = "en",
 }: WorkbenchComposerProps): React.JSX.Element {
+  const copy = getUiCopy(language);
   const [draft, setDraft] = useState("");
   const [showPathInput, setShowPathInput] = useState(false);
 
@@ -239,7 +248,14 @@ export function WorkbenchComposer({
         return;
       }
       setProbeResult(null);
-      setProbeError(errorMessage(cause, "Targeted detector probe failed."));
+      setProbeError(
+        errorMessage(
+          cause,
+          language === "zh"
+            ? "定向探针执行失败。"
+            : "Targeted detector probe failed.",
+        ),
+      );
     } finally {
       if (mountedRef.current && probeSeqRef.current === seq) {
         setProbeLoading(false);
@@ -268,8 +284,8 @@ export function WorkbenchComposer({
                 type="button"
                 disabled={isRunning}
                 onClick={() => onPdfPathChange("")}
-                aria-label="Clear PDF path"
-                title="Remove PDF"
+                aria-label={copy.composer.clearPdfAria}
+                title={copy.composer.clearPdfAria}
                 className="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full text-primary/70 transition-colors hover:bg-primary/10 hover:text-primary disabled:pointer-events-none disabled:opacity-40"
               >
                 <X className="size-3" aria-hidden />
@@ -283,11 +299,11 @@ export function WorkbenchComposer({
             size="xs"
             disabled={isRunning}
             onClick={onPickPdf}
-            title="Choose a manuscript PDF"
+            title={copy.composer.browsePdfTitle}
             className="rounded-full border-dashed border-input bg-background text-foreground/80 shadow-none hover:bg-accent"
           >
             <FolderOpen className="size-3" aria-hidden />
-            Browse PDF
+            {copy.composer.browsePdf}
           </Button>
 
           {!isTauri ? (
@@ -300,14 +316,14 @@ export function WorkbenchComposer({
               aria-expanded={showPathInput}
               disabled={isRunning}
               onClick={() => setShowPathInput((prev) => !prev)}
-              title="Paste a local PDF path (browser mode)"
+              title={copy.composer.pathToggleTitle}
               className={cn(
                 "rounded-full text-foreground/80 shadow-none",
                 showPathInput && "border-border bg-secondary text-foreground",
               )}
             >
               <Link2 className="size-3" aria-hidden />
-              Path
+              {copy.composer.pathToggle}
             </Button>
           ) : null}
 
@@ -326,8 +342,16 @@ export function WorkbenchComposer({
                 type="button"
                 disabled={isRunning}
                 onClick={() => handleRemoveCompanion(path)}
-                aria-label={`Remove ${basename(path)}`}
-                title={`Remove ${basename(path)}`}
+                aria-label={
+                  language === "zh"
+                    ? `移除 ${basename(path)}`
+                    : `Remove ${basename(path)}`
+                }
+                title={
+                  language === "zh"
+                    ? `移除 ${basename(path)}`
+                    : `Remove ${basename(path)}`
+                }
                 className="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-border/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
               >
                 <X className="size-3" aria-hidden />
@@ -341,26 +365,30 @@ export function WorkbenchComposer({
             size="xs"
             disabled={isRunning}
             onClick={onPickCompanions}
-            title="Attach companion Source Data (.xlsx, .csv, etc.)"
+            title={copy.composer.sourceDataTitle}
             className="rounded-full border-dashed border-input bg-background text-foreground/80 shadow-none hover:bg-accent"
           >
             <Plus className="size-3" aria-hidden />
-            Source Data
+            {copy.composer.sourceData}
           </Button>
 
           {selectedIssue ? (
             <Badge
               variant="sevMedium"
-              title={`Scoped to issue: ${selectedIssue.title}`}
+              title={`${copy.composer.scopedPrefix}${language === "zh" ? "" : " "}${selectedIssue.title}`}
               className="ml-auto max-w-[290px] gap-1 py-0.5 pr-1 pl-2 text-[11.5px] font-medium tracking-normal normal-case"
             >
               <Target className="size-3 shrink-0" aria-hidden />
-              <span className="truncate">Scoped: {scopedTitle}</span>
+              <span className="truncate">
+                {copy.composer.scopedPrefix}
+                {language === "zh" ? "" : " "}
+                {scopedTitle}
+              </span>
               <button
                 type="button"
                 onClick={onClearSelectedIssue}
-                aria-label="Clear scoped issue"
-                title="Clear issue scope"
+                aria-label={copy.composer.clearScopeAria}
+                title={copy.composer.clearScopeAria}
                 className="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full text-sev-medium/80 transition-colors hover:bg-sev-medium/10 hover:text-sev-medium"
               >
                 <X className="size-3" aria-hidden />
@@ -377,7 +405,7 @@ export function WorkbenchComposer({
               value={pdfPath}
               disabled={isRunning}
               onChange={(event) => onPdfPathChange(event.target.value)}
-              placeholder="Paste local PDF path, e.g. D:\papers\manuscript.pdf"
+              placeholder={copy.composer.pathPlaceholder}
               className="h-7 font-mono text-xs"
             />
           </div>
@@ -394,9 +422,9 @@ export function WorkbenchComposer({
             placeholder={
               activeJobId
                 ? selectedIssue
-                  ? "Ask a grounded forensic question about this scoped issue… (Enter to send)"
-                  : "Ask a grounded forensic question about this manuscript… (Enter to send)"
-                : "Attach or drop a PDF to screen, or select a case to ask grounded forensic questions…"
+                  ? copy.composer.placeholderScoped
+                  : copy.composer.placeholderActive
+                : copy.composer.placeholderIdle
             }
             className="max-h-[160px] min-h-[44px] resize-none border-0 bg-transparent px-0.5 py-1 text-[13px] leading-relaxed shadow-none focus-visible:border-transparent focus-visible:ring-0"
           />
@@ -406,7 +434,7 @@ export function WorkbenchComposer({
           <div className="flex flex-wrap items-center gap-1.5">
             <div
               role="group"
-              aria-label="Screening tier"
+              aria-label={copy.composer.tierAria}
               className="inline-flex items-center rounded-full border border-border bg-secondary p-0.5"
             >
               {(["fast", "full"] as const).map((option) => {
@@ -420,8 +448,8 @@ export function WorkbenchComposer({
                     onClick={() => onTierChange(option)}
                     title={
                       option === "fast"
-                        ? "Fast tier — quick forensic detectors"
-                        : "Full tier — complete forensic suite"
+                        ? copy.composer.tierFastTitle
+                        : copy.composer.tierFullTitle
                     }
                     className={cn(
                       "cursor-pointer rounded-full px-2.5 py-0.5 text-[11.5px] transition-colors disabled:cursor-not-allowed disabled:opacity-50",
@@ -430,7 +458,9 @@ export function WorkbenchComposer({
                         : "font-medium text-muted-foreground hover:text-foreground",
                     )}
                   >
-                    {option === "fast" ? "Fast" : "Full"}
+                    {option === "fast"
+                      ? copy.composer.tierFast
+                      : copy.composer.tierFull}
                   </button>
                 );
               })}
@@ -445,7 +475,7 @@ export function WorkbenchComposer({
                 onClick={onCancelScreen}
               >
                 <Square className="size-3" aria-hidden />
-                Cancel
+                {copy.composer.cancel}
               </Button>
             ) : (
               <Button
@@ -457,12 +487,14 @@ export function WorkbenchComposer({
                 onClick={onStartScreen}
                 title={
                   canScreen
-                    ? `Run ${tier} screening on ${basename(pdfPath)}`
-                    : "Attach a PDF to run screening"
+                    ? language === "zh"
+                      ? `对 ${basename(pdfPath)} 运行${tier === "fast" ? copy.composer.tierFast : copy.composer.tierFull}排查`
+                      : `Run ${tier} screening on ${basename(pdfPath)}`
+                    : copy.composer.browsePdfTitle
                 }
               >
                 <Play className="size-3" aria-hidden />
-                Screen
+                {copy.composer.screen}
               </Button>
             )}
 
@@ -480,8 +512,10 @@ export function WorkbenchComposer({
                   disabled={!canProbe}
                   title={
                     canProbe
-                      ? "Run a single detector against the cached document parse (0 re-parses)"
-                      : "Screen or select a manuscript first to run a targeted probe"
+                      ? copy.composer.probeDescription
+                      : language === "zh"
+                        ? "请先排查或选择一个论文案例，再运行定向探针"
+                        : "Screen or select a manuscript first to run a targeted probe"
                   }
                   className={cn(
                     "text-[11.5px]",
@@ -492,7 +526,7 @@ export function WorkbenchComposer({
                     className={cn("size-3.5", canProbe && "text-primary")}
                     aria-hidden
                   />
-                  Probe (0 Re-parse)
+                  {copy.composer.probeButton}
                 </Button>
               </PopoverTrigger>
 
@@ -500,7 +534,7 @@ export function WorkbenchComposer({
                 side="top"
                 align="start"
                 sideOffset={8}
-                aria-label="Targeted Detector Probe"
+                aria-label={copy.composer.probeTitle}
                 className="flex w-[380px] max-w-[calc(100vw-32px)] flex-col gap-2.5 p-3"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -509,14 +543,18 @@ export function WorkbenchComposer({
                       className="size-3.5 text-primary"
                       aria-hidden
                     />
-                    Targeted Probe (0 Re-parse)
+                    {copy.composer.probeTitle}
                   </div>
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-xs"
                     onClick={() => setProbeOpen(false)}
-                    aria-label="Close probe popover"
+                    aria-label={
+                      language === "zh"
+                        ? "关闭定向探针弹窗"
+                        : "Close probe popover"
+                    }
                     className="text-muted-foreground hover:text-foreground"
                   >
                     <X className="size-3.5" aria-hidden />
@@ -524,8 +562,7 @@ export function WorkbenchComposer({
                 </div>
 
                 <p className="text-[11.5px] leading-snug text-muted-foreground">
-                  Run one detector directly against the cached parse without
-                  re-parsing the PDF.
+                  {copy.composer.probeDescription}
                 </p>
 
                 <div className="flex items-center gap-1.5">
@@ -536,19 +573,28 @@ export function WorkbenchComposer({
                   >
                     <SelectTrigger
                       size="xs"
-                      aria-label="Detector"
-                      className="min-w-0 flex-1 font-mono text-[11.5px]"
+                      aria-label={copy.composer.probeSelectPlaceholder}
+                      className="min-w-0 flex-1 text-[11.5px]"
                     >
-                      <SelectValue placeholder="Select detector" />
+                      <SelectValue
+                        placeholder={copy.composer.probeSelectPlaceholder}
+                      />
                     </SelectTrigger>
                     <SelectContent>
                       {detectors.map((det) => (
                         <SelectItem
                           key={det}
                           value={det}
-                          className="font-mono text-[11.5px]"
+                          className="text-[11.5px]"
                         >
-                          {det}
+                          <span className="inline-flex max-w-[290px] items-center gap-1.5">
+                            <span className="truncate font-medium">
+                              {getDetectorLabel(det, language)}
+                            </span>
+                            <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                              {det}
+                            </span>
+                          </span>
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -567,7 +613,9 @@ export function WorkbenchComposer({
                     ) : (
                       <Zap className="size-3" aria-hidden />
                     )}
-                    {probeLoading ? "Probing…" : "Run Probe"}
+                    {probeLoading
+                      ? copy.composer.probeRunning
+                      : copy.composer.probeRun}
                   </Button>
                 </div>
 
@@ -590,15 +638,19 @@ export function WorkbenchComposer({
                       >
                         <Zap className="size-2.5" aria-hidden />
                         {probeResult.parse_pdf_calls === 0
-                          ? "0 re-parses"
-                          : `${probeResult.parse_pdf_calls} re-parse${probeResult.parse_pdf_calls === 1 ? "" : "s"}`}
+                          ? copy.composer.probeZeroReparse
+                          : language === "zh"
+                            ? `${probeResult.parse_pdf_calls} 次重解析`
+                            : `${probeResult.parse_pdf_calls} re-parse${probeResult.parse_pdf_calls === 1 ? "" : "s"}`}
                       </Badge>
 
                       <Badge
                         variant={probeResult.cache_hit ? "sevLow" : "sevInfo"}
                         className="tracking-normal normal-case"
                       >
-                        {probeResult.cache_hit ? "cache hit" : "no cache hit"}
+                        {probeResult.cache_hit
+                          ? copy.composer.probeCacheHit
+                          : copy.composer.probeNoCacheHit}
                       </Badge>
 
                       <Badge variant="duration">
@@ -608,11 +660,14 @@ export function WorkbenchComposer({
 
                     {probeResult.findings.length === 0 ? (
                       <p className="text-[11.5px] text-muted-foreground">
-                        No findings reported by{" "}
-                        <span className="font-mono text-foreground">
-                          {probeResult.detector}
+                        {copy.composer.probeNoFindings}{" "}
+                        <span className="font-medium text-foreground">
+                          {getDetectorLabel(probeResult.detector, language)}
+                        </span>{" "}
+                        <span className="font-mono text-[10.5px] text-muted-foreground">
+                          ({probeResult.detector})
                         </span>
-                        .
+                        {language === "zh" ? "。" : "."}
                       </p>
                     ) : (
                       <div className="flex max-h-[190px] flex-col gap-1 overflow-y-auto">
@@ -621,7 +676,11 @@ export function WorkbenchComposer({
                             key={finding.finding_id}
                             type="button"
                             onClick={() => onSelectFindingId(finding.finding_id)}
-                            title={`Inspect ${finding.finding_id}: ${finding.title}`}
+                            title={
+                              language === "zh"
+                                ? `检视 ${finding.finding_id}：${finding.title}`
+                                : `Inspect ${finding.finding_id}: ${finding.title}`
+                            }
                             className={cn(
                               "flex w-full cursor-pointer items-center gap-1.5 rounded-md border border-border border-l-[3px] bg-background px-2 py-1.5 text-left text-[11.5px] transition-colors hover:border-input hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring",
                               severityLeftBorderClass(finding.severity),
@@ -631,7 +690,7 @@ export function WorkbenchComposer({
                               variant={severityBadgeVariant(finding.severity)}
                               className="px-1.5 py-0 text-[9.5px] leading-4"
                             >
-                              {finding.severity}
+                              {getSeverityLabel(finding.severity, language)}
                             </Badge>
                             <span className="min-w-0 flex-1 truncate font-medium text-foreground">
                               {finding.title}
@@ -661,8 +720,8 @@ export function WorkbenchComposer({
               onClick={() => onUseLlmChange(!useLlm)}
               title={
                 useLlm
-                  ? "LLM mode (requires API key): streams thinking trace when present + tool traces + LLM narrative. Click to switch to Offline."
-                  : "Offline deterministic mode (no API key): shows read-only tool call traces only, never a thinking trace. Click to switch to LLM (requires API key)."
+                  ? copy.composer.modeLlmTitle
+                  : copy.composer.modeOfflineTitle
               }
               className={cn(
                 "rounded-full px-2.5 text-[11.5px] font-semibold shadow-none",
@@ -674,12 +733,12 @@ export function WorkbenchComposer({
               {useLlm ? (
                 <>
                   <Sparkles className="size-3" aria-hidden />
-                  LLM
+                  {copy.composer.modeLlm}
                 </>
               ) : (
                 <>
                   <Terminal className="size-3" aria-hidden />
-                  Offline
+                  {copy.composer.modeOffline}
                 </>
               )}
             </Button>
@@ -694,7 +753,7 @@ export function WorkbenchComposer({
                 className="rounded-full px-3 text-[12px]"
               >
                 <Square className="size-3" aria-hidden />
-                Stop
+                {copy.composer.stop}
               </Button>
             ) : (
               <Button
@@ -706,10 +765,16 @@ export function WorkbenchComposer({
                 onClick={submitDraft}
                 title={
                   canSubmitQuestion
-                    ? "Send grounded forensic question"
+                    ? language === "zh"
+                      ? "发送有据可查的取证问题"
+                      : "Send grounded forensic question"
                     : activeJobId
-                      ? "Type a question to send"
-                      : "Screen or select a case first"
+                      ? language === "zh"
+                        ? "输入问题后发送"
+                        : "Type a question to send"
+                      : language === "zh"
+                        ? "请先排查或选择一个案例"
+                        : "Screen or select a case first"
                 }
                 className={cn(
                   "rounded-full px-3 text-[12px] font-semibold",
@@ -719,7 +784,7 @@ export function WorkbenchComposer({
                 )}
               >
                 <ArrowUp className="size-3.5" aria-hidden />
-                Send
+                {copy.composer.send}
               </Button>
             )}
           </div>

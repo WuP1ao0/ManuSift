@@ -1,0 +1,790 @@
+{
+  "schema_version": 1,
+  "source": "ICLAC Register of Misidentified Cell Lines (curated verified offline subset)",
+  "entries": [
+    {
+      "canonical": "BGC-823",
+      "synonyms": ["BGC823", "BGC 823"],
+      "claimed_origin": "Human gastric adenocarcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "SGC-7901",
+      "synonyms": ["SGC7901", "SGC 7901"],
+      "claimed_origin": "Human gastric adenocarcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "MGC-803",
+      "synonyms": ["MGC803", "MGC 803", "MGC80-3"],
+      "claimed_origin": "Human gastric mucinous adenocarcinoma",
+      "true_origin": "HeLa hybrid (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "LO2",
+      "synonyms": ["L-02", "L02", "HL-7702", "HL7702"],
+      "claimed_origin": "Human normal liver hepatocyte",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": true
+    },
+    {
+      "canonical": "SMMC-7721",
+      "synonyms": ["SMMC7721", "SMMC 7721"],
+      "claimed_origin": "Human hepatocellular carcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "BEL-7402",
+      "synonyms": ["BEL7402", "BEL 7402"],
+      "claimed_origin": "Human hepatocellular carcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "BEL-7404",
+      "synonyms": ["BEL7404", "BEL 7404"],
+      "claimed_origin": "Human hepatocellular carcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "BEL-7405",
+      "synonyms": ["BEL7405", "BEL 7405"],
+      "claimed_origin": "Human hepatocellular carcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "QGY-7701",
+      "synonyms": ["QGY7701", "QGY 7701"],
+      "claimed_origin": "Human hepatocellular carcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "QGY-7703",
+      "synonyms": ["QGY7703", "QGY 7703"],
+      "claimed_origin": "Human hepatocellular carcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "HEp-2",
+      "synonyms": ["HEp2", "HEP-2", "HEP2"],
+      "claimed_origin": "Human laryngeal squamous cell carcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "HEp-2C",
+      "synonyms": ["HEP-2C", "HEp2C"],
+      "claimed_origin": "Human laryngeal squamous cell carcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "HEp-3",
+      "synonyms": ["HEP-3", "HEp3"],
+      "claimed_origin": "Human epidermoid carcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "ECV304",
+      "synonyms": ["ECV-304", "ECV 304", "T-24/ECV"],
+      "claimed_origin": "Human umbilical vein endothelial (HUVEC)",
+      "true_origin": "T-24 (human bladder transitional cell carcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "WISH",
+      "synonyms": [],
+      "claimed_origin": "Human amnion",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": true
+    },
+    {
+      "canonical": "KB",
+      "synonyms": [],
+      "claimed_origin": "Human oral epidermoid carcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": true
+    },
+    {
+      "canonical": "KB-3-1",
+      "synonyms": ["KB3-1", "KB-31", "KB-V1", "KBV1", "KB-ChR-8-5"],
+      "claimed_origin": "Human oral epidermoid carcinoma (KB subline)",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "Chang liver",
+      "synonyms": ["Chang-liver", "CCL-13"],
+      "claimed_origin": "Human normal liver",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "INT 407",
+      "synonyms": ["INT-407", "INT407", "Intestine 407", "Henle 407"],
+      "claimed_origin": "Human embryonic intestine",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "MDA-MB-435",
+      "synonyms": ["MDA-MB-435S", "MDAMB435", "MDA-435"],
+      "claimed_origin": "Human breast carcinoma",
+      "true_origin": "M14 (human melanoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "MDA-N",
+      "synonyms": ["MDA-MB-435/N"],
+      "claimed_origin": "Human breast carcinoma",
+      "true_origin": "M14 (human melanoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "NCI-ADR-RES",
+      "synonyms": ["NCI/ADR-RES", "MCF-7/AdrR", "MCF-7/ADR", "OVCAR-8/NCI-ADR-RES"],
+      "claimed_origin": "Human breast carcinoma (MCF-7 doxorubicin-resistant)",
+      "true_origin": "OVCAR-8 (human ovarian adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "HBL-100",
+      "synonyms": ["HBL100", "HBL 100"],
+      "claimed_origin": "Human normal female breast epithelial",
+      "true_origin": "Male (Y-chromosome positive) SV40-transformed line of unknown origin",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "KPL-1",
+      "synonyms": ["KPL1", "KPL 1"],
+      "claimed_origin": "Human breast carcinoma (distinct patient)",
+      "true_origin": "MCF-7 (human breast adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "Bcap-37",
+      "synonyms": ["Bcap37", "BCAP-37", "BCAP37"],
+      "claimed_origin": "Human breast carcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "MKN-28",
+      "synonyms": ["MKN28", "MKN 28"],
+      "claimed_origin": "Human gastric adenocarcinoma (distinct patient)",
+      "true_origin": "MKN-74 (human gastric adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "SPC-A-1",
+      "synonyms": ["SPCA1", "SPC-A1", "SPCA-1"],
+      "claimed_origin": "Human lung adenocarcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "Eca-109",
+      "synonyms": ["Eca109", "ECA-109", "ECA109", "EC-109"],
+      "claimed_origin": "Human esophageal squamous cell carcinoma",
+      "true_origin": "Widely distributed stocks cross-contaminated with HeLa (authentic stock reported, ICLAC Table 2)",
+      "iclac_table": 2,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "CNE-1",
+      "synonyms": ["CNE1", "CNE 1"],
+      "claimed_origin": "Human nasopharyngeal carcinoma",
+      "true_origin": "HeLa somatic hybrid (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "CNE-2",
+      "synonyms": ["CNE2", "CNE 2", "CNE-2Z", "CNE2Z"],
+      "claimed_origin": "Human nasopharyngeal carcinoma",
+      "true_origin": "HeLa somatic hybrid (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "SUNE-1",
+      "synonyms": ["SUNE1", "SUNE 1"],
+      "claimed_origin": "Human nasopharyngeal carcinoma",
+      "true_origin": "Cross-contaminated nasopharyngeal lineage / HeLa-contaminated stocks (ICLAC)",
+      "iclac_table": 2,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "5-8F",
+      "synonyms": ["5-8f"],
+      "claimed_origin": "Human nasopharyngeal carcinoma (high-metastasis clone)",
+      "true_origin": "SUNE-1 derivative with cross-contaminated stocks (ICLAC)",
+      "iclac_table": 2,
+      "ambiguous_short": true
+    },
+    {
+      "canonical": "6-10B",
+      "synonyms": ["6-10b"],
+      "claimed_origin": "Human nasopharyngeal carcinoma (low-metastasis clone)",
+      "true_origin": "SUNE-1 derivative with cross-contaminated stocks (ICLAC)",
+      "iclac_table": 2,
+      "ambiguous_short": true
+    },
+    {
+      "canonical": "HONE-1",
+      "synonyms": ["HONE1", "HONE 1"],
+      "claimed_origin": "Human nasopharyngeal carcinoma",
+      "true_origin": "HeLa somatic hybrid (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "HNE-1",
+      "synonyms": ["HNE1", "HNE 1"],
+      "claimed_origin": "Human nasopharyngeal carcinoma",
+      "true_origin": "HeLa somatic hybrid (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "U-373MG",
+      "synonyms": ["U373MG", "U-373 MG", "U373-MG", "U-373", "U373"],
+      "claimed_origin": "Human glioblastoma (distinct patient)",
+      "true_origin": "U-251MG (human glioblastoma, ATCC distribution; authentic Uppsala stock exists)",
+      "iclac_table": 2,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "SNB-19",
+      "synonyms": ["SNB19", "SNB 19"],
+      "claimed_origin": "Human glioblastoma (distinct patient)",
+      "true_origin": "U-251MG (human glioblastoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "U-87MG (ATCC)",
+      "synonyms": ["U87MG (ATCC)", "U-87 MG (ATCC)", "U-87MG", "U87MG", "U-87 MG", "U87-MG"],
+      "claimed_origin": "Human glioblastoma (original 1966 Uppsala patient)",
+      "true_origin": "Unknown human glioblastoma (ATCC HTB-14 differs from original Uppsala U-87MG; ICLAC Table 2)",
+      "iclac_table": 2,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "U-118MG",
+      "synonyms": ["U118MG", "U-118 MG", "U118-MG"],
+      "claimed_origin": "Human glioblastoma (distinct from U-138MG)",
+      "true_origin": "U-138MG (identical patient origin, ICLAC)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "SF-767",
+      "synonyms": ["SF767", "SF 767"],
+      "claimed_origin": "Human glioblastoma",
+      "true_origin": "ME-180 (human cervical squamous cell carcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "LN-319",
+      "synonyms": ["LN319", "LN 319"],
+      "claimed_origin": "Human astrocytoma",
+      "true_origin": "LN-992 (human glioblastoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "KU7",
+      "synonyms": ["KU-7"],
+      "claimed_origin": "Human bladder carcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": true
+    },
+    {
+      "canonical": "EJ-1",
+      "synonyms": ["EJ1", "EJ-138", "EJ138"],
+      "claimed_origin": "Human bladder carcinoma (distinct patient)",
+      "true_origin": "T-24 (human bladder transitional cell carcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "MGH-U1",
+      "synonyms": ["MGHU1", "MGH-U2", "MGHU2"],
+      "claimed_origin": "Human bladder carcinoma",
+      "true_origin": "T-24 (human bladder transitional cell carcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "TSU-Pr1",
+      "synonyms": ["TSU-PR1", "TSUPr1"],
+      "claimed_origin": "Human prostate carcinoma",
+      "true_origin": "T-24 (human bladder transitional cell carcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "JCA-1",
+      "synonyms": ["JCA1"],
+      "claimed_origin": "Human prostate carcinoma",
+      "true_origin": "T-24 (human bladder transitional cell carcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "PPC-1",
+      "synonyms": ["PPC1"],
+      "claimed_origin": "Human prostate carcinoma (distinct patient)",
+      "true_origin": "PC-3 (human prostate carcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "ALVA-31",
+      "synonyms": ["ALVA31"],
+      "claimed_origin": "Human prostate carcinoma (distinct patient)",
+      "true_origin": "PC-3 (human prostate carcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "ALVA-41",
+      "synonyms": ["ALVA41"],
+      "claimed_origin": "Human prostate carcinoma (distinct patient)",
+      "true_origin": "PC-3 (human prostate carcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "ALVA-101",
+      "synonyms": ["ALVA101"],
+      "claimed_origin": "Human prostate carcinoma (distinct patient)",
+      "true_origin": "PC-3 (human prostate carcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "AV3",
+      "synonyms": ["AV-3"],
+      "claimed_origin": "Human amnion",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": true
+    },
+    {
+      "canonical": "FL",
+      "synonyms": [],
+      "claimed_origin": "Human amnion",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": true
+    },
+    {
+      "canonical": "Girardi heart",
+      "synonyms": ["Girardi-heart"],
+      "claimed_origin": "Human right atrial appendage (heart)",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "HSG",
+      "synonyms": ["HSG-S8"],
+      "claimed_origin": "Human submandibular salivary gland carcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": true
+    },
+    {
+      "canonical": "L132",
+      "synonyms": ["L-132"],
+      "claimed_origin": "Human embryonic lung",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": true
+    },
+    {
+      "canonical": "NCTC 2544",
+      "synonyms": ["NCTC-2544", "NCTC2544"],
+      "claimed_origin": "Human skin keratinocyte",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "NCTC 3075",
+      "synonyms": ["NCTC-3075", "NCTC3075"],
+      "claimed_origin": "Human skin epithelial",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "RGC-5",
+      "synonyms": ["RGC5", "RGC 5"],
+      "claimed_origin": "Rat retinal ganglion cell",
+      "true_origin": "661W (mouse cone photoreceptor cell line)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "BG-1",
+      "synonyms": ["BG1"],
+      "claimed_origin": "Human ovarian adenocarcinoma",
+      "true_origin": "MCF-7 (human breast adenocarcinoma in contaminated stocks; ICLAC Table 2)",
+      "iclac_table": 2,
+      "ambiguous_short": true
+    },
+    {
+      "canonical": "BT-B",
+      "synonyms": ["BTB"],
+      "claimed_origin": "Human bladder transitional cell carcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": true
+    },
+    {
+      "canonical": "PC-14",
+      "synonyms": ["PC14", "PC 14"],
+      "claimed_origin": "Human lung adenocarcinoma (distinct patient)",
+      "true_origin": "PC-9 (human lung adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "SHZ-88",
+      "synonyms": ["SHZ88", "SHZ 88"],
+      "claimed_origin": "Rat mammary carcinoma",
+      "true_origin": "Misidentified / cross-contaminated rat line (ICLAC Table 1)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "TE-7",
+      "synonyms": ["TE7", "TE 7"],
+      "claimed_origin": "Human esophageal adenocarcinoma",
+      "true_origin": "TE-2 / TE-3 / TE-12 (esophageal squamous cell carcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": true
+    },
+    {
+      "canonical": "TE-12",
+      "synonyms": ["TE12", "TE 12"],
+      "claimed_origin": "Human esophageal squamous cell carcinoma (distinct)",
+      "true_origin": "TE-2 / TE-3 (esophageal squamous cell carcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "SEG-1",
+      "synonyms": ["SEG1"],
+      "claimed_origin": "Human Barrett's esophageal adenocarcinoma",
+      "true_origin": "NCI-H460 (human large cell lung carcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "BIC-1",
+      "synonyms": ["BIC1"],
+      "claimed_origin": "Human Barrett's esophageal adenocarcinoma",
+      "true_origin": "SW620 (human colorectal adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "SK-N-MC",
+      "synonyms": ["SKNMC"],
+      "claimed_origin": "Human neuroblastoma",
+      "true_origin": "Askin's tumor / Ewing sarcoma family (neuroepithelioma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "HCT-8",
+      "synonyms": ["HCT8", "HRT-18", "HRT18", "HCT-8/HRT-18"],
+      "claimed_origin": "Human ileocecal / rectal adenocarcinoma (distinct lines)",
+      "true_origin": "HCT-8 and HRT-18 are identical (same patient origin)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "SW626",
+      "synonyms": ["SW-626", "SW 626"],
+      "claimed_origin": "Human ovarian adenocarcinoma",
+      "true_origin": "Human colorectal adenocarcinoma (metastasis to ovary)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "WiDr",
+      "synonyms": ["WIDR"],
+      "claimed_origin": "Human colon adenocarcinoma (distinct patient)",
+      "true_origin": "HT-29 (human colon adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "ARO81-1",
+      "synonyms": ["ARO-81", "ARO"],
+      "claimed_origin": "Human anaplastic thyroid carcinoma",
+      "true_origin": "HT-29 (human colon adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": true
+    },
+    {
+      "canonical": "DRO90-1",
+      "synonyms": ["DRO-90", "DRO"],
+      "claimed_origin": "Human anaplastic thyroid carcinoma",
+      "true_origin": "A-375 (human melanoma)",
+      "iclac_table": 1,
+      "ambiguous_short": true
+    },
+    {
+      "canonical": "NPA87",
+      "synonyms": ["NPA-87"],
+      "claimed_origin": "Human papillary thyroid carcinoma",
+      "true_origin": "M14 / MDA-MB-435S (human melanoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "KAT-4",
+      "synonyms": ["KAT4"],
+      "claimed_origin": "Human anaplastic thyroid carcinoma",
+      "true_origin": "HT-29 (human colon adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "KAT-5",
+      "synonyms": ["KAT5"],
+      "claimed_origin": "Human papillary thyroid carcinoma",
+      "true_origin": "HT-29 (human colon adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "KAT-7",
+      "synonyms": ["KAT7"],
+      "claimed_origin": "Human thyroid carcinoma",
+      "true_origin": "HT-29 (human colon adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "KAT-10",
+      "synonyms": ["KAT10"],
+      "claimed_origin": "Human papillary thyroid carcinoma",
+      "true_origin": "HT-29 (human colon adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "ACC-2",
+      "synonyms": ["ACC2"],
+      "claimed_origin": "Human salivary adenoid cystic carcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "ACC-3",
+      "synonyms": ["ACC3"],
+      "claimed_origin": "Human salivary adenoid cystic carcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "ACC-M",
+      "synonyms": ["ACCM"],
+      "claimed_origin": "Human salivary adenoid cystic carcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "ACC-NS",
+      "synonyms": ["ACCNS"],
+      "claimed_origin": "Human salivary adenoid cystic carcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "PLB-985",
+      "synonyms": ["PLB985"],
+      "claimed_origin": "Human acute myeloid leukemia (distinct patient)",
+      "true_origin": "HL-60 (human acute promyelocytic leukemia)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "WSU-CLL",
+      "synonyms": ["WSUCLL"],
+      "claimed_origin": "Human chronic lymphocytic leukemia",
+      "true_origin": "REH (human acute lymphoblastic leukemia)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "COLO 677",
+      "synonyms": ["COLO-677", "COLO677"],
+      "claimed_origin": "Human small cell lung carcinoma",
+      "true_origin": "RPMI-8226 (human multiple myeloma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "COLO 720L",
+      "synonyms": ["COLO-720L"],
+      "claimed_origin": "Human acute lymphoblastic leukemia",
+      "true_origin": "COLO-704 (human ovarian adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "OV2008",
+      "synonyms": ["OV-2008", "A2008"],
+      "claimed_origin": "Human ovarian carcinoma",
+      "true_origin": "ME-180 (human cervical squamous cell carcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "D98/AH-2",
+      "synonyms": ["D98/AH2", "D98S", "Detroit 98"],
+      "claimed_origin": "Human sternal bone marrow",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "Detroit 6",
+      "synonyms": ["Detroit-6"],
+      "claimed_origin": "Human bone marrow",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "J111",
+      "synonyms": ["J-111"],
+      "claimed_origin": "Human monocytic leukemia",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "HBT-3",
+      "synonyms": ["HBT3"],
+      "claimed_origin": "Human breast carcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "HBT-39b",
+      "synonyms": ["HBT-39"],
+      "claimed_origin": "Human breast carcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "MA-160",
+      "synonyms": ["MA160"],
+      "claimed_origin": "Human benign prostatic hyperplasia",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "EB-33",
+      "synonyms": ["EB33"],
+      "claimed_origin": "Human prostate adenocarcinoma",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "Clone 1-5c-4",
+      "synonyms": ["Wong-Kilbourne", "WKD"],
+      "claimed_origin": "Human conjunctiva",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "TuWi",
+      "synonyms": [],
+      "claimed_origin": "Human Wilms tumor",
+      "true_origin": "HeLa (human cervical adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "MC-4000",
+      "synonyms": ["MC4000"],
+      "claimed_origin": "Human breast carcinoma (distinct patient)",
+      "true_origin": "MCF-7 (human breast adenocarcinoma)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "NCI-H157",
+      "synonyms": ["H157"],
+      "claimed_origin": "Human lung squamous cell carcinoma (distinct patient)",
+      "true_origin": "NCI-H1264 (same patient origin)",
+      "iclac_table": 1,
+      "ambiguous_short": false
+    },
+    {
+      "canonical": "Dami",
+      "synonyms": ["DAMI"],
+      "claimed_origin": "Human megakaryocytic leukemia",
+      "true_origin": "HEL (human erythroleukemia)",
+      "iclac_table": 1,
+      "ambiguous_short": true
+    }
+  ]
+}

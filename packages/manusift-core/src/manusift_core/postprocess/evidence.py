@@ -398,7 +398,7 @@ class EvidenceIndex:
                     "image_index": o.image_index,
                     "figure": o.figure,
                     "panel": o.panel,
-                    "bbox": o.as_tuple() if o.bbox else None,
+                    "bbox": o.bbox.as_tuple() if o.bbox else None,
                     "source_image": o.source_image,
                     "xref": o.xref,
                     "score": o.score,

@@ -242,10 +242,10 @@ def explain_figure_grim(finding_dict: dict[str, Any]) -> NumericalFinding:
         finding_id=finding_dict.get("finding_id", ""),
         severity=severity,
         confidence=confidence,
-        detector="figure_grim",
+        detector=str(finding_dict.get("detector") or "figure_grim"),
         summary=summary,
         location=Location(
-            page=page + 1 if page is not None else None,
+            page=(page + 1 if page == 0 else page) if isinstance(page, int) else None,
             source_image=None,
         ),
         test_name="percentage_sample_size_consistency",
@@ -284,9 +284,111 @@ def explain_figure_grim(finding_dict: dict[str, Any]) -> NumericalFinding:
 
 
 def explain_stat_percent(finding_dict: dict[str, Any]) -> NumericalFinding:
-    """stat_percent detector: same shape as figure_grim but from raw tables."""
+    """stat_percent detector: percentage/sample-size divisibility from tables."""
 
-    return explain_figure_grim(finding_dict)  # same logic; we just relabel
+    mapped = dict(finding_dict)
+    mapped.setdefault("detector", "stat_percent")
+    if mapped.get("percentage") is None:
+        mapped["percentage"] = mapped.get("percent", mapped.get("reported"))
+    if mapped.get("n_used") is None and mapped.get("n") is not None:
+        mapped["n_used"] = mapped.get("n")
+    if mapped.get("implied_count") is None:
+        if mapped.get("expected_count") is not None:
+            mapped["implied_count"] = mapped.get("expected_count")
+        else:
+            pct = _safe_float(mapped.get("percentage"))
+            n_val = _safe_float(mapped.get("n_used"))
+            if pct is not None and n_val is not None:
+                mapped["implied_count"] = pct * n_val / 100.0
+    return explain_figure_grim(mapped)
+
+
+def explain_stat_grim(finding_dict: dict[str, Any]) -> NumericalFinding:
+    """stat_grim detector: integer-granularity GRIM/GRIMMER/DEBIT checks."""
+
+    mean = _safe_float(
+        finding_dict.get(
+            "reported_mean",
+            finding_dict.get("mean", finding_dict.get("reported", finding_dict.get("percentage"))),
+        )
+    )
+    n_raw = finding_dict.get("n", finding_dict.get("n_used"))
+    if isinstance(n_raw, list):
+        n = int(n_raw[0]) if n_raw else None
+    else:
+        n_f = _safe_float(n_raw)
+        n = int(n_f) if n_f is not None else None
+    implied = _safe_float(
+        finding_dict.get("expected_product", finding_dict.get("implied_count"))
+    )
+    if implied is None and mean is not None and n is not None:
+        implied = mean * n
+    decimals = finding_dict.get("decimals", 2)
+    page = finding_dict.get("page")
+
+    impossible = False
+    round_diff: float | None = None
+    if implied is not None:
+        round_diff = abs(implied - round(implied))
+        impossible = round_diff > 0.05
+
+    if impossible and mean is not None and n is not None and implied is not None:
+        result = "impossible"
+        result_long = (
+            f"With N = {n}, reported mean {mean} implies sum k = {implied:.4f} "
+            f"(nearest integer {round(implied)} yields {round(implied) / n:.4f}). "
+            f"No integer numerator produces {mean} at {decimals} decimal place(s)."
+        )
+    elif implied is not None and mean is not None and n is not None:
+        result = "inconsistent"
+        result_long = (
+            f"With N = {n}, reported mean {mean} implies k = {implied:.4f} "
+            f"(off-integer by {round_diff:.4f})."
+        )
+    else:
+        result = "not_testable"
+        result_long = "Insufficient data to apply the GRIM test."
+
+    severity = promote_severity(Severity.MEDIUM, impossible=impossible)
+    return NumericalFinding(
+        finding_id=finding_dict.get("finding_id", ""),
+        severity=severity,
+        confidence=float(finding_dict.get("confidence", 0.75 if impossible else 0.5)),
+        detector="stat_grim",
+        summary=(
+            f"Reported mean ({mean}) is arithmetically inconsistent with integer sample size N = {n}."
+            if (mean is not None and n is not None)
+            else str(finding_dict.get("title") or "GRIM consistency anomaly")
+        ),
+        location=Location(
+            page=(page + 1 if page == 0 else page) if isinstance(page, int) else None,
+            note=str(finding_dict.get("location") or "") or None,
+        ),
+        test_name=str(finding_dict.get("check") or "grim_mean"),
+        test_description=(
+            "GRIM granularity test: for an integer-valued scale with sample size N, "
+            "mean * N must round to an integer within the reported decimal precision."
+        ),
+        input_values={
+            "reported_mean": mean,
+            "sample_n": n,
+            "decimals": decimals,
+            "implied_sum": implied,
+        },
+        expected_constraint=(
+            f"There must exist an integer k such that round(k / {n}, {decimals}) == {mean}."
+            if (n is not None and mean is not None)
+            else "n/a"
+        ),
+        observed_value=f"implied_sum = {implied:.4f}" if implied is not None else "n/a",
+        result=result,
+        reasoning=result_long,
+        limitations=[
+            "GRIM only applies to means of integer-valued items (counts, Likert scales).",
+            "Continuous physical measurements are not constrained to rational multiples of 1/N.",
+        ],
+        raw_finding=finding_dict,
+    )
 
 
 def explain_image_forensics(finding_dict: dict[str, Any]) -> Any:
@@ -542,34 +644,41 @@ def explain_panel_dup(finding_dict: dict[str, Any]) -> Any:
 
 
 def explain_image_dup(finding_dict: dict[str, Any]) -> Any:
-    """image_dup: two distinct images are near-duplicates by pHash."""
+    """image_dup / page_raster_dup: two distinct images or page regions are near-duplicates by pHash."""
 
     from .evidence import VisualFinding
 
-    a = finding_dict.get("image_a", {}) or {}
-    b = finding_dict.get("image_b", {}) or {}
+    a = finding_dict.get("image_a") if isinstance(finding_dict.get("image_a"), dict) else {}
+    b = finding_dict.get("image_b") if isinstance(finding_dict.get("image_b"), dict) else {}
+    raw_pa = a.get("page") if a.get("page") is not None else finding_dict.get("page_a")
+    raw_pb = b.get("page") if b.get("page") is not None else finding_dict.get("page_b")
+    page_a = int(raw_pa) + 1 if isinstance(raw_pa, (int, float)) else None
+    page_b = int(raw_pb) + 1 if isinstance(raw_pb, (int, float)) else None
     hamming = finding_dict.get("hamming", 0)
     severity = promote_severity(Severity.MEDIUM, hamming=hamming)
+    det_name = str(finding_dict.get("detector") or "image_dup")
+    pa_label = str(page_a) if page_a is not None else "?"
+    pb_label = str(page_b) if page_b is not None else "?"
     return VisualFinding(
         finding_id=finding_dict.get("finding_id", ""),
         severity=severity,
         confidence=0.95 if hamming == 0 else 0.7,
-        detector="image_dup",
+        detector=det_name,
         summary=(
-            f"Two distinct images on page {a.get('page', '?') + 1} "
-            f"and page {b.get('page', '?') + 1} are near-duplicates "
+            f"Two distinct images on page {pa_label} "
+            f"and page {pb_label} are near-duplicates "
             f"(pHash distance = {hamming})."
         ),
         location_a=Location(
-            page=(a.get("page", 0) + 1) if a.get("page") is not None else None,
+            page=page_a,
             image_index=a.get("index"),
-            source_image=None,  # not stored in raw; visual_evidence re-derives
+            source_image=a.get("image_path"),
             score=float(hamming),
         ),
         location_b=Location(
-            page=(b.get("page", 0) + 1) if b.get("page") is not None else None,
+            page=page_b,
             image_index=b.get("index"),
-            source_image=None,
+            source_image=b.get("image_path"),
             score=float(hamming),
         ),
         metrics={
@@ -616,6 +725,7 @@ def explain_figure_stat_text(finding_dict: dict[str, Any]) -> Any:
     from .evidence import MetadataFinding
 
     page = finding_dict.get("page")
+    page_1b = (page + 1 if page == 0 else page) if isinstance(page, int) else None
     text = finding_dict.get("text", "")
     confidence = float(finding_dict.get("confidence", 0.5))
     return MetadataFinding(
@@ -625,10 +735,10 @@ def explain_figure_stat_text(finding_dict: dict[str, Any]) -> Any:
         detector="figure_stat_text",
         summary=(
             f"OCR detected a statistical descriptor in the body "
-            f"of the figure on page {(page or 0) + 1}."
+            f"of the figure on page {page_1b if page_1b is not None else '?'}."
         ),
         location=Location(
-            page=(page or 0) + 1 if page is not None else None,
+            page=page_1b,
             source_image=None,
         ),
         reasoning=(
@@ -735,8 +845,8 @@ def explain_table_relationships(finding_dict: dict[str, Any]) -> NumericalFindin
 _EXPLAINERS = {
     "figure_grim": explain_figure_grim,
     "stat_percent": explain_stat_percent,
-    "stat_grim": explain_figure_grim,
-    "stat_pvalue": explain_figure_grim,  # placeholder; p-value findings get a similar card
+    "stat_grim": explain_stat_grim,
+    "stat_pvalue": explain_figure_grim,  # overridden below with explain_stat_pvalue
     "image_forensics": explain_image_forensics,
     "panel_dup": explain_panel_dup,
     "image_dup": explain_image_dup,
@@ -748,41 +858,29 @@ _EXPLAINERS = {
 
 
 def _unwrap_raw(finding_dict: dict[str, Any]) -> dict[str, Any]:
-    """Flatten the benchmark ``raw`` envelope onto the top level.
+    """Flatten ``raw`` and JSON-encoded ``evidence`` onto the top level.
 
-    The benchmark
-    ``findings.json``
-    schema wraps the
-    detector-specific
-    fields under ``raw``
-    (e.g.
-    ``finding["raw"]["page"]``).
-    Most explainers want
-    to read fields
-    directly
-    (``finding["page"]``).
-    We lift ``raw.*``
-    onto the top level
-    shallowly so the
-    explainers stay
-    short.
+    Does not overwrite existing top-level fields. ``raw`` takes priority over
+    JSON-encoded ``evidence`` fallback.
+    """
+    import json
 
-    Note: we do NOT
-    overwrite a top-level
-    field with a
-    ``raw`` field, since
-    the wrapper sometimes
-    carries metadata
-    (e.g. a path that's
-    already been resolved)
-    that we should not
-    clobber."""
-
-    raw = finding_dict.get("raw") or {}
-    if not raw:
+    raw = finding_dict.get("raw") if isinstance(finding_dict.get("raw"), dict) else {}
+    ev_json: dict[str, Any] = {}
+    ev_val = finding_dict.get("evidence")
+    if isinstance(ev_val, str) and ev_val.lstrip().startswith("{"):
+        try:
+            parsed = json.loads(ev_val)
+            if isinstance(parsed, dict):
+                ev_json = parsed
+        except ValueError:
+            pass
+    if not raw and not ev_json:
         return finding_dict
     out = dict(finding_dict)
     for k, v in raw.items():
+        out.setdefault(k, v)
+    for k, v in ev_json.items():
         out.setdefault(k, v)
     return out
 
@@ -817,41 +915,59 @@ def explain_stat_pvalue(finding_dict: dict[str, Any]) -> NumericalFinding:
     discrepancy in plain
     English."""
 
-    test = finding_dict.get("test", "")
+    test = finding_dict.get("test") or finding_dict.get("stat") or ""
     df = finding_dict.get("df")
-    t = finding_dict.get("t") or finding_dict.get("statistic")
-    rep = _safe_float(finding_dict.get("reported_p"))
-    cmp = _safe_float(finding_dict.get("computed_p"))
+    if df is None and finding_dict.get("df1") is not None:
+        df2 = finding_dict.get("df2")
+        df = f"{finding_dict['df1']}, {df2}" if df2 is not None else finding_dict["df1"]
+    t = finding_dict.get("t")
+    if t is None:
+        t = finding_dict.get("statistic")
+    if t is None:
+        t = finding_dict.get("value")
+    rep = _safe_float(finding_dict.get("reported_p", finding_dict.get("p_reported")))
+    cmp = _safe_float(finding_dict.get("computed_p", finding_dict.get("p_computed")))
+    # Fallback for table t/p pair or summary-stat mismatch lists
+    if (rep is None or cmp is None) and isinstance(finding_dict.get("mismatches"), list) and finding_dict["mismatches"]:
+        first = finding_dict["mismatches"][0]
+        if isinstance(first, dict):
+            test = test or first.get("test") or first.get("stat") or "t"
+            t = t if t is not None else first.get("t", first.get("f", first.get("value")))
+            rep = rep if rep is not None else _safe_float(first.get("reported_p", first.get("p_reported")))
+            cmp = cmp if cmp is not None else _safe_float(first.get("computed_p", first.get("p_computed")))
     page = finding_dict.get("page")
+    decision_error = bool(finding_dict.get("decision_error"))
 
     if cmp is not None and rep is not None:
         diff = abs(cmp - rep)
-        if diff < 0.005:
+        if diff < 0.005 and not decision_error:
             result = "consistent"
             result_long = (
                 f"Reported p = {rep} is consistent with the recomputed "
-                f"p = {cmp:.3f} for {test}({df}) = {t}."
+                f"p = {cmp:.4g} for {test}({df}) = {t}."
             )
         else:
             result = "inconsistent"
+            dec_note = " (significance reverses at alpha = 0.05)" if decision_error else ""
             result_long = (
-                f"Reported p = {rep}, but the recomputed p = {cmp:.3f} "
-                f"for {test}({df}) = {t} differs by {diff:.3f}."
+                f"Reported p = {rep}, but the recomputed p = {cmp:.4g} "
+                f"for {test}({df}) = {t} differs by {diff:.4g}{dec_note}."
             )
     else:
         result = "not_testable"
         result_long = "Insufficient data to recompute the p-value."
 
+    sev = Severity.HIGH if (decision_error or (cmp is not None and rep is not None and abs(cmp - rep) >= 0.05)) else Severity.MEDIUM
     return NumericalFinding(
         finding_id=finding_dict.get("finding_id", ""),
-        severity=Severity.MEDIUM,
-        confidence=0.6,
+        severity=sev,
+        confidence=0.85 if decision_error else 0.7,
         detector="stat_pvalue",
         summary=(
             f"Reported p-value does not match the recomputed value "
             f"for the stated test statistic."
         ),
-        location=Location(page=page),
+        location=Location(page=(page + 1 if page == 0 else page) if isinstance(page, int) else None),
         test_name="pvalue_recomputation",
         test_description=(
             "Recompute the p-value from the reported test statistic "

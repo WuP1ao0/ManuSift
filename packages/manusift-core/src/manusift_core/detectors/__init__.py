@@ -25,6 +25,9 @@ class DetectorSpec:
     class_name: str
     module: str
     detector_name: str
+    description: str = ""
+    requires: tuple[str, ...] = ()
+    default_enabled: bool = True
 
 
 _DETECTOR_SPECS: tuple[DetectorSpec, ...] = (
@@ -36,6 +39,14 @@ _DETECTOR_SPECS: tuple[DetectorSpec, ...] = (
     DetectorSpec("ChartDataExtractorDetector", "chart_data_extract", "chart_data_extract"),
     DetectorSpec("CitationNetworkDetector", "citation_network", "citation_network"),
     DetectorSpec("CitedRetractionDetector", "cited_retraction", "cited_retraction"),
+    DetectorSpec(
+        "ClinicalStatIntegrityDetector",
+        "stat_clinical_integrity",
+        "stat_clinical_integrity",
+        description="Run Carlisle-Stouffer-Fisher RCT Table 1 balance test, OR/HR/RR 95% CI consistency, k/N percentage arithmetic, and CONSORT participant-flow checks.",
+        requires=("text_blocks", "tables"),
+        default_enabled=True,
+    ),
     DetectorSpec("ComplianceStatementDetector", "compliance", "compliance"),
     DetectorSpec("DHashDetector", "imagehash_dup", "imagehash_dhash"),
     DetectorSpec("DataAvailabilityConcernDetector", "data_availability_concern", "data_availability_concern"),
@@ -66,7 +77,23 @@ _DETECTOR_SPECS: tuple[DetectorSpec, ...] = (
     DetectorSpec("ImageForensicsDetector", "image_forensics", "image_forensics"),
     DetectorSpec("ImageStatisticsDetector", "image_statistics", "image_statistics"),
     DetectorSpec("MetadataDetector", "metadata", "metadata"),
+    DetectorSpec(
+        "MisidentifiedCellLineDetector",
+        "bio_reagents",
+        "bio_misidentified_cell_lines",
+        description="Screen manuscript prose and tables against offline ICLAC register of misidentified and cross-contaminated cell lines.",
+        requires=("text_blocks",),
+        default_enabled=True,
+    ),
     DetectorSpec("NoiseInconsistencyDetector", "noise_inconsistency", "image_noise_inconsistency"),
+    DetectorSpec(
+        "NucleotideReagentDetector",
+        "bio_reagents",
+        "bio_nucleotide_reagent_screen",
+        description="Screen PCR primers and siRNA/shRNA sequences for cross-target reuse, identical F/R primers, non-IUPAC typos, and extreme homopolymer/GC anomalies.",
+        requires=("text_blocks",),
+        default_enabled=True,
+    ),
     DetectorSpec("OutlierDetector", "table_stats", "table_outlier"),
     DetectorSpec("PHashDetector", "imagehash_dup", "imagehash_phash"),
     DetectorSpec("PValueConsistencyDetector", "stat_consistency", "stat_pvalue"),
@@ -74,7 +101,31 @@ _DETECTOR_SPECS: tuple[DetectorSpec, ...] = (
     DetectorSpec("PanelDuplicateDetector", "panel_dup", "panel_dup"),
     DetectorSpec("PanelSegmentationDetector", "panel_segmentation", "panel_duplicate"),
     DetectorSpec("PaperMillTemplateDetector", "paper_mill_template", "paper_mill_template"),
+    DetectorSpec(
+        "PdfHiddenPromptInjectionDetector",
+        "pdf_structural_forensics",
+        "pdf_hidden_prompt_injection",
+        description="Detect stealth PDF text (white-on-white, microscopic font, off-page, invisible 3 Tr) and adversarial AI-reviewer prompt injections.",
+        requires=("source_path",),
+        default_enabled=True,
+    ),
     DetectorSpec("PdfMetadataDetector", "pdf_metadata", "pdf_metadata"),
+    DetectorSpec(
+        "PdfOcclusionAndClipDetector",
+        "pdf_structural_forensics",
+        "pdf_occlusion_and_clipped_images",
+        description="Detect opaque white cover-up rectangles occluding underlying image/text and severely clipped embedded raster XObjects.",
+        requires=("source_path",),
+        default_enabled=True,
+    ),
+    DetectorSpec(
+        "PdfVectorCurveDupDetector",
+        "pdf_structural_forensics",
+        "pdf_vector_curve_duplication",
+        description="Detect duplicated vector polylines and experimental spectra across PDF figures and pages.",
+        requires=("source_path",),
+        default_enabled=True,
+    ),
     DetectorSpec("PercentDivisibilityDetector", "stat_consistency", "stat_percent"),
     DetectorSpec("ReferenceFormatAnomalyDetector", "references", "ref_format_anomaly"),
     DetectorSpec("RoundBiasDetector", "table_stats", "table_round_bias"),
@@ -90,6 +141,14 @@ _DETECTOR_SPECS: tuple[DetectorSpec, ...] = (
     DetectorSpec("TextPatternDetector", "text_patterns", "text_patterns"),
     DetectorSpec("TorturedPhrasesDetector", "tortured_phrases", "text_tortured_phrases"),
     DetectorSpec("WHashDetector", "imagehash_dup", "imagehash_whash"),
+    DetectorSpec(
+        "XlsxFormulaAndXmlDetector",
+        "xlsx_formula_forensics",
+        "xlsx_xml_formula_forensics",
+        description="Screen companion Excel workbooks for hardcoded formula overrides, fudge-factor constants, cached-vs-eval mismatches, calcChain.xml disorder, hidden sheets/rows/cols, and raw-vs-PDF Mean±SD discrepancies.",
+        requires=("xlsx_companion",),
+        default_enabled=True,
+    ),
 )
 
 _SPECS_BY_CLASS = {spec.class_name: spec for spec in _DETECTOR_SPECS}

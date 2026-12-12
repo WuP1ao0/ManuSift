@@ -256,10 +256,11 @@ def _draw_label(
     y: int,
     width: int,
     *,
+    x: int = 0,
     color: tuple[int, int, int] = _COL_BLACK,
     bg: tuple[int, int, int] = _COL_WHITE,
 ) -> None:
-    """Render a one-line label strip.
+    """Render a one-line label strip at horizontal offset ``x``.
 
     R-2026-06-12: the spec
     wants "A: Page X · Fig
@@ -274,11 +275,10 @@ def _draw_label(
     font = _font(14)
     bbox = draw.textbbox((0, 0), text, font=font)
     text_h = bbox[3] - bbox[1]
-    # Background
-    # strip.
-    draw.rectangle([(0, y), (width, y + text_h + 6)], fill=bg)
+    # Background strip scoped to [x, x + width] so Label B never overwrites Label A.
+    draw.rectangle([(x, y), (x + width, y + text_h + 6)], fill=bg)
     # Text.
-    draw.text((6, y + 3), text, fill=color, font=font)
+    draw.text((x + 6, y + 3), text, fill=color, font=font)
 
 
 def _re_extract_panel(
@@ -325,50 +325,20 @@ def _re_extract_panel(
     if not Path(pdf_path).exists():
         return None
     try:
-        doc = fitz.open(str(pdf_path))
-        if page_1based < 1 or page_1based > len(doc):
-            return None
-        page = doc[page_1based - 1]
-        regions = _extract_figure_regions(page)
-        # Match
-        # the
-        # detector's
-        # region
-        # indexing
-        # --
-        # it
-        # uses
-        # ``region_idx
-        # *
-        # 100
-        # +
-        # panel_idx``
-        # so
-        # the
-        # region
-        # is
-        # ``panel_idx
-        # //
-        # 100``
-        # and
-        # the
-        # panel
-        # within
-        # that
-        # region
-        # is
-        # ``panel_idx
-        # %
-        # 100``.
-        target_region = region_idx // 100
-        target_panel = region_idx % 100
-        if target_region >= len(regions):
-            return None
-        crop, _bbox = regions[target_region]
-        panels = _split_into_panels(crop)
-        if target_panel >= len(panels):
-            return None
-        return panels[target_panel], _bbox
+        with fitz.open(str(pdf_path)) as doc:
+            if page_1based < 1 or page_1based > len(doc):
+                return None
+            page = doc[page_1based - 1]
+            regions = _extract_figure_regions(page)
+            target_region = region_idx // 100
+            target_panel = region_idx % 100
+            if target_region >= len(regions):
+                return None
+            crop, _bbox = regions[target_region]
+            panels = _split_into_panels(crop)
+            if target_panel >= len(panels):
+                return None
+            return panels[target_panel], _bbox
     except Exception:  # noqa: BLE001
         return None
 
@@ -414,12 +384,15 @@ def _make_side_by_side(
     out_h = target_h + label_h + pad * 2
     out = Image.new("RGB", (out_w, out_h), _COL_WHITE)
     draw = ImageDraw.Draw(out)
-    # Labels
-    _draw_label(draw, f"A: {label_a}", pad, a_fit.width + pad * 2, color=color_a)
+    # Labels positioned above their respective panels without overwriting each other.
+    _draw_label(draw, f"A: {label_a}", pad, a_fit.width, x=pad, color=color_a)
     _draw_label(
-        draw, f"B: {label_b}", pad, a_fit.width + pad * 2,
-    ) if not annotate else _draw_label(
-        draw, f"B: {label_b}", pad, a_fit.width + pad * 2, color=color_b
+        draw,
+        f"B: {label_b}",
+        pad,
+        b_fit.width,
+        x=a_fit.width + pad * 2,
+        color=color_b if annotate else _COL_BLACK,
     )
     # Paste
     # images
@@ -459,11 +432,37 @@ def _severity_color(severity: Any) -> tuple[int, int, int]:
     return _COL_GRAY
 
 
+def _resolve_doc_image_path(doc: Any, loc: Location) -> str | None:
+    """Resolve an extracted image path from ``doc.images`` for a Location."""
+    if doc is None:
+        return None
+    images = getattr(doc, "images", None) or []
+    if not images:
+        return None
+    target_idx = loc.image_index
+    target_page = loc.page
+    # Location.page is 1-based while ExtractedImage.page is 0-based; check exact match first.
+    for page_offset in (1, 0):
+        for img in images:
+            img_path = getattr(img, "image_path", None)
+            if not img_path:
+                continue
+            img_page = getattr(img, "page", None)
+            img_idx = getattr(img, "index", None)
+            if target_page is not None and img_page is not None and img_page + page_offset != target_page:
+                continue
+            if target_idx is not None and img_idx is not None and img_idx != target_idx:
+                continue
+            return str(img_path)
+    return None
+
+
 def build_visual_assets(
     *,
     finding: VisualFinding,
     out_dir: Path,
     pdf_path: str | Path | None = None,
+    doc: Any | None = None,
 ) -> VisualFinding:
     """Generate crops, side-by-side, and overlay for one finding.
 
@@ -488,56 +487,23 @@ def build_visual_assets(
     finding_dir = out_dir / f"finding_{finding.finding_id}"
     finding_dir.mkdir(parents=True, exist_ok=True)
 
-    # Resolve
-    # the
-    # source
-    # image
-    # for
-    # each
-    # side.
-    # For
-    # image_dup
-    # /
-    # page_raster_dup
-    # /
-    # image_forensics
-    # the
-    # source
-    # is
-    # the
-    # raw
-    # extracted
-    # image
-    # (already
-    # on
-    # disk).
-    # For
-    # panel_dup
-    # we
-    # have
-    # to
-    # re-derive
-    # the
-    # panel
-    # from
-    # the
-    # PDF
-    # page.
+    # Resolve source_image from doc.images for image_dup / image_forensics when absent.
+    if finding.location_a.source_image is None and doc is not None:
+        resolved_a = _resolve_doc_image_path(doc, finding.location_a)
+        if resolved_a:
+            finding.location_a.source_image = resolved_a
+    if finding.location_b.source_image is None and doc is not None:
+        resolved_b = _resolve_doc_image_path(doc, finding.location_b)
+        if resolved_b:
+            finding.location_b.source_image = resolved_b
+
     a_src = _safe_open(finding.location_a.source_image)
     b_src = _safe_open(finding.location_b.source_image)
+    a_already_cropped = False
+    b_already_cropped = False
     if a_src is None or b_src is None:
-        # Try
-        # re-extracting
-        # from
-        # PDF
-        # if
-        # the
-        # detector
-        # uses
-        # panel/page
-        # indices.
         if pdf_path and finding.detector == "panel_dup":
-            if finding.location_a.page is not None:
+            if a_src is None and finding.location_a.page is not None:
                 re_a = _re_extract_panel(
                     pdf_path,
                     finding.location_a.page,
@@ -546,18 +512,11 @@ def build_visual_assets(
                 )
                 if re_a is not None:
                     a_src = re_a[0]
-                    # Update
-                    # location
-                    # with
-                    # bbox
-                    # if
-                    # we
-                    # have
-                    # it.
+                    a_already_cropped = True
                     if finding.location_a.bbox is None and re_a[1]:
                         x, y, w, h = re_a[1]
                         finding.location_a.bbox = BoundingBox(x, y, x + w, y + h)
-            if finding.location_b.page is not None:
+            if b_src is None and finding.location_b.page is not None:
                 re_b = _re_extract_panel(
                     pdf_path,
                     finding.location_b.page,
@@ -566,38 +525,34 @@ def build_visual_assets(
                 )
                 if re_b is not None:
                     b_src = re_b[0]
+                    b_already_cropped = True
                     if finding.location_b.bbox is None and re_b[1]:
                         x, y, w, h = re_b[1]
                         finding.location_b.bbox = BoundingBox(x, y, x + w, y + h)
 
     if a_src is None or b_src is None:
-        # Nothing
-        # to
-        # render.
-        # Return
-        # the
-        # finding
-        # with
-        # empty
-        # assets.
         finding.assets = {}
         return finding
 
-    # Crop
-    # the
-    # matched
-    # region
-    # from
-    # each
-    # side.
+    # Crop the matched region only when src is NOT already a pre-cropped panel image.
     a_crop = a_src
     b_crop = b_src
-    if finding.location_a.bbox is not None:
+    if not a_already_cropped and finding.location_a.bbox is not None:
         bb = finding.location_a.bbox
-        a_crop = a_src.crop((bb.x0, bb.y0, bb.x1, bb.y1))
-    if finding.location_b.bbox is not None:
+        cx0 = max(0, min(a_src.width, bb.x0))
+        cy0 = max(0, min(a_src.height, bb.y0))
+        cx1 = max(0, min(a_src.width, bb.x1))
+        cy1 = max(0, min(a_src.height, bb.y1))
+        if cx1 > cx0 and cy1 > cy0:
+            a_crop = a_src.crop((cx0, cy0, cx1, cy1))
+    if not b_already_cropped and finding.location_b.bbox is not None:
         bb = finding.location_b.bbox
-        b_crop = b_src.crop((bb.x0, bb.y0, bb.x1, bb.y1))
+        cx0 = max(0, min(b_src.width, bb.x0))
+        cy0 = max(0, min(b_src.height, bb.y0))
+        cx1 = max(0, min(b_src.width, bb.x1))
+        cy1 = max(0, min(b_src.height, bb.y1))
+        if cx1 > cx0 and cy1 > cy0:
+            b_crop = b_src.crop((cx0, cy0, cx1, cy1))
 
     # Save
     # the

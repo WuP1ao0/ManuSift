@@ -7,8 +7,8 @@ have it picked up automatically. A new detector module just needs
 to::
 
     # my_plugin/__init__.py
-    from manusift.detectors.base import DetectorResult
-    from manusift.contracts import Finding, ParsedDoc
+    from manusift_core.detectors.base import DetectorResult
+    from manusift_core.contracts import Finding, ParsedDoc
 
 
     class MyDetector:
@@ -32,7 +32,7 @@ to::
 
 
     # my_plugin/pyproject.toml
-    [project.entry-points."manusift.detectors"]
+    [project.entry-points."manusift_core.detectors"]
     my_detector = "my_plugin:MyDetector"
 
 When that package is installed into the same environment as
@@ -101,7 +101,9 @@ def iter_entrypoint_detectors(
         # mismatch, missing metadata). All of them are
         # "skip plugins", never "crash the app".
         log.warning(
-            "could not load entry_points for %s",
+            "could not load entry_points for %s: %s",
+            ENTRY_POINT_GROUP,
+            exc,
             extra={"group": ENTRY_POINT_GROUP, "err": str(exc)},
         )
         return

@@ -1,20 +1,29 @@
-# ManuSift v2
+# ManuSift
 
-ManuSift v2 is a local desktop workbench that screens academic manuscripts for figure, table, statistical, citation, and metadata anomalies. You supply a PDF manuscript and optional companion files in XLSX, XLS, CSV, or PDF format. The screening pipeline runs deterministically on your machine with no external API keys. It calibrates and clusters findings into prioritized issues, and it writes visual and tabular evidence to a local content-addressed store.
+ManuSift (`v0.3.0`) is a local desktop workbench built on the two-runtime v2 architecture (replacing the legacy single-process architecture) that screens academic manuscripts for figure, table, statistical, citation, and metadata anomalies. You supply a PDF manuscript and optional companion files in XLSX, XLS, CSV, or PDF format. The screening pipeline runs deterministically on your machine with no external API keys. It calibrates and clusters findings into prioritized issues, and it writes visual and tabular evidence to a local content-addressed store.
 
 Screening outputs flag signals for human expert review. They are not automated proof of research misconduct.
 
 ## Architecture
 
-ManuSift v2 splits the workbench into two runtimes that communicate over localhost HTTP and Server-Sent Events.
+ManuSift splits the workbench into two runtimes that communicate over localhost HTTP and Server-Sent Events.
 
 ### Desktop host
 
-The desktop host in `apps/desktop` pairs a Tauri v2 Rust shell with a React 19 and TypeScript 5.7 interface built with Vite 6. At startup, `apps/desktop/src-tauri/src/sidecar.rs` spawns the Python control plane on an ephemeral loopback port and generates a per-session bearer token. On Windows, the desktop host attaches the Python process tree to a Win32 Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`. When you close the window, Windows terminates all descendant worker processes.
+The desktop host in `apps/desktop` pairs a Tauri v2 Rust shell with a React 19, TypeScript 5.7, Vite 6, and Tailwind CSS v4 interface built on 15 owned `shadcn/ui` (`new-york-v4`, unified `radix-ui`) hairline primitives in `apps/desktop/src/components/ui/` and `react-resizable-panels` v4. At startup, `apps/desktop/src-tauri/src/sidecar.rs` spawns the Python control plane on an ephemeral loopback port and generates a per-session bearer token. On Windows, the desktop host attaches the Python process tree to a Win32 Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`. When you close the window, Windows terminates all descendant worker processes.
 
 ### Python control plane and isolated workers
 
 The control plane in `apps/backend` runs a FastAPI application named `manusift-server`. It owns SQLite job state in `jobs.db`, artifact storage in `cas/`, and 9 read-only forensic tools for triage and evidence inspection (`get_document_overview`, `list_issues`, `inspect_issue`, `list_findings`, `query_table_slice`, `run_targeted_detector`, `render_page_image`, pure-stdlib `verify_stat_recompute`, and `search_document_text`). The control plane forbids imports of `manusift_core`, `cv2`, `scipy`, `skimage`, `pymupdf`, `openpyxl`, `pdfplumber`, `pikepdf`, `torch`, and `easyocr`. It dispatches screening jobs, targeted detector probes, table slices, and PDF page renders to isolated Python worker subprocesses that execute `packages/manusift-core`.
+
+## Workbench highlights
+
+The Phase 6 frontend renders a pure-white Codex-style 3-zone hairline layout with desktop and browser runtime isolation:
+
+- **Dual-runtime TitleBar isolation (`TitleBar.tsx`)**: On desktop (`decorations: false` in `apps/desktop/src-tauri/tauri.conf.json`), renders a single-row 38px fused custom titlebar with a native drag region, double-click maximize/restore, Settings and Sidecar popovers, and custom minimize, maximize, and close buttons. In standalone browser/Web mode (`pnpm run dev`), it automatically omits desktop window buttons and drag regions while preserving full workbench interactivity.
+- **Collapsible Left Case Rail (`LeftCaseRail.tsx`)**: Provides a new screening action, persisted case history, and severity/kind-filtered triage issues with risk-score meters.
+- **Center Investigation Stream and Floating Composer (`InvestigationStream.tsx`, `WorkbenchComposer.tsx`)**: Supports drag-and-drop immediate offline screening (toggleable ON/OFF in Settings and persisted in `localStorage` under `manusift.settings.v2`), live SSE agent streaming (offline deterministic mode renders Tool Call Traces with zero synthetic thinking blocks; optional `use_llm` mode renders live model reasoning plus tool traces persisted in SQLite `jobs.db`), and zero-reparse targeted detector probes.
+- **Docked-Open Resizable Right Evidence Drawer**: Houses four unified forensic inspectors: `ImageForensicsCanvas` (Side-by-Side Sync, Spacebar Blink-Diff, and Pixel `|A-B|` Diff), `PdfPageViewer` (100/150/220 DPI on-demand rendering and SVG bounding-box overlays), `TableEvidenceViewer` (50-row paginated slices and column-relation highlighting), and `StatAndTextInspector`.
 
 ## Repository layout
 
@@ -24,7 +33,7 @@ The repository has five top-level directories that hold runtime code, generated 
 | --- | --- |
 | `packages/manusift-core` | Stateless deterministic forensic library with no FastAPI, UI, or LLM dependencies. It registers 59 built-in detector specifications and runs 51 canonical pipeline detectors split into 33 fast-tier detectors and 18 heavy vision and network detectors, covering image and panel forensics, PDF structural checks (hidden prompt injection, white-box occlusion, clipped XObjects, vector curve duplication), Excel XML formula forensics, biomedical reagent screening (ICLAC misidentified cell lines and nucleotide sequences), and clinical statistical checks (Carlisle Table 1, GRIM, DEBIT, GRIMMER, statcheck). |
 | `apps/backend` | The `manusift-server` control plane, SQLite job store, content-addressed artifact store, isolated worker supervisor, and 9 read-only forensic tools (including full-text search via `search_document_text` and pure-stdlib `t`/`F`/`chi2`/`r`/`z`/GRIM recomputation via `verify_stat_recompute`). |
-| `apps/desktop` | Tauri v2 desktop host in `src-tauri/` and React workbench frontend in `src/`. |
+| `apps/desktop` | Tauri v2 desktop host in `src-tauri/` (Win32 Job Object 0-orphan sidecar supervisor) and React 19, Tailwind CSS v4, `shadcn/ui` hairline workbench frontend in `src/` with 4 forensic inspectors. |
 | `contracts` | Single-source OpenAPI 3.1 schema at `openapi.json` with 31 schemas across 18 routes, generated Rust structs at `generated/rust/contracts.rs`, and generated TypeScript definitions at `generated/ts/api.d.ts`. |
 | `scripts` | Contract generator `codegen_contracts.py`, Windows desktop launcher `launch_desktop.ps1`, and legacy comparison script `parity_gate.py`. |
 
@@ -64,7 +73,7 @@ pnpm install
 
 ## Run the desktop workbench
 
-Choose one of the commands below to launch ManuSift v2 locally.
+Choose one of the commands below to launch ManuSift locally.
 
 From `apps/desktop`, start Tauri in development mode:
 
@@ -92,11 +101,11 @@ You can also develop the React frontend in a browser without Tauri. First, start
 uv run --no-sync manusift-server --host 127.0.0.1 --port 18765
 ```
 
-Next, run `pnpm run dev` inside `apps/desktop`.
+Next, run `pnpm run dev` inside `apps/desktop`. Browser mode automatically hides Tauri desktop window controls and drag regions while preserving full workbench interactivity. When pointing `pnpm run dev` at a custom standalone `manusift-server` port or bearer token, set `VITE_API_BASE` (default `http://127.0.0.1:18765`) and `VITE_AUTH_TOKEN` (default empty string) before starting Vite.
 
 ## Configure optional LLM synthesis
 
-By default, agent triage runs deterministically offline from calibrated screening signals and requires no API key. If you want LLM narrative synthesis when a query enables `use_llm`, set these environment variables before you start ManuSift v2:
+By default, agent triage runs deterministically offline from calibrated screening signals and requires no API key. If you want LLM narrative synthesis when a query enables `use_llm`, set these environment variables before you start ManuSift:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -124,9 +133,9 @@ Run these checks after you change Python, Rust, TypeScript, or FastAPI schema co
 pytest -v
 ```
 
-Without an active virtual environment, run `uv run --no-sync pytest -v`. `packages/manusift-core/tests/test_core_kernel.py` generates its own synthetic PDF and Excel fixtures. `apps/backend/tests/test_control_plane.py` expects local sample PDFs under the gitignored `spikes/` and `legacy/` folders.
+Without an active virtual environment, run `uv run --no-sync pytest -v`. The suite contains 28 tests across three files: `packages/manusift-core/tests/test_core_kernel.py` (2 tests generating synthetic PDF and Excel fixtures and enforcing AST boundary purity), `packages/manusift-core/tests/test_phase5_forensics.py` (24 tests covering Phase 5 forensic detectors and agent primitives), and `apps/backend/tests/test_control_plane.py` (2 control-plane integration tests covering offline deterministic triage, fault recovery, and local mocked-LLM SSE persistence; expects local sample PDFs under the gitignored `spikes/` and `legacy/` folders).
 
-2. Run the Rust sidecar lifecycle tests from `apps/desktop/src-tauri`:
+2. Run the 3 Rust sidecar lifecycle tests from `apps/desktop/src-tauri`:
 
 ```powershell
 cargo test
@@ -138,7 +147,7 @@ cargo test
 pnpm run check && pnpm run build
 ```
 
-4. Regenerate the OpenAPI schema, Rust structs, and TypeScript definitions from the repository root whenever FastAPI models or routes change:
+4. Regenerate the OpenAPI schema (31 schemas across 18 routes), Rust structs, and TypeScript definitions from the repository root whenever FastAPI models or routes change:
 
 ```powershell
 python scripts/codegen_contracts.py --sync-desktop

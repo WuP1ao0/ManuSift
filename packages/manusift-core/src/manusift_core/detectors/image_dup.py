@@ -57,7 +57,7 @@ _HIGH_SEVERITY_HAMMING: int = 4
 # Geometric transform pass (flip / rotate).
 _GEO_HAMMING: int = 10
 _GEO_HIGH_HAMMING: int = 4
-_MAX_GEO_PAIRS: int = 180
+_MAX_GEO_PAIRS: int = 1000
 _GEO_TRANSFORM_NAMES: tuple[str, ...] = (
     "hflip",
     "vflip",
@@ -486,6 +486,7 @@ class ImageDuplicateDetector:
                             "phash": b.phash,
                         },
                         "hamming": d,
+                        "span": len(span),
                         "algorithm": "phash",
                         "pass": "primary",
                     },
@@ -592,6 +593,9 @@ class ImageDuplicateDetector:
 
         # ----- Pass 2.5: geometric transform (flip / rotate) -----
         # PubPeer Cat II: same panel reused after H/V flip or 90° k rot.
+        # Do NOT sort by identity pHash (flipped/rotated pairs have ~32 bit
+        # identity distance and were previously pushed past the slice cap!).
+        # Instead prioritize by rotation-invariant aspect-ratio compatibility.
         geo_pairs = [
             (i, j)
             for i in eligible_indexes
@@ -601,7 +605,20 @@ class ImageDuplicateDetector:
             and images[i].image_path
             and images[j].image_path
         ]
-        geo_pairs.sort(key=_phash_hint)
+
+        def _aspect_compat_key(pair: tuple[int, int]) -> tuple[float, int, int]:
+            import math
+
+            ia, ib = images[pair[0]], images[pair[1]]
+            wa, ha = max(1, int(ia.width or 1)), max(1, int(ia.height or 1))
+            wb, hb = max(1, int(ib.width or 1)), max(1, int(ib.height or 1))
+            ar_a = wa / float(ha)
+            ar_b = wb / float(hb)
+            # Smallest log-ratio under same orientation OR 90-deg transposed orientation
+            diff = min(abs(math.log(ar_a / ar_b)), abs(math.log(ar_a * ar_b)))
+            return (round(diff, 4), pair[0], pair[1])
+
+        geo_pairs.sort(key=_aspect_compat_key)
         geo_pairs = geo_pairs[:_MAX_GEO_PAIRS]
         geo_cache: dict[int, dict[str, str]] = {}
 
@@ -658,6 +675,7 @@ class ImageDuplicateDetector:
                             "transform": t_b,
                         },
                         "hamming": d,
+                        "span": 2,
                         "algorithm": "phash_geometric",
                         "pass": "geometric",
                         "transform": transform_label,

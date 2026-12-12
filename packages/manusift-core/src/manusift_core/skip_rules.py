@@ -4,28 +4,41 @@ Extracted from legacy `detector_trace.py` with zero dependency on EventBus, TUI,
 """
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 _SKIP_RULES: dict[str, tuple[str, str]] = {
     "stat_grim": (
-        "no integer table",
+        "no eligible integer table",
         "no eligible integer / percentage table for GRIM test",
     ),
     "stat_pvalue": (
-        "no p-value column",
-        "no column with p-value-like values to test",
+        "no tabular or text data",
+        "no body text or tables available for p-value consistency check",
+    ),
+    "stat_pvalue_pileup": (
+        "no tabular or text data",
+        "no body text or tables available for p-value pileup check",
+    ),
+    "stat_sprite": (
+        "no tabular or text data",
+        "no body text or tables available for SPRITE consistency check",
     ),
     "stat_percent": (
         "no percentage column",
-        "no column with percentage-like values to test",
+        "no table with percentage-like values to test",
     ),
-    "stat_consistency": (
-        "no numeric table",
-        "no numeric table for consistency check",
+    "stat_corr_psd": (
+        "no tabular data",
+        "no tabular correlation matrix extracted from PDF or companion files",
+    ),
+    "stat_clinical_integrity": (
+        "no tabular or text data",
+        "no body text or tables available for clinical statistical integrity check",
     ),
     "figure_grim": (
-        "no recognised percentage",
-        "no percentage recognised in figure body via OCR",
+        "no images extracted",
+        "no raster figures extracted for figure GRIM OCR check",
     ),
     "figure_stat_text": (
         "no figure OCR",
@@ -33,7 +46,19 @@ _SKIP_RULES: dict[str, tuple[str, str]] = {
     ),
     "figure_table_ocr": (
         "no OCR table grid",
-        "no table-like numeric grid recovered from figure OCR",
+        "no raster images extracted for figure table OCR",
+    ),
+    "figure_table_consistency": (
+        "no tabular data",
+        "no tabular data extracted to cross-check against prose percentages",
+    ),
+    "chart_data_extract": (
+        "no chart-like image",
+        "no chart-like image extracted from PDF",
+    ),
+    "forest_plot": (
+        "no body text",
+        "no body text extracted for forest-plot numeric column check",
     ),
     "source_data_consistency": (
         "no cross-source numbers",
@@ -57,11 +82,11 @@ _SKIP_RULES: dict[str, tuple[str, str]] = {
     ),
     "table_near_duplicate_row": (
         "no near-duplicate rows",
-        "no near-duplicate row pairs (1-2 cell diffs) found",
+        "no tabular data available for near-duplicate row check",
     ),
     "table_cross_copy": (
         "no cross-table copies",
-        "no identical rows shared across multiple tables",
+        "fewer than two tables available for cross-table row copy check",
     ),
     "table_file_metadata": (
         "no companion spreadsheet",
@@ -71,25 +96,37 @@ _SKIP_RULES: dict[str, tuple[str, str]] = {
         "no tabular data",
         "no tables available for table-forensics suite",
     ),
+    "table_relationships": (
+        "no tabular data",
+        "no tabular data available for table relationship checks",
+    ),
     "table_highlight_focus": (
         "no highlighted cells",
         "no spreadsheet cells with visible fills/highlighters",
     ),
-    "chart_data_extract": (
-        "no chart-like image",
-        "no chart-like image extracted from PDF",
-    ),
     "supplementary": (
-        "no source data",
-        "no companion data file (XLSX / CSV) uploaded",
+        "no tabular or text data",
+        "no body text or companion data file (XLSX / CSV) available",
+    ),
+    "xlsx_xml_formula_forensics": (
+        "no xlsx companion",
+        "no companion .xlsx/.xlsm workbook available for XML/formula forensics",
     ),
     "compliance": (
-        "no compliance section",
-        "no compliance section text extracted",
+        "no body text",
+        "no body text extracted from PDF",
     ),
     "data_availability_concern": (
-        "no source data",
-        "no source data / data-availability statement found",
+        "no body text",
+        "no body text extracted from PDF",
+    ),
+    "author_emails": (
+        "no body text",
+        "no body text extracted from PDF",
+    ),
+    "paper_mill_authorship": (
+        "no body text",
+        "no body text extracted from PDF",
     ),
     "ref_duplicate": (
         "no reference list",
@@ -119,6 +156,22 @@ _SKIP_RULES: dict[str, tuple[str, str]] = {
         "no body text",
         "no body text extracted from PDF",
     ),
+    "bio_misidentified_cell_lines": (
+        "no body text",
+        "no body text extracted for ICLAC cell-line screening",
+    ),
+    "bio_nucleotide_reagent_screen": (
+        "no body text",
+        "no body text extracted for nucleotide/primer reagent screening",
+    ),
+    "image_dup": (
+        "no images extracted",
+        "no raster images extracted from PDF",
+    ),
+    "image_forensics": (
+        "no images extracted",
+        "no raster images extracted from PDF",
+    ),
     "image_sift_copymove": (
         "no images extracted",
         "no raster images extracted from PDF",
@@ -130,18 +183,6 @@ _SKIP_RULES: dict[str, tuple[str, str]] = {
     "image_noise_inconsistency": (
         "no images extracted",
         "no raster images extracted from PDF",
-    ),
-    "panel_duplicate": (
-        "no images extracted",
-        "no raster images extracted from PDF",
-    ),
-    "panel_segmentation": (
-        "no images extracted",
-        "no raster images extracted from PDF",
-    ),
-    "page_raster_dup": (
-        "no pages",
-        "no page bitmaps rendered for raster duplicate check",
     ),
     "image_statistics": (
         "no images extracted",
@@ -163,13 +204,25 @@ _SKIP_RULES: dict[str, tuple[str, str]] = {
         "no images extracted",
         "no raster images extracted from PDF",
     ),
-    "image_dup": (
+    "panel_duplicate": (
+        "no images extracted",
+        "no raster images extracted from PDF",
+    ),
+    "cross_paper_image": (
         "no images extracted",
         "no raster images extracted from PDF",
     ),
     "ai_generated_figure": (
-        "PDF not ingested",
-        "PDF metadata + XMP could not be read; cannot run AI probe",
+        "no image or PDF source",
+        "neither raster images nor PDF source available for AI-generated figure probe",
+    ),
+    "page_raster_dup": (
+        "no pages",
+        "no page bitmaps rendered for raster duplicate check",
+    ),
+    "panel_dup": (
+        "no pages",
+        "no PDF pages available for panel duplicate check",
     ),
     "metadata": (
         "PDF not ingested",
@@ -179,7 +232,100 @@ _SKIP_RULES: dict[str, tuple[str, str]] = {
         "PDF not ingested",
         "PDF could not be parsed; no metadata to inspect",
     ),
+    "pdf_hidden_prompt_injection": (
+        "no PDF source",
+        "no readable PDF source_path available for hidden/prompt-injection scan",
+    ),
+    "pdf_occlusion_and_clipped_images": (
+        "no PDF source",
+        "no readable PDF source_path available for occlusion/clipping scan",
+    ),
+    "pdf_vector_curve_duplication": (
+        "no PDF source",
+        "no readable PDF source_path available for vector curve duplication scan",
+    ),
 }
+
+HANDLED_SKIP_CODES: frozenset[str] = frozenset(
+    {
+        "no eligible integer table",
+        "no percentage column",
+        "no numeric column",
+        "no tabular data",
+        "no tabular or text data",
+        "no cross-source numbers",
+        "no near-duplicate rows",
+        "no cross-table copies",
+        "no companion spreadsheet",
+        "no xlsx companion",
+        "no highlighted cells",
+        "no figure OCR",
+        "no OCR table grid",
+        "no chart-like image",
+        "no images extracted",
+        "no image or PDF source",
+        "no reference list",
+        "no body text",
+        "no pages",
+        "PDF not ingested",
+        "no PDF source",
+    }
+)
+
+
+def _collect_doc_paths(doc: Any) -> list[str]:
+    candidates: list[str] = []
+    sp = getattr(doc, "source_path", None)
+    if sp:
+        candidates.append(str(sp))
+    for t in getattr(doc, "tables", None) or []:
+        tsp = getattr(t, "source_path", None)
+        if tsp:
+            candidates.append(str(tsp))
+    materials = getattr(doc, "materials", None)
+    if isinstance(materials, (list, tuple)):
+        for m in materials:
+            if isinstance(m, (str, Path)):
+                candidates.append(str(m))
+            elif hasattr(m, "path"):
+                candidates.append(str(getattr(m, "path")))
+    meta = getattr(doc, "metadata", None)
+    if isinstance(meta, dict):
+        for key in ("materials", "companion_paths", "source_data_paths"):
+            vals = meta.get(key)
+            if isinstance(vals, (list, tuple)):
+                for v in vals:
+                    candidates.append(str(v))
+    return candidates
+
+
+def _has_companion_ext(doc: Any, exts: tuple[str, ...]) -> bool:
+    for raw_p in _collect_doc_paths(doc):
+        if not raw_p:
+            continue
+        p = Path(raw_p)
+        if p.suffix.lower() in exts and p.is_file():
+            return True
+    return False
+
+
+def _is_readable_pdf(source_path: Any) -> bool:
+    if not source_path:
+        return False
+    p = Path(str(source_path))
+    return p.is_file() and p.suffix.lower() == ".pdf"
+
+
+def _pdf_has_pages(source_path: Any) -> bool:
+    if not _is_readable_pdf(source_path):
+        return False
+    import pymupdf as fitz
+
+    try:
+        with fitz.open(str(source_path)) as pdf:
+            return len(pdf) >= 1
+    except (fitz.FileDataError, OSError, RuntimeError, ValueError):
+        return False
 
 
 def should_skip_detector(
@@ -196,54 +342,97 @@ def should_skip_detector(
         return False, ""
     code, reason = rule
 
-    if code in ("no eligible integer table", "no p-value column", "no percentage column", "no numeric table", "no numeric column", "no tabular data"):
-        tables = getattr(doc, "tables", None) or []
+    tables = getattr(doc, "tables", None) or []
+    images = getattr(doc, "images", None) or []
+    text_blocks = getattr(doc, "text_blocks", None) or []
+    has_body_text = any(getattr(b, "text", "").strip() for b in text_blocks)
+
+    if code in (
+        "no eligible integer table",
+        "no percentage column",
+        "no numeric column",
+        "no tabular data",
+        "no near-duplicate rows",
+    ):
         if not tables:
             return True, reason
-    if code == "no recognised percentage":
         return False, ""
-    if code in ("no figure OCR", "no chart-like image", "no images extracted"):
-        images = getattr(doc, "images", None) or []
+
+    if code == "no cross-table copies":
+        if len(tables) < 2:
+            return True, reason
+        return False, ""
+
+    if code == "no tabular or text data":
+        if not tables and not has_body_text:
+            return True, reason
+        return False, ""
+
+    if code == "no cross-source numbers":
+        has_companion_tbl = any(
+            getattr(t, "source_kind", "") in ("xlsx", "xlsm", "csv", "tsv")
+            for t in tables
+        )
+        if not tables or not has_companion_tbl:
+            return True, reason
+        return False, ""
+
+    if code == "no companion spreadsheet":
+        has_tbl_comp = any(
+            getattr(t, "source_kind", "") in ("xlsx", "xlsm", "csv", "tsv")
+            for t in tables
+        )
+        if not has_tbl_comp and not _has_companion_ext(doc, (".xlsx", ".xlsm", ".csv", ".tsv")):
+            return True, reason
+        return False, ""
+
+    if code == "no xlsx companion":
+        if not _has_companion_ext(doc, (".xlsx", ".xlsm")):
+            return True, reason
+        return False, ""
+
+    if code == "no highlighted cells":
+        if not any(getattr(t, "highlighted_cells", None) for t in tables):
+            return True, reason
+        return False, ""
+
+    if code in ("no figure OCR", "no OCR table grid", "no chart-like image", "no images extracted"):
         if not images:
             return True, reason
-    if code == "no source data":
-        tables = getattr(doc, "tables", None) or []
-        if not tables:
-            text_blocks = getattr(doc, "text_blocks", None) or []
-            full_text = " ".join(getattr(b, "text", "") for b in text_blocks).lower()
-            if "data availability" not in full_text:
-                return True, reason
-    if code == "no compliance section":
-        text_blocks = getattr(doc, "text_blocks", None) or []
-        full_text = " ".join(getattr(b, "text", "") for b in text_blocks).lower()
-        if not any(
-            kw in full_text
-            for kw in (
-                "ethics",
-                "irb",
-                "iacuc",
-                "approval",
-                "data availability",
-                "conflict of interest",
-                "funding",
-                "trial registration",
-            )
-        ):
+        return False, ""
+
+    if code == "no image or PDF source":
+        if not images and not getattr(doc, "source_path", ""):
             return True, reason
+        return False, ""
+
     if code == "no reference list":
-        text_blocks = getattr(doc, "text_blocks", None) or []
         full_text = " ".join(getattr(b, "text", "") for b in text_blocks).lower()
-        if "references" not in full_text and "bibliography" not in full_text:
+        if not any(kw in full_text for kw in ("references", "bibliography", "works cited", "literature cited")):
             return True, reason
+        return False, ""
+
     if code == "no body text":
-        text_blocks = getattr(doc, "text_blocks", None) or []
-        if not any(getattr(b, "text", "").strip() for b in text_blocks):
+        if not has_body_text:
             return True, reason
+        return False, ""
+
     if code == "no pages":
-        text_blocks = getattr(doc, "text_blocks", None) or []
-        if not text_blocks:
+        sp = getattr(doc, "source_path", "")
+        if _pdf_has_pages(sp):
+            return False, ""
+        if not sp or (not text_blocks and not images):
             return True, reason
+        return False, ""
+
     if code == "PDF not ingested":
-        if not getattr(doc, "source_path", ""):
+        if not getattr(doc, "source_path", "") and not getattr(doc, "metadata", None):
             return True, reason
+        return False, ""
+
+    if code == "no PDF source":
+        if not _is_readable_pdf(getattr(doc, "source_path", "")):
+            return True, reason
+        return False, ""
+
     return False, ""

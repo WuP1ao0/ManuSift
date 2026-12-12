@@ -389,24 +389,35 @@ def _base_recalibrate(f: Finding) -> tuple[str, list[str]]:
             if not near_full_copy or (n and n < 20):
                 rank = 2
                 reasons.append("duplicate_excess_cap_medium")
-    # --- image forensics soft signals ---
-    if det in ("image_forensics", "image_noise_inconsistency", "imagehash_dup"):
-        kind = check
-        if kind in ("ela", "jpeg_ghost") and rank > 2:
-            rank = 2
-            reasons.append("ela_or_ghost_cap_medium")
-        if kind == "copy_move" and raw.get("secondary") and rank > 1:
+    # --- image forensics & noise soft signals (single deduplicated block) ---
+    if det == "image_noise_inconsistency":
+        if rank > 1:
             rank = 1
-            reasons.append("secondary_copy_move")
-        if kind == "image_forensics_summary" and rank > 2:
+            reasons.append("noise_inconsistency_cap_low")
+    elif det in ("image_forensics", "imagehash_dup"):
+        kind = check or str(raw.get("kind") or "").lower()
+        if kind in ("ela", "jpeg_ghost", "image_forensics_summary"):
+            if rank > 1:
+                rank = 1
+                reasons.append("forensics_soft_signal_cap_low")
+        elif kind == "copy_move" and raw.get("secondary"):
+            if rank > 1:
+                rank = 1
+                reasons.append("secondary_copy_move")
+        elif kind == "vertical_gel_seam":
+            if rank > 2:
+                rank = 2
+                reasons.append("gel_seam_cap_medium")
+        elif kind == "sift_copy_move":
+            inliers = int(raw.get("ransac_inliers") or 0)
+            if inliers < 15 and rank > 2:
+                rank = 2
+                reasons.append("sift_copymove_modest_inliers_cap_medium")
+    elif det == "image_sift_copymove":
+        inliers = int(raw.get("ransac_inliers") or 0)
+        if inliers < 15 and rank > 2:
             rank = 2
-            reasons.append("summary_cap_medium")
-        if kind == "vertical_gel_seam" and rank > 2:
-            rank = 2
-            reasons.append("gel_seam_cap_medium")
-        if det == "image_noise_inconsistency" and rank > 1:
-            rank = min(rank, 1)
-            reasons.append("noise_inconsistency_low")
+            reasons.append("sift_copymove_modest_inliers_cap_medium")
 
     # Terminal-digit round bias: high only for extreme concentration.
     if det == "table_round_bias" and rank > 2:
@@ -450,19 +461,6 @@ def _base_recalibrate(f: Finding) -> tuple[str, list[str]]:
         if kind == "ocr_column_zero_variance" and rank > 2:
             rank = 2
             reasons.append("ocr_zero_var_cap_medium")
-
-    # --- bulk image noise / forensics soft signals (incidental-prone) ---
-    if det == "image_noise_inconsistency" and rank > 1:
-        rank = 1
-        reasons.append("noise_inconsistency_cap_low")
-    if det == "image_forensics":
-        kind = check or str(raw.get("kind") or "").lower()
-        if kind in ("ela", "jpeg_ghost", "image_forensics_summary") and rank > 1:
-            rank = min(rank, 1)
-            reasons.append("forensics_soft_signal_cap_low")
-        elif kind in ("copy_move",) and raw.get("secondary") and rank > 1:
-            rank = 1
-            reasons.append("secondary_copy_move")
 
     # --- metadata / compliance: never high alone ---
     if det in ("pdf_metadata", "compliance", "supplementary", "text_patterns"):
@@ -606,6 +604,8 @@ def bridge_forensics_to_image_dup(
                     "image_a": ia,
                     "image_b": ib,
                     "algorithm": kind,
+                    "inlier_count": raw.get("inlier_count"),
+                    "transform": raw.get("transform"),
                 },
             )
         )
@@ -851,6 +851,125 @@ def resolve_publisher(
     return ""
 
 
+def _is_verified_exclusive_image_high(f: Finding) -> bool:
+    """True when an image finding carries strong exclusive-pair / geometric proof.
+
+    Used by publisher baseline rules with ``unless_verified_exclusive: true`` so
+    genuine duplication/forgery stays ``high`` while publisher chrome/logos
+    (``span >= 4``), page tiles, and soft cues are still demoted.
+    """
+    raw = f.raw if isinstance(f.raw, dict) else {}
+    det = (f.detector or "").strip().lower()
+    check = _check_of(f)
+
+    # Extract optional span / repetition count
+    span_val = raw.get("span")
+    if span_val is None:
+        span_val = raw.get("count")
+    try:
+        span = int(span_val) if span_val is not None else 2
+    except (TypeError, ValueError):
+        span = 2
+    if span >= 4:
+        return False
+
+    # Intra-image SIFT copy-move: verified when RANSAC inliers >= 15
+    if det == "image_sift_copymove" or (det == "image_forensics" and check == "sift_copy_move"):
+        try:
+            inliers = int(raw.get("ransac_inliers") or 0)
+        except (TypeError, ValueError):
+            inliers = 0
+        return inliers >= 15
+
+    # Exact whole-image duplicate (SHA-1): verified when non-logo substantial image & count <= 3
+    if det == "image_forensics" and check == "full_image_duplicate":
+        if span > 3:
+            return False
+        geom = raw.get("geometry_a") if isinstance(raw.get("geometry_a"), dict) else {}
+        try:
+            w = int(geom.get("w") or 0)
+            h = int(geom.get("h") or 0)
+        except (TypeError, ValueError):
+            w = h = 0
+        if w > 0 and h > 0 and (w < 120 or h < 80):
+            return False
+        return True
+
+    # Cross-image / panel SIFT: verified when RANSAC inliers >= 25
+    if det == "image_forensics" and check in ("cross_image_sift", "panel_sift_match"):
+        try:
+            inliers = int(raw.get("inlier_count") or 0)
+        except (TypeError, ValueError):
+            inliers = 0
+        return inliers >= 25
+
+    # image_dup: exclusive pair with pHash <= 2 (primary/geometric) or strong SIFT bridge
+    if det == "image_dup":
+        pass_name = str(raw.get("pass") or "").strip().lower()
+        if pass_name == "forensics_bridge":
+            try:
+                inliers = int(raw.get("inlier_count") or 0)
+            except (TypeError, ValueError):
+                inliers = 0
+            return inliers >= 25
+        if pass_name in ("primary", "geometric", ""):
+            h_val = raw.get("hamming")
+            try:
+                ham = int(h_val) if h_val is not None else None
+            except (TypeError, ValueError):
+                ham = None
+            return ham is not None and ham <= 2 and span <= 2
+        return False
+
+    # panel_dup: exclusive pair with tight pHash <= 2
+    if det == "panel_dup":
+        h_val = raw.get("hamming")
+        try:
+            ham = int(h_val) if h_val is not None else None
+        except (TypeError, ValueError):
+            ham = None
+        return ham is not None and ham <= 2 and span <= 2
+
+    # panel_duplicate: tight pHash <= 2 OR near-identical SSIM corroborated by pHash
+    if det == "panel_duplicate":
+        if str(raw.get("pass") or "").lower() == "forensics_bridge":
+            try:
+                inliers = int(raw.get("inlier_count") or 0)
+            except (TypeError, ValueError):
+                inliers = 0
+            return inliers >= 25
+        h_val = raw.get("phash", raw.get("phash_hamming"))
+        s_val = raw.get("ssim", raw.get("ssim_score"))
+        try:
+            ham = int(h_val) if h_val is not None else None
+        except (TypeError, ValueError):
+            ham = None
+        try:
+            ssim = float(s_val) if s_val is not None else None
+        except (TypeError, ValueError):
+            ssim = None
+        if ham is not None and ham <= 2:
+            return True
+        if ssim is not None and ssim >= 0.97 and (ham is None or ham <= 8):
+            return True
+        return False
+
+    # page_raster_dup: only exclusive figure-region exact match (never page_tile)
+    if det == "page_raster_dup":
+        kind_a = str(raw.get("kind_a") or "").lower()
+        kind_b = str(raw.get("kind_b") or "").lower()
+        if kind_a != "region" or kind_b != "region":
+            return False
+        h_val = raw.get("hamming")
+        try:
+            ham = int(h_val) if h_val is not None else None
+        except (TypeError, ValueError):
+            ham = None
+        return ham is not None and ham <= 2 and span <= 2
+
+    return False
+
+
 def _baseline_rule_match(
     rule: dict[str, Any], f: Finding, doc_publisher: str
 ) -> bool:
@@ -865,6 +984,7 @@ def _baseline_rule_match(
         if not doc_publisher or pub not in doc_publisher:
             return False
     match = rule.get("match") if isinstance(rule.get("match"), dict) else {}
+    raw = f.raw if isinstance(f.raw, dict) else {}
     kinds = match.get("kinds")
     if kinds:
         if _check_of(f) not in {str(k).strip().lower() for k in kinds}:
@@ -875,6 +995,33 @@ def _baseline_rule_match(
             if not re.search(str(title_re), f.title or "", flags=re.I):
                 return False
         except re.error:
+            return False
+    max_inliers = match.get("max_inliers")
+    if max_inliers is not None:
+        try:
+            inliers = int(
+                raw.get("inlier_count")
+                if raw.get("inlier_count") is not None
+                else (raw.get("ransac_inliers") or 0)
+            )
+            if inliers >= int(max_inliers):
+                return False
+        except (TypeError, ValueError):
+            pass
+    min_span = match.get("min_span")
+    if min_span is not None:
+        try:
+            span = int(
+                raw.get("span")
+                if raw.get("span") is not None
+                else (raw.get("count") or 0)
+            )
+            if span < int(min_span):
+                return False
+        except (TypeError, ValueError):
+            return False
+    if match.get("unless_verified_exclusive"):
+        if _is_verified_exclusive_image_high(f):
             return False
     return True
 

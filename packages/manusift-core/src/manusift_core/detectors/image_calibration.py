@@ -96,7 +96,9 @@ def suggest_thresholds(
     # Candidate thresholds = unique scores
     uniq = sorted({float(s) for s, _ in pairs})
     best_youden = (-1.0, uniq[0] if uniq else 0.5)
-    best_fpr: tuple[float, float] | None = None  # (fpr, thr)
+    # Track best (tpr, -fpr, youden, thr) among thresholds satisfying fpr <= target_fpr.
+    # Maximizes TPR subject to fpr <= target_fpr (breaking ties by lowest FPR, then Youden).
+    best_fpr: tuple[float, float, float, float] | None = None
     n_pos = sum(1 for _, y in pairs if y)
     n_neg = len(pairs) - n_pos
     if n_neg == 0 or n_pos == 0:
@@ -121,12 +123,10 @@ def suggest_thresholds(
         if youden > best_youden[0]:
             best_youden = (youden, thr)
         if fpr <= target_fpr:
-            if best_fpr is None or fpr < best_fpr[0] or (
-                fpr == best_fpr[0] and tpr > 0
-            ):
-                # among FPR-ok, prefer higher thr that still has TPR
-                best_fpr = (fpr, thr)
-    thr_out = best_fpr[1] if best_fpr is not None else best_youden[1]
+            cand = (tpr, -fpr, youden, thr)
+            if best_fpr is None or cand[:3] > best_fpr[:3]:
+                best_fpr = cand
+    thr_out = best_fpr[3] if best_fpr is not None else best_youden[1]
     return {
         "n": len(pairs),
         "n_pos": n_pos,
@@ -136,7 +136,7 @@ def suggest_thresholds(
         "youden_thr": float(best_youden[1]),
         "youden_score": float(best_youden[0]),
         "fpr_constrained_thr": (
-            float(best_fpr[1]) if best_fpr is not None else None
+            float(best_fpr[3]) if best_fpr is not None else None
         ),
         "notes": (
             "Calibrate on RSIID/RSIIL-style labeled scientific images; "

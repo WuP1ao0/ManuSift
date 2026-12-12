@@ -8,6 +8,18 @@ import functools
 import time
 from typing import Any, Callable, TypeVar
 
+try:
+    import httpx as _httpx
+
+    _RETRYABLE_TRANSPORT_ERRORS: tuple[type[BaseException], ...] = (
+        TimeoutError,
+        ConnectionError,
+        OSError,
+        _httpx.TransportError,
+    )
+except ImportError:  # pragma: no cover
+    _RETRYABLE_TRANSPORT_ERRORS = (TimeoutError, ConnectionError, OSError)
+
 T = TypeVar("T")
 
 
@@ -64,7 +76,7 @@ def remote_call(
                     if not exc.retryable or attempt >= max_attempts:
                         raise
                     time.sleep(min(max_wait, multiplier * (2 ** (attempt - 1))))
-                except (TimeoutError, ConnectionError, OSError) as exc:
+                except _RETRYABLE_TRANSPORT_ERRORS as exc:
                     last_exc = exc
                     if attempt >= max_attempts:
                         raise

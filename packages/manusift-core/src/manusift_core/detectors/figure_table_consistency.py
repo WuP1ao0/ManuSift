@@ -128,55 +128,33 @@ def _extract_pcts_from_text(text: str) -> list[float]:
 def _extract_pcts_from_tables(
     tables: list[Any],
 ) -> list[float]:
-    """Return the list of
-    percentage values in
-    every table cell. A
-    cell is counted as a
-    percentage if its header
-    contains "%" or "percent"
-    OR if the value lies in
-    [0, 100] AND the column
-    header suggests a
-    proportion."""
+    """Return percentage values strictly from %-labeled columns or %-suffixed cells."""
     out: list[float] = []
     for table in tables:
-        headers = getattr(table, "headers", [])
-        rows = getattr(table, "rows", [])
+        headers = getattr(table, "headers", []) or []
+        rows = getattr(table, "rows", []) or []
         for c_idx, header in enumerate(headers):
-            h = (header or "").lower()
+            h_str = str(header or "")
+            h = h_str.lower()
             header_says_pct = (
-                "%" in header
+                "%" in h_str
                 or "percent" in h
+                or bool(re.search(r"\bpct\b", h))
             )
             for row in rows:
                 if c_idx >= len(row):
                     continue
-                cell = str(row[c_idx]).strip()
-                # Strip a trailing
-                # "%" if present.
-                cell = cell.rstrip("%").strip()
+                cell_raw = str(row[c_idx]).strip()
+                has_pct_sign = cell_raw.endswith("%")
+                if not header_says_pct and not has_pct_sign:
+                    continue
+                cell = cell_raw.rstrip("%").strip()
                 try:
                     v = float(cell)
                 except (TypeError, ValueError):
                     continue
                 if 0 <= v <= 100:
-                    if header_says_pct:
-                        out.append(v)
-                    elif 0 <= v <= 1.0:
-                        # Treat as a
-                        # 0-1 proportion
-                        # and convert.
-                        out.append(v * 100.0)
-                    else:
-                        # Header is
-                        # unknown; the
-                        # value is in
-                        # [1, 100] which
-                        # is consistent
-                        # with a
-                        # percentage --
-                        # accept.
-                        out.append(v)
+                    out.append(v)
     return out
 
 
@@ -225,6 +203,7 @@ def _table_pct_cells(
                 or label.lower() in _LABEL_STOPWORDS
             ):
                 continue
+            row_vals: list[tuple[int, float]] = []
             for ci in pct_cols:
                 if ci >= len(row):
                     continue
@@ -235,74 +214,80 @@ def _table_pct_cells(
                     continue
                 if not (0 <= tv <= 100):
                     continue
-                # R-2026-07-18 (negative_controls ctrl_f1000_01):
-                # skip structural total rows -- "All CPs ... 100%"
-                # is the percentage-of-base denominator, not a
-                # measured proportion. Prose subset statistics
-                # ("approximately 40% of all CPs did not ...")
-                # mis-anchor to the shared label and produce a
-                # guaranteed spurious max-gap mismatch.
                 if tv == 100.0 and label.lower().split()[0] in _LABEL_STOPWORDS:
                     continue
+                row_vals.append((ci, tv))
+            row_all_values = [tv for _, tv in row_vals]
+            for ci, tv in row_vals:
                 out.append({
                     "label": label,
                     "column": str(headers[ci]),
                     "value": tv,
+                    "row_values": row_all_values,
                 })
+    return out
+
+
+_NON_GROUP_CONTROL_RE = re.compile(
+    r"\b(?:quality|infection|birth|case[-\s]+|glycemic|blood\s+pressure|asthma|"
+    r"disease|version|access|process|pain|motor|damage|pest|remote|traffic)\s+control\b",
+    re.IGNORECASE,
+)
+
+
+def _label_matches_sentence(sentence: str, label: str) -> re.Match[str] | None:
+    """Match ``label`` using strict word boundaries (no 'Age' inside 'percentage'
+    and no 'Control' inside compound phrases like 'quality control')."""
+    text = sentence
+    if label.strip().lower() == "control":
+        text = _NON_GROUP_CONTROL_RE.sub(" ", text)
+    pat = re.compile(rf"\b{re.escape(label)}\b", re.IGNORECASE)
+    return pat.search(text)
+
+
+def _sentence_pcts(sentence: str) -> list[tuple[int, float]]:
+    out: list[tuple[int, float]] = []
+    for m in _PCT_TEXT.finditer(sentence):
+        try:
+            v = float(m.group(1))
+        except (TypeError, ValueError):
+            continue
+        if 0 <= v <= 100:
+            out.append((m.start(), v))
     return out
 
 
 def _nearest_pct(
     sentence: str, label: str
 ) -> float | None:
-    """Return the percentage
-    value in ``sentence``
-    closest (in characters)
-    to the first occurrence
-    of ``label``, or
-    ``None`` when the
-    sentence has no
-    percentage. Proximity
-    pairing avoids the
-    "treatment 60% vs
-    control 45%" trap where
-    one sentence carries
-    several values."""
-    pos = sentence.lower().find(label.lower())
-    if pos < 0:
+    """Return the percentage value in ``sentence`` closest to a word-boundary
+    match of ``label``, or ``None`` when absent."""
+    m_lbl = _label_matches_sentence(sentence, label)
+    if m_lbl is None:
         return None
+    pos = m_lbl.start()
     best: float | None = None
     best_dist: int | None = None
-    for m in _PCT_TEXT.finditer(sentence):
-        try:
-            v = float(m.group(1))
-        except (TypeError, ValueError):
-            continue
-        if not (0 <= v <= 100):
-            continue
-        dist = abs(m.start() - pos)
+    for m_pos, v in _sentence_pcts(sentence):
+        dist = abs(m_pos - pos)
         if best_dist is None or dist < best_dist:
             best_dist = dist
             best = v
     return best
 
 
+def _col_group_tokens(column: str) -> list[str]:
+    """Extract informative group tokens from a column header like 'Control (%)'."""
+    raw = re.sub(r"\b(?:pct|percent|percentage|rate|proportion)\b", "", column or "", flags=re.I)
+    return [t for t in re.findall(r"[A-Za-z]{3,}", raw) if t.lower() not in _LABEL_STOPWORDS]
+
+
 def _explicit_pair_mismatches(
     text: str, tables: list[Any]
 ) -> list[dict[str, Any]]:
-    """Find (label, prose
-    value, table value)
-    triples where a
-    sentence naming a table
-    row reports a
-    percentage that
-    disagrees with the
-    table cell by more than
-    ``PCT_TOLERANCE``. This
-    is the strong-evidence
-    path: an explicit
-    numeric pair, not a
-    distribution shift."""
+    """Find (label, prose value, table value) triples where a sentence naming
+    a table row reports percentages that disagree with the table cell by more
+    than ``PCT_TOLERANCE`` (word-boundary and multi-column aware)."""
     cells = _table_pct_cells(tables)
     if not cells:
         return []
@@ -310,11 +295,48 @@ def _explicit_pair_mismatches(
     out: list[dict[str, Any]] = []
     seen: set[tuple[str, str]] = set()
     for cell in cells:
+        row_values: list[float] = list(cell.get("row_values") or [cell["value"]])
+        is_multi_col = len(row_values) >= 2
+        col_tokens = _col_group_tokens(cell["column"])
+        # Pre-check: if ANY sentence naming this label already confirms this cell
+        # value within tolerance, do not flag an unrelated sentence mentioning the
+        # same generic label alongside a different metric.
+        candidate_sents: list[tuple[str, list[float]]] = []
+        confirmed_in_prose = False
         for sent in sentences:
-            pv = _nearest_pct(sent, cell["label"])
-            if pv is None:
+            if _label_matches_sentence(sent, cell["label"]) is None:
                 continue
-            gap = abs(pv - cell["value"])
+            spcts = _sentence_pcts(sent)
+            if not spcts:
+                continue
+            vals = [v for _, v in spcts]
+            if any(abs(pv - cell["value"]) <= PCT_TOLERANCE for pv in vals):
+                confirmed_in_prose = True
+                break
+            candidate_sents.append((sent, vals))
+        if confirmed_in_prose:
+            continue
+        for sent, vals in candidate_sents:
+            # If the table row has multiple % columns, and the sentence already
+            # matches another column of the same row while NOT mentioning this
+            # cell's column group name, the sentence is only discussing that
+            # other group — do not false-positive.
+            if is_multi_col:
+                col_mentioned = any(
+                    re.search(rf"\b{re.escape(tok)}\b", sent, re.IGNORECASE)
+                    for tok in col_tokens
+                )
+                other_matched = any(
+                    abs(pv - rv) <= PCT_TOLERANCE
+                    for pv in vals
+                    for rv in row_values
+                    if rv != cell["value"]
+                )
+                if other_matched and not col_mentioned:
+                    continue
+            # Choose the closest sentence percentage (or closest to column token)
+            closest_pv = min(vals, key=lambda pv: abs(pv - cell["value"]))
+            gap = abs(closest_pv - cell["value"])
             if gap <= PCT_TOLERANCE:
                 continue
             key = (cell["label"], cell["column"])
@@ -324,7 +346,7 @@ def _explicit_pair_mismatches(
             out.append({
                 "label": cell["label"],
                 "column": cell["column"],
-                "prose_value": pv,
+                "prose_value": closest_pv,
                 "table_value": cell["value"],
                 "gap": round(gap, 2),
                 "sentence": sent.strip()[:200],
@@ -385,6 +407,7 @@ class FigureTextCrossCheckDetector:
                 "high" if max_gap >= HIGH_MIN_GAP
                 else "medium"
             )
+            first_pair = pairs[0]
             finding = Finding.make(
                 trace_id=doc.trace_id,
                 detector=self.name,
@@ -400,6 +423,18 @@ class FigureTextCrossCheckDetector:
                     "tolerance": PCT_TOLERANCE,
                     "pairs": pairs[:5],
                 }),
+                raw={
+                    "check": "explicit_pair_mismatch",
+                    "kind": "explicit_pair_mismatch",
+                    "pair_count": len(pairs),
+                    "max_gap": round(max_gap, 2),
+                    "label": first_pair["label"],
+                    "column": first_pair["column"],
+                    "prose_value": first_pair["prose_value"],
+                    "table_value": first_pair["table_value"],
+                    "reported": first_pair["prose_value"],
+                    "expected": first_pair["table_value"],
+                },
             )
             return DetectorResult(
                 detector=self.name,
@@ -477,6 +512,13 @@ class FigureTextCrossCheckDetector:
                     "common_buckets": common,
                 }
             ),
+            raw={
+                "check": "pct_distribution_mismatch",
+                "kind": "pct_distribution_mismatch",
+                "text_pct_count": len(text_pcts),
+                "table_pct_count": len(table_pcts),
+                "common_count": len(common),
+            },
         )
         return DetectorResult(
             detector=self.name,

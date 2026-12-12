@@ -17,7 +17,7 @@ from .detectors import _DETECTOR_SPECS, DetectorResult
 from .postprocess import Issue, aggregate_findings, calibrate_findings
 from .skip_rules import should_skip_detector
 
-# Canonical 44 offline-pipeline detectors split into fast (<25ms) vs heavy vision/raster tiers.
+# Canonical 51 offline-pipeline detectors split into fast (<60ms) vs heavy vision/raster tiers.
 FAST_TIER_DETECTORS: tuple[str, ...] = (
     "metadata",
     "pdf_metadata",
@@ -31,12 +31,16 @@ FAST_TIER_DETECTORS: tuple[str, ...] = (
     "ref_format_anomaly",
     "text_patterns",
     "text_tortured_phrases",
+    "bio_misidentified_cell_lines",
+    "bio_nucleotide_reagent_screen",
+    "pdf_hidden_prompt_injection",
     "stat_grim",
     "stat_pvalue",
     "stat_pvalue_pileup",
     "stat_sprite",
     "stat_percent",
     "stat_corr_psd",
+    "stat_clinical_integrity",
     "table_relationships",
     "table_benford",
     "table_duplicate_row",
@@ -47,6 +51,7 @@ FAST_TIER_DETECTORS: tuple[str, ...] = (
     "table_file_metadata",
     "table_highlight_focus",
     "source_data_consistency",
+    "xlsx_xml_formula_forensics",
 )
 
 HEAVY_VISION_DETECTORS: tuple[str, ...] = (
@@ -58,6 +63,8 @@ HEAVY_VISION_DETECTORS: tuple[str, ...] = (
     "panel_dup",
     "panel_duplicate",
     "page_raster_dup",
+    "pdf_occlusion_and_clipped_images",
+    "pdf_vector_curve_duplication",
     "chart_data_extract",
     "forest_plot",
     "figure_table_consistency",

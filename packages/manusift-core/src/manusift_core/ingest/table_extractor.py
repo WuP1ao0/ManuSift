@@ -113,27 +113,34 @@ _SAMPLE_SIZE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 
 # Mean: mean=4.20, mean ± SD, M=4.20, mean (SD),
-# M ± 0.5, mean of 4.20
+# M ± 0.5, mean of 4.20. Single-letter M requires explicit '=' / ':' / '±'.
 _MEAN_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "mean",
         re.compile(
-            r"\b(?:mean|average|avg|M)\s*(?:of|=|:)?\s*"
+            r"\b(?:mean|average|avg)\s*(?:of|=|:|±)?\s*"
             r"(?:[a-zA-Z\-]+?\s+)?"
             r"(-?\d+\.\d{1,4})\b",
             re.IGNORECASE,
         ),
     ),
+    (
+        "mean",
+        re.compile(
+            r"\bM\s*(?:=|:|±)\s*(-?\d+\.\d{1,4})\b",
+        ),
+    ),
 )
 
-# Standard deviation / SEM / SE / CI:
+# Standard deviation / SEM / SE (CI is intentionally excluded — confidence
+# intervals are not standard deviations):
 # SD=0.5, ± SD 0.5, mean ± 0.5, SE = 0.3
 _SD_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "sd",
         re.compile(
             r"\b(?:SD|S\.D\.|SEM|S\.E\.M|SE|S\.E\.|"
-            r"std\.?\s*dev\.?|CI)\s*[=:]?\s*"
+            r"std\.?\s*dev\.?)\s*[=:]?\s*"
             r"(-?\d+\.\d{1,4})\b",
             re.IGNORECASE,
         ),
@@ -155,8 +162,7 @@ _PVALUE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 
 # Percentage: 95.0%, 7.5%, 100 %
-# Captures the raw number and we strip the %
-# in the post-process step.
+# Captures the raw number and filters non-outcome lab/CI percentages.
 _PCT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "pct",
@@ -164,6 +170,14 @@ _PCT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
             r"(-?\d+(?:\.\d+)?)\s*%",
         ),
     ),
+)
+
+_NON_OUTCOME_PCT_AFTER_RE = re.compile(
+    r"^\s*(?:CO\s*2|CO₂|O\s*2|O₂|N\s*2|FBS|FCS|BSA|CI\b|PBS|SDS|DMSO|"
+    r"PFA|EtOH|ethanol|methanol|glycerol|sucrose|Triton|Tween|"
+    r"agarose|acrylamide|milk|serum|saline|humidity|"
+    r"confidence\s+interval)\b",
+    re.IGNORECASE,
 )
 
 # t / F / chi-square statistic: t(20) = 2.45,
@@ -295,6 +309,8 @@ def _match_patterns(
     """
     out: dict[str, str] = {}
     for col, pat in patterns:
+        if col in out:
+            continue
         m = pat.search(text)
         if not m:
             continue
@@ -305,6 +321,17 @@ def _match_patterns(
     return out
 
 
+def _match_outcome_pct(sentence: str) -> str | None:
+    """Return the first percentage in ``sentence`` that is not a reagent/CI token."""
+    for _, pat in _PCT_PATTERNS:
+        for m in pat.finditer(sentence):
+            after = sentence[m.end() : m.end() + 32]
+            if _NON_OUTCOME_PCT_AFTER_RE.match(after):
+                continue
+            return m.group(1)
+    return None
+
+
 def _row_from_sentence(
     sentence: str, page: int, fig_name: str = ""
 ) -> _StatRow | None:
@@ -312,16 +339,11 @@ def _row_from_sentence(
     single sentence.  Returns None if the
     sentence contains no stat descriptors.
     """
-    # Combine ALL patterns at once.  We use
-    # findall (via the per-pattern matchers
-    # above) but track which pattern fired
-    # first so we only keep the first match
-    # per column.
     n = _match_patterns(sentence, _SAMPLE_SIZE_PATTERNS)
     mean = _match_patterns(sentence, _MEAN_PATTERNS)
     sd = _match_patterns(sentence, _SD_PATTERNS)
     p = _match_patterns(sentence, _PVALUE_PATTERNS)
-    pct = _match_patterns(sentence, _PCT_PATTERNS)
+    pct_val = _match_outcome_pct(sentence)
     stat = _match_patterns(sentence, _STATISTIC_PATTERNS)
 
     row = _StatRow(
@@ -329,7 +351,7 @@ def _row_from_sentence(
         mean=mean.get("mean"),
         sd=sd.get("sd"),
         p_value=p.get("p_value"),
-        pct=pct.get("pct"),
+        pct=pct_val,
         t=stat.get("t"),
         F=stat.get("F"),
         chi2=stat.get("chi2"),
@@ -349,84 +371,15 @@ def _row_from_sentence(
 def _merge_n_propagation(
     rows: list[_StatRow],
 ) -> list[_StatRow]:
-    """R-2026-06-15 (T5.2):
-    propagate ``n`` forward to
-    subsequent rows in the
-    same page until we hit a
-    new ``n`` or another
-    "row-block boundary".
+    """Keep non-empty stat rows without propagating ``n`` across sentences.
 
-    A Frontiers paper typically
-    writes its stat descriptors
-    across 2-3 sentences:
-
-      "Group A (n=20) had a
-       response rate of 50%.
-       p<0.05. The treatment
-       effect was 23.4%."
-
-    The original extractor
-    (T5 first commit) split
-    this into 3 separate rows
-    -- each missing the n,
-    the value, or both -- and
-    the GRIM test could not
-    run.  This pass walks the
-    rows in order and **propagates
-    the most recent n forward**
-    to any row that has a
-    value column but no n of
-    its own.
-
-    A new n starts a new "row
-    block"; we don't propagate
-    across block boundaries.
-
-    Rows with neither n nor any
-    value (e.g. an empty
-    descriptor) are dropped
-    here.
+    ``n`` is already paired with descriptors within the same sentence by
+    ``_row_from_sentence``; cross-sentence propagation leaks sample sizes
+    onto unrelated lab-methods or statistical sentences.
     """
     if not rows:
         return []
-    out: list[_StatRow] = []
-    current_n: str | None = None
-    for r in rows:
-        # If this row has its
-        # own n, it starts a
-        # new block.
-        if r.n is not None:
-            current_n = r.n
-            out.append(r)
-            continue
-        # Otherwise: propagate
-        # the current n if this
-        # row has any value
-        # column.
-        if current_n is not None and not r.is_empty():
-            # Build a copy with
-            # the inherited n.
-            propagated = _StatRow(
-                n=current_n,
-                mean=r.mean,
-                sd=r.sd,
-                p_value=r.p_value,
-                pct=r.pct,
-                t=r.t,
-                F=r.F,
-                chi2=r.chi2,
-                r=r.r,
-                context=r.context,
-                fig_name=r.fig_name,
-                page=r.page,
-            )
-            out.append(propagated)
-        elif not r.is_empty():
-            out.append(r)
-        # If a row has neither n
-        # nor any value, drop it
-        # entirely.
-    return out
+    return [r for r in rows if not r.is_empty()]
 
 
 def _assemble_table(

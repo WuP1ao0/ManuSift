@@ -28,7 +28,9 @@ from typing import Any, Iterable
 from ..contracts import Finding, ParsedDoc
 from .base import DetectorResult
 
-_PDF_KINDS = frozenset({"pdf_native", "pdf_plumber", "pdf_text_stat", "ocr"})
+_PDF_KINDS = frozenset(
+    {"pdf_native", "pdf_plumber", "pdf_text_table", "pdf_text_stat", "ocr"}
+)
 _SRC_KINDS = frozenset({"xlsx", "csv", "json"})
 
 _NUM_RE = re.compile(
@@ -80,13 +82,23 @@ def _round_key(v: float, nd: int = 4) -> float:
     return round(float(v), nd)
 
 
+def _ordered_match_keys(v: float) -> list[float]:
+    """Multi-precision keys ordered finest-to-coarsest so 1.2300 matches 1.23."""
+    keys: list[float] = []
+    for nd in (4, 3, 2):
+        k = _round_key(v, nd)
+        if k not in keys:
+            keys.append(k)
+    if abs(v) >= 1.0 and abs(v - round(v)) < 1e-6:
+        k0 = float(round(v))
+        if k0 not in keys:
+            keys.append(k0)
+    return keys
+
+
 def _match_keys(v: float) -> set[float]:
     """Multi-precision keys so 1.2300 matches 1.23 in SI."""
-    keys = {_round_key(v, 4), _round_key(v, 3), _round_key(v, 2)}
-    # integers / near-integers also match at 0 decimals
-    if abs(v) >= 1.0 and abs(v - round(v)) < 1e-6:
-        keys.add(float(round(v)))
-    return keys
+    return set(_ordered_match_keys(v))
 
 
 def infer_fig_key(*parts: str) -> str | None:
@@ -182,26 +194,33 @@ def multiset_missing_fraction(
     *,
     multi_precision: bool = True,
 ) -> tuple[float, int, int]:
-    """Fraction of query multiset counts not covered by reference."""
+    """Fraction of query multiset counts not covered by reference.
+
+    Consumes at most one reference element per matched query element
+    (no multi-precision over-crediting).
+    """
     if not query:
         return 0.0, 0, 0
     if multi_precision:
-        # Expand reference into multi-precision bag
-        ref: Counter[float] = Counter()
-        for v in reference:
-            for k in _match_keys(v):
-                ref[k] += 1
+        index_by_key: dict[float, list[int]] = defaultdict(list)
+        for idx, v in enumerate(reference):
+            for k in _ordered_match_keys(v):
+                index_by_key[k].append(idx)
+        used = [False] * len(reference)
         missing = 0
         total = 0
         for v in query:
             total += 1
-            keys = _match_keys(v)
-            # consume one matching key if any
             hit = False
-            for k in keys:
-                if ref.get(k, 0) > 0:
-                    ref[k] -= 1
-                    hit = True
+            for k in _ordered_match_keys(v):
+                bucket = index_by_key.get(k)
+                while bucket:
+                    idx = bucket.pop()
+                    if not used[idx]:
+                        used[idx] = True
+                        hit = True
+                        break
+                if hit:
                     break
             if not hit:
                 missing += 1
@@ -387,6 +406,8 @@ class SourceDataConsistencyDetector:
                         raw={
                             "kind": "pdf_missing_in_source",
                             "check": "source_data_si_align",
+                            "n": total,
+                            "match_fraction": round(1.0 - miss_frac, 4),
                             "missing_fraction": round(miss_frac, 4),
                             "missing_count": miss_n,
                             "pdf_total": total,
@@ -421,6 +442,8 @@ class SourceDataConsistencyDetector:
                         raw={
                             "kind": "source_extra_vs_pdf",
                             "check": "source_data_si_align",
+                            "n": inv_total,
+                            "match_fraction": round(1.0 - inv_frac, 4),
                             "missing_fraction": round(inv_frac, 4),
                             "missing_count": inv_n,
                             "source_total": inv_total,

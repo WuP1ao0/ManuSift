@@ -279,7 +279,8 @@ class PanelDuplicateDetector:
             )
 
         try:
-            pdf = fitz.open(doc.source_path)
+            with fitz.open(doc.source_path) as pdf:
+                return self._run_on_pdf(doc, pdf)
         except Exception as exc:  # noqa: BLE001
             log.warning(
                 "panel_dup: failed to open %s: %s",
@@ -289,75 +290,30 @@ class PanelDuplicateDetector:
                 detector=self.name, findings=[], ok=True,
             )
 
+    def _run_on_pdf(
+        self,
+        doc: ParsedDoc,
+        pdf: "fitz.Document",
+    ) -> DetectorResult:
         try:
             from .image_dup import _hamming  # type: ignore
         except ImportError:  # pragma: no cover
             _hamming = _fallback_hamming  # type: ignore
 
         from .page_raster_dup import _extract_figure_regions
+        from .panel_segmentation import _gray_entropy, _is_chart_or_diagram
 
         from ..config import get_settings
         threshold = get_settings().image_duplicate_hamming_threshold
 
-        # Phase 1: render every page, extract figure
-        # regions, split each region into panels.
-        panels: list[tuple[int, int, str]] = []
-        # Tuple = (page_idx_1based, panel_index_on_page,
-        # pHash).
-        # R-2026-06-19 (P0-A1/C3):
-        # track per-panel size
-        # stats so the report
-        # renderer can show
-        # "panels too small
-        # for panel_dup"
-        # instead of a
-        # silent "no
-        # finding" when
-        # the paper's
-        # panels are
-        # schematic /
-        # low-res.
-        # R-2026-06-19 (P1-C2):
-        # also track per-page
-        # progress so the
-        # TUI / CLI can
-        # show "5/12 pages
-        # processed" for
-        # long-running PDFs
-        # (panel_dup is the
-        # slowest detector
-        # because it
-        # re-renders every
-        # page and runs an
-        # N^2 panel
-        # comparison).
+        # Phase 1: render every page, extract figure regions, split into panels.
+        # Entry: (page_idx_0based, panel_idx_on_page, hashes_dict, bbox_xywh, allow_d4)
+        panels: list[tuple[int, int, dict[str, str], tuple[int, int, int, int], bool]] = []
         n_panels_total = 0
         n_panels_too_small = 0
         n_panels_decoded = 0
         _PROGRESS_EVERY = max(1, len(pdf) // 10)  # 10 events max
         for page_idx in range(len(pdf)):
-            # R-2026-06-19 (P1-C2):
-            # emit one progress
-            # log per
-            # ``_PROGRESS_EVERY``
-            # pages (capped at
-            # 10 events per
-            # document) so
-            # the TUI status
-            # bar can show
-            # "panel_dup
-            # 7/24 pages" in
-            # real time.
-            # The
-            # ``detector.progress``
-            # event channel
-            # is consumed by
-            # the TUI
-            # ``ToolCallCard``
-            # status line and
-            # the CLI
-            # ``--verbose``
-            # mode.
             if (
                 page_idx % _PROGRESS_EVERY == 0
                 and len(pdf) > 1
@@ -380,70 +336,90 @@ class PanelDuplicateDetector:
                 regions = _extract_figure_regions(page)
             except Exception:  # noqa: BLE001
                 continue
-            for region_idx, (crop, _bbox) in enumerate(regions):
-                sub_panels = _split_into_panels(crop)
-                for panel_idx, panel_img in enumerate(sub_panels):
+            for region_idx, (crop, reg_bbox) in enumerate(regions):
+                crop_gray = np.asarray(crop.convert("L"), dtype=np.uint8)
+                if _is_chart_or_diagram(np, crop_gray):
+                    continue
+                rx, ry = int(reg_bbox[0]), int(reg_bbox[1])
+                sub_panels = _split_into_panels_with_boxes(crop, offset=(rx, ry))
+                for panel_idx, (panel_img, p_bbox) in enumerate(sub_panels):
                     n_panels_total += 1
-                    if (
-                        panel_img.width < 16
-                        or panel_img.height < 16
-                    ):
+                    pw, ph = panel_img.width, panel_img.height
+                    if pw < 16 or ph < 16:
                         n_panels_too_small += 1
                         continue
-                    try:
-                        h = str(imagehash.phash(panel_img))
-                    except Exception:  # noqa: BLE001
+                    aspect = max(pw / float(ph), ph / float(pw))
+                    if aspect > 4.5:
                         continue
+                    arr_u8 = np.asarray(panel_img.convert("L"), dtype=np.uint8)
+                    mx = max(2, min(pw // 8, 8))
+                    my = max(2, min(ph // 8, 8))
+                    interior = arr_u8[my : max(my + 1, ph - my), mx : max(mx + 1, pw - mx)]
+                    if interior.size < 64 or float(np.std(interior)) < 8.0 or _gray_entropy(np, interior) < 2.3:
+                        continue
+                    hashes = _panel_d4_hashes(panel_img)
+                    if not hashes or "identity" not in hashes:
+                        continue
+                    # Gate D4 flip/rotate matching on textured panels (avoid symmetric blank/chart FPs)
+                    arr_l = arr_u8.astype(np.float32)
+                    allow_d4 = bool(arr_l.size > 0 and float(arr_l.std()) >= 10.0)
                     n_panels_decoded += 1
                     panels.append(
-                        (page_idx + 1, region_idx * 100 + panel_idx, h)
+                        (
+                            page_idx,
+                            region_idx * 100 + panel_idx,
+                            hashes,
+                            p_bbox,
+                            allow_d4,
+                        )
                     )
-            # Apply the cap.
-            panels_on_page = [p for p in panels if p[0] == page_idx + 1]
+            # Apply the per-page cap.
+            panels_on_page = [p for p in panels if p[0] == page_idx]
             if len(panels_on_page) > _MAX_PANELS_PER_PAGE:
-                # Truncate.
+                keep_set = {id(p) for p in panels_on_page[:_MAX_PANELS_PER_PAGE]}
                 panels = [
                     p for p in panels
-                    if p[0] != page_idx + 1
-                    or panels_on_page.index(p) < _MAX_PANELS_PER_PAGE
+                    if p[0] != page_idx or id(p) in keep_set
                 ]
 
-        # Phase 2: cross-panel comparison. We compare
-        # panels ACROSS pages AND within a page, so the
-        # detection finds:
-        #   - within-page panel duplications
-        #     (e.g. Figure 1A and Figure 1B are the same);
-        #   - between-page panel duplications
-        #     (e.g. Figure 1A on page 7 == Figure 3A on
-        #     page 9).
+        # Phase 2: cross-panel comparison (within-page and between-page) with D4 invariance.
         findings: list[Finding] = []
         n = len(panels)
-        # 2026-07 (negative_controls_v1): every pair used to
-        # be emitted at HIGH, which flooded legit multi-panel
-        # papers (same-style axes/lanes match everywhere).
-        # Now: tight d<=4 is high only for *exclusive* pairs;
-        # small clusters are medium, big clusters (furniture:
-        # axis frames, lane boxes) are low.
-        matches: list[tuple[int, int, int]] = []
+        d4_threshold = min(int(threshold), 6)
+        matches: list[tuple[int, int, int, str]] = []
         support: dict[int, set[int]] = {}
         for i in range(n):
+            p1, idx1, h1_map, _b1, d4_1 = panels[i]
+            id1 = h1_map["identity"]
             for j in range(i + 1, n):
-                p1, idx1, h1 = panels[i]
-                p2, idx2, h2 = panels[j]
-                # Skip within-same-region same-panel
-                # comparisons -- they are by definition
-                # identical (the recursion can produce
-                # the same crop if no split happened).
+                p2, idx2, h2_map, _b2, d4_2 = panels[j]
                 if p1 == p2 and idx1 == idx2:
                     continue
-                d = _hamming(h1, h2)
-                if d <= threshold:
-                    matches.append((i, j, d))
-                    support.setdefault(i, set()).add(j)
-                    support.setdefault(j, set()).add(i)
-        for i, j, d in matches:
-            p1, idx1, h1 = panels[i]
-            p2, idx2, h2 = panels[j]
+                id2 = h2_map["identity"]
+                best_d = _hamming(id1, id2)
+                best_t = "identity"
+                if best_d > threshold and d4_1 and d4_2:
+                    # Check D4 symmetry transforms (hflip, vflip, rot90/180/270, ...)
+                    for tname, h2_t in h2_map.items():
+                        if tname == "identity":
+                            continue
+                        dt = _hamming(id1, h2_t)
+                        if dt < best_d:
+                            best_d = dt
+                            best_t = tname
+                    if best_d > d4_threshold:
+                        continue
+                elif best_d > threshold:
+                    continue
+                matches.append((i, j, best_d, best_t))
+                support.setdefault(i, set()).add(j)
+                support.setdefault(j, set()).add(i)
+
+        for i, j, d, transform in matches:
+            p1, idx1, h1_map, b1, _ = panels[i]
+            p2, idx2, h2_map, b2, _ = panels[j]
+            h1 = h1_map["identity"]
+            h2 = h2_map["identity"]
             span = {i, j} | support.get(i, set()) | support.get(j, set())
             if len(span) >= 5:
                 sev = "low"
@@ -451,59 +427,41 @@ class PanelDuplicateDetector:
                 sev = "medium"
             else:
                 sev = "high" if d <= 4 else "medium"
+            t_label = f" ({transform})" if transform != "identity" else ""
             findings.append(
                 Finding.make(
                     trace_id=doc.trace_id,
                     detector=self.name,
                     severity=sev,
                     title=(
-                        "Near-duplicate panel detected"
+                        f"Near-duplicate panel detected{t_label}"
                     ),
                     evidence=(
-                        f"Page {p1} panel {idx1} and "
-                        f"page {p2} panel {idx2} share "
-                        f"pHash distance {d} (≤ "
-                        f"{threshold})."
+                        f"Page {p1 + 1} panel {idx1} and "
+                        f"page {p2 + 1} panel {idx2} share "
+                        f"pHash distance {d} (≤ {threshold}, "
+                        f"transform={transform})."
                     ),
                     location=(
-                        f"Page {p1}/panel {idx1}  ↔  "
-                        f"Page {p2}/panel {idx2}"
+                        f"Page {p1 + 1}/panel {idx1}  ↔  "
+                        f"Page {p2 + 1}/panel {idx2}"
                     ),
                     raw={
                         "page_a": p1,
                         "panel_a": idx1,
+                        "bbox_a": list(b1),
                         "phash_a": h1,
                         "page_b": p2,
                         "panel_b": idx2,
+                        "bbox_b": list(b2),
                         "phash_b": h2,
                         "hamming": d,
+                        "transform": transform,
+                        "span": len(span),
                     },
                 )
             )
 
-        # R-2026-06-19 (P0-A1/C3):
-        # emit size stats so
-        # the report
-        # renderer can
-        # show the user
-        # *why* no
-        # panel-level
-        # duplication
-        # was found (most
-        # likely: panels
-        # were too small
-        # to analyze).
-        # R-2026-06-19 (P1-C2):
-        # emit a final
-        # progress event
-        # so the TUI
-        # status bar can
-        # show "panel_dup
-        # done: N panels,
-        # M findings"
-        # after the
-        # detector
-        # returns.
         _panel_dup_log.info(
             "panel_dup done",
             extra={
@@ -529,6 +487,44 @@ class PanelDuplicateDetector:
         )
 
 
+def _panel_d4_hashes(panel_img: Image.Image) -> dict[str, str]:
+    """Compute D4 symmetry-group pHashes (identity + flip/rotate) for one panel."""
+    out: dict[str, str] = {}
+    try:
+        out["identity"] = str(imagehash.phash(panel_img))
+    except Exception:  # noqa: BLE001
+        return {}
+    transforms = (
+        ("hflip", lambda im: im.transpose(Image.FLIP_LEFT_RIGHT)),
+        ("vflip", lambda im: im.transpose(Image.FLIP_TOP_BOTTOM)),
+        ("rot90", lambda im: im.transpose(Image.ROTATE_90)),
+        ("rot180", lambda im: im.transpose(Image.ROTATE_180)),
+        ("rot270", lambda im: im.transpose(Image.ROTATE_270)),
+        (
+            "hflip_rot90",
+            lambda im: im.transpose(Image.FLIP_LEFT_RIGHT).transpose(Image.ROTATE_90),
+        ),
+        (
+            "hflip_rot180",
+            lambda im: im.transpose(Image.FLIP_LEFT_RIGHT).transpose(Image.ROTATE_180),
+        ),
+    )
+    for name, fn in transforms:
+        try:
+            out[name] = str(imagehash.phash(fn(panel_img)))
+        except Exception:  # noqa: BLE001
+            continue
+    return out
+
+
+def _split_into_panels_with_boxes(
+    region: Image.Image,
+    offset: tuple[int, int] = (0, 0),
+) -> list[tuple[Image.Image, tuple[int, int, int, int]]]:
+    """Recursively split a figure region into ``(panel_img, (x, y, w, h))``."""
+    return _recurse_split_with_boxes(region, offset=offset, depth=0)
+
+
 def _split_into_panels(
     region: Image.Image,
 ) -> list[Image.Image]:
@@ -539,45 +535,35 @@ def _split_into_panels(
     internal gap is returned as a single-element list
     (the whole region is treated as one panel).
     """
-    return _recurse_split(region, depth=0)
+    return [im for im, _bbox in _recurse_split_with_boxes(region, offset=(0, 0), depth=0)]
 
 
-def _recurse_split(
-    region: Image.Image, depth: int,
-) -> list[Image.Image]:
-    if depth >= _MAX_DEPTH:
-        return [region]
+def _recurse_split_with_boxes(
+    region: Image.Image,
+    offset: tuple[int, int],
+    depth: int,
+) -> list[tuple[Image.Image, tuple[int, int, int, int]]]:
+    ox, oy = offset
     w, h = region.size
+    cur = [(region, (ox, oy, w, h))]
+    if depth >= _MAX_DEPTH:
+        return cur
     if w < _MIN_PANEL_SIDE or h < _MIN_PANEL_SIDE:
-        return [region]
+        return cur
     if w < 2 * _MIN_PANEL_SIDE and h < 2 * _MIN_PANEL_SIDE:
-        return [region]
+        return cur
 
     arr = np.array(region.convert("L"))
     ink = (arr < 250).astype(np.float32)
     if ink.sum() < 100:
-        # Region is too sparse -- probably a
-        # borderline figure-region detection.
-        # Don't split further.
-        return [region]
+        return cur
 
-    # Compute row / column ink profiles (mean ink
-    # density per row / column).
-    row_profile = ink.mean(axis=1)  # shape (h,)
-    col_profile = ink.mean(axis=0)  # shape (w,)
+    row_profile = ink.mean(axis=1)
+    col_profile = ink.mean(axis=0)
 
-    # R-2026-06-12: only attempt to split if the
-    # region is large enough to contain a meaningful
-    # panel grid. The minimum is 2x2 panels of
-    # ``_MIN_PANEL_SIDE`` each plus inter-panel
-    # dividers. Without this guard the recursion
-    # happily splits a 95x108 strip into 9
-    # 9-wide / 26-wide sub-fragments.
     if w < 3 * _MIN_PANEL_SIDE and h < 3 * _MIN_PANEL_SIDE:
-        return [region]
+        return cur
 
-    # Find the longest white run in each profile,
-    # ignoring the outer border.
     h_border = int(h * _BORDER_FRAC)
     w_border = int(w * _BORDER_FRAC)
     row_gap = _longest_white_run(
@@ -591,75 +577,41 @@ def _recurse_split(
         _WHITE_THRESHOLD,
     )
 
-    # Decide which axis to split on. The longer gap
-    # wins; ties go to the vertical split (column gap)
-    # because figures more often split horizontally
-    # (panels side by side).
     candidates: list[tuple[str, int, int]] = []
     if row_gap[1] >= _MIN_GAP_PX and row_gap[1] >= h * _MIN_GAP_FRAC:
         candidates.append(("row", row_gap[0] + h_border, row_gap[1]))
     if col_gap[1] >= _MIN_GAP_PX and col_gap[1] >= w * _MIN_GAP_FRAC:
         candidates.append(("col", col_gap[0] + w_border, col_gap[1]))
     if not candidates:
-        return [region]
-    # Pick the longest gap.
+        return cur
     candidates.sort(key=lambda c: c[2], reverse=True)
-    axis, offset, length = candidates[0]
+    axis, gap_start, length = candidates[0]
 
     if axis == "row":
-        # Horizontal gap -- split top / bottom.
-        # R-2026-06-12: clamp the split location so the
-        # resulting sub-regions are at least
-        # ``_MIN_PANEL_SIDE`` wide. Without the clamp,
-        # a gap detected at offset=0 produced a
-        # 0-width sub-region and infinite recursion
-        # (down to 1-row-wide panels).
-        gap_center = offset
+        gap_center = gap_start + length // 2
         if gap_center < _MIN_PANEL_SIDE:
             gap_center = _MIN_PANEL_SIDE
         if gap_center > h - _MIN_PANEL_SIDE:
             gap_center = h - _MIN_PANEL_SIDE
         y0 = max(0, gap_center - length // 2)
         y1 = min(h, gap_center + length // 2)
-        # If
-        # the
-        # split
-        # would
-        # produce
-        # a
-        # degenerate
-        # sub-region,
-        # give
-        # up.
         if y0 <= 0 or y1 >= h or y0 >= y1:
-            return [region]
+            return cur
         top = region.crop((0, 0, w, y0))
         bot = region.crop((0, y1, w, h))
-        results: list[Image.Image] = []
-        for sub in (top, bot):
+        results: list[tuple[Image.Image, tuple[int, int, int, int]]] = []
+        for sub, sub_off in ((top, (ox, oy)), (bot, (ox, oy + y1))):
             if sub.size[0] == 0 or sub.size[1] == 0:
                 continue
-            if (
-                sub.width >= _MIN_PANEL_SIDE
-                and sub.height >= _MIN_PANEL_SIDE
-            ):
-                results.extend(_recurse_split(sub, depth + 1))
+            if sub.width >= _MIN_PANEL_SIDE and sub.height >= _MIN_PANEL_SIDE:
+                results.extend(
+                    _recurse_split_with_boxes(sub, offset=sub_off, depth=depth + 1)
+                )
             else:
-                # Don't
-                # recurse
-                # into
-                # a
-                # degenerate
-                # region;
-                # just
-                # append
-                # it.
-                results.append(sub)
+                results.append((sub, (sub_off[0], sub_off[1], sub.width, sub.height)))
         return results
     else:
-        # Vertical gap -- split left / right. Same
-        # clamp logic as above.
-        gap_center = offset
+        gap_center = gap_start + length // 2
         if gap_center < _MIN_PANEL_SIDE:
             gap_center = _MIN_PANEL_SIDE
         if gap_center > w - _MIN_PANEL_SIDE:
@@ -667,20 +619,19 @@ def _recurse_split(
         x0 = max(0, gap_center - length // 2)
         x1 = min(w, gap_center + length // 2)
         if x0 <= 0 or x1 >= w or x0 >= x1:
-            return [region]
+            return cur
         left = region.crop((0, 0, x0, h))
         right = region.crop((x1, 0, w, h))
         results = []
-        for sub in (left, right):
+        for sub, sub_off in ((left, (ox, oy)), (right, (ox + x1, oy))):
             if sub.size[0] == 0 or sub.size[1] == 0:
                 continue
-            if (
-                sub.width >= _MIN_PANEL_SIDE
-                and sub.height >= _MIN_PANEL_SIDE
-            ):
-                results.extend(_recurse_split(sub, depth + 1))
+            if sub.width >= _MIN_PANEL_SIDE and sub.height >= _MIN_PANEL_SIDE:
+                results.extend(
+                    _recurse_split_with_boxes(sub, offset=sub_off, depth=depth + 1)
+                )
             else:
-                results.append(sub)
+                results.append((sub, (sub_off[0], sub_off[1], sub.width, sub.height)))
         return results
 
 

@@ -15,7 +15,7 @@ target/
 apps/desktop/src-tauri/gen/
 
 # Local runtime workspaces & CAS caches
-data/
+/data/
 .manusift_cas/
 *.db*
 
@@ -23,7 +23,7 @@ data/
 legacy/
 spikes/
 
-# ManuSift v2 pilot benchmark: ignore large downloaded binaries, keep
+# ManuSift v2 pilot & 500-paper benchmark: ignore large downloaded binaries, keep
 # scripts / manifests / gold truth / seals / markdown reports trackable.
 benchmarks/pilot_50/data/
 benchmarks/pilot_50/**/*.pdf
@@ -31,6 +31,15 @@ benchmarks/pilot_50/**/*.xlsx
 benchmarks/pilot_50/**/*.xls
 benchmarks/pilot_50/**/*.zip
 benchmarks/pilot_50/**/*.tar.gz
+benchmarks/bench_500/data/
+benchmarks/bench_500/shard_pools/
+benchmarks/bench_500/**/*.pdf
+benchmarks/bench_500/**/*.xlsx
+benchmarks/bench_500/**/*.xls
+benchmarks/bench_500/**/*.zip
+benchmarks/bench_500/**/*.tar.gz
+benchmarks/bench_500/**/http_cache/
+benchmarks/bench_500/**/cache/
 
 # OS / Editor
 .DS_Store

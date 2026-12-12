@@ -1,6 +1,6 @@
 {
   "schema": "manusift.publisher_baselines.v1",
-  "description": "P1.3 publisher/template baseline whitelist. Each rule demotes a high finding to medium when the matched signal class is known to fire on benign, publisher-production or template-level patterns. Findings are never dropped; the demotion is recorded in raw.publisher_baseline. Rules are applied after the evidence recalibration and cluster demotion layers. An optional 'publisher' token restricts a rule to documents from that publisher (matched against the normalized publisher name derived from the document DOI prefix or metadata); omit it for global rules.",
+  "description": "P1.3 publisher/template baseline whitelist. Each rule demotes a high finding to medium when the matched signal class is known to fire on benign, publisher-production or template-level patterns, while preserving high severity for verified exclusive visual duplication/forgery evidence (pHash <= 2 exclusive pairs, substantial non-logo exact byte matches, RANSAC inliers >= 25, or intra-image SIFT inliers >= 15). Findings are never dropped; the demotion is recorded in raw.publisher_baseline.",
   "rules": [
     {
       "rule_id": "ref_conflicting_metadata_version",
@@ -10,18 +10,24 @@
       "rationale": "The same DOI re-listed with a conflicting year or surname is almost always a version/reprint difference (preprint vs VoR, corrected edition) or citation-style variance, not fabricated referencing; virtually every legitimate paper shows at least one."
     },
     {
-      "rule_id": "forensics_production_image_reuse",
+      "rule_id": "forensics_production_logo_reuse",
       "detector": "image_forensics",
-      "match": {"kinds": ["full_image_duplicate"]},
+      "match": {
+        "kinds": ["full_image_duplicate"],
+        "unless_verified_exclusive": true
+      },
       "action": "demote_high_to_medium",
-      "rationale": "Byte-identical image files reused across extractions are typically publisher production artifacts (journal logos, decorative banners, graphical-abstract boilerplate) or legitimately repeated schematic panels, not manipulated figures."
+      "rationale": "Byte-identical images repeated across 4+ placements or small publisher logos/banners are production boilerplate; exclusive substantial figure duplicates (count <= 3, >= 120x80) remain high."
     },
     {
-      "rule_id": "forensics_cross_image_sift_local",
+      "rule_id": "forensics_cross_image_sift_moderate",
       "detector": "image_forensics",
-      "match": {"kinds": ["cross_image_sift"]},
+      "match": {
+        "kinds": ["cross_image_sift"],
+        "max_inliers": 25
+      },
       "action": "demote_high_to_medium",
-      "rationale": "Local SIFT matches with moderate RANSAC inlier counts fire on naturally similar content across figures of legitimate biomedical papers (same staining, same microscope setup, repeated scale bars); the signal merits review but is not high-priority on its own."
+      "rationale": "Local SIFT matches with fewer than 25 RANSAC inliers can fire on naturally similar content across figures (same staining, repeated scale bars); strong matches (>= 25 verified inliers) remain high."
     },
     {
       "rule_id": "forensics_texture_overlap_cells",
@@ -31,39 +37,42 @@
       "rationale": "Near-identical local texture cells recur in legitimate multi-panel microscopy/histology figures because backgrounds, staining textures and blank regions are naturally shared across panels; standalone texture overlap is a review cue, not a high-severity indicator."
     },
     {
-      "rule_id": "forensics_panel_sift_within_figure",
+      "rule_id": "forensics_panel_sift_moderate",
       "detector": "image_forensics",
-      "match": {"kinds": ["panel_sift_match"]},
+      "match": {
+        "kinds": ["panel_sift_match"],
+        "max_inliers": 25
+      },
       "action": "demote_high_to_medium",
-      "rationale": "Panel-to-panel SIFT matches inside one figure fire on legitimate composites (time courses, replicate conditions, split views of the same sample) where panels are expected to be near-identical."
+      "rationale": "Moderate panel-to-panel SIFT matches (< 25 RANSAC inliers) can occur in legitimate composites; strong geometrically verified matches (>= 25 inliers) remain high."
     },
     {
-      "rule_id": "panel_duplicate_natural_similarity",
+      "rule_id": "panel_duplicate_uncorroborated",
       "detector": "panel_duplicate",
-      "match": {},
+      "match": {"unless_verified_exclusive": true},
       "action": "demote_high_to_medium",
-      "rationale": "Strong SSIM/pHash matches between panels of the same multi-panel figure are expected in normal medical imaging figures (serial sections, time series, replicates); contour-based panel duplication is inherently noisy on such composites."
+      "rationale": "Soft within-figure panel similarity is demoted to medium; tight pHash (<= 2) or corroborated near-identical SSIM (>= 0.97 with pHash <= 8) panels remain high."
     },
     {
-      "rule_id": "panel_dup_phash_natural_similarity",
+      "rule_id": "panel_dup_phash_non_exclusive",
       "detector": "panel_dup",
-      "match": {},
+      "match": {"unless_verified_exclusive": true},
       "action": "demote_high_to_medium",
-      "rationale": "Whole-panel pHash matches in multi-panel medical figures are commonly legitimate (identical backgrounds, repeated template panels); same reasoning as panel_duplicate."
+      "rationale": "Multi-panel furniture or looser pHash matches (hamming > 2 or span >= 4) are demoted to medium; verified exclusive pairs with pHash <= 2 remain high."
     },
     {
-      "rule_id": "image_dup_forensics_mirror",
+      "rule_id": "image_dup_non_exclusive_or_soft",
       "detector": "image_dup",
-      "match": {},
+      "match": {"unless_verified_exclusive": true},
       "action": "demote_high_to_medium",
-      "rationale": "image_dup high findings are either bridge mirrors of the image_forensics local-match signals above or pHash near-duplicates between naturally similar panels; they carry no independent evidence beyond the demoted forensics classes."
+      "rationale": "Repeated publisher chrome (span >= 4), softer pHash matches (hamming > 2), or unverified bridge mirrors are demoted to medium; verified exclusive pairs (pHash <= 2, span <= 2) and strong SIFT bridges (>= 25 inliers) remain high."
     },
     {
       "rule_id": "page_raster_tile_template",
       "detector": "page_raster_dup",
-      "match": {},
+      "match": {"unless_verified_exclusive": true},
       "action": "demote_high_to_medium",
-      "rationale": "Page/region raster tiles with near-identical hashes are dominated by shared page furniture (headers, footers, watermark bands, blank margins) from the publisher template, not duplicated content."
+      "rationale": "Page-grid tiles and repeated page furniture (headers, footers, watermark bands, span >= 4) are demoted to medium; exclusive exact figure-region duplicates (kind=region, hamming <= 2, span <= 2) remain high."
     },
     {
       "rule_id": "table_near_duplicate_row_structured",

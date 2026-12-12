@@ -6,14 +6,14 @@
  * `api.fetchArtifactObjectUrl(resp.artifact.rel_path)` (authenticated blob
  * URL — a bare artifact URL in `<img src>` would 401), with prev/next and
  * direct page-jump navigation, DPI presets (100 / 150 / 220) plus CSS zoom
- * scaling, loading/error states, and an SVG bounding-box overlay that
- * understands `normalized`, `image_px`, and `pdf_pt` coordinates.
+ * scaling (0.5x–3x), loading/error states, and an SVG bounding-box overlay
+ * that understands `normalized`, `image_px`, and `pdf_pt` coordinates.
  *
  * `page` is 0-indexed, matching the backend page numbering used by
  * `renderPage`; the UI displays it 1-indexed.
  */
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties, FormEvent } from "react";
+import type { FormEvent } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -23,6 +23,24 @@ import {
   Plus,
   RotateCcw,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import type { ManuSiftApiClient } from "../lib/api";
 import { clampPageIndex } from "../lib/pages";
 import type { BBox, Severity } from "../lib/types";
@@ -40,58 +58,7 @@ export interface PdfPageViewerProps {
 const DPI_PRESETS = [100, 150, 220] as const;
 type Dpi = (typeof DPI_PRESETS)[number];
 
-const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
-
-const rootStyle: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  minHeight: 0,
-  height: "100%",
-  overflow: "hidden",
-};
-
-const toolbarStyle: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 8,
-  flexWrap: "wrap",
-  padding: "8px 12px",
-  borderBottom: "1px solid var(--ms-border)",
-  background: "var(--ms-bg-raised)",
-  flex: "none",
-};
-
-const scrollStyle: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  overflow: "auto",
-  padding: 16,
-  background: "var(--ms-surface-2)",
-};
-
-const centerStyle: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: 10,
-  height: "100%",
-  textAlign: "center",
-  padding: 24,
-};
-
-const footerStyle: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 10,
-  padding: "6px 12px",
-  borderTop: "1px solid var(--ms-border)",
-  background: "var(--ms-bg-raised)",
-  flex: "none",
-  fontSize: 11.5,
-  overflow: "hidden",
-  whiteSpace: "nowrap",
-};
+const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3] as const;
 
 function severityColor(severity: Severity | undefined): string {
   switch (severity) {
@@ -104,7 +71,24 @@ function severityColor(severity: Severity | undefined): string {
     case "info":
       return "var(--sev-info)";
     default:
-      return "var(--ms-accent)";
+      return "var(--primary)";
+  }
+}
+
+function severityBadgeVariant(
+  severity: Severity | undefined,
+): "sevHigh" | "sevMedium" | "sevLow" | "sevInfo" | "outline" {
+  switch (severity) {
+    case "high":
+      return "sevHigh";
+    case "medium":
+      return "sevMedium";
+    case "low":
+      return "sevLow";
+    case "info":
+      return "sevInfo";
+    default:
+      return "outline";
   }
 }
 
@@ -213,7 +197,11 @@ export function PdfPageViewer({
 
     api
       .renderPage(docHash, safePage, dpi)
-      .then((resp) => api.fetchArtifactObjectUrl(resp.artifact.rel_path).then((url) => ({ resp, url })))
+      .then((resp) =>
+        api
+          .fetchArtifactObjectUrl(resp.artifact.rel_path)
+          .then((url) => ({ resp, url })),
+      )
       .then(({ resp, url }) => {
         if (cancelled || requestSeqRef.current !== seq) {
           return;
@@ -228,7 +216,10 @@ export function PdfPageViewer({
           resp.artifact.width > 0 &&
           resp.artifact.height > 0
         ) {
-          setImageSize({ width: resp.artifact.width, height: resp.artifact.height });
+          setImageSize({
+            width: resp.artifact.width,
+            height: resp.artifact.height,
+          });
         } else {
           setImageSize(null);
         }
@@ -298,347 +289,362 @@ export function PdfPageViewer({
     (box) => imageSize !== null || box.bbox.coord_space === "normalized",
   );
 
-  const dpiButtonStyle = (active: boolean): CSSProperties => ({
-    font: "inherit",
-    fontSize: 12,
-    fontWeight: 600,
-    padding: "4px 9px",
-    cursor: "pointer",
-    border: "none",
-    color: active ? "var(--ms-accent-ink)" : "var(--ms-ink-2)",
-    background: active ? "var(--ms-accent)" : "transparent",
-  });
-
-  const smallBtnStyle: CSSProperties = {
-    padding: "5px 8px",
-    fontSize: 12.5,
-  };
-
   return (
-    <div style={rootStyle} data-testid="pdf-page-viewer">
-      {/* Toolbar: navigation + DPI + zoom */}
-      <div style={toolbarStyle}>
-        <button
-          type="button"
-          className="ms-btn ms-btn--ghost"
-          style={smallBtnStyle}
-          disabled={!canGoPrev}
-          onClick={() => onPageChange(clampTargetPage(safePage - 1))}
-          aria-label="Previous page"
-          title="Previous page"
-        >
-          <ChevronLeft size={16} aria-hidden />
-        </button>
+    <TooltipProvider delayDuration={300}>
+      <div
+        className="flex h-full min-h-0 flex-col overflow-hidden bg-background"
+        data-testid="pdf-page-viewer"
+      >
+        {/* Toolbar: navigation + DPI + zoom */}
+        <div className="flex flex-none flex-wrap items-center gap-1.5 border-b border-border bg-background px-3 py-2">
+          <div className="inline-flex items-center gap-1">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  disabled={!canGoPrev}
+                  onClick={() => onPageChange(clampTargetPage(safePage - 1))}
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft aria-hidden />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Previous page</TooltipContent>
+            </Tooltip>
 
-        <form
-          onSubmit={submitPageJump}
-          style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
-        >
-          <label className="ms-faint" htmlFor="ms-page-jump" style={{ fontSize: 12 }}>
-            Page
-          </label>
-          <input
-            id="ms-page-jump"
-            className="ms-input ms-mono"
-            style={{ width: 58, padding: "5px 7px", fontSize: 12.5, textAlign: "center" }}
-            type="number"
-            min={1}
-            max={hasPageCount ? pageCount : undefined}
-            step={1}
-            value={pageInput}
-            disabled={!hasDoc}
-            onChange={(event) => setPageInput(event.target.value)}
-          />
-          <span className="ms-muted ms-mono" style={{ fontSize: 12.5, whiteSpace: "nowrap" }}>
-            / {hasPageCount ? pageCount : "—"}
-          </span>
-          <button
-            type="submit"
-            className="ms-btn ms-btn--ghost"
-            style={smallBtnStyle}
-            disabled={!hasDoc || loading}
-          >
-            Go
-          </button>
-        </form>
-
-        <button
-          type="button"
-          className="ms-btn ms-btn--ghost"
-          style={smallBtnStyle}
-          disabled={!canGoNext}
-          onClick={() => onPageChange(clampTargetPage(safePage + 1))}
-          aria-label="Next page"
-          title="Next page"
-        >
-          <ChevronRight size={16} aria-hidden />
-        </button>
-
-        <span
-          aria-hidden
-          style={{ width: 1, height: 20, background: "var(--ms-border)", margin: "0 2px" }}
-        />
-
-        <span className="ms-faint" style={{ fontSize: 12 }}>
-          DPI
-        </span>
-        <div
-          role="group"
-          aria-label="Render DPI"
-          style={{
-            display: "inline-flex",
-            border: "1px solid var(--ms-border-strong)",
-            borderRadius: "var(--ms-radius-sm)",
-            overflow: "hidden",
-          }}
-        >
-          {DPI_PRESETS.map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              style={dpiButtonStyle(dpi === preset)}
-              aria-pressed={dpi === preset}
-              disabled={!hasDoc}
-              onClick={() => setDpi(preset)}
-              title={`Render at ${preset} DPI`}
+            <form
+              onSubmit={submitPageJump}
+              className="inline-flex items-center gap-1"
             >
-              {preset}
-            </button>
-          ))}
-        </div>
+              <label
+                className="text-[11.5px] font-medium text-muted-foreground"
+                htmlFor="ms-page-jump"
+              >
+                Page
+              </label>
+              <Input
+                id="ms-page-jump"
+                className="h-6 w-14 rounded-[5px] px-1.5 py-0 text-center font-mono text-[11.5px] tabular-nums"
+                type="number"
+                min={1}
+                max={hasPageCount ? pageCount : undefined}
+                step={1}
+                value={pageInput}
+                disabled={!hasDoc}
+                onChange={(event) => setPageInput(event.target.value)}
+              />
+              <span className="font-mono text-[11.5px] whitespace-nowrap text-muted-foreground tabular-nums">
+                / {hasPageCount ? pageCount : "—"}
+              </span>
+              <Button
+                type="submit"
+                variant="outline"
+                size="xs"
+                disabled={!hasDoc || loading}
+              >
+                Go
+              </Button>
+            </form>
 
-        <span
-          aria-hidden
-          style={{ width: 1, height: 20, background: "var(--ms-border)", margin: "0 2px" }}
-        />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  disabled={!canGoNext}
+                  onClick={() => onPageChange(clampTargetPage(safePage + 1))}
+                  aria-label="Next page"
+                >
+                  <ChevronRight aria-hidden />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Next page</TooltipContent>
+            </Tooltip>
+          </div>
 
-        <button
-          type="button"
-          className="ms-btn ms-btn--ghost"
-          style={smallBtnStyle}
-          onClick={() => stepZoom(-1)}
-          disabled={zoom <= ZOOM_STEPS[0]}
-          aria-label="Zoom out"
-          title="Zoom out"
-        >
-          <Minus size={14} aria-hidden />
-        </button>
-        <span className="ms-mono" style={{ fontSize: 12.5, minWidth: 44, textAlign: "center" }}>
-          {Math.round(zoom * 100)}%
-        </span>
-        <button
-          type="button"
-          className="ms-btn ms-btn--ghost"
-          style={smallBtnStyle}
-          onClick={() => stepZoom(1)}
-          disabled={zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1]}
-          aria-label="Zoom in"
-          title="Zoom in"
-        >
-          <Plus size={14} aria-hidden />
-        </button>
-        <button
-          type="button"
-          className="ms-btn ms-btn--ghost"
-          style={smallBtnStyle}
-          onClick={() => setZoom(1)}
-          disabled={zoom === 1}
-          title="Reset zoom to 100%"
-        >
-          <RotateCcw size={13} aria-hidden />
-          Fit
-        </button>
-      </div>
+          <Separator orientation="vertical" className="mx-0.5 h-4" />
 
-      {/* Body */}
-      <div style={scrollStyle}>
-        {!hasDoc ? (
-          <div style={centerStyle}>
-            <FileWarning size={30} aria-hidden style={{ color: "var(--ms-faint)" }} />
-            <p style={{ margin: 0, fontWeight: 600 }}>No document loaded</p>
-            <p className="ms-muted" style={{ margin: 0, maxWidth: 380, fontSize: 13 }}>
-              Select a PDF and run screening first — rendered pages will
-              appear here on demand, page by page.
-            </p>
-          </div>
-        ) : error ? (
-          <div style={centerStyle} role="alert">
-            <FileWarning size={30} aria-hidden style={{ color: "var(--sev-high)" }} />
-            <p style={{ margin: 0, fontWeight: 600 }}>
-              Couldn’t render page {safePage + 1}
-            </p>
-            <p
-              className="ms-mono ms-muted"
-              style={{ margin: 0, maxWidth: 520, fontSize: 12, wordBreak: "break-word" }}
-            >
-              {error}
-            </p>
-            <button
-              type="button"
-              className="ms-btn"
-              onClick={() => setRetryNonce((n) => n + 1)}
-            >
-              <RotateCcw size={14} aria-hidden />
-              Retry render
-            </button>
-          </div>
-        ) : loading && !imageUrl ? (
-          <div style={centerStyle} role="status" aria-live="polite">
-            <Loader2 size={28} aria-hidden style={{ color: "var(--ms-accent)" }} />
-            <p className="ms-muted" style={{ margin: 0, fontSize: 13 }}>
-              Rendering page {safePage + 1} at {dpi} DPI…
-            </p>
-          </div>
-        ) : imageUrl ? (
-          <div
-            style={{
-              position: "relative",
-              width: `${zoom * 100}%`,
-              margin: "0 auto",
-              background: "var(--ms-surface)",
-              border: "1px solid var(--ms-border)",
-              boxShadow: "var(--ms-shadow)",
-              opacity: loading ? 0.55 : 1,
-            }}
-          >
-            <img
-              src={imageUrl}
-              alt={`PDF page ${safePage + 1} rendered at ${dpi} DPI`}
-              draggable={false}
-              onLoad={(event) => {
-                const naturalWidth = event.currentTarget.naturalWidth;
-                const naturalHeight = event.currentTarget.naturalHeight;
-                if (naturalWidth > 0 && naturalHeight > 0) {
-                  setImageSize({ width: naturalWidth, height: naturalHeight });
+          <div className="inline-flex items-center gap-1.5">
+            <span className="text-[11.5px] font-medium text-muted-foreground">
+              DPI
+            </span>
+            <Select
+              value={String(dpi)}
+              onValueChange={(val) => {
+                const parsed = Number(val) as Dpi;
+                if (DPI_PRESETS.includes(parsed)) {
+                  setDpi(parsed);
                 }
               }}
-              style={{
-                display: "block",
-                width: "100%",
-                height: "auto",
-                ...(imageSize
-                  ? { aspectRatio: `${imageSize.width} / ${imageSize.height}` }
-                  : {}),
-              }}
-            />
-
-            {visibleBoxes.length > 0 ? (
-              <svg
-                data-testid="bbox-overlay"
-                viewBox={`0 0 ${viewWidth} ${viewHeight}`}
-                preserveAspectRatio="none"
-                aria-label={`${visibleBoxes.length} highlighted region(s)`}
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  width: "100%",
-                  height: "100%",
-                  pointerEvents: "none",
-                }}
+              disabled={!hasDoc}
+            >
+              <SelectTrigger
+                size="xs"
+                aria-label="Render DPI"
+                className="w-[74px] font-mono tabular-nums"
               >
-                {visibleBoxes.map((box, index) => {
-                  const rect = toViewBoxRect(box.bbox, imageSize, dpi);
-                  const color = severityColor(box.severity);
-                  const label = box.label ?? box.severity ?? `region ${index + 1}`;
-                  const strokeWidth = Math.max(1.5, viewWidth * 0.0025);
-                  const fontSize = Math.max(6, viewWidth * 0.016);
-                  // Keep the label inside the page: place it just inside
-                  // the top edge when the box starts at the very top.
-                  const labelY =
-                    rect.y - fontSize * 0.35 > fontSize
-                      ? rect.y - fontSize * 0.35
-                      : rect.y + fontSize * 1.15;
-                  return (
-                    <g key={index}>
-                      <title>{`${label} — ${box.bbox.coord_space} (${box.bbox.x0}, ${box.bbox.y0})–(${box.bbox.x1}, ${box.bbox.y1})`}</title>
-                      <rect
-                        x={rect.x}
-                        y={rect.y}
-                        width={rect.width}
-                        height={rect.height}
-                        fill={color}
-                        fillOpacity={0.12}
-                        stroke={color}
-                        strokeWidth={strokeWidth}
-                        vectorEffect="non-scaling-stroke"
-                      />
-                      <text
-                        x={rect.x + strokeWidth * 2}
-                        y={labelY}
-                        fontSize={fontSize}
-                        fontFamily="var(--ms-font-mono, monospace)"
-                        fill={color}
-                      >
-                        {label}
-                      </text>
-                    </g>
-                  );
-                })}
-              </svg>
-            ) : null}
-
-            {loading ? (
-              <div
-                role="status"
-                style={{
-                  position: "absolute",
-                  top: 10,
-                  right: 10,
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  padding: "4px 10px",
-                  borderRadius: 999,
-                  background: "var(--ms-surface)",
-                  border: "1px solid var(--ms-border)",
-                  fontSize: 12,
-                  color: "var(--ms-muted)",
-                }}
-              >
-                <Loader2 size={13} aria-hidden />
-                Re-rendering…
-              </div>
-            ) : null}
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {DPI_PRESETS.map((preset) => (
+                  <SelectItem
+                    key={preset}
+                    value={String(preset)}
+                    className="font-mono tabular-nums"
+                  >
+                    {preset}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-        ) : (
-          <div style={centerStyle} role="status" aria-live="polite">
-            <Loader2 size={28} aria-hidden style={{ color: "var(--ms-accent)" }} />
-            <p className="ms-muted" style={{ margin: 0, fontSize: 13 }}>
-              Rendering page {safePage + 1} at {dpi} DPI…
-            </p>
-          </div>
-        )}
-      </div>
 
-      {/* Footer: artifact provenance + highlight legend */}
-      <div style={footerStyle}>
-        {hasDoc ? (
-          <span className="ms-mono ms-muted" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
-            {artifactPath ?? `rendering page ${safePage + 1} @ ${dpi} dpi…`}
-            {imageSize ? ` · ${imageSize.width}×${imageSize.height}px` : ""}
-          </span>
-        ) : (
-          <span className="ms-faint">No page rendered</span>
-        )}
-        {boxes.length > 0 ? (
-          <span style={{ marginLeft: "auto", display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
-            {boxes.map((box, index) => (
-              <span
-                key={index}
-                className="ms-badge"
-                style={{
-                  color: severityColor(box.severity),
-                  borderColor: severityColor(box.severity),
-                  fontSize: 10.5,
-                }}
-                title={`${box.bbox.coord_space}: (${box.bbox.x0}, ${box.bbox.y0})–(${box.bbox.x1}, ${box.bbox.y1})`}
+          <Separator orientation="vertical" className="mx-0.5 h-4" />
+
+          <div className="inline-flex items-center gap-1">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={() => stepZoom(-1)}
+                  disabled={zoom <= ZOOM_STEPS[0]}
+                  aria-label="Zoom out"
+                >
+                  <Minus aria-hidden />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Zoom out</TooltipContent>
+            </Tooltip>
+
+            <span className="min-w-10 text-center font-mono text-[11.5px] font-medium text-foreground tabular-nums">
+              {Math.round(zoom * 100)}%
+            </span>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={() => stepZoom(1)}
+                  disabled={zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1]}
+                  aria-label="Zoom in"
+                >
+                  <Plus aria-hidden />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Zoom in</TooltipContent>
+            </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => setZoom(1)}
+                  disabled={zoom === 1}
+                >
+                  <RotateCcw aria-hidden />
+                  Fit
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Reset zoom to 100%</TooltipContent>
+            </Tooltip>
+          </div>
+        </div>
+
+        {/* Bounded viewport with neutral canvas backing */}
+        <div className="min-h-0 flex-1 overflow-auto bg-muted/60 p-4">
+          {!hasDoc ? (
+            <div className="flex h-full flex-col items-center justify-center gap-2.5 p-6 text-center">
+              <FileWarning
+                className="size-7 text-muted-foreground/60"
+                aria-hidden
+              />
+              <p className="m-0 text-sm font-semibold text-foreground">
+                No document loaded
+              </p>
+              <p className="m-0 max-w-sm text-xs text-muted-foreground">
+                Select a PDF and run screening first — rendered pages will
+                appear here on demand, page by page.
+              </p>
+            </div>
+          ) : error ? (
+            <div
+              className="flex h-full flex-col items-center justify-center gap-2.5 p-6 text-center"
+              role="alert"
+            >
+              <FileWarning className="size-7 text-sev-high" aria-hidden />
+              <p className="m-0 text-sm font-semibold text-foreground">
+                Couldn’t render page {safePage + 1}
+              </p>
+              <p className="m-0 max-w-lg font-mono text-xs break-words text-muted-foreground">
+                {error}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => setRetryNonce((n) => n + 1)}
               >
-                {box.label ?? box.severity ?? `region ${index + 1}`}
-              </span>
-            ))}
-          </span>
-        ) : null}
+                <RotateCcw aria-hidden />
+                Retry render
+              </Button>
+            </div>
+          ) : loading && !imageUrl ? (
+            <div
+              className="flex h-full flex-col items-center justify-center gap-2.5 p-6 text-center"
+              role="status"
+              aria-live="polite"
+            >
+              <Loader2
+                className="size-6 animate-spin text-primary"
+                aria-hidden
+              />
+              <p className="m-0 text-xs text-muted-foreground">
+                Rendering page {safePage + 1} at {dpi} DPI…
+              </p>
+            </div>
+          ) : imageUrl ? (
+            <div
+              className={cn(
+                "relative mx-auto border border-border bg-background shadow-[0_1px_2px_rgb(17_24_39/0.06)] transition-opacity",
+                loading && "opacity-55",
+              )}
+              style={{ width: `${zoom * 100}%` }}
+            >
+              <img
+                src={imageUrl}
+                alt={`PDF page ${safePage + 1} rendered at ${dpi} DPI`}
+                draggable={false}
+                onLoad={(event) => {
+                  const naturalWidth = event.currentTarget.naturalWidth;
+                  const naturalHeight = event.currentTarget.naturalHeight;
+                  if (naturalWidth > 0 && naturalHeight > 0) {
+                    setImageSize({
+                      width: naturalWidth,
+                      height: naturalHeight,
+                    });
+                  }
+                }}
+                className="block h-auto w-full"
+                style={
+                  imageSize
+                    ? { aspectRatio: `${imageSize.width} / ${imageSize.height}` }
+                    : undefined
+                }
+              />
+
+              {visibleBoxes.length > 0 ? (
+                <svg
+                  data-testid="bbox-overlay"
+                  viewBox={`0 0 ${viewWidth} ${viewHeight}`}
+                  preserveAspectRatio="none"
+                  aria-label={`${visibleBoxes.length} highlighted region(s)`}
+                  className="pointer-events-none absolute inset-0 size-full"
+                >
+                  {visibleBoxes.map((box, index) => {
+                    const rect = toViewBoxRect(box.bbox, imageSize, dpi);
+                    const color = severityColor(box.severity);
+                    const label =
+                      box.label ?? box.severity ?? `region ${index + 1}`;
+                    const strokeWidth = Math.max(1.5, viewWidth * 0.0025);
+                    const fontSize = Math.max(6, viewWidth * 0.016);
+                    // Keep the label inside the page: place it just inside
+                    // the top edge when the box starts at the very top.
+                    const labelY =
+                      rect.y - fontSize * 0.35 > fontSize
+                        ? rect.y - fontSize * 0.35
+                        : rect.y + fontSize * 1.15;
+                    return (
+                      <g key={index}>
+                        <title>{`${label} — ${box.bbox.coord_space} (${box.bbox.x0}, ${box.bbox.y0})–(${box.bbox.x1}, ${box.bbox.y1})`}</title>
+                        <rect
+                          x={rect.x}
+                          y={rect.y}
+                          width={rect.width}
+                          height={rect.height}
+                          fill={color}
+                          fillOpacity={0.12}
+                          stroke={color}
+                          strokeWidth={strokeWidth}
+                          vectorEffect="non-scaling-stroke"
+                        />
+                        <text
+                          x={rect.x + strokeWidth * 2}
+                          y={labelY}
+                          fontSize={fontSize}
+                          fontFamily="var(--ms-font-mono, monospace)"
+                          fill={color}
+                        >
+                          {label}
+                        </text>
+                      </g>
+                    );
+                  })}
+                </svg>
+              ) : null}
+
+              {loading ? (
+                <Badge
+                  variant="outline"
+                  role="status"
+                  className="absolute top-2.5 right-2.5 gap-1.5 bg-background/95 py-1 pr-2.5 pl-2 text-[11.5px] font-normal text-muted-foreground shadow-xs"
+                >
+                  <Loader2 className="size-3 animate-spin" aria-hidden />
+                  Re-rendering…
+                </Badge>
+              ) : null}
+            </div>
+          ) : (
+            <div
+              className="flex h-full flex-col items-center justify-center gap-2.5 p-6 text-center"
+              role="status"
+              aria-live="polite"
+            >
+              <Loader2
+                className="size-6 animate-spin text-primary"
+                aria-hidden
+              />
+              <p className="m-0 text-xs text-muted-foreground">
+                Rendering page {safePage + 1} at {dpi} DPI…
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Footer: artifact provenance + highlight legend */}
+        <div className="flex flex-none items-center gap-2.5 overflow-hidden border-t border-border bg-background px-3 py-1.5 text-[11.5px] whitespace-nowrap">
+          {hasDoc ? (
+            <span className="truncate font-mono text-muted-foreground tabular-nums">
+              {artifactPath ?? `rendering page ${safePage + 1} @ ${dpi} dpi…`}
+              {imageSize ? ` · ${imageSize.width}×${imageSize.height}px` : ""}
+            </span>
+          ) : (
+            <span className="text-muted-foreground/70">No page rendered</span>
+          )}
+          {boxes.length > 0 ? (
+            <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1.5">
+              {boxes.map((box, index) => (
+                <Badge
+                  key={index}
+                  variant={severityBadgeVariant(box.severity)}
+                  className="px-1.5 py-0 text-[10.5px]"
+                  title={`${box.bbox.coord_space}: (${box.bbox.x0}, ${box.bbox.y0})–(${box.bbox.x1}, ${box.bbox.y1})`}
+                >
+                  {box.label ?? box.severity ?? `region ${index + 1}`}
+                </Badge>
+              ))}
+            </div>
+          ) : null}
+        </div>
       </div>
-    </div>
+    </TooltipProvider>
   );
 }

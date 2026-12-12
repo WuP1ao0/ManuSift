@@ -19,6 +19,18 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import type { ManuSiftApiClient } from "../lib/api";
 import { formatPageLabel, normalizeFindingPage } from "../lib/pages";
 import type {
@@ -641,6 +653,21 @@ function buildFilterString(opts: {
   return parts.length > 0 ? parts.join(" ") : "none";
 }
 
+function severityBadgeVariant(
+  severity: Severity,
+): "sevHigh" | "sevMedium" | "sevLow" | "sevInfo" {
+  switch (severity) {
+    case "high":
+      return "sevHigh";
+    case "medium":
+      return "sevMedium";
+    case "low":
+      return "sevLow";
+    case "info":
+      return "sevInfo";
+  }
+}
+
 function CalibrationPill({
   original,
   finalSeverity,
@@ -650,46 +677,41 @@ function CalibrationPill({
 }): React.JSX.Element {
   if (!original) {
     return (
-      <span className="ms-badge" data-severity={finalSeverity}>
+      <Badge variant={severityBadgeVariant(finalSeverity)}>
         {finalSeverity}
-      </span>
+      </Badge>
     );
   }
   const changed = original !== finalSeverity;
+  const label = changed
+    ? `Calibrated from ${original} to ${finalSeverity}`
+    : `Calibration confirmed ${finalSeverity}`;
+
   return (
-    <span
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 6,
-        padding: "2px 8px",
-        borderRadius: 999,
-        border: "1px solid var(--ms-border)",
-        background: "var(--ms-surface-2)",
-        fontSize: 11.5,
-      }}
-      title={
-        changed
-          ? `Calibrated from ${original} to ${finalSeverity}`
-          : `Calibration confirmed ${finalSeverity}`
-      }
-    >
-      <span
-        className="ms-mono"
-        style={{
-          textTransform: "uppercase",
-          fontWeight: 600,
-          color: "var(--ms-muted)",
-          textDecoration: changed ? "line-through" : "none",
-        }}
-      >
-        {original}
-      </span>
-      <span style={{ color: "var(--ms-faint)" }}>→</span>
-      <span className="ms-badge" data-severity={finalSeverity}>
-        {finalSeverity}
-      </span>
-    </span>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/70 px-2 py-0.5 text-[11px]"
+          title={label}
+        >
+          <span
+            className={cn(
+              "font-mono font-semibold uppercase text-muted-foreground",
+              changed && "line-through",
+            )}
+          >
+            {original}
+          </span>
+          <span className="text-muted-foreground/70" aria-hidden>
+            →
+          </span>
+          <Badge variant={severityBadgeVariant(finalSeverity)}>
+            {finalSeverity}
+          </Badge>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -703,23 +725,13 @@ function TelemetryChip({
   mono?: boolean;
 }): React.JSX.Element {
   return (
-    <span
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 5,
-        padding: "3px 8px",
-        borderRadius: "var(--ms-radius-sm)",
-        border: "1px solid var(--ms-border)",
-        background: "var(--ms-bg-raised)",
-        fontSize: 12,
-        lineHeight: 1.3,
-      }}
-    >
-      <span style={{ color: "var(--ms-muted)", fontWeight: 500 }}>{label}</span>
+    <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-border bg-background px-2 py-0.5 text-[11.5px] leading-tight">
+      <span className="font-medium text-muted-foreground">{label}</span>
       <span
-        className={mono ? "ms-mono" : undefined}
-        style={{ color: "var(--ms-ink)", fontWeight: 600 }}
+        className={cn(
+          "font-semibold text-foreground",
+          mono && "font-mono tabular-nums",
+        )}
       >
         {value}
       </span>
@@ -729,7 +741,7 @@ function TelemetryChip({
 
 interface InteractiveViewportProps {
   label: string;
-  accentColor: string;
+  accentDotClass: string;
   imageState: LoadedImageState;
   camera: CameraState;
   onCameraChange: React.Dispatch<React.SetStateAction<CameraState>>;
@@ -743,14 +755,14 @@ interface InteractiveViewportProps {
   overlayImage?: HTMLImageElement | null;
   overlayOpacity?: number;
   customSourceCanvas?: HTMLCanvasElement | null;
-  cornerBadge?: { text: string; bg: string; color: string };
+  cornerBadge?: { text: string; className: string };
   onRetry?: () => void;
   height?: number;
 }
 
 function InteractiveViewport({
   label,
-  accentColor,
+  accentDotClass,
   imageState,
   camera,
   onCameraChange,
@@ -1005,55 +1017,17 @@ function InteractiveViewport({
   };
 
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        minWidth: 0,
-        border: "1px solid var(--ms-border)",
-        borderRadius: "var(--ms-radius-sm)",
-        overflow: "hidden",
-        background: "#161a24",
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 8,
-          padding: "5px 10px",
-          background: "var(--ms-surface-2)",
-          borderBottom: "1px solid var(--ms-border)",
-          fontSize: 12,
-        }}
-      >
-        <span
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 6,
-            fontWeight: 600,
-            color: "var(--ms-ink)",
-            minWidth: 0,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-          }}
-        >
+    <div className="flex min-w-0 flex-col overflow-hidden rounded-md border border-border bg-[#161a24]">
+      <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/70 px-2.5 py-1.5 text-xs">
+        <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-semibold text-foreground">
           <span
-            style={{
-              width: 8,
-              height: 8,
-              borderRadius: "50%",
-              background: accentColor,
-              flex: "none",
-            }}
+            className={cn("size-2 shrink-0 rounded-full", accentDotClass)}
+            aria-hidden
           />
-          {label}
+          <span className="truncate">{label}</span>
         </span>
         {sourceW > 0 && sourceH > 0 ? (
-          <span className="ms-mono ms-muted" style={{ fontSize: 11 }}>
+          <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
             {sourceW}×{sourceH}px
           </span>
         ) : null}
@@ -1066,85 +1040,43 @@ function InteractiveViewport({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onPointerLeave={handlePointerLeave}
-        style={{
-          position: "relative",
-          width: "100%",
-          height,
-          cursor: activeSource ? (dragging ? "grabbing" : "grab") : "default",
-          touchAction: "none",
-          userSelect: "none",
-        }}
+        className={cn(
+          "relative w-full touch-none select-none",
+          activeSource
+            ? dragging
+              ? "cursor-grabbing"
+              : "cursor-grab"
+            : "cursor-default",
+        )}
+        style={{ height }}
       >
-        <canvas
-          ref={canvasRef}
-          style={{
-            display: "block",
-            width: "100%",
-            height: "100%",
-          }}
-        />
+        <canvas ref={canvasRef} className="block size-full" />
 
         {cornerBadge ? (
           <div
-            className="ms-mono"
-            style={{
-              position: "absolute",
-              top: 10,
-              left: 10,
-              padding: "3px 9px",
-              borderRadius: 999,
-              fontSize: 11.5,
-              fontWeight: 700,
-              letterSpacing: "0.04em",
-              background: cornerBadge.bg,
-              color: cornerBadge.color,
-              boxShadow: "0 2px 8px rgba(0, 0, 0, 0.35)",
-              pointerEvents: "none",
-            }}
+            className={cn(
+              "pointer-events-none absolute top-2.5 left-2.5 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold tracking-[0.04em] tabular-nums shadow-md",
+              cornerBadge.className,
+            )}
           >
             {cornerBadge.text}
           </div>
         ) : null}
 
         {!customSourceCanvas && imageState.status === "loading" ? (
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background: "rgba(18, 22, 31, 0.72)",
-              color: "#e2e8f0",
-              fontSize: 12.5,
-              gap: 8,
-            }}
-          >
-            <RefreshCw size={15} />
+          <div className="absolute inset-0 flex items-center justify-center gap-2 bg-[#12161f]/75 text-xs text-slate-200">
+            <RefreshCw className="size-3.5 animate-spin" aria-hidden />
             <span>Loading authenticated CAS artifact…</span>
           </div>
         ) : null}
 
         {!customSourceCanvas && imageState.status === "empty" ? (
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: 18,
-              textAlign: "center",
-              color: "#cbd5e1",
-              gap: 6,
-            }}
-          >
-            <AlertTriangle size={20} color="#f59e0b" />
-            <div style={{ fontWeight: 600, fontSize: 13 }}>
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 p-4 text-center text-slate-200">
+            <AlertTriangle className="size-5 text-amber-400" aria-hidden />
+            <div className="text-[13px] font-semibold">
               Artifact image unavailable
             </div>
-            <div style={{ fontSize: 12, color: "#94a3b8", maxWidth: 280 }}>
+            <div className="max-w-[280px] text-xs text-slate-400">
               No extracted CAS raster was attached for this panel. Use the page
               jump control to inspect the rendered PDF page directly.
             </div>
@@ -1152,41 +1084,24 @@ function InteractiveViewport({
         ) : null}
 
         {!customSourceCanvas && imageState.status === "error" ? (
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: 18,
-              textAlign: "center",
-              color: "#fecaca",
-              gap: 8,
-              background: "rgba(30, 15, 18, 0.8)",
-            }}
-          >
-            <AlertTriangle size={20} />
-            <div style={{ fontWeight: 600, fontSize: 13 }}>
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#1e0f12]/85 p-4 text-center text-red-200">
+            <AlertTriangle className="size-5" aria-hidden />
+            <div className="text-[13px] font-semibold">
               Failed to load image artifact
             </div>
-            <div
-              className="ms-mono"
-              style={{ fontSize: 11.5, color: "#fda4af", maxWidth: 320 }}
-            >
+            <div className="max-w-[320px] font-mono text-[11.5px] break-words text-rose-300">
               {imageState.error}
             </div>
             {onRetry ? (
-              <button
+              <Button
                 type="button"
-                className="ms-btn"
-                style={{ padding: "4px 10px", fontSize: 12 }}
+                variant="outline"
+                size="xs"
                 onClick={onRetry}
               >
-                <RefreshCw size={13} />
+                <RefreshCw aria-hidden />
                 Retry
-              </button>
+              </Button>
             ) : null}
           </div>
         ) : null}
@@ -1283,7 +1198,7 @@ function ImagePairView({
     return () => window.clearInterval(id);
   }, [mode, blinkPlaying, spaceHeld, blinkIntervalMs, bothLoaded]);
 
-  // Hold Spacebar in Blink-Diff to flip between A and B
+  // Hold Spacebar in Blink-Diff to flip between A and B while ignoring form controls
   useEffect(() => {
     if (mode !== "blink_diff") {
       setSpaceHeld(false);
@@ -1305,7 +1220,7 @@ function ImagePairView({
       }
       return Boolean(
         target.closest(
-          "input, textarea, select, button, [contenteditable='true'], [role='button'], [role='textbox']",
+          "input, textarea, select, button, [contenteditable='true'], [contenteditable=''], [role='button'], [role='textbox'], [role='switch'], [role='tab'], [role='slider']",
         ),
       );
     };
@@ -1510,77 +1425,63 @@ function ImagePairView({
     Boolean(evidence.overlay_artifact);
 
   return (
-    <div
-      className="ms-card"
-      data-elevation="raised"
-      style={{ display: "flex", flexDirection: "column", gap: 12 }}
-    >
-      {/* Header: Title, Severity Calibration, Page Jump Actions */}
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "flex-start",
-          justifyContent: "space-between",
-          gap: 10,
-          borderBottom: "1px solid var(--ms-border)",
-          paddingBottom: 10,
-        }}
-      >
-        <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 260, flex: 1 }}>
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+    <Card className="gap-3 p-3.5">
+      <div className="flex flex-wrap items-start justify-between gap-2.5 border-b border-border pb-2.5">
+        <div className="flex min-w-[260px] flex-1 flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-1.5">
             <CalibrationPill
               original={finding.original_severity}
               finalSeverity={finding.severity}
             />
-            <span className="ms-badge ms-mono">{finding.detector}</span>
-            <span className="ms-mono ms-faint" style={{ fontSize: 11.5 }}>
+            <Badge variant="secondary" className="font-mono font-medium">
+              {finding.detector}
+            </Badge>
+            <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
               {finding.finding_id}
             </span>
           </div>
-          <h3
-            className="ms-serif"
-            style={{ margin: 0, fontSize: 16.5, fontWeight: 650, color: "var(--ms-ink)" }}
-          >
+          <h3 className="m-0 font-serif text-[15.5px] leading-snug font-semibold text-foreground">
             {finding.title}
           </h3>
           {finding.evidence_summary ? (
-            <p style={{ margin: 0, fontSize: 12.5, color: "var(--ms-ink-2)" }}>
+            <p className="m-0 text-xs leading-relaxed text-muted-foreground">
               {finding.evidence_summary}
             </p>
           ) : null}
         </div>
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, flex: "none" }}>
-          {onJumpToPage && pageA != null ? (
-            <button
-              type="button"
-              className="ms-btn"
-              style={{ padding: "5px 10px", fontSize: 12 }}
-              onClick={() => onJumpToPage(pageA)}
-              title={`Jump to ${formatPageLabel(pageA)}`}
-            >
-              <ExternalLink size={13} />
-              Jump to Page A ({formatPageLabel(pageA)})
-            </button>
-          ) : null}
-          {onJumpToPage && pageB != null ? (
-            <button
-              type="button"
-              className="ms-btn"
-              style={{ padding: "5px 10px", fontSize: 12 }}
-              onClick={() => onJumpToPage(pageB)}
-              title={`Jump to ${formatPageLabel(pageB)}`}
-            >
-              <ExternalLink size={13} />
-              Jump to Page B ({formatPageLabel(pageB)})
-            </button>
-          ) : null}
-        </div>
+        {onJumpToPage && (pageA != null || pageB != null) ? (
+          <div className="flex flex-none flex-wrap items-center gap-1.5">
+            {pageA != null ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => onJumpToPage(pageA)}
+                title={`Jump to ${formatPageLabel(pageA)}`}
+              >
+                <ExternalLink aria-hidden />
+                Jump to Page A ({formatPageLabel(pageA)})
+              </Button>
+            ) : null}
+            {pageB != null ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => onJumpToPage(pageB)}
+                title={`Jump to ${formatPageLabel(pageB)}`}
+              >
+                <ExternalLink aria-hidden />
+                Jump to Page B ({formatPageLabel(pageB)})
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {/* Forensic Telemetry Chips */}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+      <div className="flex flex-wrap items-center gap-1.5">
         <TelemetryChip label="Algorithm" value={evidence.algorithm} />
         {pageA != null ? (
           <TelemetryChip
@@ -1617,27 +1518,16 @@ function ImagePairView({
 
       {/* Missing-artifact graceful state */}
       {!hasAnyArtifact ? (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 8,
-            padding: "28px 20px",
-            borderRadius: "var(--ms-radius-sm)",
-            border: "1px dashed var(--ms-border-strong)",
-            background: "var(--ms-surface-2)",
-            textAlign: "center",
-          }}
-        >
-          <AlertTriangle size={22} color="var(--sev-medium)" />
-          <div style={{ fontWeight: 600, color: "var(--ms-ink)" }}>
+        <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-input bg-muted/50 px-5 py-7 text-center">
+          <AlertTriangle className="size-5 text-sev-medium" aria-hidden />
+          <div className="text-[13px] font-semibold text-foreground">
             Extracted image pair artifacts not attached
           </div>
-          <div style={{ fontSize: 12.5, color: "var(--ms-muted)", maxWidth: 460 }}>
+          <div className="max-w-[460px] text-xs text-muted-foreground">
             This finding references{" "}
-            <span className="ms-mono">{finding.location || "image pair"}</span>{" "}
+            <span className="font-mono text-foreground">
+              {finding.location || "image pair"}
+            </span>{" "}
             without cached CAS raster blobs. Use the page jump buttons above to
             inspect the source PDF pages directly.
           </div>
@@ -1645,210 +1535,214 @@ function ImagePairView({
       ) : (
         <>
           {/* Mode Switcher + Camera Toolbar */}
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 8,
-              padding: "7px 10px",
-              borderRadius: "var(--ms-radius-sm)",
-              border: "1px solid var(--ms-border)",
-              background: "var(--ms-surface-2)",
-            }}
-          >
+          <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-border bg-muted/60 px-2 py-1.5">
             {/* 3 Primary Inspection Modes (+ optional backend overlay) */}
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }} role="tablist" aria-label="Inspection mode">
-              <button
+            <div
+              className="flex flex-wrap items-center gap-1"
+              role="tablist"
+              aria-label="Inspection mode"
+            >
+              <Button
                 type="button"
                 role="tab"
                 aria-selected={mode === "side_by_side"}
-                className={`ms-btn ${mode === "side_by_side" ? "ms-btn--primary" : ""}`}
-                style={{ padding: "5px 10px", fontSize: 12 }}
+                variant={mode === "side_by_side" ? "default" : "outline"}
+                size="xs"
                 onClick={() => setMode("side_by_side")}
               >
-                <Columns2 size={14} />
+                <Columns2 aria-hidden />
                 Side-by-Side Sync
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 role="tab"
                 aria-selected={mode === "blink_diff"}
-                className={`ms-btn ${mode === "blink_diff" ? "ms-btn--primary" : ""}`}
-                style={{ padding: "5px 10px", fontSize: 12 }}
+                variant={mode === "blink_diff" ? "default" : "outline"}
+                size="xs"
                 onClick={() => setMode("blink_diff")}
               >
-                <Layers size={14} />
+                <Layers aria-hidden />
                 Blink-Diff
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 role="tab"
                 aria-selected={mode === "abs_diff"}
-                className={`ms-btn ${mode === "abs_diff" ? "ms-btn--primary" : ""}`}
-                style={{ padding: "5px 10px", fontSize: 12 }}
+                variant={mode === "abs_diff" ? "default" : "outline"}
+                size="xs"
                 onClick={() => setMode("abs_diff")}
               >
-                <Sparkles size={14} />
+                <Sparkles aria-hidden />
                 Pixel |A−B| Diff
-              </button>
+              </Button>
               {evidence.overlay_artifact ? (
-                <button
+                <Button
                   type="button"
                   role="tab"
                   aria-selected={mode === "overlay"}
-                  className={`ms-btn ${mode === "overlay" ? "ms-btn--primary" : ""}`}
-                  style={{ padding: "5px 10px", fontSize: 12 }}
+                  variant={mode === "overlay" ? "default" : "outline"}
+                  size="xs"
                   onClick={() => setMode("overlay")}
                 >
                   Match Overlay
-                </button>
+                </Button>
               ) : null}
             </div>
 
             {/* Camera & HUD Controls */}
-            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4 }}>
-              <button
-                type="button"
-                className="ms-btn"
-                style={{ padding: "4px 8px", fontSize: 12 }}
-                onClick={() => zoomStep(1 / 1.25)}
-                disabled={camera.zoom <= MIN_ZOOM + 0.01}
-                title="Zoom out"
-                aria-label="Zoom out"
-              >
-                <ZoomOut size={14} />
-              </button>
-              <span
-                className="ms-mono"
-                style={{
-                  minWidth: 48,
-                  textAlign: "center",
-                  fontSize: 12,
-                  fontWeight: 600,
-                }}
-              >
+            <div className="flex flex-wrap items-center gap-1">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-xs"
+                    onClick={() => zoomStep(1 / 1.25)}
+                    disabled={camera.zoom <= MIN_ZOOM + 0.01}
+                    aria-label="Zoom out"
+                  >
+                    <ZoomOut aria-hidden />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Zoom out</TooltipContent>
+              </Tooltip>
+
+              <span className="min-w-11 text-center font-mono text-[11.5px] font-semibold text-foreground tabular-nums">
                 {camera.zoom.toFixed(2)}×
               </span>
-              <button
-                type="button"
-                className="ms-btn"
-                style={{ padding: "4px 8px", fontSize: 12 }}
-                onClick={() => zoomStep(1.25)}
-                disabled={camera.zoom >= MAX_ZOOM - 0.01}
-                title="Zoom in"
-                aria-label="Zoom in"
-              >
-                <ZoomIn size={14} />
-              </button>
-              <button
-                type="button"
-                className="ms-btn"
-                style={{ padding: "4px 9px", fontSize: 12 }}
-                onClick={resetView}
-                title="Reset zoom and pan"
-              >
-                <RotateCcw size={13} />
-                Reset View
-              </button>
-              <button
-                type="button"
-                className={`ms-btn ${showCoords ? "ms-btn--primary" : ""}`}
-                style={{ padding: "4px 9px", fontSize: 12 }}
-                onClick={() => setShowCoords((v) => !v)}
-                title="Toggle pixel coordinate & RGB readout"
-              >
-                <Crosshair size={13} />
-                Coords
-              </button>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-xs"
+                    onClick={() => zoomStep(1.25)}
+                    disabled={camera.zoom >= MAX_ZOOM - 0.01}
+                    aria-label="Zoom in"
+                  >
+                    <ZoomIn aria-hidden />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Zoom in</TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={resetView}
+                  >
+                    <RotateCcw aria-hidden />
+                    Reset View
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Reset zoom and pan</TooltipContent>
+              </Tooltip>
+
+              <Separator orientation="vertical" className="mx-0.5 h-4" />
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant={showCoords ? "default" : "outline"}
+                    size="xs"
+                    aria-pressed={showCoords}
+                    onClick={() => setShowCoords((v) => !v)}
+                  >
+                    <Crosshair aria-hidden />
+                    Coords
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Toggle pixel coordinate &amp; RGB readout</TooltipContent>
+              </Tooltip>
+
               {evidence.bbox_a || evidence.bbox_b ? (
-                <button
-                  type="button"
-                  className={`ms-btn ${showAnnotations ? "ms-btn--primary" : ""}`}
-                  style={{ padding: "4px 9px", fontSize: 12 }}
-                  onClick={() => setShowAnnotations((v) => !v)}
-                  title="Toggle bounding boxes"
-                >
-                  {showAnnotations ? <Eye size={13} /> : <EyeOff size={13} />}
-                  Boxes
-                </button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant={showAnnotations ? "default" : "outline"}
+                      size="xs"
+                      aria-pressed={showAnnotations}
+                      onClick={() => setShowAnnotations((v) => !v)}
+                    >
+                      {showAnnotations ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
+                      Boxes
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Toggle bounding boxes</TooltipContent>
+                </Tooltip>
               ) : null}
+
               {mode !== "abs_diff" ? (
-                <button
-                  type="button"
-                  className={`ms-btn ${showFilters ? "ms-btn--primary" : ""}`}
-                  style={{ padding: "4px 9px", fontSize: 12 }}
-                  onClick={() => setShowFilters((v) => !v)}
-                  title="Toggle contrast/brightness/grayscale boost"
-                >
-                  <Sliders size={13} />
-                  Enhance
-                </button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant={showFilters ? "default" : "outline"}
+                      size="xs"
+                      aria-pressed={showFilters}
+                      onClick={() => setShowFilters((v) => !v)}
+                    >
+                      <Sliders aria-hidden />
+                      Enhance
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    Toggle contrast, brightness, and grayscale boost
+                  </TooltipContent>
+                </Tooltip>
               ) : null}
             </div>
           </div>
 
           {/* Mode-Specific Control Strip: Blink-Diff */}
           {mode === "blink_diff" ? (
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 10,
-                padding: "8px 12px",
-                borderRadius: "var(--ms-radius-sm)",
-                border: "1px solid var(--ms-border)",
-                background: "var(--ms-bg-raised)",
-                fontSize: 12,
-              }}
-            >
-              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
-                <button
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-background px-2.5 py-2 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button
                   type="button"
-                  className={`ms-btn ${blinkPlaying ? "ms-btn--primary" : ""}`}
-                  style={{ padding: "4px 10px", fontSize: 12 }}
+                  variant={blinkPlaying ? "default" : "outline"}
+                  size="xs"
+                  aria-pressed={blinkPlaying}
                   onClick={() => setBlinkPlaying((p) => !p)}
                   disabled={!bothLoaded}
                 >
-                  {blinkPlaying ? <Pause size={13} /> : <Play size={13} />}
+                  {blinkPlaying ? <Pause aria-hidden /> : <Play aria-hidden />}
                   {blinkPlaying ? "Pause Blink" : "Play Blink"}
-                </button>
-                <div style={{ display: "inline-flex", gap: 4 }}>
-                  <button
+                </Button>
+                <div className="inline-flex items-center gap-1">
+                  <Button
                     type="button"
-                    className={`ms-btn ${activeBlinkFrame === "A" ? "ms-btn--primary" : ""}`}
-                    style={{ padding: "4px 10px", fontSize: 12 }}
+                    variant={activeBlinkFrame === "A" ? "default" : "outline"}
+                    size="xs"
+                    aria-pressed={activeBlinkFrame === "A"}
                     onClick={() => {
                       setBlinkPlaying(false);
                       setBlinkFrame("A");
                     }}
                   >
                     Frame A
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className={`ms-btn ${activeBlinkFrame === "B" ? "ms-btn--primary" : ""}`}
-                    style={{ padding: "4px 10px", fontSize: 12 }}
+                    variant={activeBlinkFrame === "B" ? "default" : "outline"}
+                    size="xs"
+                    aria-pressed={activeBlinkFrame === "B"}
                     onClick={() => {
                       setBlinkPlaying(false);
                       setBlinkFrame("B");
                     }}
                   >
                     Frame B
-                  </button>
+                  </Button>
                 </div>
-                <label
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 6,
-                    marginLeft: 6,
-                  }}
-                >
-                  <span className="ms-muted">Interval</span>
+                <label className="ml-1 inline-flex items-center gap-1.5">
+                  <span className="text-muted-foreground">Interval</span>
                   <input
                     type="range"
                     min={250}
@@ -1856,60 +1750,38 @@ function ImagePairView({
                     step={50}
                     value={blinkIntervalMs}
                     onChange={(e) => setBlinkIntervalMs(Number(e.target.value))}
-                    style={{ width: 110 }}
+                    className="h-1.5 w-24 cursor-pointer accent-primary"
                     aria-label="Blink interval in milliseconds"
                   />
-                  <span className="ms-mono" style={{ minWidth: 52 }}>
+                  <span className="min-w-12 font-mono text-[11.5px] text-foreground tabular-nums">
                     {blinkIntervalMs}ms
                   </span>
                 </label>
               </div>
 
-              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
-                <span className="ms-muted">Align B:</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-muted-foreground">Align B:</span>
                 <TransformBSelector
                   value={transformB}
                   onChange={setTransformB}
                 />
-                <span
-                  className="ms-mono"
-                  style={{
-                    padding: "2px 7px",
-                    borderRadius: "var(--ms-radius-sm)",
-                    border: "1px solid var(--ms-border)",
-                    background: spaceHeld
-                      ? "var(--ms-accent)"
-                      : "var(--ms-surface-2)",
-                    color: spaceHeld ? "var(--ms-accent-ink)" : "var(--ms-muted)",
-                    fontSize: 11,
-                  }}
+                <Badge
+                  variant={spaceHeld ? "default" : "outline"}
+                  className="font-mono text-[10.5px] font-medium"
                 >
                   Hold Space to flip
-                </span>
+                </Badge>
               </div>
             </div>
           ) : null}
 
           {/* Mode-Specific Control Strip: Pixel Abs-Diff / Contrast Boost */}
           {mode === "abs_diff" || showFilters ? (
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 10,
-                padding: "8px 12px",
-                borderRadius: "var(--ms-radius-sm)",
-                border: "1px solid var(--ms-border)",
-                background: "var(--ms-bg-raised)",
-                fontSize: 12,
-              }}
-            >
-              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-background px-2.5 py-2 text-xs">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 {mode === "abs_diff" ? (
-                  <label style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                    <span className="ms-muted">Gain</span>
+                  <label className="inline-flex items-center gap-1.5">
+                    <span className="text-muted-foreground">Gain</span>
                     <input
                       type="range"
                       min={1}
@@ -1917,17 +1789,17 @@ function ImagePairView({
                       step={0.5}
                       value={diffGain}
                       onChange={(e) => setDiffGain(Number(e.target.value))}
-                      style={{ width: 96 }}
+                      className="h-1.5 w-20 cursor-pointer accent-primary"
                       aria-label="Pixel difference gain"
                     />
-                    <span className="ms-mono" style={{ minWidth: 34 }}>
+                    <span className="min-w-8 font-mono text-[11.5px] text-foreground tabular-nums">
                       {diffGain.toFixed(1)}×
                     </span>
                   </label>
                 ) : null}
 
-                <label style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <span className="ms-muted">Brightness</span>
+                <label className="inline-flex items-center gap-1.5">
+                  <span className="text-muted-foreground">Brightness</span>
                   <input
                     type="range"
                     min={50}
@@ -1935,16 +1807,16 @@ function ImagePairView({
                     step={5}
                     value={brightness}
                     onChange={(e) => setBrightness(Number(e.target.value))}
-                    style={{ width: 88 }}
+                    className="h-1.5 w-20 cursor-pointer accent-primary"
                     aria-label="Brightness boost"
                   />
-                  <span className="ms-mono" style={{ minWidth: 38 }}>
+                  <span className="min-w-9 font-mono text-[11.5px] text-foreground tabular-nums">
                     {brightness}%
                   </span>
                 </label>
 
-                <label style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <span className="ms-muted">Contrast</span>
+                <label className="inline-flex items-center gap-1.5">
+                  <span className="text-muted-foreground">Contrast</span>
                   <input
                     type="range"
                     min={50}
@@ -1952,83 +1824,65 @@ function ImagePairView({
                     step={5}
                     value={contrast}
                     onChange={(e) => setContrast(Number(e.target.value))}
-                    style={{ width: 88 }}
+                    className="h-1.5 w-20 cursor-pointer accent-primary"
                     aria-label="Contrast boost"
                   />
-                  <span className="ms-mono" style={{ minWidth: 38 }}>
+                  <span className="min-w-9 font-mono text-[11.5px] text-foreground tabular-nums">
                     {contrast}%
                   </span>
                 </label>
 
-                <label
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 5,
-                    cursor: "pointer",
-                  }}
-                >
-                  <input
-                    type="checkbox"
+                <label className="inline-flex cursor-pointer items-center gap-1.5">
+                  <Switch
+                    size="sm"
                     checked={grayscale}
-                    onChange={(e) => setGrayscale(e.target.checked)}
+                    onCheckedChange={setGrayscale}
+                    aria-label="Grayscale"
                   />
-                  <span>Grayscale</span>
+                  <span className="text-foreground">Grayscale</span>
                 </label>
 
                 {mode === "abs_diff" ? (
-                  <label
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 5,
-                      cursor: "pointer",
-                    }}
-                  >
-                    <input
-                      type="checkbox"
+                  <label className="inline-flex cursor-pointer items-center gap-1.5">
+                    <Switch
+                      size="sm"
                       checked={falseColor}
-                      onChange={(e) => setFalseColor(e.target.checked)}
+                      onCheckedChange={setFalseColor}
+                      aria-label="Heatmap Tint"
                     />
-                    <span>Heatmap Tint</span>
+                    <span className="text-foreground">Heatmap Tint</span>
                   </label>
                 ) : null}
               </div>
 
-              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+              <div className="flex flex-wrap items-center gap-1.5">
                 {mode === "abs_diff" ? (
                   <>
-                    <span className="ms-muted">Align B:</span>
+                    <span className="text-muted-foreground">Align B:</span>
                     <TransformBSelector
                       value={transformB}
                       onChange={setTransformB}
                     />
                   </>
                 ) : null}
-                <button
+                <Button
                   type="button"
-                  className="ms-btn ms-btn--ghost"
-                  style={{ padding: "3px 8px", fontSize: 11.5 }}
+                  variant="ghost"
+                  size="xs"
                   onClick={resetEnhancements}
                 >
                   Reset Boost
-                </button>
+                </Button>
               </div>
             </div>
           ) : null}
 
           {/* Main Interactive Canvas Stage */}
           {mode === "side_by_side" ? (
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                gap: 10,
-              }}
-            >
+            <div className="grid grid-cols-2 gap-2.5">
               <InteractiveViewport
                 label={panelALabel}
-                accentColor="#38bdf8"
+                accentDotClass="bg-sky-400"
                 imageState={leftState}
                 camera={camera}
                 onCameraChange={setCamera}
@@ -2043,7 +1897,7 @@ function ImagePairView({
               />
               <InteractiveViewport
                 label={panelBLabel}
-                accentColor="#fb7185"
+                accentDotClass="bg-rose-400"
                 imageState={rightState}
                 camera={camera}
                 onCameraChange={setCamera}
@@ -2067,7 +1921,9 @@ function ImagePairView({
                   ? `Blink Comparator — Showing ${panelALabel}`
                   : `Blink Comparator — Showing ${panelBLabel}`
               }
-              accentColor={activeBlinkFrame === "A" ? "#38bdf8" : "#fb7185"}
+              accentDotClass={
+                activeBlinkFrame === "A" ? "bg-sky-400" : "bg-rose-400"
+              }
               imageState={activeBlinkFrame === "A" ? leftState : rightState}
               camera={camera}
               onCameraChange={setCamera}
@@ -2082,11 +1938,10 @@ function ImagePairView({
                 text: `FRAME ${activeBlinkFrame}${
                   spaceHeld ? " (SPACE)" : blinkPlaying ? " · AUTO" : " · MANUAL"
                 }`,
-                bg:
+                className:
                   activeBlinkFrame === "A"
-                    ? "rgba(23, 85, 122, 0.92)"
-                    : "rgba(180, 35, 24, 0.92)",
-                color: "#ffffff",
+                    ? "bg-[#17557a]/92 text-white"
+                    : "bg-[#b42318]/92 text-white",
               }}
               onRetry={() => setRetryNonce((n) => n + 1)}
               height={410}
@@ -2094,12 +1949,12 @@ function ImagePairView({
           ) : null}
 
           {mode === "abs_diff" ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div className="flex flex-col gap-2">
               <InteractiveViewport
                 label={`Pixel Abs-Diff |A − B| × ${diffGain.toFixed(1)}${
                   grayscale ? " (Grayscale)" : ""
                 }${falseColor ? " (Heatmap)" : ""}`}
-                accentColor="#f59e0b"
+                accentDotClass="bg-amber-500"
                 imageState={
                   leftState.status !== "loaded" ? leftState : rightState
                 }
@@ -2115,8 +1970,7 @@ function ImagePairView({
                   diffComputation
                     ? {
                         text: `|A−B| ×${diffGain.toFixed(1)} · MAD ${diffComputation.meanAbsDiff.toFixed(1)}`,
-                        bg: "rgba(15, 23, 42, 0.9)",
-                        color: "#fbbf24",
+                        className: "bg-slate-900/90 text-amber-300",
                       }
                     : undefined
                 }
@@ -2124,7 +1978,7 @@ function ImagePairView({
                 height={410}
               />
               {diffComputation ? (
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                <div className="flex flex-wrap items-center gap-1.5">
                   <TelemetryChip
                     label="Mean |A−B|"
                     value={`${diffComputation.meanAbsDiff.toFixed(2)} / 255`}
@@ -2159,7 +2013,7 @@ function ImagePairView({
           {mode === "overlay" && evidence.overlay_artifact ? (
             <InteractiveViewport
               label="Backend Match Overlay Artifact"
-              accentColor="#a855f7"
+              accentDotClass="bg-purple-500"
               imageState={overlayState}
               camera={camera}
               onCameraChange={setCamera}
@@ -2175,26 +2029,12 @@ function ImagePairView({
 
           {/* Live Pixel Coordinate & RGB Telemetry HUD */}
           {showCoords ? (
-            <div
-              className="ms-mono"
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 10,
-                padding: "6px 10px",
-                borderRadius: "var(--ms-radius-sm)",
-                border: "1px solid var(--ms-border)",
-                background: "var(--ms-surface-2)",
-                fontSize: 11.5,
-                color: "var(--ms-ink-2)",
-              }}
-            >
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/60 px-2.5 py-1.5 font-mono text-[11.5px] text-foreground tabular-nums">
               {hoverSample ? (
                 <>
                   <span>
-                    UV: ({hoverSample.normX.toFixed(3)}, {hoverSample.normY.toFixed(3)})
+                    UV: ({hoverSample.normX.toFixed(3)},{" "}
+                    {hoverSample.normY.toFixed(3)})
                   </span>
                   {hoverSample.pxA !== null && hoverSample.pyA !== null ? (
                     <span>
@@ -2214,20 +2054,19 @@ function ImagePairView({
                   ) : null}
                   {hoverSample.diffVal !== null ? (
                     <span
-                      style={{
-                        fontWeight: 700,
-                        color:
-                          hoverSample.diffVal <= 3
-                            ? "var(--sev-high)"
-                            : "var(--ms-ink)",
-                      }}
+                      className={cn(
+                        "font-bold",
+                        hoverSample.diffVal <= 3
+                          ? "text-sev-high"
+                          : "text-foreground",
+                      )}
                     >
                       |Δ|={hoverSample.diffVal}
                     </span>
                   ) : null}
                 </>
               ) : (
-                <span className="ms-muted">
+                <span className="text-muted-foreground">
                   Hover over canvas for synced pixel coordinates &amp; RGB
                   readout · Scroll to zoom ({MIN_ZOOM}×–{MAX_ZOOM}×) · Drag to
                   pan
@@ -2237,7 +2076,7 @@ function ImagePairView({
           ) : null}
         </>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -2249,47 +2088,67 @@ function TransformBSelector({
   onChange: (next: TransformB) => void;
 }): React.JSX.Element {
   return (
-    <div style={{ display: "inline-flex", gap: 3 }}>
-      <button
-        type="button"
-        className={`ms-btn ${value === "none" ? "ms-btn--primary" : ""}`}
-        style={{ padding: "3px 7px", fontSize: 11.5 }}
-        onClick={() => onChange("none")}
-        title="Original orientation"
-      >
-        0°
-      </button>
-      <button
-        type="button"
-        className={`ms-btn ${value === "flip_h" ? "ms-btn--primary" : ""}`}
-        style={{ padding: "3px 7px", fontSize: 11.5 }}
-        onClick={() => onChange(value === "flip_h" ? "none" : "flip_h")}
-        title="Flip Panel B horizontally"
-        aria-label="Flip Panel B horizontally"
-      >
-        <FlipHorizontal2 size={13} />
-      </button>
-      <button
-        type="button"
-        className={`ms-btn ${value === "flip_v" ? "ms-btn--primary" : ""}`}
-        style={{ padding: "3px 7px", fontSize: 11.5 }}
-        onClick={() => onChange(value === "flip_v" ? "none" : "flip_v")}
-        title="Flip Panel B vertically"
-        aria-label="Flip Panel B vertically"
-      >
-        <FlipVertical2 size={13} />
-      </button>
-      <button
-        type="button"
-        className={`ms-btn ${value === "rot_180" ? "ms-btn--primary" : ""}`}
-        style={{ padding: "3px 7px", fontSize: 11.5 }}
-        onClick={() => onChange(value === "rot_180" ? "none" : "rot_180")}
-        title="Rotate Panel B 180°"
-        aria-label="Rotate Panel B 180 degrees"
-      >
-        <RotateCw size={13} />
-        180°
-      </button>
+    <div className="inline-flex items-center gap-1">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant={value === "none" ? "default" : "outline"}
+            size="xs"
+            aria-pressed={value === "none"}
+            onClick={() => onChange("none")}
+          >
+            0°
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Original orientation</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant={value === "flip_h" ? "default" : "outline"}
+            size="icon-xs"
+            aria-pressed={value === "flip_h"}
+            onClick={() => onChange(value === "flip_h" ? "none" : "flip_h")}
+            aria-label="Flip Panel B horizontally"
+          >
+            <FlipHorizontal2 aria-hidden />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Flip Panel B horizontally</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant={value === "flip_v" ? "default" : "outline"}
+            size="icon-xs"
+            aria-pressed={value === "flip_v"}
+            onClick={() => onChange(value === "flip_v" ? "none" : "flip_v")}
+            aria-label="Flip Panel B vertically"
+          >
+            <FlipVertical2 aria-hidden />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Flip Panel B vertically</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant={value === "rot_180" ? "default" : "outline"}
+            size="xs"
+            aria-pressed={value === "rot_180"}
+            onClick={() => onChange(value === "rot_180" ? "none" : "rot_180")}
+            aria-label="Rotate Panel B 180 degrees"
+          >
+            <RotateCw aria-hidden />
+            180°
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Rotate Panel B 180°</TooltipContent>
+      </Tooltip>
     </div>
   );
 }
@@ -2404,62 +2263,47 @@ function ImageRegionView({
       : evidence.sub_kind;
 
   return (
-    <div
-      className="ms-card"
-      data-elevation="raised"
-      style={{ display: "flex", flexDirection: "column", gap: 12 }}
-    >
-      {/* Header */}
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "flex-start",
-          justifyContent: "space-between",
-          gap: 10,
-          borderBottom: "1px solid var(--ms-border)",
-          paddingBottom: 10,
-        }}
-      >
-        <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 260, flex: 1 }}>
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+    <Card className="gap-3 p-3.5">
+      <div className="flex flex-wrap items-start justify-between gap-2.5 border-b border-border pb-2.5">
+        <div className="flex min-w-[260px] flex-1 flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-1.5">
             <CalibrationPill
               original={finding.original_severity}
               finalSeverity={finding.severity}
             />
-            <span className="ms-badge ms-mono">{finding.detector}</span>
-            <span className="ms-mono ms-faint" style={{ fontSize: 11.5 }}>
+            <Badge variant="secondary" className="font-mono font-medium">
+              {finding.detector}
+            </Badge>
+            <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
               {finding.finding_id}
             </span>
           </div>
-          <h3
-            className="ms-serif"
-            style={{ margin: 0, fontSize: 16.5, fontWeight: 650, color: "var(--ms-ink)" }}
-          >
+          <h3 className="m-0 font-serif text-[15.5px] leading-snug font-semibold text-foreground">
             {finding.title}
           </h3>
           {finding.evidence_summary ? (
-            <p style={{ margin: 0, fontSize: 12.5, color: "var(--ms-ink-2)" }}>
+            <p className="m-0 text-xs leading-relaxed text-muted-foreground">
               {finding.evidence_summary}
             </p>
           ) : null}
         </div>
 
         {onJumpToPage && normalizedPage != null ? (
-          <button
+          <Button
             type="button"
-            className="ms-btn"
-            style={{ padding: "5px 10px", fontSize: 12, flex: "none" }}
+            variant="outline"
+            size="xs"
+            className="flex-none"
             onClick={() => onJumpToPage(normalizedPage)}
           >
-            <ExternalLink size={13} />
+            <ExternalLink aria-hidden />
             Jump to {formatPageLabel(normalizedPage)}
-          </button>
+          </Button>
         ) : null}
       </div>
 
       {/* Forensic Telemetry & Metrics Strip */}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+      <div className="flex flex-wrap items-center gap-1.5">
         <TelemetryChip label="Analysis" value={evidence.sub_kind} />
         {normalizedPage != null ? (
           <TelemetryChip
@@ -2483,27 +2327,17 @@ function ImageRegionView({
 
       {/* Missing Artifact State */}
       {!evidence.artifact ? (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 8,
-            padding: "28px 20px",
-            borderRadius: "var(--ms-radius-sm)",
-            border: "1px dashed var(--ms-border-strong)",
-            background: "var(--ms-surface-2)",
-            textAlign: "center",
-          }}
-        >
-          <AlertTriangle size={22} color="var(--sev-medium)" />
-          <div style={{ fontWeight: 600, color: "var(--ms-ink)" }}>
+        <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-input bg-muted/50 px-5 py-7 text-center">
+          <AlertTriangle className="size-5 text-sev-medium" aria-hidden />
+          <div className="text-[13px] font-semibold text-foreground">
             Extracted figure artifact not attached
           </div>
-          <div style={{ fontSize: 12.5, color: "var(--ms-muted)", maxWidth: 460 }}>
+          <div className="max-w-[460px] text-xs text-muted-foreground">
             Forensic metrics above were computed for{" "}
-            <span className="ms-mono">{finding.location || "this figure"}</span>.
+            <span className="font-mono text-foreground">
+              {finding.location || "this figure"}
+            </span>
+            .
             {onJumpToPage && normalizedPage != null
               ? " Use Jump to Page to inspect the rendered PDF page."
               : ""}
@@ -2512,23 +2346,10 @@ function ImageRegionView({
       ) : (
         <>
           {/* Controls Toolbar */}
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 8,
-              padding: "7px 10px",
-              borderRadius: "var(--ms-radius-sm)",
-              border: "1px solid var(--ms-border)",
-              background: "var(--ms-surface-2)",
-              fontSize: 12,
-            }}
-          >
-            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-              <label style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                <span className="ms-muted">Brightness</span>
+          <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-border bg-muted/60 px-2 py-1.5 text-xs">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+              <label className="inline-flex items-center gap-1.5">
+                <span className="text-muted-foreground">Brightness</span>
                 <input
                   type="range"
                   min={50}
@@ -2536,15 +2357,16 @@ function ImageRegionView({
                   step={5}
                   value={brightness}
                   onChange={(e) => setBrightness(Number(e.target.value))}
-                  style={{ width: 80 }}
+                  className="h-1.5 w-20 cursor-pointer accent-primary"
+                  aria-label="Brightness boost"
                 />
-                <span className="ms-mono" style={{ minWidth: 36 }}>
+                <span className="min-w-9 font-mono text-[11.5px] text-foreground tabular-nums">
                   {brightness}%
                 </span>
               </label>
 
-              <label style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                <span className="ms-muted">Contrast</span>
+              <label className="inline-flex items-center gap-1.5">
+                <span className="text-muted-foreground">Contrast</span>
                 <input
                   type="range"
                   min={50}
@@ -2552,41 +2374,45 @@ function ImageRegionView({
                   step={5}
                   value={contrast}
                   onChange={(e) => setContrast(Number(e.target.value))}
-                  style={{ width: 80 }}
+                  className="h-1.5 w-20 cursor-pointer accent-primary"
+                  aria-label="Contrast boost"
                 />
-                <span className="ms-mono" style={{ minWidth: 36 }}>
+                <span className="min-w-9 font-mono text-[11.5px] text-foreground tabular-nums">
                   {contrast}%
                 </span>
               </label>
 
-              <label style={{ display: "inline-flex", alignItems: "center", gap: 4, cursor: "pointer" }}>
-                <input
-                  type="checkbox"
+              <label className="inline-flex cursor-pointer items-center gap-1.5">
+                <Switch
+                  size="sm"
                   checked={grayscale}
-                  onChange={(e) => setGrayscale(e.target.checked)}
+                  onCheckedChange={setGrayscale}
+                  aria-label="Grayscale"
                 />
-                <span>Gray</span>
+                <span className="text-foreground">Gray</span>
               </label>
 
-              <label style={{ display: "inline-flex", alignItems: "center", gap: 4, cursor: "pointer" }}>
-                <input
-                  type="checkbox"
+              <label className="inline-flex cursor-pointer items-center gap-1.5">
+                <Switch
+                  size="sm"
                   checked={invert}
-                  onChange={(e) => setInvert(e.target.checked)}
+                  onCheckedChange={setInvert}
+                  aria-label="Invert colors"
                 />
-                <span>Invert</span>
+                <span className="text-foreground">Invert</span>
               </label>
 
               {evidence.heatmap_artifact ? (
-                <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <button
+                <div className="inline-flex items-center gap-1.5">
+                  <Button
                     type="button"
-                    className={`ms-btn ${showHeatmap ? "ms-btn--primary" : ""}`}
-                    style={{ padding: "3px 8px", fontSize: 11.5 }}
+                    variant={showHeatmap ? "default" : "outline"}
+                    size="xs"
+                    aria-pressed={showHeatmap}
                     onClick={() => setShowHeatmap((v) => !v)}
                   >
                     Heatmap
-                  </button>
+                  </Button>
                   {showHeatmap ? (
                     <input
                       type="range"
@@ -2594,8 +2420,10 @@ function ImageRegionView({
                       max={1}
                       step={0.05}
                       value={heatmapOpacity}
-                      onChange={(e) => setHeatmapOpacity(Number(e.target.value))}
-                      style={{ width: 72 }}
+                      onChange={(e) =>
+                        setHeatmapOpacity(Number(e.target.value))
+                      }
+                      className="h-1.5 w-16 cursor-pointer accent-primary"
                       aria-label="Heatmap overlay opacity"
                     />
                   ) : null}
@@ -2603,58 +2431,77 @@ function ImageRegionView({
               ) : null}
             </div>
 
-            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4 }}>
-              <button
-                type="button"
-                className="ms-btn"
-                style={{ padding: "4px 8px", fontSize: 12 }}
-                onClick={() => zoomStep(1 / 1.25)}
-                disabled={camera.zoom <= MIN_ZOOM + 0.01}
-                aria-label="Zoom out"
-              >
-                <ZoomOut size={14} />
-              </button>
-              <span className="ms-mono" style={{ minWidth: 46, textAlign: "center", fontWeight: 600 }}>
+            <div className="flex flex-wrap items-center gap-1">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-xs"
+                    onClick={() => zoomStep(1 / 1.25)}
+                    disabled={camera.zoom <= MIN_ZOOM + 0.01}
+                    aria-label="Zoom out"
+                  >
+                    <ZoomOut aria-hidden />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Zoom out</TooltipContent>
+              </Tooltip>
+
+              <span className="min-w-11 text-center font-mono text-[11.5px] font-semibold text-foreground tabular-nums">
                 {camera.zoom.toFixed(2)}×
               </span>
-              <button
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-xs"
+                    onClick={() => zoomStep(1.25)}
+                    disabled={camera.zoom >= MAX_ZOOM - 0.01}
+                    aria-label="Zoom in"
+                  >
+                    <ZoomIn aria-hidden />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Zoom in</TooltipContent>
+              </Tooltip>
+
+              <Button
                 type="button"
-                className="ms-btn"
-                style={{ padding: "4px 8px", fontSize: 12 }}
-                onClick={() => zoomStep(1.25)}
-                disabled={camera.zoom >= MAX_ZOOM - 0.01}
-                aria-label="Zoom in"
-              >
-                <ZoomIn size={14} />
-              </button>
-              <button
-                type="button"
-                className="ms-btn"
-                style={{ padding: "4px 8px", fontSize: 12 }}
+                variant="outline"
+                size="xs"
                 onClick={() => setCamera(DEFAULT_CAMERA)}
               >
-                <RotateCcw size={13} />
+                <RotateCcw aria-hidden />
                 Reset View
-              </button>
-              <button
+              </Button>
+
+              <Separator orientation="vertical" className="mx-0.5 h-4" />
+
+              <Button
                 type="button"
-                className={`ms-btn ${showCoords ? "ms-btn--primary" : ""}`}
-                style={{ padding: "4px 8px", fontSize: 12 }}
+                variant={showCoords ? "default" : "outline"}
+                size="xs"
+                aria-pressed={showCoords}
                 onClick={() => setShowCoords((v) => !v)}
               >
-                <Crosshair size={13} />
+                <Crosshair aria-hidden />
                 Coords
-              </button>
+              </Button>
+
               {regions.length > 0 ? (
-                <button
+                <Button
                   type="button"
-                  className={`ms-btn ${showRegions ? "ms-btn--primary" : ""}`}
-                  style={{ padding: "4px 8px", fontSize: 12 }}
+                  variant={showRegions ? "default" : "outline"}
+                  size="xs"
+                  aria-pressed={showRegions}
                   onClick={() => setShowRegions((v) => !v)}
                 >
-                  {showRegions ? <Eye size={13} /> : <EyeOff size={13} />}
+                  {showRegions ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
                   Regions ({regions.length})
-                </button>
+                </Button>
               ) : null}
             </div>
           </div>
@@ -2662,7 +2509,7 @@ function ImageRegionView({
           {/* Interactive Single Canvas */}
           <InteractiveViewport
             label={titleLabel}
-            accentColor="#f43f5e"
+            accentDotClass="bg-rose-500"
             imageState={artifactState}
             camera={camera}
             onCameraChange={setCamera}
@@ -2680,22 +2527,7 @@ function ImageRegionView({
 
           {/* Pixel Coordinate HUD */}
           {showCoords ? (
-            <div
-              className="ms-mono"
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 10,
-                padding: "6px 10px",
-                borderRadius: "var(--ms-radius-sm)",
-                border: "1px solid var(--ms-border)",
-                background: "var(--ms-surface-2)",
-                fontSize: 11.5,
-                color: "var(--ms-ink-2)",
-              }}
-            >
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/60 px-2.5 py-1.5 font-mono text-[11.5px] text-foreground tabular-nums">
               {hoverReadout ? (
                 <>
                   <span>
@@ -2709,7 +2541,7 @@ function ImageRegionView({
                   ) : null}
                 </>
               ) : (
-                <span className="ms-muted">
+                <span className="text-muted-foreground">
                   Hover over image for pixel coordinates &amp; RGB · Scroll to
                   zoom ({MIN_ZOOM}×–{MAX_ZOOM}×) · Drag to pan
                 </span>
@@ -2718,7 +2550,7 @@ function ImageRegionView({
           ) : null}
         </>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -2731,50 +2563,46 @@ export function ImageForensicsCanvas({
   finding,
   onJumpToPage,
 }: ImageForensicsCanvasProps): React.JSX.Element {
-  if (finding.evidence.kind === "image_pair") {
-    return (
-      <ImagePairView
-        api={api}
-        finding={finding}
-        evidence={finding.evidence}
-        onJumpToPage={onJumpToPage}
-      />
-    );
-  }
-
-  if (finding.evidence.kind === "image_region") {
-    return (
-      <ImageRegionView
-        api={api}
-        finding={finding}
-        evidence={finding.evidence}
-        onJumpToPage={onJumpToPage}
-      />
-    );
-  }
-
   return (
-    <div
-      className="ms-card"
-      data-elevation="raised"
-      style={{ display: "flex", flexDirection: "column", gap: 8 }}
-    >
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <CalibrationPill
-          original={finding.original_severity}
-          finalSeverity={finding.severity}
+    <TooltipProvider delayDuration={300}>
+      {finding.evidence.kind === "image_pair" ? (
+        <ImagePairView
+          api={api}
+          finding={finding}
+          evidence={finding.evidence}
+          onJumpToPage={onJumpToPage}
         />
-        <span className="ms-badge ms-mono">{finding.detector}</span>
-        <span className="ms-mono ms-muted" style={{ fontSize: 12 }}>
-          evidence.kind = {finding.evidence.kind}
-        </span>
-      </div>
-      <div style={{ fontWeight: 600 }}>{finding.title}</div>
-      <p className="ms-muted" style={{ margin: 0, fontSize: 13 }}>
-        {finding.evidence_summary ||
-          "This finding does not carry visual image-forensics artifacts."}
-      </p>
-    </div>
+      ) : finding.evidence.kind === "image_region" ? (
+        <ImageRegionView
+          api={api}
+          finding={finding}
+          evidence={finding.evidence}
+          onJumpToPage={onJumpToPage}
+        />
+      ) : (
+        <Card className="gap-2 p-3.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <CalibrationPill
+              original={finding.original_severity}
+              finalSeverity={finding.severity}
+            />
+            <Badge variant="secondary" className="font-mono font-medium">
+              {finding.detector}
+            </Badge>
+            <span className="font-mono text-xs text-muted-foreground">
+              evidence.kind = {finding.evidence.kind}
+            </span>
+          </div>
+          <div className="text-[13.5px] font-semibold text-foreground">
+            {finding.title}
+          </div>
+          <p className="m-0 text-xs text-muted-foreground">
+            {finding.evidence_summary ||
+              "This finding does not carry visual image-forensics artifacts."}
+          </p>
+        </Card>
+      )}
+    </TooltipProvider>
   );
 }
 

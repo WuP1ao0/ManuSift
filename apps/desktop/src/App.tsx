@@ -43,6 +43,7 @@ import { TableEvidenceViewer } from "./components/TableEvidenceViewer";
 import { TitleBar } from "./components/TitleBar";
 import { WorkbenchComposer } from "./components/WorkbenchComposer";
 import { ApiError, ManuSiftApiClient } from "./lib/api";
+import { getUiCopy, getVerdictLabel } from "./lib/i18n";
 import {
   clampPageIndex,
   extractPrimaryFindingPage,
@@ -70,6 +71,8 @@ import type {
   JobProgressEvent,
   JobSummary,
   LiveAgentTurn,
+  LiveScreeningStep,
+  LiveTimelineNode,
   ScreenResult,
   Severity,
   WorkbenchSettings,
@@ -246,26 +249,36 @@ function extractPageHighlightBoxes(
   return boxes;
 }
 
-function modalityLabel(finding: CalibratedFinding | null): string | null {
+function closeStreamingReasoningNodes(
+  timeline: readonly LiveTimelineNode[] | undefined,
+  now: number,
+): LiveTimelineNode[] {
+  if (!timeline || timeline.length === 0) {
+    return [];
+  }
+  let changed = false;
+  const next = timeline.map((node) => {
+    if (node.kind === "reasoning" && node.isStreaming) {
+      changed = true;
+      return {
+        ...node,
+        isStreaming: false,
+        finished_at: node.finished_at ?? now,
+      };
+    }
+    return node;
+  });
+  return changed ? next : [...timeline];
+}
+
+function modalityLabel(
+  finding: CalibratedFinding | null,
+  modalityCopy: ReturnType<typeof getUiCopy>["drawer"]["modality"],
+): string | null {
   if (!finding) {
     return null;
   }
-  switch (finding.evidence.kind) {
-    case "image_pair":
-      return "Image Pair";
-    case "image_region":
-      return "Image Region";
-    case "table_relation":
-      return "Table Relation";
-    case "stat_check":
-      return "Stat Check";
-    case "text_span":
-      return "Text Span";
-    case "metadata":
-      return "Metadata";
-    case "generic":
-      return "Evidence";
-  }
+  return modalityCopy[finding.evidence.kind];
 }
 
 function isPdfPath(path: string): boolean {
@@ -308,6 +321,8 @@ export default function App(): React.JSX.Element {
   const [isRunning, setIsRunning] = useState(false);
   const [runningJobId, setRunningJobId] = useState<string | null>(null);
   const [progressEvent, setProgressEvent] = useState<JobProgressEvent | null>(null);
+  const [screeningSteps, setScreeningSteps] = useState<LiveScreeningStep[]>([]);
+  const [screeningElapsedMs, setScreeningElapsedMs] = useState<number | null>(null);
 
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [jobsLoading, setJobsLoading] = useState(false);
@@ -329,6 +344,10 @@ export default function App(): React.JSX.Element {
   const sseAbortRef = useRef<AbortController | null>(null);
   const agentAbortRef = useRef<AbortController | null>(null);
   const bootAbortRef = useRef<AbortController | null>(null);
+  const pendingProgressRef = useRef<JobProgressEvent[]>([]);
+  const progressRafRef = useRef<number | null>(null);
+  const screeningStartTsRef = useRef<number | null>(null);
+  const stepOrderCounterRef = useRef<number>(0);
   const bootSeqRef = useRef(0);
   const loadSeqRef = useRef(0);
   const jobsSeqRef = useRef(0);
@@ -343,6 +362,13 @@ export default function App(): React.JSX.Element {
   const companionPathsRef = useRef<string[]>(companionPaths);
   const drawerWidthRef = useRef<number>(evidenceDrawerWidth);
   const evidencePanelRef = useRef<PanelImperativeHandle | null>(null);
+
+  const lang = settings.language;
+  const ui = getUiCopy(lang);
+
+  useEffect(() => {
+    document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+  }, [lang]);
 
   const activeDocHash = activeResult?.doc_hash ?? overview?.doc_hash ?? null;
   activeDocHashRef.current = activeDocHash;
@@ -386,12 +412,135 @@ export default function App(): React.JSX.Element {
     [],
   );
 
+  const cancelPendingProgressFlush = useCallback((): void => {
+    pendingProgressRef.current = [];
+    if (progressRafRef.current !== null) {
+      window.cancelAnimationFrame(progressRafRef.current);
+      progressRafRef.current = null;
+    }
+  }, []);
+
+  const applyScreeningEventBatch = useCallback(
+    (
+      prev: LiveScreeningStep[],
+      batch: JobProgressEvent[],
+    ): LiveScreeningStep[] => {
+      let next: LiveScreeningStep[] | null = null;
+      let indexByDetector: Map<string, number> | null = null;
+
+      const ensureMutable = (): {
+        list: LiveScreeningStep[];
+        index: Map<string, number>;
+      } => {
+        if (next === null || indexByDetector === null) {
+          next = prev.slice();
+          indexByDetector = new Map<string, number>();
+          for (let i = 0; i < next.length; i += 1) {
+            indexByDetector.set(next[i].detector, i);
+          }
+        }
+        return { list: next, index: indexByDetector };
+      };
+
+      for (const ev of batch) {
+        if (
+          ev.event_type === "job_started" ||
+          ev.event_type === "ingest_done" ||
+          ev.event_type === "job_done" ||
+          ev.event_type === "job_failed" ||
+          ev.event_type === "job_cancelled"
+        ) {
+          continue;
+        }
+
+        const detector = (ev.detector || ev.stage || "").trim();
+        if (!detector) {
+          continue;
+        }
+
+        const tier: "fast" | "heavy" | "" =
+          ev.tier === "fast" || ev.tier === "heavy" ? ev.tier : "";
+
+        if (ev.event_type === "detector_started") {
+          const { list, index } = ensureMutable();
+          const existingIdx = index.get(detector);
+          if (existingIdx !== undefined) {
+            const existing = list[existingIdx];
+            list[existingIdx] = {
+              ...existing,
+              module_file: ev.module_file || existing.module_file,
+              category: ev.category || existing.category,
+              tier: tier || existing.tier,
+              status: "running",
+            };
+          } else {
+            index.set(detector, list.length);
+            list.push({
+              detector,
+              module_file: ev.module_file || `${detector}.py`,
+              category: ev.category || "other",
+              tier,
+              status: "running",
+              duration_ms: 0,
+              finding_count: 0,
+              reason: "",
+              order: stepOrderCounterRef.current++,
+            });
+          }
+        } else if (
+          ev.event_type === "detector_done" ||
+          ev.event_type === "detector_skipped" ||
+          ev.event_type === "detector_failed"
+        ) {
+          const { list, index } = ensureMutable();
+          const status: LiveScreeningStep["status"] =
+            ev.event_type === "detector_done"
+              ? "done"
+              : ev.event_type === "detector_skipped"
+                ? "skipped"
+                : "failed";
+          const existingIdx = index.get(detector);
+          if (existingIdx !== undefined) {
+            const existing = list[existingIdx];
+            list[existingIdx] = {
+              ...existing,
+              module_file: ev.module_file || existing.module_file,
+              category: ev.category || existing.category,
+              tier: tier || existing.tier,
+              status,
+              duration_ms: ev.duration_ms ?? 0,
+              finding_count: ev.finding_count ?? 0,
+              reason: ev.message || "",
+            };
+          } else {
+            index.set(detector, list.length);
+            list.push({
+              detector,
+              module_file: ev.module_file || `${detector}.py`,
+              category: ev.category || "other",
+              tier,
+              status,
+              duration_ms: ev.duration_ms ?? 0,
+              finding_count: ev.finding_count ?? 0,
+              reason: ev.message || "",
+              order: stepOrderCounterRef.current++,
+            });
+          }
+        }
+      }
+
+      return next ?? prev;
+    },
+    [],
+  );
+
   const abortActiveStream = useCallback((): void => {
+    cancelPendingProgressFlush();
     if (sseAbortRef.current) {
       sseAbortRef.current.abort();
       sseAbortRef.current = null;
     }
-  }, []);
+  }, [cancelPendingProgressFlush]);
 
   const abortActiveAgentStream = useCallback((): void => {
     if (agentAbortRef.current) {
@@ -516,9 +665,16 @@ export default function App(): React.JSX.Element {
         if (overviewRes.status === "fulfilled") {
           docOverview = overviewRes.value;
         } else {
+          const isZh = settingsRef.current.language === "zh";
+          const reason = errorMessage(
+            overviewRes.reason,
+            isZh ? "暂不可用" : "unavailable",
+          );
           setBanner({
             kind: "warning",
-            message: `Loaded screening findings, but document overview failed: ${errorMessage(overviewRes.reason, "unavailable")}`,
+            message: isZh
+              ? `已加载排查发现，但文档概览获取失败：${reason}`
+              : `Loaded screening findings, but document overview failed: ${reason}`,
           });
         }
 
@@ -540,6 +696,29 @@ export default function App(): React.JSX.Element {
         agentTurnSeqRef.current += 1;
         liveTurnIdRef.current = null;
         setLiveTurn(null);
+
+        if (result.steps && result.steps.length > 0) {
+          setScreeningSteps(
+            result.steps.map((s, idx) => ({
+              detector: s.detector,
+              module_file: s.module_file || `${s.detector}.py`,
+              category: s.category || "other",
+              tier: s.tier === "fast" || s.tier === "heavy" ? s.tier : "",
+              status: s.status,
+              duration_ms: s.duration_ms ?? 0,
+              finding_count: s.finding_count ?? 0,
+              reason: s.reason ?? "",
+              order: idx,
+            })),
+          );
+          stepOrderCounterRef.current = result.steps.length;
+        } else {
+          setScreeningSteps([]);
+          stepOrderCounterRef.current = 0;
+        }
+        setScreeningElapsedMs(
+          Number.isFinite(result.total_ms) ? result.total_ms : null,
+        );
 
         const initial = pickInitialSelection(result);
         const initialFinding = initial.findingId
@@ -565,9 +744,13 @@ export default function App(): React.JSX.Element {
         if (loadSeqRef.current !== seq || apiRef.current !== client) {
           return;
         }
+        const isZh = settingsRef.current.language === "zh";
+        const reason = errorMessage(cause, isZh ? "未知错误" : "unknown error");
         setBanner({
           kind: "error",
-          message: `Failed to load result for job ${jobId}: ${errorMessage(cause, "unknown error")}`,
+          message: isZh
+            ? `加载任务 ${jobId} 的排查结果失败：${reason}`
+            : `Failed to load result for job ${jobId}: ${reason}`,
         });
       } finally {
         if (loadSeqRef.current === seq) {
@@ -591,7 +774,108 @@ export default function App(): React.JSX.Element {
       setIsRunning(true);
       setRunningJobId(jobId);
 
+      if (screeningStartTsRef.current === null) {
+        screeningStartTsRef.current = performance.now();
+      }
+
       let terminalSeen = false;
+      let terminalHandled = false;
+
+      const handleTerminalEvent = (terminalEv: JobProgressEvent): void => {
+        if (terminalHandled || controller.signal.aborted) {
+          return;
+        }
+        terminalHandled = true;
+        terminalSeen = true;
+        isRunningRef.current = false;
+        setIsRunning(false);
+        setRunningJobId(null);
+
+        if (terminalEv.event_type === "job_done") {
+          void loadCompletedJob(client, jobId, docHash);
+        } else if (terminalEv.event_type === "job_failed") {
+          const isZh = settingsRef.current.language === "zh";
+          setBanner({
+            kind: "error",
+            message:
+              terminalEv.message ||
+              (isZh
+                ? `排查任务 ${jobId} 执行失败。`
+                : `Screening job ${jobId} failed.`),
+          });
+          void refreshJobs(client);
+          void refreshHealth(client);
+        } else if (terminalEv.event_type === "job_cancelled") {
+          const isZh = settingsRef.current.language === "zh";
+          setBanner({
+            kind: "warning",
+            message:
+              terminalEv.message ||
+              (isZh
+                ? `排查任务 ${jobId} 已取消。`
+                : `Screening job ${jobId} was cancelled.`),
+          });
+          void refreshJobs(client);
+          void refreshHealth(client);
+        }
+      };
+
+      const flushProgressBatch = (): void => {
+        progressRafRef.current = null;
+        if (controller.signal.aborted) {
+          pendingProgressRef.current = [];
+          return;
+        }
+        const batch = pendingProgressRef.current.splice(0);
+        if (batch.length === 0) {
+          return;
+        }
+
+        // Inspect batch directly outside React 19 state updater functions.
+        const lastEv = batch[batch.length - 1];
+        let terminalEv: JobProgressEvent | null = null;
+        let doneDurationMs: number | null = null;
+
+        for (const ev of batch) {
+          if (
+            ev.event_type === "job_started" &&
+            screeningStartTsRef.current === null
+          ) {
+            screeningStartTsRef.current = performance.now();
+          }
+          if (
+            ev.event_type === "job_done" ||
+            ev.event_type === "job_failed" ||
+            ev.event_type === "job_cancelled"
+          ) {
+            terminalEv = ev;
+            if (
+              ev.event_type === "job_done" &&
+              typeof ev.duration_ms === "number" &&
+              Number.isFinite(ev.duration_ms) &&
+              ev.duration_ms > 0
+            ) {
+              doneDurationMs = ev.duration_ms;
+            }
+          }
+        }
+
+        setProgressEvent(lastEv);
+
+        if (doneDurationMs !== null) {
+          setScreeningElapsedMs(doneDurationMs);
+        } else if (screeningStartTsRef.current !== null) {
+          setScreeningElapsedMs(
+            Math.max(0, Math.round(performance.now() - screeningStartTsRef.current)),
+          );
+        }
+
+        setScreeningSteps((prev) => applyScreeningEventBatch(prev, batch));
+
+        if (terminalEv) {
+          handleTerminalEvent(terminalEv);
+        }
+      };
 
       try {
         await client.subscribeJobEvents(
@@ -600,40 +884,26 @@ export default function App(): React.JSX.Element {
             if (controller.signal.aborted) {
               return;
             }
-            setProgressEvent(event);
-
-            if (event.event_type === "job_done") {
-              terminalSeen = true;
-              isRunningRef.current = false;
-              setIsRunning(false);
-              setRunningJobId(null);
-              void loadCompletedJob(client, jobId, docHash);
-            } else if (event.event_type === "job_failed") {
-              terminalSeen = true;
-              isRunningRef.current = false;
-              setIsRunning(false);
-              setRunningJobId(null);
-              setBanner({
-                kind: "error",
-                message: event.message || `Screening job ${jobId} failed.`,
-              });
-              void refreshJobs(client);
-              void refreshHealth(client);
-            } else if (event.event_type === "job_cancelled") {
-              terminalSeen = true;
-              isRunningRef.current = false;
-              setIsRunning(false);
-              setRunningJobId(null);
-              setBanner({
-                kind: "warning",
-                message: event.message || `Screening job ${jobId} was cancelled.`,
-              });
-              void refreshJobs(client);
-              void refreshHealth(client);
+            pendingProgressRef.current.push(event);
+            if (progressRafRef.current === null) {
+              progressRafRef.current =
+                window.requestAnimationFrame(flushProgressBatch);
             }
           },
           controller.signal,
         );
+
+        if (
+          !controller.signal.aborted &&
+          (progressRafRef.current !== null ||
+            pendingProgressRef.current.length > 0)
+        ) {
+          if (progressRafRef.current !== null) {
+            window.cancelAnimationFrame(progressRafRef.current);
+            progressRafRef.current = null;
+          }
+          flushProgressBatch();
+        }
 
         if (!controller.signal.aborted && !terminalSeen) {
           try {
@@ -641,6 +911,7 @@ export default function App(): React.JSX.Element {
             if (controller.signal.aborted) {
               return;
             }
+            const isZh = settingsRef.current.language === "zh";
             if (summary.status === "done") {
               isRunningRef.current = false;
               setIsRunning(false);
@@ -652,7 +923,11 @@ export default function App(): React.JSX.Element {
               setRunningJobId(null);
               setBanner({
                 kind: "error",
-                message: summary.error || `Screening job ${jobId} failed.`,
+                message:
+                  summary.error ||
+                  (isZh
+                    ? `排查任务 ${jobId} 执行失败。`
+                    : `Screening job ${jobId} failed.`),
               });
               void refreshJobs(client);
             } else if (summary.status === "cancelled") {
@@ -661,7 +936,9 @@ export default function App(): React.JSX.Element {
               setRunningJobId(null);
               setBanner({
                 kind: "warning",
-                message: `Screening job ${jobId} was cancelled.`,
+                message: isZh
+                  ? `排查任务 ${jobId} 已取消。`
+                  : `Screening job ${jobId} was cancelled.`,
               });
               void refreshJobs(client);
             } else {
@@ -678,12 +955,20 @@ export default function App(): React.JSX.Element {
         }
       } catch (cause) {
         if (!controller.signal.aborted) {
+          cancelPendingProgressFlush();
           isRunningRef.current = false;
           setIsRunning(false);
           setRunningJobId(null);
+          const isZh = settingsRef.current.language === "zh";
+          const reason = errorMessage(
+            cause,
+            isZh ? "连接已断开" : "connection lost",
+          );
           setBanner({
             kind: "error",
-            message: `Event stream error for job ${jobId}: ${errorMessage(cause, "connection lost")}`,
+            message: isZh
+              ? `任务 ${jobId} 事件流异常：${reason}`
+              : `Event stream error for job ${jobId}: ${reason}`,
           });
           void refreshJobs(client);
         }
@@ -693,7 +978,14 @@ export default function App(): React.JSX.Element {
         }
       }
     },
-    [abortActiveStream, loadCompletedJob, refreshHealth, refreshJobs],
+    [
+      abortActiveStream,
+      applyScreeningEventBatch,
+      cancelPendingProgressFlush,
+      loadCompletedJob,
+      refreshHealth,
+      refreshJobs,
+    ],
   );
 
   const bootstrapBackend = useCallback(
@@ -715,11 +1007,16 @@ export default function App(): React.JSX.Element {
         setRunningJobId(null);
         liveTurnIdRef.current = null;
         setLiveTurn(null);
+        const isZh = settingsRef.current.language === "zh";
         setBanner({
           kind: "info",
           message: isTauri
-            ? "Restarting local ManuSift sidecar…"
-            : "Reconnecting to ManuSift backend…",
+            ? isZh
+              ? "正在重启本地 ManuSift 后端服务…"
+              : "Restarting local ManuSift sidecar…"
+            : isZh
+              ? "正在重新连接 ManuSift 后端服务…"
+              : "Reconnecting to ManuSift backend…",
         });
       }
 
@@ -734,9 +1031,16 @@ export default function App(): React.JSX.Element {
           return;
         }
         setConnecting(false);
+        const isZh = settingsRef.current.language === "zh";
+        const reason = errorMessage(
+          cause,
+          isZh ? "宿主桥接异常" : "host bridge error",
+        );
         setBanner({
           kind: "error",
-          message: `Could not resolve backend connection: ${errorMessage(cause, "host bridge error")}`,
+          message: isZh
+            ? `无法解析后端连接信息：${reason}`
+            : `Could not resolve backend connection: ${reason}`,
         });
         return;
       }
@@ -790,9 +1094,16 @@ export default function App(): React.JSX.Element {
         return;
       }
       setConnecting(false);
+      const isZh = settingsRef.current.language === "zh";
+      const reason = errorMessage(
+        lastHealthError,
+        isZh ? "无法访问" : "unreachable",
+      );
       setBanner({
         kind: "error",
-        message: `Backend at ${info.base_url} did not respond to /health (${errorMessage(lastHealthError, "unreachable")}).`,
+        message: isZh
+          ? `后端 ${info.base_url} 未响应 /health 健康检查（${reason}）。`
+          : `Backend at ${info.base_url} did not respond to /health (${reason}).`,
       });
     },
     [abortActiveAgentStream, abortActiveStream, isTauri],
@@ -801,12 +1112,13 @@ export default function App(): React.JSX.Element {
   useEffect(() => {
     void bootstrapBackend(false);
     return () => {
+      cancelPendingProgressFlush();
       bootAbortRef.current?.abort();
       sseAbortRef.current?.abort();
       agentAbortRef.current?.abort();
       apiRef.current?.revokeAll();
     };
-  }, [bootstrapBackend]);
+  }, [bootstrapBackend, cancelPendingProgressFlush]);
 
   const findingsById = useMemo(() => {
     const map = new Map<string, CalibratedFinding>();
@@ -872,6 +1184,11 @@ export default function App(): React.JSX.Element {
 
       abortActiveStream();
       abortActiveAgentStream();
+      cancelPendingProgressFlush();
+      stepOrderCounterRef.current = 0;
+      screeningStartTsRef.current = performance.now();
+      setScreeningSteps([]);
+      setScreeningElapsedMs(null);
       agentTurnSeqRef.current += 1;
       liveTurnIdRef.current = null;
       setLiveTurn(null);
@@ -903,13 +1220,26 @@ export default function App(): React.JSX.Element {
         isRunningRef.current = false;
         setIsRunning(false);
         setRunningJobId(null);
+        const isZh = settingsRef.current.language === "zh";
+        const reason = errorMessage(
+          cause,
+          isZh ? "请求被拒绝" : "request rejected",
+        );
         setBanner({
           kind: "error",
-          message: `Failed to submit screening job: ${errorMessage(cause, "request rejected")}`,
+          message: isZh
+            ? `提交排查任务失败：${reason}`
+            : `Failed to submit screening job: ${reason}`,
         });
       }
     },
-    [abortActiveAgentStream, abortActiveStream, refreshJobs, subscribeToJob],
+    [
+      abortActiveAgentStream,
+      abortActiveStream,
+      cancelPendingProgressFlush,
+      refreshJobs,
+      subscribeToJob,
+    ],
   );
 
   const handleStartScreen = useCallback(async (): Promise<void> => {
@@ -927,20 +1257,28 @@ export default function App(): React.JSX.Element {
     if (!client || !targetJobId) {
       return;
     }
+    const isZh = settingsRef.current.language === "zh";
     try {
       const resp = await client.cancelJob(targetJobId);
       setBanner({
         kind: "warning",
         message: resp.cancelled
-          ? `Cancelled job ${targetJobId} (${Math.round(resp.cancel_ms)} ms).`
-          : `Cancel requested for job ${targetJobId}.`,
+          ? isZh
+            ? `已取消任务 ${targetJobId}（${Math.round(resp.cancel_ms)} ms）。`
+            : `Cancelled job ${targetJobId} (${Math.round(resp.cancel_ms)} ms).`
+          : isZh
+            ? `已请求取消任务 ${targetJobId}。`
+            : `Cancel requested for job ${targetJobId}.`,
       });
       void refreshJobs(client);
       void refreshHealth(client);
     } catch (cause) {
+      const reason = errorMessage(cause, isZh ? "未知错误" : "unknown error");
       setBanner({
         kind: "error",
-        message: `Cancel request failed: ${errorMessage(cause, "unknown error")}`,
+        message: isZh
+          ? `取消请求失败：${reason}`
+          : `Cancel request failed: ${reason}`,
       });
     }
   }, [abortActiveStream, activeJobId, refreshHealth, refreshJobs, runningJobId]);
@@ -952,14 +1290,16 @@ export default function App(): React.JSX.Element {
         return;
       }
 
+      const isZh = settingsRef.current.language === "zh";
       const droppedPdfs = cleaned.filter(isPdfPath);
       const droppedSheets = cleaned.filter(isCompanionSpreadsheetPath);
 
       if (droppedPdfs.length === 0 && droppedSheets.length === 0) {
         setBanner({
           kind: "warning",
-          message:
-            "Unsupported file type dropped. Drop a .pdf manuscript and/or .xlsx, .xls, or .csv Source Data files.",
+          message: isZh
+            ? "不支持的文件类型。请拖入 .pdf 论文文件，和/或 .xlsx、.xls、.csv 原始数据文件。"
+            : "Unsupported file type dropped. Drop a .pdf manuscript and/or .xlsx, .xls, or .csv Source Data files.",
         });
         return;
       }
@@ -986,7 +1326,9 @@ export default function App(): React.JSX.Element {
       if (!nextPdfPath) {
         setBanner({
           kind: "info",
-          message: `Attached ${droppedSheets.length} Source Data file${droppedSheets.length === 1 ? "" : "s"}. Drop or browse a PDF manuscript to start screening.`,
+          message: isZh
+            ? `已附加 ${droppedSheets.length} 个原始数据文件。请拖入或选择论文 PDF 以开始排查。`
+            : `Attached ${droppedSheets.length} Source Data file${droppedSheets.length === 1 ? "" : "s"}. Drop or browse a PDF manuscript to start screening.`,
         });
         return;
       }
@@ -996,16 +1338,18 @@ export default function App(): React.JSX.Element {
         if (isRunningRef.current) {
           setBanner({
             kind: "info",
-            message:
-              "A screening job is already running — dropped file(s) were staged in the composer for your next run.",
+            message: isZh
+              ? "当前已有排查任务在运行，拖入的文件已暂存至底部输入框，待当前任务完成后可启动。"
+              : "A screening job is already running; dropped file(s) were staged in the composer for your next run.",
           });
           return;
         }
         if (!apiRef.current) {
           setBanner({
             kind: "info",
-            message:
-              "Attached dropped file(s). Waiting for the local backend to finish connecting.",
+            message: isZh
+              ? "已附加拖入的文件，正在等待本地后端完成连接。"
+              : "Attached dropped file(s). Waiting for the local backend to finish connecting.",
           });
           return;
         }
@@ -1014,8 +1358,9 @@ export default function App(): React.JSX.Element {
       } else {
         setBanner({
           kind: "info",
-          message:
-            "Attached dropped file(s). Auto-screen on drop is off in Settings — click Screen when ready.",
+          message: isZh
+            ? "已附加拖入的文件。设置中已关闭“拖入后自动排查”，准备好后请点击“开始排查”。"
+            : "Attached dropped file(s). Auto-screen on drop is off in Settings; click Screen when ready.",
         });
       }
     },
@@ -1100,10 +1445,12 @@ export default function App(): React.JSX.Element {
             ?.focus();
         });
       }
+      const isZh = settingsRef.current.language === "zh";
       setBanner({
         kind: "info",
-        message:
-          "Browser mode cannot open a native file path dialog — paste a local PDF path directly into the composer Path input.",
+        message: isZh
+          ? "浏览器模式无法打开系统原生文件路径选择框，请直接在底部“路径”输入框中粘贴本地 PDF 路径。"
+          : "Browser mode cannot open a native file path dialog. Paste a local PDF path directly into the composer Path input.",
       });
       return;
     }
@@ -1113,9 +1460,16 @@ export default function App(): React.JSX.Element {
         setPdfPath(picked);
       }
     } catch (cause) {
+      const isZh = settingsRef.current.language === "zh";
+      const reason = errorMessage(
+        cause,
+        isZh ? "无法打开文件对话框" : "unable to open file dialog",
+      );
       setBanner({
         kind: "error",
-        message: `PDF picker failed: ${errorMessage(cause, "unable to open file dialog")}`,
+        message: isZh
+          ? `PDF 文件选择失败：${reason}`
+          : `PDF picker failed: ${reason}`,
       });
     }
   }, [isTauri]);
@@ -1131,9 +1485,16 @@ export default function App(): React.JSX.Element {
         setCompanionPaths((prev) => dedupeStrings([...prev, ...picked]));
       }
     } catch (cause) {
+      const isZh = settingsRef.current.language === "zh";
+      const reason = errorMessage(
+        cause,
+        isZh ? "无法打开文件对话框" : "unable to open file dialog",
+      );
       setBanner({
         kind: "error",
-        message: `Companion file picker failed: ${errorMessage(cause, "unable to open file dialog")}`,
+        message: isZh
+          ? `原始数据文件选择失败：${reason}`
+          : `Companion file picker failed: ${reason}`,
       });
     }
   }, [isTauri]);
@@ -1150,14 +1511,21 @@ export default function App(): React.JSX.Element {
 
   const handleNewScreening = useCallback((): void => {
     if (isRunningRef.current) {
+      const isZh = settingsRef.current.language === "zh";
       setBanner({
         kind: "info",
-        message:
-          "A screening job is currently running. Cancel it first or drop files to stage your next screening.",
+        message: isZh
+          ? "当前有排查任务正在运行，请先取消后再新建排查，或直接拖入文件暂存下一次排查。"
+          : "A screening job is currently running. Cancel it first or drop files to stage your next screening.",
       });
       return;
     }
     loadSeqRef.current += 1;
+    cancelPendingProgressFlush();
+    stepOrderCounterRef.current = 0;
+    screeningStartTsRef.current = performance.now();
+    setScreeningSteps([]);
+    setScreeningElapsedMs(null);
     abortActiveAgentStream();
     agentTurnSeqRef.current += 1;
     liveTurnIdRef.current = null;
@@ -1174,7 +1542,7 @@ export default function App(): React.JSX.Element {
     setBanner(null);
     setPdfPath("");
     setCompanionPaths([]);
-  }, [abortActiveAgentStream]);
+  }, [abortActiveAgentStream, cancelPendingProgressFlush]);
 
   const handleSelectHistoryJob = useCallback(
     (job: JobSummary): void => {
@@ -1182,6 +1550,7 @@ export default function App(): React.JSX.Element {
       if (!client) {
         return;
       }
+      const isZh = settingsRef.current.language === "zh";
       if (job.status === "done") {
         setBanner(null);
         setPdfPath(job.pdf_path);
@@ -1189,9 +1558,16 @@ export default function App(): React.JSX.Element {
         return;
       }
       if (job.status === "running" || job.status === "queued") {
+        cancelPendingProgressFlush();
+        stepOrderCounterRef.current = 0;
+        screeningStartTsRef.current = performance.now();
+        setScreeningSteps([]);
+        setScreeningElapsedMs(null);
         setBanner({
           kind: "info",
-          message: `Attached live progress stream to running job ${job.job_id}.`,
+          message: isZh
+            ? `已连接到运行中任务 ${job.job_id} 的实时进度流。`
+            : `Attached live progress stream to running job ${job.job_id}.`,
         });
         setPdfPath(job.pdf_path);
         setActiveJobId(job.job_id);
@@ -1205,16 +1581,25 @@ export default function App(): React.JSX.Element {
       if (job.status === "failed") {
         setBanner({
           kind: "error",
-          message: `Job ${job.job_id} (${basename(job.pdf_path)}) failed: ${job.error || "no error details recorded."}`,
+          message: isZh
+            ? `任务 ${job.job_id}（${basename(job.pdf_path)}）执行失败：${job.error || "未记录错误详情。"}`
+            : `Job ${job.job_id} (${basename(job.pdf_path)}) failed: ${job.error || "no error details recorded."}`,
         });
         return;
       }
       setBanner({
         kind: "warning",
-        message: `Job ${job.job_id} (${basename(job.pdf_path)}) was cancelled and has no screening result.`,
+        message: isZh
+          ? `任务 ${job.job_id}（${basename(job.pdf_path)}）已取消，暂无排查结果。`
+          : `Job ${job.job_id} (${basename(job.pdf_path)}) was cancelled and has no screening result.`,
       });
     },
-    [abortActiveAgentStream, loadCompletedJob, subscribeToJob],
+    [
+      abortActiveAgentStream,
+      cancelPendingProgressFlush,
+      loadCompletedJob,
+      subscribeToJob,
+    ],
   );
 
   const handleAsk = useCallback(
@@ -1250,6 +1635,7 @@ export default function App(): React.JSX.Element {
         thinking_started_at: null,
         thinking_finished_at: null,
         tool_calls: [],
+        timeline: [],
         answer: "",
         referenced_finding_ids: [],
         status: "running",
@@ -1275,6 +1661,7 @@ export default function App(): React.JSX.Element {
             thinking_started_at: null,
             thinking_finished_at: null,
             tool_calls: [],
+            timeline: [],
             answer: "",
             referenced_finding_ids: [],
             status: "running",
@@ -1289,15 +1676,51 @@ export default function App(): React.JSX.Element {
             return;
           }
           const delta = ev.delta;
+          const roundIdx = ev.round_index ?? 0;
+          const now = Date.now();
           setLiveTurn((prev) => {
-            if (!prev) {
+            if (!prev || prev.mode !== "llm_assisted") {
               return prev;
+            }
+            const currentTimeline = prev.timeline ?? [];
+            const lastNode =
+              currentTimeline.length > 0
+                ? currentTimeline[currentTimeline.length - 1]
+                : null;
+            let nextTimeline: LiveTimelineNode[];
+            if (
+              lastNode &&
+              lastNode.kind === "reasoning" &&
+              lastNode.round_index === roundIdx &&
+              lastNode.isStreaming
+            ) {
+              nextTimeline = [
+                ...currentTimeline.slice(0, -1),
+                {
+                  ...lastNode,
+                  text: lastNode.text + delta,
+                },
+              ];
+            } else {
+              const closed = closeStreamingReasoningNodes(currentTimeline, now);
+              nextTimeline = [
+                ...closed,
+                {
+                  kind: "reasoning",
+                  key: `r-${roundIdx}-${closed.length}`,
+                  round_index: roundIdx,
+                  text: delta,
+                  isStreaming: true,
+                  started_at: now,
+                  finished_at: null,
+                },
+              ];
             }
             return {
               ...prev,
-              mode: "llm_assisted",
-              thinking_started_at: prev.thinking_started_at ?? Date.now(),
+              thinking_started_at: prev.thinking_started_at ?? now,
               thinking_text: prev.thinking_text + delta,
+              timeline: nextTimeline,
             };
           });
           return;
@@ -1305,15 +1728,17 @@ export default function App(): React.JSX.Element {
 
         if (ev.event_type === "tool_call_started") {
           const callId = ev.call_id ?? `call_${Date.now()}`;
-          const toolName = ev.tool ?? "tool";
+          const toolName = ev.tool || "tool";
           const args = ev.arguments ?? {};
+          const roundIdx = ev.round_index ?? 0;
+          const now = Date.now();
           setLiveTurn((prev) => {
             if (!prev) {
               return prev;
             }
             const thinkingFinishedAt =
               prev.thinking_started_at !== null && prev.thinking_finished_at === null
-                ? Date.now()
+                ? now
                 : prev.thinking_finished_at;
             const alreadyPresent = prev.tool_calls.some((tc) => tc.call_id === callId);
             const nextCalls = alreadyPresent
@@ -1328,10 +1753,30 @@ export default function App(): React.JSX.Element {
                     referenced_finding_ids: [],
                   },
                 ];
+            const closedTimeline = closeStreamingReasoningNodes(prev.timeline, now);
+            const timelineHasCall = closedTimeline.some(
+              (node) => node.kind === "tool_call" && node.call_id === callId,
+            );
+            const nextTimeline: LiveTimelineNode[] = timelineHasCall
+              ? closedTimeline
+              : [
+                  ...closedTimeline,
+                  {
+                    kind: "tool_call",
+                    key: callId,
+                    round_index: roundIdx,
+                    call_id: callId,
+                    tool: toolName,
+                    arguments: args,
+                    status: "running",
+                    referenced_finding_ids: [],
+                  },
+                ];
             return {
               ...prev,
               thinking_finished_at: thinkingFinishedAt,
               tool_calls: nextCalls,
+              timeline: nextTimeline,
             };
           });
           return;
@@ -1339,6 +1784,7 @@ export default function App(): React.JSX.Element {
 
         if (ev.event_type === "tool_call_finished") {
           const stepRefs = ev.referenced_finding_ids ?? [];
+          const roundIdx = ev.round_index ?? 0;
           setLiveTurn((prev) => {
             if (!prev) {
               return prev;
@@ -1404,9 +1850,85 @@ export default function App(): React.JSX.Element {
               });
             }
 
+            let timelineMatched = false;
+            const updatedTimeline: LiveTimelineNode[] = (prev.timeline ?? []).map(
+              (node) => {
+                if (
+                  !timelineMatched &&
+                  node.kind === "tool_call" &&
+                  ev.call_id &&
+                  node.call_id === ev.call_id
+                ) {
+                  timelineMatched = true;
+                  return {
+                    ...node,
+                    status: ev.error ? ("error" as const) : ("done" as const),
+                    duration_ms:
+                      ev.duration_ms !== null && ev.duration_ms !== undefined
+                        ? ev.duration_ms
+                        : node.duration_ms,
+                    summary: ev.summary ?? node.summary,
+                    referenced_finding_ids: dedupeStrings([
+                      ...node.referenced_finding_ids,
+                      ...stepRefs,
+                    ]),
+                  };
+                }
+                return node;
+              },
+            );
+
+            if (!timelineMatched && ev.tool) {
+              for (let idx = updatedTimeline.length - 1; idx >= 0; idx -= 1) {
+                const candidate = updatedTimeline[idx];
+                if (
+                  candidate.kind === "tool_call" &&
+                  candidate.tool === ev.tool &&
+                  candidate.status === "running"
+                ) {
+                  updatedTimeline[idx] = {
+                    ...candidate,
+                    status: ev.error ? "error" : "done",
+                    duration_ms:
+                      ev.duration_ms !== null && ev.duration_ms !== undefined
+                        ? ev.duration_ms
+                        : candidate.duration_ms,
+                    summary: ev.summary ?? candidate.summary,
+                    referenced_finding_ids: dedupeStrings([
+                      ...candidate.referenced_finding_ids,
+                      ...stepRefs,
+                    ]),
+                  };
+                  timelineMatched = true;
+                  break;
+                }
+              }
+            }
+
+            if (!timelineMatched) {
+              const fallbackCallId =
+                ev.call_id ?? `call_${updatedTimeline.length + 1}`;
+              updatedTimeline.push({
+                kind: "tool_call",
+                key: fallbackCallId,
+                round_index: roundIdx,
+                call_id: fallbackCallId,
+                tool: ev.tool || "tool",
+                arguments: ev.arguments ?? {},
+                status: ev.error ? "error" : "done",
+                duration_ms:
+                  ev.duration_ms !== null && ev.duration_ms !== undefined
+                    ? ev.duration_ms
+                    : undefined,
+                summary: ev.summary ?? undefined,
+                referenced_finding_ids: dedupeStrings(stepRefs),
+              });
+            }
+
             return {
               ...prev,
               tool_calls: updatedCalls,
+              timeline: updatedTimeline,
               referenced_finding_ids: dedupeStrings([
                 ...prev.referenced_finding_ids,
                 ...stepRefs,
@@ -1418,17 +1940,19 @@ export default function App(): React.JSX.Element {
 
         if (ev.event_type === "answer_delta") {
           const delta = ev.delta ?? "";
+          const now = Date.now();
           setLiveTurn((prev) => {
             if (!prev) {
               return prev;
             }
             const thinkingFinishedAt =
               prev.thinking_started_at !== null && prev.thinking_finished_at === null
-                ? Date.now()
+                ? now
                 : prev.thinking_finished_at;
             return {
               ...prev,
               thinking_finished_at: thinkingFinishedAt,
+              timeline: closeStreamingReasoningNodes(prev.timeline, now),
               answer: prev.answer + delta,
             };
           });
@@ -1439,19 +1963,21 @@ export default function App(): React.JSX.Element {
           terminalSeen = true;
           serverTurnId = ev.turn_id || serverTurnId;
           const finalRefs = ev.referenced_finding_ids ?? [];
+          const now = Date.now();
           setLiveTurn((prev) => {
             if (!prev) {
               return prev;
             }
             const thinkingFinishedAt =
               prev.thinking_started_at !== null && prev.thinking_finished_at === null
-                ? Date.now()
+                ? now
                 : prev.thinking_finished_at;
             return {
               ...prev,
               turn_id: ev.turn_id || prev.turn_id,
               status: "done",
               thinking_finished_at: thinkingFinishedAt,
+              timeline: closeStreamingReasoningNodes(prev.timeline, now),
               referenced_finding_ids: dedupeStrings([
                 ...prev.referenced_finding_ids,
                 ...finalRefs,
@@ -1464,14 +1990,18 @@ export default function App(): React.JSX.Element {
         if (ev.event_type === "turn_error") {
           terminalSeen = true;
           serverTurnId = ev.turn_id || serverTurnId;
-          const errText = ev.error || "Forensic agent turn failed.";
+          const isZh = settingsRef.current.language === "zh";
+          const errText =
+            ev.error ||
+            (isZh ? "取证调查对话执行失败。" : "Forensic agent turn failed.");
+          const now = Date.now();
           setLiveTurn((prev) => {
             if (!prev) {
               return prev;
             }
             const thinkingFinishedAt =
               prev.thinking_started_at !== null && prev.thinking_finished_at === null
-                ? Date.now()
+                ? now
                 : prev.thinking_finished_at;
             return {
               ...prev,
@@ -1479,6 +2009,7 @@ export default function App(): React.JSX.Element {
               status: "failed",
               error: errText,
               thinking_finished_at: thinkingFinishedAt,
+              timeline: closeStreamingReasoningNodes(prev.timeline, now),
             };
           });
           setBanner({ kind: "error", message: errText });
@@ -1488,24 +2019,29 @@ export default function App(): React.JSX.Element {
         if (ev.event_type === "turn_cancelled") {
           terminalSeen = true;
           serverTurnId = ev.turn_id || serverTurnId;
+          const isZh = settingsRef.current.language === "zh";
+          const now = Date.now();
           setLiveTurn((prev) => {
             if (!prev) {
               return prev;
             }
             const thinkingFinishedAt =
               prev.thinking_started_at !== null && prev.thinking_finished_at === null
-                ? Date.now()
+                ? now
                 : prev.thinking_finished_at;
             return {
               ...prev,
               turn_id: ev.turn_id || prev.turn_id,
               status: "cancelled",
               thinking_finished_at: thinkingFinishedAt,
+              timeline: closeStreamingReasoningNodes(prev.timeline, now),
             };
           });
           setBanner({
             kind: "info",
-            message: "Forensic agent query cancelled.",
+            message: isZh
+              ? "已取消本次取证调查查询。"
+              : "Forensic agent query cancelled.",
           });
         }
       };
@@ -1544,6 +2080,7 @@ export default function App(): React.JSX.Element {
 
         if (!controller.signal.aborted && agentTurnSeqRef.current === seq) {
           if (!terminalSeen) {
+            const now = Date.now();
             setLiveTurn((prev) =>
               prev && prev.status === "running"
                 ? {
@@ -1552,8 +2089,9 @@ export default function App(): React.JSX.Element {
                     thinking_finished_at:
                       prev.thinking_started_at !== null &&
                       prev.thinking_finished_at === null
-                        ? Date.now()
+                        ? now
                         : prev.thinking_finished_at,
+                    timeline: closeStreamingReasoningNodes(prev.timeline, now),
                   }
                 : prev,
             );
@@ -1562,19 +2100,24 @@ export default function App(): React.JSX.Element {
         }
       } catch (cause) {
         if (!controller.signal.aborted && agentTurnSeqRef.current === seq) {
-          const msg = errorMessage(cause, "connection lost");
+          const isZh = settingsRef.current.language === "zh";
+          const msg = errorMessage(cause, isZh ? "连接已断开" : "connection lost");
+          const now = Date.now();
           setLiveTurn((prev) =>
             prev
               ? {
                   ...prev,
                   status: "failed",
                   error: msg,
+                  timeline: closeStreamingReasoningNodes(prev.timeline, now),
                 }
               : prev,
           );
           setBanner({
             kind: "error",
-            message: `Forensic agent stream error: ${msg}`,
+            message: isZh
+              ? `取证调查流式响应异常：${msg}`
+              : `Forensic agent stream error: ${msg}`,
           });
           await syncPersistedTurns();
         }
@@ -1593,6 +2136,7 @@ export default function App(): React.JSX.Element {
     const jobId = activeJobIdRef.current;
 
     abortActiveAgentStream();
+    const now = Date.now();
     setLiveTurn((prev) =>
       prev && prev.status === "running"
         ? {
@@ -1600,8 +2144,9 @@ export default function App(): React.JSX.Element {
             status: "cancelled",
             thinking_finished_at:
               prev.thinking_started_at !== null && prev.thinking_finished_at === null
-                ? Date.now()
+                ? now
                 : prev.thinking_finished_at,
+            timeline: closeStreamingReasoningNodes(prev.timeline, now),
           }
         : prev,
     );
@@ -1677,9 +2222,12 @@ export default function App(): React.JSX.Element {
     (findingId: string): void => {
       const match = findingsById.get(findingId);
       if (!match) {
+        const isZh = settingsRef.current.language === "zh";
         setBanner({
           kind: "info",
-          message: `Finding ${findingId} is not in the current screening result (it may have come from a targeted probe).`,
+          message: isZh
+            ? `发现 ${findingId} 不在当前排查结果中（可能来自定向探针）。`
+            : `Finding ${findingId} is not in the current screening result (it may have come from a targeted probe).`,
         });
         return;
       }
@@ -1714,9 +2262,12 @@ export default function App(): React.JSX.Element {
   const handleJumpToPage = useCallback(
     (page: number): void => {
       if (isSiPage(page)) {
+        const isZh = settingsRef.current.language === "zh";
         setBanner({
           kind: "info",
-          message: `That evidence points to supplementary material (${formatPageLabel(page)}), which is outside the main PDF page range.`,
+          message: isZh
+            ? `该证据指向补充材料（${formatPageLabel(page)}），超出主论文 PDF 页码范围。`
+            : `That evidence points to supplementary material (${formatPageLabel(page)}), which is outside the main PDF page range.`,
         });
         return;
       }
@@ -1740,8 +2291,11 @@ export default function App(): React.JSX.Element {
         }
       }
       if (!isAsking && activeResult?.job_id) {
+        const isZh = settingsRef.current.language === "zh";
         void handleAsk(
-          `Verify the statistical check for "${finding.title}" (${finding.finding_id}).`,
+          isZh
+            ? `请核验“${finding.title}”（${finding.finding_id}）的统计检验结果。`
+            : `Verify the statistical check for "${finding.title}" (${finding.finding_id}).`,
           ownerIssueId,
         );
       } else {
@@ -1784,7 +2338,7 @@ export default function App(): React.JSX.Element {
     }
   }, []);
 
-  const activeModality = modalityLabel(activeFinding);
+  const activeModality = modalityLabel(activeFinding, ui.drawer.modality);
 
   const renderEvidenceTab = (): React.JSX.Element => {
     if (!api) {
@@ -1796,10 +2350,10 @@ export default function App(): React.JSX.Element {
               aria-hidden
             />
             <p className="m-0 text-[13.5px] font-semibold text-foreground">
-              Initializing ManuSift Workbench…
+              {ui.drawer.initializingTitle}
             </p>
             <p className="m-0 text-xs text-muted-foreground">
-              Connecting to the local forensic sidecar.
+              {ui.drawer.initializingSubtitle}
             </p>
           </Card>
         </div>
@@ -1815,10 +2369,10 @@ export default function App(): React.JSX.Element {
               aria-hidden
             />
             <p className="m-0 text-[13.5px] font-semibold text-foreground">
-              Loading screening evidence…
+              {ui.drawer.loadingTitle}
             </p>
             <p className="m-0 text-xs text-muted-foreground">
-              Fetching calibrated findings and document overview.
+              {ui.drawer.loadingSubtitle}
             </p>
           </Card>
         </div>
@@ -1892,9 +2446,13 @@ export default function App(): React.JSX.Element {
               <div className="min-w-0 flex-1">
                 <h2
                   className="m-0 truncate font-serif text-base font-semibold text-foreground"
-                  title={overview?.source_filename || "Screened Document"}
+                  title={
+                    overview?.source_filename ||
+                    ui.drawer.screenedDocumentFallback
+                  }
                 >
-                  {overview?.source_filename || "Screened Document"}
+                  {overview?.source_filename ||
+                    ui.drawer.screenedDocumentFallback}
                 </h2>
                 <div className="font-mono text-[11px] text-muted-foreground tabular-nums">
                   job {activeResult.job_id} · doc {activeResult.doc_hash.slice(0, 14)}…
@@ -1904,14 +2462,15 @@ export default function App(): React.JSX.Element {
                 variant={verdictBadgeVariant}
                 className="font-mono text-[11px] tabular-nums"
               >
-                {activeResult.verdict.toUpperCase()} · {activeResult.score.toFixed(3)}
+                {getVerdictLabel(activeResult.verdict, lang)} ·{" "}
+                {activeResult.score.toFixed(3)}
               </Badge>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-md border border-border bg-muted/40 px-2.5 py-2">
                 <div className="text-[10.5px] font-medium tracking-wider text-muted-foreground uppercase">
-                  Pages
+                  {ui.drawer.metricPages}
                 </div>
                 <div className="font-mono text-[17px] font-bold text-foreground tabular-nums">
                   {overview?.page_count ?? "—"}
@@ -1919,7 +2478,7 @@ export default function App(): React.JSX.Element {
               </div>
               <div className="rounded-md border border-border bg-muted/40 px-2.5 py-2">
                 <div className="text-[10.5px] font-medium tracking-wider text-muted-foreground uppercase">
-                  Images
+                  {ui.drawer.metricImages}
                 </div>
                 <div className="font-mono text-[17px] font-bold text-foreground tabular-nums">
                   {overview?.image_count ?? "—"}
@@ -1927,7 +2486,7 @@ export default function App(): React.JSX.Element {
               </div>
               <div className="rounded-md border border-border bg-muted/40 px-2.5 py-2">
                 <div className="text-[10.5px] font-medium tracking-wider text-muted-foreground uppercase">
-                  Tables
+                  {ui.drawer.metricTables}
                 </div>
                 <div className="font-mono text-[17px] font-bold text-foreground tabular-nums">
                   {overview?.table_count ?? "—"}
@@ -1935,7 +2494,7 @@ export default function App(): React.JSX.Element {
               </div>
               <div className="rounded-md border border-border bg-muted/40 px-2.5 py-2">
                 <div className="text-[10.5px] font-medium tracking-wider text-muted-foreground uppercase">
-                  Findings
+                  {ui.drawer.metricFindings}
                 </div>
                 <div className="font-mono text-[17px] font-bold text-foreground tabular-nums">
                   {activeResult.finding_count}
@@ -1945,8 +2504,8 @@ export default function App(): React.JSX.Element {
 
             <p className="m-0 text-xs leading-relaxed text-muted-foreground">
               {activeResult.finding_count > 0
-                ? "Select any triage issue or finding chip from the left rail or investigation stream to inspect pixel-diff canvases, statistical checks, or tabular relations."
-                : "No forensic anomalies were flagged. You can inspect rendered PDF pages, browse extracted Source Data tables, or run a targeted 0-reparse detector probe from the composer."}
+                ? ui.drawer.hasFindingsHint
+                : ui.drawer.cleanHint}
             </p>
 
             <div className="flex flex-wrap gap-2">
@@ -1958,7 +2517,7 @@ export default function App(): React.JSX.Element {
                 disabled={!activeDocHash}
               >
                 <BookOpen className="size-3.5" aria-hidden />
-                Browse PDF Pages
+                {ui.drawer.browsePdfPages}
               </Button>
               <Button
                 type="button"
@@ -1968,7 +2527,7 @@ export default function App(): React.JSX.Element {
                 disabled={!overview || overview.table_count === 0}
               >
                 <Table2 className="size-3.5" aria-hidden />
-                Source Data Tables
+                {ui.drawer.sourceDataTables}
               </Button>
             </div>
           </Card>
@@ -1985,35 +2544,37 @@ export default function App(): React.JSX.Element {
             </div>
             <div className="min-w-0">
               <h2 className="m-0 font-serif text-base font-semibold text-foreground">
-                Evidence Inspector
+                {ui.drawer.emptyTitle}
               </h2>
               <p className="mt-0.5 mb-0 text-xs leading-relaxed text-muted-foreground">
-                Docked forensic viewers stay synchronized with your active case and investigation stream.
+                {ui.drawer.emptySubtitle}
               </p>
             </div>
           </div>
 
           <div className="flex flex-col gap-2 text-xs">
             <div className="rounded-md border border-border bg-background px-3 py-2.5">
-              <div className="font-semibold text-foreground">Image Forensics</div>
+              <div className="font-semibold text-foreground">
+                {ui.drawer.cardImageTitle}
+              </div>
               <p className="mt-0.5 mb-0 text-muted-foreground">
-                Side-by-side crops, pixel-diff heatmaps, and panel duplication overlays.
+                {ui.drawer.cardImageDesc}
               </p>
             </div>
             <div className="rounded-md border border-border bg-background px-3 py-2.5">
               <div className="font-semibold text-foreground">
-                Statistical &amp; Text Checks
+                {ui.drawer.cardStatTitle}
               </div>
               <p className="mt-0.5 mb-0 text-muted-foreground">
-                GRIM / p-value recomputations, tortured phrases, and PDF metadata audits.
+                {ui.drawer.cardStatDesc}
               </p>
             </div>
             <div className="rounded-md border border-border bg-background px-3 py-2.5">
               <div className="font-semibold text-foreground">
-                PDF Pages &amp; Source Data Tables
+                {ui.drawer.cardTableTitle}
               </div>
               <p className="mt-0.5 mb-0 text-muted-foreground">
-                Page-level bounding boxes and extracted spreadsheet / table inspection.
+                {ui.drawer.cardTableDesc}
               </p>
             </div>
           </div>
@@ -2078,7 +2639,7 @@ export default function App(): React.JSX.Element {
               variant="ghost"
               size="icon-xs"
               className="shrink-0 text-current hover:bg-black/5 hover:text-current"
-              aria-label="Dismiss notification"
+              aria-label={lang === "zh" ? "关闭通知" : "Dismiss notification"}
               onClick={() => setBanner(null)}
             >
               <X className="size-3.5" aria-hidden />
@@ -2105,6 +2666,7 @@ export default function App(): React.JSX.Element {
               onSelectIssue={handleSelectIssue}
               onSelectFinding={handleSelectFinding}
               onAskAboutIssue={handleAskAboutIssue}
+              language={lang}
             />
           ) : null}
 
@@ -2122,7 +2684,11 @@ export default function App(): React.JSX.Element {
             >
               <main
                 className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background"
-                aria-label="Forensic Investigation Workspace"
+                aria-label={
+                  lang === "zh"
+                    ? "科研诚信取证工作区"
+                    : "Forensic Investigation Workspace"
+                }
               >
                 <InvestigationStream
                   isRunning={isRunning}
@@ -2139,6 +2705,9 @@ export default function App(): React.JSX.Element {
                   onSelectFindingId={handleSelectFindingId}
                   onRunQuickPrompt={(prompt) => void handleAsk(prompt)}
                   onCancelTurn={() => void handleCancelTurn()}
+                  language={lang}
+                  screeningSteps={screeningSteps}
+                  screeningElapsedMs={screeningElapsedMs}
                 />
 
                 {!isTauri && showManualCompanion ? (
@@ -2150,7 +2719,7 @@ export default function App(): React.JSX.Element {
                       htmlFor="ms-manual-companion"
                       className="shrink-0 text-xs font-semibold whitespace-nowrap text-muted-foreground"
                     >
-                      Source Data path:
+                      {ui.composer.sourceDataPathLabel}
                     </label>
                     <Input
                       id="ms-manual-companion"
@@ -2167,7 +2736,7 @@ export default function App(): React.JSX.Element {
                       disabled={isRunning || manualCompanionDraft.trim().length === 0}
                     >
                       <Plus className="size-3" aria-hidden />
-                      Add
+                      {ui.composer.add}
                     </Button>
                     <Button
                       type="button"
@@ -2175,7 +2744,7 @@ export default function App(): React.JSX.Element {
                       size="xs"
                       onClick={() => setShowManualCompanion(false)}
                     >
-                      Done
+                      {ui.composer.done}
                     </Button>
                   </form>
                 ) : null}
@@ -2205,6 +2774,7 @@ export default function App(): React.JSX.Element {
                   onCancelTurn={() => void handleCancelTurn()}
                   availableDetectors={detectors}
                   onSelectFindingId={handleSelectFindingId}
+                  language={lang}
                 />
               </main>
             </ResizablePanel>
@@ -2214,7 +2784,7 @@ export default function App(): React.JSX.Element {
                 <ResizableHandle
                   withHandle
                   data-testid="evidence-splitter"
-                  aria-label="Resize evidence drawer"
+                  aria-label={ui.drawer.resizeAria}
                 />
 
                 <ResizablePanel
@@ -2230,7 +2800,7 @@ export default function App(): React.JSX.Element {
                   <aside
                     className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-background"
                     data-testid="evidence-drawer"
-                    aria-label="Evidence Drawer"
+                    aria-label={ui.drawer.ariaLabel}
                   >
                     <Tabs
                       value={evidenceTab}
@@ -2239,19 +2809,19 @@ export default function App(): React.JSX.Element {
                     >
                       <TabsList
                         variant="line"
-                        aria-label="Evidence views"
-                        className="h-9 w-full shrink-0 justify-start gap-0.5 overflow-x-auto overflow-y-hidden border-b border-border bg-background px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                        aria-label={ui.drawer.tabsAria}
+                        className="h-9 w-full shrink-0 justify-start gap-0 overflow-x-auto overflow-y-hidden border-b border-border bg-background px-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                       >
                         <TabsTrigger
                           value="evidence"
-                          className="shrink-0 gap-1.5 px-2.5 text-xs"
+                          className="shrink-0 gap-1 px-2 text-xs"
                         >
                           <Layers className="size-3.5 shrink-0" aria-hidden />
-                          Evidence Inspector
+                          {ui.drawer.tabEvidence}
                           {activeModality ? (
                             <Badge
                               variant="sevInfo"
-                              className="h-4 px-1.5 py-0 text-[10px] leading-none font-medium tracking-normal normal-case"
+                              className="h-4 px-1 py-0 text-[10px] leading-none font-medium tracking-normal normal-case"
                             >
                               {activeModality}
                             </Badge>
@@ -2260,14 +2830,14 @@ export default function App(): React.JSX.Element {
 
                         <TabsTrigger
                           value="pdf"
-                          className="shrink-0 gap-1.5 px-2.5 text-xs"
+                          className="shrink-0 gap-1 px-2 text-xs"
                         >
                           <BookOpen className="size-3.5 shrink-0" aria-hidden />
-                          PDF Pages
+                          {ui.drawer.tabPdf}
                           {overview && overview.page_count > 0 ? (
                             <Badge
                               variant="sevInfo"
-                              className="h-4 px-1.5 py-0 font-mono text-[10px] leading-none font-medium tracking-normal normal-case tabular-nums"
+                              className="h-4 px-1 py-0 font-mono text-[10px] leading-none font-medium tracking-normal normal-case tabular-nums"
                             >
                               p.{currentPage + 1}/{overview.page_count}
                             </Badge>
@@ -2276,14 +2846,14 @@ export default function App(): React.JSX.Element {
 
                         <TabsTrigger
                           value="tables"
-                          className="shrink-0 gap-1.5 px-2.5 text-xs"
+                          className="shrink-0 gap-1 px-2 text-xs"
                         >
                           <Table2 className="size-3.5 shrink-0" aria-hidden />
-                          Source Data Tables
+                          {ui.drawer.tabTables}
                           {overview ? (
                             <Badge
                               variant="sevInfo"
-                              className="h-4 px-1.5 py-0 font-mono text-[10px] leading-none font-medium tracking-normal normal-case tabular-nums"
+                              className="h-4 px-1 py-0 font-mono text-[10px] leading-none font-medium tracking-normal normal-case tabular-nums"
                             >
                               {overview.table_count}
                             </Badge>
@@ -2316,7 +2886,7 @@ export default function App(): React.JSX.Element {
                         ) : (
                           <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
                             <p className="m-0 text-xs text-muted-foreground">
-                              Connecting to backend…
+                              {ui.drawer.connectingBackend}
                             </p>
                           </div>
                         )}
@@ -2338,7 +2908,7 @@ export default function App(): React.JSX.Element {
                         ) : (
                           <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
                             <p className="m-0 text-xs text-muted-foreground">
-                              Connecting to backend…
+                              {ui.drawer.connectingBackend}
                             </p>
                           </div>
                         )}
@@ -2363,19 +2933,22 @@ export default function App(): React.JSX.Element {
               </div>
               <div className="text-[15px] font-semibold text-foreground">
                 {settings.autoScreenOnDrop
-                  ? "Drop to start offline screening immediately"
-                  : "Drop to attach files to composer"}
+                  ? ui.dropOverlay.titleAutoScreen
+                  : ui.dropOverlay.titleAttachOnly}
               </div>
               <div className="text-xs text-muted-foreground">
                 {dragHoverPaths.length === 1
                   ? basename(dragHoverPaths[0])
-                  : `${dragHoverPaths.length} file${dragHoverPaths.length === 1 ? "" : "s"} ready (.pdf / .xlsx / .xls / .csv)`}
+                  : `${dragHoverPaths.length} ${ui.dropOverlay.filesReadySuffix}`}
               </div>
               <Badge
                 variant={settings.autoScreenOnDrop ? "sevLow" : "secondary"}
                 className="mt-0.5 text-[10.5px] font-medium tracking-normal normal-case"
               >
-                Auto-screen on drop: {settings.autoScreenOnDrop ? "ON" : "OFF"}
+                {ui.dropOverlay.autoScreenPrefix}{" "}
+                {settings.autoScreenOnDrop
+                  ? ui.dropOverlay.on
+                  : ui.dropOverlay.off}
               </Badge>
             </div>
           </div>

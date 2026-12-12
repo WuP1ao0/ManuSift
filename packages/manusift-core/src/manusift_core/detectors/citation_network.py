@@ -71,7 +71,7 @@ from pathlib import Path
 import httpx
 
 from ..config import Settings, get_settings
-from ..remote_retry import classify_status, remote_call
+from ..remote_retry import RemoteServiceError, classify_status, remote_call
 from ..contracts import Finding, ParsedDoc
 from .base import DetectorResult
 
@@ -421,7 +421,7 @@ def _cache_path(settings: Settings) -> Path:
     lookups."""
     from ..config import resolve_cache_dir as cache_dir
 
-    return cache_dir(settings.workspace_dir) / "crossref_cache.json"
+    return cache_dir(settings) / "crossref_cache.json"
 
 
 def _load_cache(settings: Settings) -> dict[str, dict]:
@@ -513,31 +513,19 @@ def _query_crossref(
         params = {"query": query, "rows": 3, "mailto": settings.crossref_email}
     else:
         params = {"query": query, "rows": 3}
+    own = False
     try:
         if client is None:
-            client = httpx.Client(timeout=5.0)
+            try:
+                client = httpx.Client(timeout=5.0)
+            except ImportError:
+                client = httpx.Client(timeout=5.0, trust_env=False)
             own = True
-        else:
-            own = False
         resp = client.get(
             "https://api.crossref.org/works",
             params=params,
             headers=headers,
         )
-        # G5: surface non-200 as a
-        # ``ServerError_`` so the
-        # ``remote_call`` decorator can
-        # retry it. The pre-G5 code
-        # silently returned ``None``,
-        # which is indistinguishable
-        # from a genuine Crossref miss
-        # — a 500 from the Crossref API
-        # looked the same as a paper
-        # that simply has no Crossref
-        # record. G5 separates the two
-        # cases: a real 5xx is retried;
-        # a 200-with-empty-items is a
-        # genuine miss.
         if resp.status_code != 200:
             raise classify_status(resp.status_code)(
                 f"Crossref {resp.status_code} for {query!r}"
@@ -545,8 +533,11 @@ def _query_crossref(
         body = resp.json()
         items = body.get("message", {}).get("items", [])
         return items[0] if items else None
-    except (httpx.HTTPError, ValueError):
-        return None
+    except httpx.TransportError:
+        # Let @remote_call retry timeouts / connect errors.
+        raise
+    except (httpx.HTTPError, ValueError) as exc:
+        raise RemoteServiceError(f"Crossref error for {query!r}: {exc}") from exc
     finally:
         if own and client is not None:
             client.close()
@@ -660,6 +651,8 @@ class CitationNetworkDetector:
         for c in verifiable:
             query = f"{c['author']} {c['year']}"
             cache_key = query.lower().strip()
+            cache_hit = False
+            network_error: str | None = None
             if offline:
                 # R-2026-07-18 (P2.1) offline replay:
                 # never hit the network. Any cache
@@ -667,8 +660,9 @@ class CitationNetworkDetector:
                 # so a pinned cache replays
                 # deterministically over time); a
                 # miss is "not testable" (info).
-                if cache_key in cache:
+                if cache_key in cache and cache[cache_key].get("item") is not None:
                     item = cache[cache_key].get("item")
+                    cache_hit = True
                 else:
                     findings.append(Finding.make(
                         trace_id=doc.trace_id,
@@ -691,50 +685,44 @@ class CitationNetworkDetector:
                         },
                     ))
                     continue
-            elif cache_key in cache and not _is_cache_entry_stale(
-                cache[cache_key]
+            elif (
+                cache_key in cache
+                and cache[cache_key].get("item") is not None
+                and not _is_cache_entry_stale(cache[cache_key])
             ):
                 item = cache[cache_key].get("item")
+                cache_hit = True
             else:
-                item = _query_crossref(query, settings)
-                # R-2026-06-19 (P2-C6):
-                # stamp the entry with
-                # the current time so
-                # the TTL check above
-                # can decide whether
-                # to re-fetch on the
-                # next run.  Pre-P2-C6
-                # entries had no
-                # ``ts`` and are
-                # always treated as
-                # stale (see
-                # ``_is_cache_entry_stale``).
-                cache[cache_key] = {
-                    "item": item,
-                    "ts": time.time(),
-                }
+                try:
+                    item = _query_crossref(query, settings)
+                except (RemoteServiceError, httpx.HTTPError) as exc:
+                    item = None
+                    network_error = str(exc)
+                # NEVER cache None or transient network errors to disk.
+                if item is not None:
+                    cache[cache_key] = {
+                        "item": item,
+                        "ts": time.time(),
+                    }
             if item is None:
-                # Network error or genuine miss.
-                # We do not know which, so we
-                # emit an ``info`` finding rather
-                # than a ``high`` one. Operators
-                # can re-run later to get a
-                # sharper verdict.
+                # Network error or genuine empty-items miss: emit info, never crash.
                 findings.append(Finding.make(
                     trace_id=doc.trace_id,
                     detector=self.name,
                     severity="info",
-                    title=f"Citation could not be verified",
+                    title="Citation could not be verified",
                     evidence=(
-                        f"'{c['raw']}' did not return a Crossref match "
-                        f"(query='{query}'). The reference may be "
-                        f"fabricated, or Crossref may be unreachable."
+                        f"'{c['raw']}' could not be verified via Crossref "
+                        f"(query='{query}'"
+                        + (f", error='{network_error}'" if network_error else "")
+                        + "). The reference may be unindexed, or Crossref may be unreachable."
                     ),
                     location="(citation_network)",
                     raw={
                         "citation": c,
                         "query": query,
-                        "cache_hit": cache_key in cache,
+                        "cache_hit": cache_hit,
+                        "network_error": network_error,
                     },
                 ))
                 continue
@@ -775,7 +763,7 @@ class CitationNetworkDetector:
                     raw={
                         "citation": c,
                         "query": query,
-                        "cache_hit": cache_key in cache,
+                        "cache_hit": cache_hit,
                         "kind": "grey_literature",
                     },
                 ))
@@ -823,7 +811,7 @@ class CitationNetworkDetector:
                         "citation": c,
                         "query": query,
                         "score": score,
-                        "cache_hit": cache_key in cache,
+                        "cache_hit": cache_hit,
                         "crossref": {
                             "title": (item.get("title") or [""])[0],
                             "doi": item.get("DOI", ""),

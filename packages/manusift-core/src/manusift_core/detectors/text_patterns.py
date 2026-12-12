@@ -1,73 +1,58 @@
-"""Text-pattern detector: 5 cheap, dependency-free text-level checks.
+"""Text-pattern detector: cheap, dependency-free text-level checks.
 
-All five checks operate on the ``TextBlock`` list of a parsed PDF.
-Each check is a small pure function; the ``TextPatternDetector``
-class dispatches to all of them and merges the findings.
-
-The checks are deliberately *heuristic* — they are meant to flag
-*candidate* issues for human review, not to prove anything. The
-implementation uses only stdlib + the existing contracts; no new
-dependencies.
-
-Sub-checks (each can be enabled/disabled in Settings):
-    1. placeholders    — TODO / [?] / XXX / FIXME / <<< leftovers
-    2. chatbot_disclaimer — "as an AI", "I am an AI", "language model" phrasings
-    3. citation_anomaly — broken citation markers ([?], [n]??, TODO:cite)
-    4. duplicate_passage — 30+ token repeated paragraphs
-    5. template_phrase — over-excited punctuation bursts
+Sub-checks (each controlled by Settings):
+    1. placeholders       — TODO / FIXME / XXX / <<<…>>> / {{…}} leftovers
+    2. chatbot_disclaimer — genuine LLM artifact leftovers ("As an AI language
+                            model", "Regenerate response", "Certainly, here is",
+                            "Sure, here's", "I cannot fulfill", "Here is a
+                            revised version", "my knowledge cutoff", etc.)
+    3. citation_anomaly   — broken citation markers ([?], [XX], [n??], TODO:cite)
+    4. duplicate_passage  — repeated paragraphs across or within a block
+    5. template_phrase    — excess punctuation bursts, exuberant exclamation
+                            hedging, and Kobak-2025 excess-LLM-vocabulary burst
 """
 from __future__ import annotations
 
+import logging
 import re
 from collections import defaultdict
 from typing import Iterable
 
 from ..config import Settings, get_settings
 from ..contracts import Finding, ParsedDoc, TextBlock
-import logging
-
-get_logger = logging.getLogger
 from .base import DetectorResult
 
+get_logger = logging.getLogger
 log = get_logger(__name__)
-
-
-# ---------------------------------------------------------------------------
-# Settings knobs
-# ---------------------------------------------------------------------------
 
 
 # ---------------------------------------------------------------------------
 # Pattern banks
 # ---------------------------------------------------------------------------
 
-# 1. Placeholders
-# R-2026-07-18 (P5.1 expansion_nonenglish_v1): TODO/FIXME are matched
-# case-sensitively -- with IGNORECASE the Spanish high-frequency word
-# "todo" ("all/every") fired a medium placeholder finding on every
-# Spanish-language control paper. Real editor leftovers are uppercase
-# in practice.
+# 1. Placeholders (case-sensitive for TODO/FIXME/XXX; [?] and [XX] live in
+# citation_anomaly so they are not double-reported; bare "placeholder" removed).
 _PLACEHOLDER_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bTODO\b"), "TODO"),
     (re.compile(r"\bFIXME\b"), "FIXME"),
     (re.compile(r"\bXXX\b"), "XXX"),
-    (re.compile(r"\[\?\]"), "[?]"),
-    (re.compile(r"\[XX\]|\[XXX\]"), "[XX]"),
     (re.compile(r"<<<\s*[^>]{0,40}>>>"), "<<<…>>>"),
     (re.compile(r"\{\{\s*[A-Za-z_][A-Za-z0-9_]*\s*\}\}"), "{{…}}"),
-    (re.compile(r"\bplaceholder\b", re.IGNORECASE), "placeholder"),
 )
 
-# 2. Chatbot disclaimers (English; cheap, misses non-English)
+# 2. Genuine LLM / chatbot artifact leftovers ONLY (never bare "language model",
+# "openai", "chatgpt", "claude", or "bard"). Ordered longest/most-specific first.
 _CHATBOT_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"\bas an ai(?: language model)?\b", re.IGNORECASE),
-    re.compile(r"\bi am an ai\b", re.IGNORECASE),
-    re.compile(r"\blanguage model\b", re.IGNORECASE),
-    re.compile(r"\bi (?:cannot|can'?t) (?:provide|help|assist)\b", re.IGNORECASE),
-    re.compile(r"\bopenai\b", re.IGNORECASE),
-    re.compile(r"\bchatgpt\b", re.IGNORECASE),
-    re.compile(r"\bclaude\b", re.IGNORECASE),
-    re.compile(r"\bbard\b", re.IGNORECASE),
+    re.compile(r"\bi'?m\s+sorry,?\s*(?:but\s+)?as\s+an\s+ai(?:\s+(?:large\s+)?language\s+model)?\b", re.IGNORECASE),
+    re.compile(r"\bas\s+a\s+large\s+language\s+model\b", re.IGNORECASE),
+    re.compile(r"\bas\s+an\s+ai(?:\s+(?:large\s+)?language\s+model)?\b", re.IGNORECASE),
+    re.compile(r"\bi\s+am\s+an\s+ai(?:\s+(?:large\s+)?language\s+model)?\b", re.IGNORECASE),
+    re.compile(r"\bregenerate\s+response\b", re.IGNORECASE),
+    re.compile(r"\bcertainly,\s*here(?:\s+is|'s)\b", re.IGNORECASE),
+    re.compile(r"\bsure,\s*here(?:'s|\s+is)\b", re.IGNORECASE),
+    re.compile(r"\bi\s+(?:cannot|can'?t)\s+fulfill\b", re.IGNORECASE),
+    re.compile(r"\bhere\s+is\s+a\s+revised\s+version\b", re.IGNORECASE),
+    re.compile(r"\bmy\s+knowledge\s+cutoff\b", re.IGNORECASE),
 )
 
 # 3. Citation anomalies
@@ -79,11 +64,48 @@ _CITATION_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\(\s*\?\s*\)"), "(?)"),
 )
 
-# 5. Template phrases (excess punctuation, all-caps burst, AI-style hedging)
+# 5. Template phrases (excess punctuation, exuberant exclamation hedging)
 _EXCESS_EXCLAIM = re.compile(r"!{2,}|\?{2,}|!\?|\?!")
 _HEDGING = re.compile(
-    r"\b(?:certainly|of course|absolutely|sure!|you bet)[,!.]", re.IGNORECASE
+    r"\b(?:certainly|of course|absolutely|sure|you bet)!", re.IGNORECASE
 )
+
+# Kobak et al. (2025) post-2023 excess-LLM-vocabulary burst markers.
+# Low-severity signal ONLY when >= 6 distinct markers occur at >= 4.0 per 1000 words.
+_KOBAK_EXCESS_MARKERS: tuple[str, ...] = (
+    "delves",
+    "delve",
+    "delving",
+    "tapestry",
+    "commendable",
+    "meticulous",
+    "meticulously",
+    "garnered",
+    "pivotal",
+    "realm",
+    "intricate",
+    "intricacies",
+    "showcasing",
+    "underscores",
+    "underscoring",
+    "testament",
+    "bolster",
+    "fostering",
+    "multifaceted",
+    "noteworthy",
+    "groundbreaking",
+    "nuanced",
+    "leveraging",
+    "spearheaded",
+    "unwavering",
+)
+_KOBAK_MARKER_RE = re.compile(
+    r"\b(?:" + "|".join(_KOBAK_EXCESS_MARKERS) + r")\b",
+    re.IGNORECASE,
+)
+_KOBAK_MIN_DISTINCT = 6
+_KOBAK_MIN_DENSITY_PER_1K = 4.0
+_KOBAK_MIN_WORDS = 50
 
 
 # ---------------------------------------------------------------------------
@@ -111,7 +133,6 @@ def _all_text(blocks: list[TextBlock]) -> str:
 
 # ---------------------------------------------------------------------------
 # Per-check implementations
-# Each returns a list[Finding] (possibly empty).
 # ---------------------------------------------------------------------------
 
 def _check_placeholders(
@@ -155,10 +176,30 @@ def _check_chatbot_disclaimer(
     findings: list[Finding] = []
     per_phrase_hits: dict[str, list[TextBlock]] = defaultdict(list)
     for b in blocks:
-        for pat in _CHATBOT_PATTERNS:
-            m = pat.search(b.text)
-            if m:
-                per_phrase_hits[m.group(0).lower()].append(b)
+        # Split by sentence boundaries so overlapping patterns on the same
+        # sentence deduplicate to a single match (longest span wins).
+        sentences = re.split(r"(?<=[.!?])\s+|\n+", b.text)
+        block_recorded_phrases: set[str] = set()
+        for sent in sentences:
+            if not sent.strip():
+                continue
+            cand_matches: list[tuple[int, int, str]] = []
+            for pat in _CHATBOT_PATTERNS:
+                for m in pat.finditer(sent):
+                    cand_matches.append((m.start(), m.end(), re.sub(r"\s+", " ", m.group(0).lower())))
+            if not cand_matches:
+                continue
+            # Prefer longest match when spans overlap.
+            cand_matches.sort(key=lambda t: (-(t[1] - t[0]), t[0]))
+            chosen_spans: list[tuple[int, int]] = []
+            for start, end, phrase in cand_matches:
+                if any(not (end <= cs or start >= ce) for cs, ce in chosen_spans):
+                    continue
+                chosen_spans.append((start, end))
+                if phrase not in block_recorded_phrases:
+                    block_recorded_phrases.add(phrase)
+                    per_phrase_hits[phrase].append(b)
+
     for phrase, bs in per_phrase_hits.items():
         if not bs:
             continue
@@ -222,18 +263,10 @@ def _check_citation_anomaly(
     return findings[: int(settings.text_max_findings_per_check)]
 
 
-# Whitespace + case-insensitive shingles; cheap, good enough for our scale.
 _TOKEN_RE = re.compile(r"[A-Za-z0-9]+", re.UNICODE)
 
 
 def _shingles(text: str, k: int = 5) -> set[int]:
-    """Tokenize + return a set of integer hashes of k-grams.
-
-    We hash the k-grams because ``set`` requires hashable elements and
-    Python ``set``/``dict`` cannot hash ``tuple`` reliably across
-    numpy / pickle boundaries in some Python builds. Hashing once
-    keeps comparisons fast.
-    """
     toks = _TOKEN_RE.findall(text.lower())
     if len(toks) < k:
         return set()
@@ -245,22 +278,10 @@ def _shingles(text: str, k: int = 5) -> set[int]:
 def _check_duplicate_passage(
     blocks: list[TextBlock], settings: Settings, trace_id: str
 ) -> list[Finding]:
-    """Detect paragraphs (>= min tokens) repeated min_repeats times.
-
-    Two ways a duplicate can hide:
-      (a) the *same* paragraph text appears in N *different* blocks
-          (e.g. a reviewer response pasted into the body);
-      (b) the *same* paragraph text appears N times *inside one*
-          block (e.g. a copy-paste loop the author never cleaned up).
-    We check both. For (b) we split the block into overlapping
-    5-sentence windows and compare.
-    """
+    """Detect repeated passages across blocks or looped within a single block."""
     min_tokens = int(settings.text_duplicate_min_tokens)
-    min_repeats = int(settings.text_duplicate_min_repeats)
+    min_repeats = max(2, int(settings.text_duplicate_min_repeats))
     max_findings = int(settings.text_max_findings_per_check)
-
-    if min_repeats < 2:
-        min_repeats = 2
 
     findings: list[Finding] = []
 
@@ -292,8 +313,7 @@ def _check_duplicate_passage(
                 union_size = len(si | sj)
                 if union_size == 0:
                     continue
-                jaccard = inter / union_size
-                if jaccard >= 0.9:
+                if inter / union_size >= 0.9:
                     union(i, j)
 
         clusters: dict[int, list[TextBlock]] = defaultdict(list)
@@ -330,9 +350,6 @@ def _check_duplicate_passage(
             )
 
     # ---- (b) intra-block repetition ----
-    # For each block, find k-gram duplicates within the block itself.
-    # If a k-gram appears at >= min_repeats disjoint positions, the
-    # block contains a copy-paste loop.
     for b in blocks:
         toks = _TOKEN_RE.findall(b.text.lower())
         if len(toks) < min_tokens:
@@ -340,62 +357,53 @@ def _check_duplicate_passage(
         k = 5
         if len(toks) < k:
             continue
-        # Hash each 5-gram, build a multiset of positions.
         positions: dict[int, list[int]] = defaultdict(list)
         for i in range(len(toks) - k + 1):
             positions[hash(tuple(toks[i : i + k]))].append(i)
-        # Find any 5-gram that appears at >= min_repeats disjoint
-        # (non-overlapping) positions, AND whose positions span at
-        # least min_tokens tokens.
-        for h, pos in positions.items():
-            # Greedy: pick non-overlapping positions.
+
+        # Collect ALL non-overlapping occurrences for every candidate 5-gram
+        # before checking span and repetition severity so short-period loops
+        # and >=3 / >=4 severities are properly reached.
+        best: tuple[int, int] | None = None  # (repetitions, span)
+        for pos in positions.values():
+            if len(pos) < min_repeats:
+                continue
             chosen: list[int] = []
             last_end = -k
             for p in pos:
                 if p >= last_end + k:
                     chosen.append(p)
                     last_end = p
-                if len(chosen) >= min_repeats:
-                    break
             if len(chosen) < min_repeats:
                 continue
             span = chosen[-1] - chosen[0] + k
             if span < min_tokens:
                 continue
+            cand = (len(chosen), span)
+            if best is None or cand > best:
+                best = cand
+
+        if best is not None:
+            reps, span = best
             snippet = _truncate(b.text)
             findings.append(
                 Finding.make(
                     trace_id=trace_id,
                     detector="text_patterns",
-                    # R-2026-06-15 (Phase 6, fix 2):
-                    # bumped the high-severity threshold
-                    # from 3 to 4 repetitions, and
-                    # medium from 2 to 3.  A 2-rep
-                    # 5-gram is a near-universal
-                    # artefact of academic English
-                    # (boilerplate "All authors
-                    # contributed..." paragraphs
-                    # repeated 2x per paper) and
-                    # produced 138 / 141 false
-                    # positives on the v2 30-case
-                    # benchmark.  We keep the
-                    # finding (so reviewers can see
-                    # the signal) but at low
-                    # severity.
                     severity=(
                         "high"
-                        if len(chosen) >= 4
+                        if reps >= 4
                         else "medium"
-                        if len(chosen) >= 3
+                        if reps >= 3
                         else "low"
                     ),
                     title=(
                         f"Copy-paste loop inside a single block "
-                        f"({len(chosen)} repetitions of a 5-gram)"
+                        f"({reps} repetitions of a 5-gram)"
                     ),
                     evidence=(
                         f"Block on page {b.page + 1} contains the same "
-                        f"5-gram repeated {len(chosen)} times across a span "
+                        f"5-gram repeated {reps} times across a span "
                         f"of {span} tokens. Looks like a paste-loop the "
                         f"author never cleaned up. First match: \"{snippet}\""
                     ),
@@ -403,21 +411,71 @@ def _check_duplicate_passage(
                     raw={
                         "check": "duplicate_passage",
                         "kind": "intra_block",
-                        "repetitions": len(chosen),
+                        "repetitions": reps,
                         "span_tokens": span,
                         "sample_block_page": b.page,
                     },
                 )
             )
-            break  # one finding per block is enough
 
     return findings[:max_findings]
+
+
+def _check_kobak_llm_vocab_burst(
+    blocks: list[TextBlock], trace_id: str
+) -> list[Finding]:
+    """Low-severity Kobak-2025 excess-LLM-vocabulary burst check.
+
+    Fires ONLY when >= 6 distinct post-2023 excess markers appear at
+    abnormally high density (>= 4.0 occurrences per 1,000 words).
+    """
+    full = _all_text(blocks)
+    words = _TOKEN_RE.findall(full)
+    word_count = len(words)
+    if word_count < _KOBAK_MIN_WORDS:
+        return []
+    hits = [m.group(0).lower() for m in _KOBAK_MARKER_RE.finditer(full)]
+    if not hits:
+        return []
+    distinct = sorted(set(hits))
+    if len(distinct) < _KOBAK_MIN_DISTINCT:
+        return []
+    density = (len(hits) / word_count) * 1000.0
+    if density < _KOBAK_MIN_DENSITY_PER_1K:
+        return []
+    return [
+        Finding.make(
+            trace_id=trace_id,
+            detector="text_patterns",
+            severity="low",
+            title=(
+                f"Excess post-2023 LLM vocabulary burst "
+                f"({len(distinct)} distinct markers, {density:.1f}/1k words)"
+            ),
+            evidence=(
+                f"Detected {len(hits)} occurrences across {len(distinct)} distinct "
+                f"excess-LLM vocabulary markers ({', '.join(distinct[:10])}) in "
+                f"{word_count} words ({density:.2f} per 1,000 words). Low-severity "
+                "stylistic signal only (Kobak et al. 2025)."
+            ),
+            location=_page_range_label(blocks),
+            raw={
+                "check": "llm_vocab_burst",
+                "distinct_markers": distinct,
+                "distinct_count": len(distinct),
+                "total_hits": len(hits),
+                "word_count": word_count,
+                "density_per_1k": round(density, 2),
+            },
+        )
+    ]
 
 
 def _check_template_phrase(
     blocks: list[TextBlock], settings: Settings, trace_id: str
 ) -> list[Finding]:
-    """Catch bursts of excess punctuation or LLM-style hedging phrases."""
+    """Catch bursts of excess punctuation, exuberant exclamation hedging, or
+    excess-LLM vocabulary bursts."""
     findings: list[Finding] = []
     per_block: list[tuple[TextBlock, str]] = []
     for b in blocks:
@@ -426,10 +484,6 @@ def _check_template_phrase(
         elif _HEDGING.search(b.text):
             per_block.append((b, "LLM-style hedging"))
 
-    if not per_block:
-        return []
-
-    # Group by reason.
     by_reason: dict[str, list[TextBlock]] = defaultdict(list)
     for b, reason in per_block:
         by_reason[reason].append(b)
@@ -456,6 +510,8 @@ def _check_template_phrase(
                 },
             )
         )
+
+    findings.extend(_check_kobak_llm_vocab_burst(blocks, trace_id))
     return findings[: int(settings.text_max_findings_per_check)]
 
 
@@ -465,41 +521,14 @@ def _check_template_phrase(
 
 class TextPatternDetector:
     """Dispatcher that runs every enabled text-pattern check against
-    the document's text blocks. A "text-pattern check" is a small
-    heuristic that scans the body text for a class of suspicious
-    patterns: phrased-as-tortured phrases, statistical anomalies in
-    the citation list, or in-text claims that look out of place.
-    This detector does not own the checks; it iterates the list of
-    registered pattern functions and merges their findings. The
-    detector returns an empty ``DetectorResult.findings`` list when
-    the document has no ``text_blocks`` (e.g. a scanned PDF that
-    never went through OCR). The dispatcher never raises; a single
-    broken pattern function is logged and skipped.
-    """
+    the document's text blocks."""
 
     name = "text_patterns"
 
     def run(self, doc: ParsedDoc) -> DetectorResult:
         settings = get_settings()
-        # P0-8: detector-owned settings are now part
-        # of the Settings schema (see config.py); no
-        # runtime injection needed.
         blocks = [b for b in doc.text_blocks if b.text.strip()]
         if not blocks:
-            # No text blocks to scan. Return
-            # an empty DetectorResult so the
-            # pipeline can fold it the same
-            # way as any other result. The
-            # earlier ``return []`` returned
-            # a list, which crashed the
-            # pipeline's
-            # ``DetectorResult(detector=res.detector, ...)``
-            # fold. (Discovered when an
-            # invalid / blank PDF caused the
-            # ``/api/upload`` background
-            # pipeline to fail with
-            # ``AttributeError: 'list' object
-            # has no attribute 'detector'``.)
             return DetectorResult(
                 detector=self.name,
                 ok=True,

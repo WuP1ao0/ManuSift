@@ -62,7 +62,7 @@ import httpx
 
 from ..config import Settings, get_settings
 from ..contracts import Finding, ParsedDoc
-from ..remote_retry import classify_status, remote_call
+from ..remote_retry import RemoteServiceError, classify_status, remote_call
 from .base import DetectorResult
 from .references import _DOI_RE
 
@@ -164,15 +164,28 @@ _RED_FLAGS: list[tuple[re.Pattern[str], str, str]] = [
 ]
 
 
-# Phrases that indicate the paper has NO data-availability
-# statement at all (i.e. the section is missing). This is
-# weaker evidence than a red flag but worth flagging.
-_MISSING_PHRASES: tuple[re.Pattern[str], ...] = (
-    re.compile(
-        r"\b(data availability|data sharing|raw data "
-        r"availability|data deposition|accession number)\b",
-        re.IGNORECASE,
-    ),
+# Real public repository URLs, DOIs, or accession IDs exempt a
+# statement from vague_availability false positives (e.g.
+# "The data that support the findings of this study are available
+# from Zenodo at https://doi.org/10.5281/zenodo.1234567").
+_PUBLIC_REPO_RE = re.compile(
+    r"(?:zenodo|figshare|dryad|datadryad|osf\.io|github\.com|gitlab\.com|"
+    r"mendeley|dataverse|ncbi\.nlm\.nih\.gov|ebi\.ac\.uk|huggingface\.co|"
+    r"\b(?:GSE|GSM|GPL|PRJNA|PRJEB|PRJDB|SRP|SRR|ERP|DRP|NCT|PXD|PDB)\d+\b|"
+    r"\b10\.\d{4,9}/[^\s,;]+)",
+    re.IGNORECASE,
+)
+
+# Clinical / legal privacy protection markers downgrade
+# restricted_availability from medium to info.
+_CLINICAL_PRIVACY_RE = re.compile(
+    r"\b(?:hipaa|gdpr|irb|institutional review board|ethics committee|"
+    r"ethical (?:approval|restrictions?|reasons?|concerns?)|"
+    r"patient (?:privacy|confidentiality|data|consent)|"
+    r"human (?:subjects?|participants?)|de-?identified|"
+    r"protected health information|clinical confidentiality|"
+    r"personal health|privacy regulations?)\b",
+    re.IGNORECASE,
 )
 
 
@@ -209,16 +222,26 @@ class DataAvailabilityConcernDetector:
 
         findings: list[Finding] = []
         seen_substring: set[str] = set()
+        section_has_public_repo = section_found and bool(_PUBLIC_REPO_RE.search(section))
         for pat, severity, category in _RED_FLAGS:
             for m in pat.finditer(section):
                 snippet = section[max(0, m.start() - 40): m.end() + 40]
-                # De-dupe
-                # overlapping
-                # matches
-                # of
-                # the
-                # same
-                # category.
+                context_window = section[max(0, m.start() - 120): m.end() + 260]
+                # Exempt statements citing a real public repository URL/DOI/accession
+                # from vague_availability false positives.
+                if category == "vague_availability" and (
+                    section_has_public_repo or _PUBLIC_REPO_RE.search(context_window)
+                ):
+                    continue
+                eff_severity = severity
+                # Downgrade legitimate clinical privacy / HIPAA / GDPR / IRB
+                # patient-data restrictions to info.
+                if category == "restricted_availability" and (
+                    _CLINICAL_PRIVACY_RE.search(context_window)
+                    or (section_found and _CLINICAL_PRIVACY_RE.search(section))
+                ):
+                    eff_severity = "info"
+                # De-dupe overlapping matches of the same category.
                 key = f"{category}::{m.start() // 80}"
                 if key in seen_substring:
                     continue
@@ -227,7 +250,7 @@ class DataAvailabilityConcernDetector:
                     Finding.make(
                         trace_id=doc.trace_id,
                         detector=self.name,
-                        severity=severity,
+                        severity=eff_severity,
                         title=(
                             f"Data-availability red flag: {category}"
                         ),
@@ -237,7 +260,7 @@ class DataAvailabilityConcernDetector:
                             else "text"
                         ),
                         evidence=_format_evidence(
-                            snippet, category, severity,
+                            snippet, category, eff_severity,
                         ),
                     )
                 )
@@ -393,13 +416,14 @@ def _extract_data_availability_section(
 def _format_evidence(
     snippet: str, category: str, severity: str,
 ) -> str:
-    """Format the JSON evidence block for the finding."""
-    return (
-        '{'
-        f'"category": "{category}", '
-        f'"severity_class": "{severity}", '
-        f'"snippet": {repr(snippet.strip())[:400]}'
-        '}'
+    """Format a valid JSON evidence block for the finding."""
+    return json.dumps(
+        {
+            "category": category,
+            "severity_class": severity,
+            "snippet": snippet.strip()[:400],
+        },
+        ensure_ascii=False,
     )
 
 
@@ -501,7 +525,7 @@ def _link_cache_path(settings: Settings) -> Path:
     jobs, like ``crossref_cache.json``."""
     from ..config import resolve_cache_dir as cache_dir
 
-    return cache_dir(settings.workspace_dir) / "link_check_cache.json"
+    return cache_dir(settings) / "link_check_cache.json"
 
 
 def _load_link_cache(settings: Settings) -> dict[str, dict]:
@@ -611,33 +635,40 @@ def _verify_link(
     own = False
     try:
         if client is None:
-            client = httpx.Client(timeout=5.0, follow_redirects=True)
+            try:
+                client = httpx.Client(timeout=5.0, follow_redirects=True)
+            except ImportError:
+                client = httpx.Client(timeout=5.0, follow_redirects=True, trust_env=False)
             own = True
         resp = client.get(url, headers=headers)
         code = resp.status_code
+        final_url = str(getattr(resp, "url", "") or url)
         if 500 <= code < 600 or code == 429:
             raise classify_status(code)(
                 f"link check {code} for {url!r}"
             )
         if code in (404, 410):
             return {"status": "not_found", "code": code,
-                    "final_url": url}
+                    "final_url": final_url}
         if 400 <= code < 500:
             return {"status": "unknown", "code": code,
-                    "final_url": url}
+                    "final_url": final_url}
         if 200 <= code < 400:
-            if _is_repo_host(url):
+            if _is_repo_host(final_url) or _is_repo_host(url):
                 try:
                     body = resp.text[:_BODY_SCAN_BYTES].lower()
                 except Exception:  # noqa: BLE001 -- binary body
                     body = ""
                 if any(marker in body for marker in _DEAD_PAGE_MARKERS):
                     return {"status": "dead_page", "code": code,
-                            "final_url": url}
-            return {"status": "ok", "code": code, "final_url": url}
-        return {"status": "unknown", "code": code, "final_url": url}
-    except (httpx.HTTPError, ValueError):
-        return {"status": "error", "code": None, "final_url": url}
+                            "final_url": final_url}
+            return {"status": "ok", "code": code, "final_url": final_url}
+        return {"status": "unknown", "code": code, "final_url": final_url}
+    except httpx.TransportError:
+        # Let @remote_call retry timeouts / connect errors.
+        raise
+    except (httpx.HTTPError, ValueError) as exc:
+        raise RemoteServiceError(f"link check error for {url!r}: {exc}") from exc
     finally:
         if own and client is not None:
             client.close()
@@ -656,18 +687,23 @@ def _resolve_statement_links(
     cache = _load_link_cache(settings)
     findings: list[Finding] = []
     for url in links:
-        if url in cache and not _is_link_cache_entry_stale(
-            cache[url]
+        cached_item = cache.get(url, {}).get("item") if url in cache else None
+        if (
+            cached_item
+            and cached_item.get("status") != "error"
+            and not _is_link_cache_entry_stale(cache[url])
         ):
-            verdict = cache[url].get("item") or {}
+            verdict = cached_item
             cache_hit = True
         else:
             try:
                 verdict = _verify_link(url, settings)
-            except Exception:  # noqa: BLE001 -- retries exhausted
+            except (RemoteServiceError, httpx.HTTPError, ValueError):
                 verdict = {"status": "error", "code": None,
                            "final_url": url}
-            cache[url] = {"item": verdict, "ts": time.time()}
+            # NEVER cache transient network/server errors to disk.
+            if verdict.get("status") != "error":
+                cache[url] = {"item": verdict, "ts": time.time()}
             cache_hit = False
         status = verdict.get("status", "error")
         raw = {

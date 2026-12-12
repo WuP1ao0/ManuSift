@@ -1,76 +1,24 @@
 """Supplementary-file scanner (P2.3).
 
-Many journals require the
-authors to upload a
-*supplementary* file
-alongside the PDF: a
-spreadsheet of raw data, a
-video, a high-resolution
-image, a Jupyter notebook
-with the analysis code, or
-a separate ``.pdf`` with
-extended methods. The
-presence of a supplementary
-file is a *necessary* (not
-sufficient) condition for
-reproducibility.
-
-The detector inspects the
-PDF for embedded files
-(``pikepdf`` exposes
-``pdf.embfile_count()``
-and ``pdf.embfile_iter()``)
-and reports:
-
-  * the number of embedded
-    files,
-  * the type of each file
-    (extension, when
-    available),
-  * a single combined file
-    size.
-
-The detector does not parse
-the supplementary files
-themselves -- the goal is
-to *report their existence*
-and let the reviewer decide
-whether the contents are
-appropriate. A high severity
-finding is emitted when no
-embedded files are found
-*and* the paper claims to
-have supplementary material
-in the text.
-
-The detector is read-only
-and works on the raw PDF
-file path stored in
-``doc.source_path``.
+Inspects the PDF for embedded attachments via ``pikepdf``:
+  * Flags suspicious executable/script embedded files (``.exe``, ``.dll``,
+    ``.bat``, ``.sh``, ``.msi``, ``.js``, ``.vbs``, ``.scr``) at ``high``.
+  * Does NOT flag the absence of PDF-internal ``pdf.attachments`` at
+    ``medium``/``high`` because academic journals distribute supplementary
+    files externally. Only emits an ``info`` note when the manuscript
+    explicitly cites supplementary tables/figures/files AND neither companion
+    spreadsheets/CSVs nor an external supplementary URL/DOI are present.
 """
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from ..contracts import Finding, ParsedDoc
 from .base import DetectorResult
 
 
-# A small list of
-# suspicious file types
-# that should not appear
-# in a scientific paper.
-# We flag them as
-# medium-severity findings
-# because the most likely
-# explanation is "this PDF
-# was assembled by a paper
-# mill and someone forgot
-# to remove the template
-# executables" rather than
-# "the author deliberately
-# embedded malware".
 _SUSPICIOUS_EXTS = {
     "exe",
     "dll",
@@ -82,19 +30,21 @@ _SUSPICIOUS_EXTS = {
     "scr",
 }
 
+_CLAIMS_SUPP_RE = re.compile(
+    r"\b(?:supplementary|supplemental)\s+"
+    r"(?:table|figure|fig\.?|file|data|material|information|appendix|movie|video)\b",
+    re.IGNORECASE,
+)
+
+_EXTERNAL_LINK_RE = re.compile(
+    r"(?:https?://\S+|\b10\.\d{4,9}/[^\s,;)\]]+|"
+    r"\b(?:zenodo|figshare|dryad|osf\.io|github\.com|gitlab\.com|mendeley)\b)",
+    re.IGNORECASE,
+)
+
 
 def _read_embedded_files(path: str) -> list[dict[str, Any]]:
-    """Read the embedded-file
-    list from a PDF using
-    ``pikepdf``. Returns a
-    list of dicts with the
-    name, size, and the
-    extension of each
-    embedded file. The
-    function is silent on
-    failure: an empty list
-    is the conservative
-    result."""
+    """Read the embedded-file list from a PDF using ``pikepdf``."""
     if not path:
         return []
     try:
@@ -142,31 +92,15 @@ def _read_embedded_files(path: str) -> list[dict[str, Any]]:
 
 
 def _claims_supplementary(text: str) -> bool:
-    """Return True if the
-    document claims to have
-    supplementary material.
-    Used to decide whether
-    the *absence* of embedded
-    files is suspicious."""
-    import re
-
-    pat = re.compile(
-        r"\b(supplementary|supplemental|"
-        r"supplement|see\s+supplementary|"
-        r"in\s+supplement\s+s\d|"
-        r"supplementary\s+material)\b",
-        re.IGNORECASE,
-    )
-    return bool(pat.search(text))
+    """Return True only when the document explicitly references a
+    supplementary table/figure/file/data/material/appendix/movie/video
+    (never bare 'supplement' such as 'vitamin D supplement')."""
+    return bool(_CLAIMS_SUPP_RE.search(text or ""))
 
 
 class SupplementaryFileDetector:
-    """Inspect the PDF for
-    embedded files and flag
-    cases where the paper
-    claims supplementary
-    material but provides
-    none."""
+    """Inspect the PDF for embedded attachments and flag executable/script
+    payloads at high severity without false-positiving on external journal SI."""
 
     name = "supplementary"
 
@@ -178,30 +112,31 @@ class SupplementaryFileDetector:
         )
         findings: list[Finding] = []
         if not files:
-            # No embedded
-            # files. This is
-            # fine for many
-            # papers but
-            # suspicious if
-            # the paper claims
-            # to have
-            # supplementary
-            # material.
-            if _claims_supplementary(text):
+            has_companion = any(
+                getattr(t, "source_kind", "") in ("xlsx", "csv")
+                for t in (doc.tables or [])
+            )
+            has_external_url_or_doi = bool(_EXTERNAL_LINK_RE.search(text))
+            if (
+                _claims_supplementary(text)
+                and not has_companion
+                and not has_external_url_or_doi
+            ):
                 findings.append(
                     Finding.make(
                         trace_id=doc.trace_id,
                         detector=self.name,
-                        severity="medium",
+                        severity="info",
                         title=(
-                            "Paper claims supplementary "
-                            "material but PDF carries no "
-                            "embedded files"
+                            "Supplementary material referenced without "
+                            "companion files or external link"
                         ),
                         location="pdf",
                         evidence=json.dumps(
                             {
                                 "embedded_count": 0,
+                                "companion_files": False,
+                                "external_link_found": False,
                                 "claims_supplementary": True,
                             }
                         ),
@@ -212,9 +147,7 @@ class SupplementaryFileDetector:
                 findings=findings,
                 ok=True,
             )
-        # Found at least one
-        # embedded file.
-        # Summarise.
+
         total_size = sum(f["size_bytes"] for f in files)
         names = [f["name"] for f in files]
         suspicious = [
@@ -239,32 +172,28 @@ class SupplementaryFileDetector:
                     ),
                 )
             )
-        # Always emit a "low"
-        # info finding so the
-        # reviewer can see the
-        # file list in the
-        # report.
-        findings.append(
-            Finding.make(
-                trace_id=doc.trace_id,
-                detector=self.name,
-                severity="low",
-                title=(
-                    f"PDF carries {len(files)} embedded "
-                    f"file(s) totalling {total_size} bytes"
-                ),
-                location="pdf",
-                evidence=json.dumps(
-                    {
-                        "files": names,
-                        "sizes": [
-                            f["size_bytes"] for f in files
-                        ],
-                        "total_bytes": total_size,
-                    }
-                ),
+        else:
+            findings.append(
+                Finding.make(
+                    trace_id=doc.trace_id,
+                    detector=self.name,
+                    severity="info",
+                    title=(
+                        f"PDF carries {len(files)} embedded "
+                        f"file(s) totalling {total_size} bytes"
+                    ),
+                    location="pdf",
+                    evidence=json.dumps(
+                        {
+                            "files": names,
+                            "sizes": [
+                                f["size_bytes"] for f in files
+                            ],
+                            "total_bytes": total_size,
+                        }
+                    ),
+                )
             )
-        )
         return DetectorResult(
             detector=self.name,
             findings=findings,

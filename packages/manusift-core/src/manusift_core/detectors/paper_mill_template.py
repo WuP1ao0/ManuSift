@@ -1,55 +1,14 @@
 """Paper-mill template detector (P2.4).
 
-A paper mill produces
-hundreds of papers from a
-small set of templates.
-The most visible trace is
-the *section structure*:
-a paper-mill paper often
-uses non-standard section
-headings that match
-across many papers. Common
-examples include:
+Scans extracted section headings for genuinely tortured / machine-translated
+headings characteristic of paper-mill templates (e.g. "Associated Works",
+"Material and Technique", "Experimentation and Outcomes", "Ending Comments",
+"Literature Assessment", "Methodology and Methods").
 
-  * "Introduction and
-    Background" instead of
-    "Introduction"
-  * "Materials and Methods"
-    instead of "Methods"
-  * "Results and Discussion"
-    instead of separate
-    "Results" and
-    "Discussion" sections
-  * "Conclusion and
-    Discussion" instead of
-    "Conclusion"
-
-The detector extracts the
-section headings (lines that
-look like "1. Introduction"
-or "Methods") and counts
-how many of them fall into
-each non-standard bucket.
-A paper that contains 2+
-non-standard headings from
-a curated list is flagged.
-
-The detector is read-only
-and string-based. The
-heuristic is rough -- a
-proper implementation
-would use a *cross-paper*
-database of templates --
-but for the *intra-paper*
-test a simple count is
-enough.
-
-Borrowed from the
-"tortured templates"
-pattern in COPE / COPEflow
-publications and the
-"PubPeer template
-detection" methodology.
+Standard academic headings ("Materials and Methods", "Results and Discussion",
+"Experimental Section", "Concluding Remarks", "Literature Review",
+"Theoretical Framework", "Research Methodology") are explicitly NOT flagged.
+Requires >= 2 matches for ``medium`` and >= 4 matches for ``high``.
 """
 from __future__ import annotations
 
@@ -61,96 +20,53 @@ from ..contracts import Finding, ParsedDoc
 from .base import DetectorResult
 
 
-# Curated list of
-# non-standard section
-# headings commonly seen
-# in paper-mill output.
-# The keys are the
-# *normalised* lowercase
-# phrase; the values are
-# short explanations of
-# the conventional
-# heading the author
-# likely meant.
+# Curated list of genuinely tortured / machine-translated section headings
+# observed in paper-mill templates. Standard academic headings are excluded.
 _NON_STANDARD: dict[str, str] = {
-    "introduction and background": "Introduction",
-    "background and introduction": "Introduction",
-    "background of the study": "Introduction",
-    "study background": "Introduction",
-    "materials and methods": "Methods",
-    "material and methods": "Methods",
-    "methodology and methods": "Methods",
-    "research methodology": "Methods",
-    "experimental section": "Methods",
-    "experimental procedure": "Methods",
-    "results and discussion": "Results + Discussion",
-    "results and analysis": "Results + Analysis",
-    "discussion and results": "Discussion",
-    "discussion and conclusion": "Discussion",
-    "discussion section": "Discussion",
-    "conclusion and discussion": "Conclusion",
-    "conclusions and discussion": "Conclusion",
-    "concluding remarks": "Conclusion",
-    "summary and conclusion": "Conclusion",
-    "conclusion section": "Conclusion",
-    "literature review": "Introduction",
-    "theoretical framework": "Introduction",
-    "theoretical background": "Introduction",
-    # CS paper-mill headings (fraud_web_v1 web_sci_01,
-    # retracted over non-standard terminology).
     "associated works": "Related work",
+    "associated literature": "Related literature",
+    "material and technique": "Materials and methods",
+    "materials and techniques": "Materials and methods",
+    "material and tactic": "Materials and methods",
+    "experimentation and outcomes": "Experiments and results",
+    "experimentation and results": "Experiments and results",
+    "experiments and outcomes": "Experiments and results",
+    "exploratory outcomes": "Experimental results",
+    "ending comments": "Concluding remarks",
+    "ending remarks": "Concluding remarks",
+    "closing comments": "Concluding remarks",
+    "literature assessment": "Literature review",
+    "literature appraisal": "Literature review",
+    "methodology and methods": "Methods",
+    "methods and methodology": "Methods",
+    "background and introduction": "Introduction",
+    "discussion and results": "Results and discussion",
+    "conclusion and discussion": "Discussion and conclusion",
+    "conclusions and discussion": "Discussion and conclusions",
+    "outcomes and discussion": "Results and discussion",
+    "outcomes and analysis": "Results and analysis",
+    "hypothetical framework": "Theoretical framework",
+    "proposed technique": "Proposed method",
 }
 
 
-# Regex to match a section
-# heading. The pattern is
-# deliberately permissive:
-# "1. Introduction", "I.
-# Introduction", "Introduction",
-# or "INTRODUCTION".
+# Matches numbered, Roman-numeral (upper or lower case), subsection, or bare
+# headings such as "1. Introduction", "2.1 Proposed Technique", "I. Associated Works".
 _HEADING = re.compile(
-    r"^\s*(?:\d+\.|\d+\)|\([a-z]\)|[ivx]+\.)?\s*"
-    r"([A-Z][A-Za-z][A-Za-z \-]{1,80}[A-Za-z])\s*$"
+    r"^\s*(?:\d+(?:\.\d+)*\.?|\d+\)|\([a-zA-Z]\)|[IVXivx]+\.)?\s*"
+    r"([A-Z][A-Za-z][A-Za-z \-]{1,80}[A-Za-z])\s*:?\s*$"
 )
 
 
 def _normalise_heading(s: str) -> str:
-    """Lowercase, collapse
-    spaces, strip the
-    trailing colon. We do
-    *not* strip common
-    auxiliary words ("of",
-    "the", "and") because
-    those are part of the
-    template signal."""
     s = s.strip().rstrip(":")
     s = re.sub(r"\s+", " ", s)
     return s.lower()
 
 
 def _extract_headings(
-    text: str, max_headings: int = 50
+    text: str, max_headings: int = 80
 ) -> list[str]:
-    """Pull the section
-    headings from the
-    document text. A heading
-    is a short line (< 80
-    characters) that starts
-    with a capital letter
-    and contains no terminal
-    punctuation. We do not
-    attempt to extract the
-    *content* of the
-    section -- only the
-    heading line.
-
-    The output is
-    deduplicated: the same
-    heading appearing twice
-    (e.g. a TOC entry and
-    the body heading) is
-    reported only once.
-    """
     out: list[str] = []
     seen: set[str] = set()
     for line in text.splitlines():
@@ -172,22 +88,14 @@ def _extract_headings(
 
 
 class PaperMillTemplateDetector:
-    """Scan the document for
-    non-standard section
-    headings."""
+    """Scan the document for genuinely tortured / paper-mill section headings."""
 
     name = "paper_mill_template"
 
-    HIGH_SEVERITY_THRESHOLD = 3
+    MEDIUM_SEVERITY_THRESHOLD = 2
+    HIGH_SEVERITY_THRESHOLD = 4
 
     def run(self, doc: ParsedDoc) -> DetectorResult:
-        # Join with newlines, NOT spaces: heading extraction
-        # is line-based (``_extract_headings`` uses
-        # ``splitlines``), and a space join collapses every
-        # block onto one giant line, silently hiding headings
-        # that live in their own text block (e.g. PLOS
-        # "Material and methods"). Regression from
-        # fraud_web_v1 (web_plos_02 / web_sci_01).
         text = "\n".join(
             getattr(b, "text", "") for b in doc.text_blocks
         )
@@ -206,7 +114,7 @@ class PaperMillTemplateDetector:
                         "intended": _NON_STANDARD[norm],
                     }
                 )
-        if not flagged:
+        if len(flagged) < self.MEDIUM_SEVERITY_THRESHOLD:
             return DetectorResult(
                 detector=self.name, findings=[], ok=True
             )
@@ -221,7 +129,7 @@ class PaperMillTemplateDetector:
             severity=severity,
             title=(
                 f"Document uses {len(flagged)} "
-                f"non-standard section heading(s) "
+                f"tortured/non-standard section heading(s) "
                 f"common in paper-mill output"
             ),
             location="text",

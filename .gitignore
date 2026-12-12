@@ -1,0 +1,40 @@
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+
+# Node / Tauri / Rust
+node_modules/
+target/
+*.tsbuildinfo
+apps/desktop/src-tauri/gen/
+
+# Local runtime workspaces & CAS caches
+data/
+.manusift_cas/
+*.db*
+
+# Phase 1 reference clone & experiments (remove once v2 ships)
+legacy/
+spikes/
+
+# ManuSift v2 pilot benchmark: ignore large downloaded binaries, keep
+# scripts / manifests / gold truth / seals / markdown reports trackable.
+benchmarks/pilot_50/data/
+benchmarks/pilot_50/**/*.pdf
+benchmarks/pilot_50/**/*.xlsx
+benchmarks/pilot_50/**/*.xls
+benchmarks/pilot_50/**/*.zip
+benchmarks/pilot_50/**/*.tar.gz
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.env
+.env.*
+*.log

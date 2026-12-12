@@ -2,7 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ManuSift v2 Control Plane",
-    "version": "0.3.0"
+    "description": "Local-first academic-integrity screening control plane, CAS artifact server, and read-only forensic agent API.",
+    "version": "0.3.1"
   },
   "paths": {
     "/health": {

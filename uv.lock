@@ -791,7 +791,7 @@ wheels = [
 
 [[package]]
 name = "manusift-core"
-version = "0.3.0"
+version = "0.3.1"
 source = { editable = "packages/manusift-core" }
 dependencies = [
     { name = "imagehash" },
@@ -841,7 +841,7 @@ provides-extras = ["network", "ocr", "dev"]
 
 [[package]]
 name = "manusift-server"
-version = "0.3.0"
+version = "0.3.1"
 source = { editable = "apps/backend" }
 dependencies = [
     { name = "fastapi" },
@@ -875,7 +875,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "manusift-workspace"
-version = "0.3.0"
+version = "0.3.1"
 source = { virtual = "." }
 
 [[package]]

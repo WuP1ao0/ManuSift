@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "manusift-core"
-version = "2.0.0-alpha.1"
+version = "0.3.0"
 description = "Pure deterministic academic-integrity forensic kernel (ingest, detectors, calibration, aggregation, evidence)"
 requires-python = ">=3.11"
 license = { text = "MIT" }

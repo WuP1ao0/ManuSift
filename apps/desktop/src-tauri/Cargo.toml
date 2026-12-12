@@ -1,6 +1,6 @@
 [package]
 name = "manusift-desktop"
-version = "2.0.0-alpha.1"
+version = "0.3.0"
 description = "ManuSift v2 — Forensic Paper Integrity Workbench"
 authors = ["ManuSift"]
 edition = "2021"

@@ -5,11 +5,10 @@
  * (50 rows per page). When the active finding carries `table_relation`
  * evidence, the matching table is auto-selected and the implicated
  * `left_column` / `right_column` are highlighted with distinct accents,
- * alongside a forensic summary banner (check, offset, ratio,
+ * alongside a compact forensic summary banner (check, offset, ratio,
  * match_fraction, p_value, q_bh, pubpeer_pattern).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -18,10 +17,30 @@ import {
   RotateCcw,
   Table2,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 import type { ManuSiftApiClient } from "../lib/api";
 import type {
   CalibratedFinding,
   DocumentOverview,
+  Severity,
   TableRelationEvidence,
   TableSliceResponse,
   TableSummary,
@@ -36,65 +55,20 @@ export interface TableEvidenceViewerProps {
 
 const PAGE_SIZE = 50;
 
-const rootStyle: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  minHeight: 0,
-  height: "100%",
-  overflow: "hidden",
-};
-
-const toolbarStyle: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 8,
-  flexWrap: "wrap",
-  padding: "8px 12px",
-  borderBottom: "1px solid var(--ms-border)",
-  background: "var(--ms-bg-raised)",
-  flex: "none",
-};
-
-const scrollStyle: CSSProperties = {
-  flex: 1,
-  minHeight: 0,
-  overflow: "auto",
-  padding: 14,
-  display: "flex",
-  flexDirection: "column",
-  gap: 12,
-};
-
-const centerStyle: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: 10,
-  height: "100%",
-  textAlign: "center",
-  padding: 24,
-};
-
-const footerStyle: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 10,
-  padding: "6px 12px",
-  borderTop: "1px solid var(--ms-border)",
-  background: "var(--ms-bg-raised)",
-  flex: "none",
-  fontSize: 12,
-  flexWrap: "wrap",
-};
-
-const sectionLabelStyle: CSSProperties = {
-  fontSize: 11,
-  fontWeight: 650,
-  letterSpacing: "0.06em",
-  textTransform: "uppercase",
-  color: "var(--ms-muted)",
-};
+function severityBadgeVariant(
+  severity: Severity,
+): "sevHigh" | "sevMedium" | "sevLow" | "sevInfo" {
+  switch (severity) {
+    case "high":
+      return "sevHigh";
+    case "medium":
+      return "sevMedium";
+    case "low":
+      return "sevLow";
+    default:
+      return "sevInfo";
+  }
+}
 
 function formatNumber(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) {
@@ -245,18 +219,6 @@ function formatTableOptionLabel(table: TableSummary): string {
 }
 
 type ColumnSide = "left" | "right" | "both";
-
-const leftColumnStyle: CSSProperties = {
-  background: "var(--sev-high-bg)",
-  boxShadow: "inset 0 -3px 0 var(--sev-high)",
-  fontWeight: 600,
-};
-
-const rightColumnStyle: CSSProperties = {
-  background: "var(--sev-low-bg)",
-  boxShadow: "inset 0 -3px 0 var(--sev-low)",
-  fontWeight: 600,
-};
 
 export function TableEvidenceViewer({
   api,
@@ -438,8 +400,8 @@ export function TableEvidenceViewer({
 
   const rangeLabel =
     totalRows === 0
-      ? "rows 0–0 of 0"
-      : `rows ${offset + 1}–${Math.min(offset + Math.max(rows.length, 0), totalRows)} of ${totalRows}`;
+      ? "Rows 0–0 of 0"
+      : `Rows ${offset + 1}–${Math.min(offset + Math.max(rows.length, 0), totalRows)} of ${totalRows}`;
 
   const canGoPrev = offset > 0 && !loading;
   const canGoNext = !loading && offset + PAGE_SIZE < totalRows;
@@ -481,26 +443,31 @@ export function TableEvidenceViewer({
     return null;
   };
 
-  const cellStyleFor = (header: string): CSSProperties | undefined => {
-    const side = columnSideFor(header);
+  const headerHighlightClass = (side: ColumnSide | null): string => {
     if (side === "left") {
-      return leftColumnStyle;
+      return "bg-sev-high-bg text-sev-high shadow-[inset_0_-2px_0_var(--sev-high)]";
     }
     if (side === "right") {
-      return rightColumnStyle;
+      return "bg-sev-low-bg text-sev-low shadow-[inset_0_-2px_0_var(--sev-low)]";
     }
     if (side === "both") {
-      return {
-        background: "var(--sev-high-bg)",
-        boxShadow: "inset 0 -3px 0 var(--sev-high), inset 0 3px 0 var(--sev-low)",
-        fontWeight: 600,
-      };
+      return "bg-sev-high-bg text-sev-high shadow-[inset_0_-2px_0_var(--sev-high),inset_0_2px_0_var(--sev-low)]";
     }
-    return undefined;
+    return "";
   };
 
-  const headerStyleFor = (header: string): CSSProperties | undefined =>
-    cellStyleFor(header);
+  const cellHighlightClass = (side: ColumnSide | null): string => {
+    if (side === "left") {
+      return "bg-sev-high-bg/70 font-semibold text-foreground shadow-[inset_0_-1px_0_var(--sev-high-border)]";
+    }
+    if (side === "right") {
+      return "bg-sev-low-bg/80 font-semibold text-foreground shadow-[inset_0_-1px_0_var(--sev-low-border)]";
+    }
+    if (side === "both") {
+      return "bg-sev-high-bg/70 font-semibold text-foreground shadow-[inset_0_-2px_0_var(--sev-high),inset_0_2px_0_var(--sev-low)]";
+    }
+    return "";
+  };
 
   /* ---------------------------------------------------------------- */
   /* Empty states                                                      */
@@ -508,14 +475,21 @@ export function TableEvidenceViewer({
 
   if (!docHash || !overview) {
     return (
-      <div style={rootStyle} data-testid="table-evidence-viewer">
-        <div className="ms-pane-header">
-          <span>Source Data Tables</span>
+      <div
+        className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground"
+        data-testid="table-evidence-viewer"
+      >
+        <div className="flex flex-none items-center justify-between gap-2 border-b border-border bg-background px-3.5 py-2">
+          <span className="text-[13px] font-semibold text-foreground">
+            Source Data Tables
+          </span>
         </div>
-        <div style={centerStyle}>
-          <Table2 size={30} aria-hidden style={{ color: "var(--ms-faint)" }} />
-          <p style={{ margin: 0, fontWeight: 600 }}>No document loaded</p>
-          <p className="ms-muted" style={{ margin: 0, maxWidth: 380, fontSize: 13 }}>
+        <div className="flex flex-1 flex-col items-center justify-center gap-2.5 p-6 text-center">
+          <Table2 className="size-7 text-muted-foreground/50" aria-hidden />
+          <p className="m-0 text-[13px] font-semibold text-foreground">
+            No document loaded
+          </p>
+          <p className="m-0 max-w-[360px] text-xs leading-relaxed text-muted-foreground">
             Select a PDF and run screening first — extracted source-data
             tables will appear here, page by page.
           </p>
@@ -526,14 +500,21 @@ export function TableEvidenceViewer({
 
   if (tables.length === 0) {
     return (
-      <div style={rootStyle} data-testid="table-evidence-viewer">
-        <div className="ms-pane-header">
-          <span>Source Data Tables</span>
+      <div
+        className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground"
+        data-testid="table-evidence-viewer"
+      >
+        <div className="flex flex-none items-center justify-between gap-2 border-b border-border bg-background px-3.5 py-2">
+          <span className="text-[13px] font-semibold text-foreground">
+            Source Data Tables
+          </span>
         </div>
-        <div style={centerStyle}>
-          <Table2 size={30} aria-hidden style={{ color: "var(--ms-faint)" }} />
-          <p style={{ margin: 0, fontWeight: 600 }}>No tables found</p>
-          <p className="ms-muted" style={{ margin: 0, maxWidth: 380, fontSize: 13 }}>
+        <div className="flex flex-1 flex-col items-center justify-center gap-2.5 p-6 text-center">
+          <Table2 className="size-7 text-muted-foreground/50" aria-hidden />
+          <p className="m-0 text-[13px] font-semibold text-foreground">
+            No tables found
+          </p>
+          <p className="m-0 max-w-[380px] text-xs leading-relaxed text-muted-foreground">
             This paper has no extracted tables
             {overview.source_filename ? ` (${overview.source_filename})` : ""}.
             Table-relation checks have nothing to inspect in the PDF or its
@@ -548,18 +529,12 @@ export function TableEvidenceViewer({
   /* Main view                                                         */
   /* ---------------------------------------------------------------- */
 
-  const relationLine = relation
-    ? [
-        relation.left_table || relation.left_column
-          ? `${relation.left_table ?? "?"}${relation.left_column ? `.${relation.left_column}` : ""}`
-          : null,
-        relation.right_table || relation.right_column
-          ? `${relation.right_table ?? "?"}${relation.right_column ? `.${relation.right_column}` : ""}`
-          : null,
-      ]
-        .filter(Boolean)
-        .join("  →  ")
-    : "";
+  const leftSideDisplay = relation
+    ? [relation.left_table, effectiveLeftColumn].filter(Boolean).join(".") || "left"
+    : null;
+  const rightSideDisplay = relation
+    ? [relation.right_table, effectiveRightColumn].filter(Boolean).join(".") || null
+    : null;
 
   const bannerStats: Array<{ label: string; value: string }> = relation
     ? [
@@ -570,330 +545,427 @@ export function TableEvidenceViewer({
         { label: "p_value", value: formatPValue(relation.p_value) },
         { label: "q_bh", value: formatPValue(relation.q_bh) },
         { label: "pubpeer_pattern", value: relation.pubpeer_pattern || "—" },
+        ...(relation.sample_size !== null && relation.sample_size !== undefined
+          ? [{ label: "sample_size", value: formatNumber(relation.sample_size) }]
+          : []),
       ]
     : [];
 
   return (
-    <div style={rootStyle} data-testid="table-evidence-viewer">
-      <div className="ms-pane-header">
-        <span>Source Data Tables</span>
-        <span className="ms-faint ms-mono" style={{ fontSize: 11.5, fontWeight: 400 }}>
+    <div
+      className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground"
+      data-testid="table-evidence-viewer"
+    >
+      {/* Pane header */}
+      <div className="flex flex-none items-center justify-between gap-2 border-b border-border bg-background px-3.5 py-2">
+        <span className="text-[13px] font-semibold text-foreground">
+          Source Data Tables
+        </span>
+        <span className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">
           {overview.table_count} table{overview.table_count === 1 ? "" : "s"} ·{" "}
           {overview.source_filename}
         </span>
       </div>
 
-      {/* Table selector */}
-      <div style={toolbarStyle}>
-        <label style={sectionLabelStyle} htmlFor="ms-table-evidence-select">
+      {/* Table selector toolbar */}
+      <div className="flex flex-none flex-wrap items-center gap-2 border-b border-border bg-background px-3 py-1.5">
+        <label
+          htmlFor="ms-table-evidence-select"
+          className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground"
+        >
           Table
         </label>
-        <select
-          id="ms-table-evidence-select"
-          className="ms-input"
-          style={{ width: "auto", flex: "1 1 220px", padding: "5px 8px", fontSize: 12.5 }}
+        <Select
           value={selectedTableId ?? ""}
+          onValueChange={(value) => setSelectedTableId(value || null)}
           disabled={loading && !slice}
-          onChange={(event) => setSelectedTableId(event.target.value || null)}
         >
-          {tables.map((table) => (
-            <option key={table.table_id} value={table.table_id}>
-              {formatTableOptionLabel(table)}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger
+            id="ms-table-evidence-select"
+            size="xs"
+            className="min-w-[200px] max-w-[440px] flex-1 font-mono text-[11.5px] tabular-nums"
+          >
+            <SelectValue placeholder="Select a table…" />
+          </SelectTrigger>
+          <SelectContent className="max-w-[560px]">
+            {tables.map((table) => (
+              <SelectItem
+                key={table.table_id}
+                value={table.table_id}
+                className="font-mono text-[11.5px] tabular-nums"
+              >
+                {formatTableOptionLabel(table)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
         {selectedTable ? (
-          <span className="ms-mono ms-faint" style={{ fontSize: 11.5 }}>
-            {selectedTable.source_file}
-          </span>
+          <>
+            <Separator orientation="vertical" className="hidden h-4 sm:block" />
+            <span className="truncate font-mono text-[11px] text-muted-foreground">
+              {selectedTable.source_file}
+            </span>
+          </>
         ) : null}
+
         {relation ? (
-          <span style={{ display: "inline-flex", gap: 6, marginLeft: "auto", flexWrap: "wrap" }}>
+          <div className="ml-auto inline-flex flex-wrap items-center gap-1.5">
             {matchedLeftTable ? (
               <button
                 type="button"
-                className="ms-badge ms-badge--high"
-                style={{
-                  cursor: "pointer",
-                  font: "inherit",
-                  outline:
-                    selectedTableId === matchedLeftTable.table_id
-                      ? "2px solid var(--sev-high)"
-                      : "none",
-                }}
+                className={cn(
+                  "inline-flex cursor-pointer items-center gap-1 rounded-full border border-sev-high-border bg-sev-high-bg px-2 py-0.5 font-mono text-[10.5px] font-semibold text-sev-high transition-colors hover:bg-[#fee4e2]",
+                  selectedTableId === matchedLeftTable.table_id &&
+                    "ring-1 ring-sev-high ring-offset-1",
+                )}
                 onClick={() => setSelectedTableId(matchedLeftTable.table_id)}
                 title={`Jump to left table (${relation.left_table ?? matchedLeftTable.title})`}
               >
-                <Link2 size={11} aria-hidden />
+                <Link2 className="size-3 shrink-0" aria-hidden />
                 left{effectiveLeftColumn ? `: ${effectiveLeftColumn}` : ""}
               </button>
             ) : (
-              <span className="ms-badge ms-badge--high" title="Left (implicated) column">
-                <Link2 size={11} aria-hidden />
+              <Badge
+                variant="sevHigh"
+                className="font-mono text-[10.5px] normal-case"
+                title="Left (implicated) column"
+              >
+                <Link2 className="size-3 shrink-0" aria-hidden />
                 left{effectiveLeftColumn ? `: ${effectiveLeftColumn}` : ""}
-              </span>
+              </Badge>
             )}
+
             {effectiveRightColumn || matchedRightTable ? (
               matchedRightTable ? (
                 <button
                   type="button"
-                  className="ms-badge ms-badge--low"
-                  style={{
-                    cursor: "pointer",
-                    font: "inherit",
-                    outline:
-                      selectedTableId === matchedRightTable.table_id
-                        ? "2px solid var(--sev-low)"
-                        : "none",
-                  }}
+                  className={cn(
+                    "inline-flex cursor-pointer items-center gap-1 rounded-full border border-sev-low-border bg-sev-low-bg px-2 py-0.5 font-mono text-[10.5px] font-semibold text-sev-low transition-colors hover:bg-[#dceef8]",
+                    selectedTableId === matchedRightTable.table_id &&
+                      "ring-1 ring-sev-low ring-offset-1",
+                  )}
                   onClick={() => setSelectedTableId(matchedRightTable.table_id)}
                   title={`Jump to right table (${relation.right_table ?? matchedRightTable.title})`}
                 >
-                  <Link2 size={11} aria-hidden />
+                  <Link2 className="size-3 shrink-0" aria-hidden />
                   right{effectiveRightColumn ? `: ${effectiveRightColumn}` : ""}
                 </button>
               ) : (
-                <span className="ms-badge ms-badge--low" title="Right (compared) column">
-                  <Link2 size={11} aria-hidden />
+                <Badge
+                  variant="sevLow"
+                  className="font-mono text-[10.5px] normal-case"
+                  title="Right (compared) column"
+                >
+                  <Link2 className="size-3 shrink-0" aria-hidden />
                   right{effectiveRightColumn ? `: ${effectiveRightColumn}` : ""}
-                </span>
+                </Badge>
               )
             ) : null}
-          </span>
+          </div>
         ) : null}
       </div>
 
-      <div style={scrollStyle}>
-        {/* Forensic banner for an active table-relation finding */}
-        {relation && activeFinding ? (
-          <section
-            className="ms-card"
-            aria-label="Table relation evidence"
-            style={{
-              borderColor: "var(--sev-high-border)",
-              background: "var(--sev-high-bg)",
-              padding: 11,
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
-              <span className={`ms-badge ms-badge--${activeFinding.severity}`}>
-                {activeFinding.severity}
-              </span>
-              <span style={{ fontWeight: 600, fontSize: 13, color: "var(--sev-high)" }}>
-                {activeFinding.title}
-              </span>
-              <span className="ms-mono ms-faint" style={{ fontSize: 11 }}>
-                {activeFinding.detector} · {activeFinding.finding_id}
-              </span>
-            </div>
-            {activeFinding.evidence_summary ? (
-              <p className="ms-muted" style={{ margin: "6px 0 0", fontSize: 12.5 }}>
-                {activeFinding.evidence_summary}
-              </p>
-            ) : null}
-            {relationLine ? (
-              <p
-                className="ms-mono"
-                style={{ margin: "6px 0 0", fontSize: 12, color: "var(--sev-high)", wordBreak: "break-word" }}
-              >
-                {relationLine}
-              </p>
-            ) : null}
-            <dl
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(118px, 1fr))",
-                gap: 8,
-                margin: "10px 0 0",
-              }}
-            >
-              {bannerStats.map((stat) => (
-                <div key={stat.label}>
-                  <dt className="ms-mono ms-faint" style={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.04em" }}>
-                    {stat.label}
-                  </dt>
-                  <dd
-                    className="ms-mono"
-                    style={{ margin: "2px 0 0", fontSize: 12.5, fontWeight: 600, wordBreak: "break-word" }}
-                    title={stat.value}
-                  >
-                    {stat.value}
-                  </dd>
-                </div>
-              ))}
-              {relation.sample_size !== null && relation.sample_size !== undefined ? (
-                <div>
-                  <dt className="ms-mono ms-faint" style={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.04em" }}>
-                    sample_size
-                  </dt>
-                  <dd className="ms-mono" style={{ margin: "2px 0 0", fontSize: 12.5, fontWeight: 600 }}>
-                    {formatNumber(relation.sample_size)}
-                  </dd>
-                </div>
-              ) : null}
-            </dl>
-          </section>
-        ) : null}
-
-        {/* Slice title / provenance */}
-        {slice ? (
-          <div>
-            <h3 style={{ margin: 0, fontSize: 14, fontWeight: 650 }}>
-              {slice.title || selectedTable?.title || slice.table_id}
-            </h3>
-            <p className="ms-mono ms-faint" style={{ margin: "3px 0 0", fontSize: 11.5 }}>
-              {slice.source_file} · {slice.table_id} · {rangeLabel}
-            </p>
+      {/* Forensic banner for an active table-relation finding */}
+      {relation && activeFinding ? (
+        <section
+          aria-label="Table relation evidence"
+          className="flex flex-none flex-col gap-2 border-b border-border bg-background px-3.5 py-2.5"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant={severityBadgeVariant(activeFinding.severity)}>
+              {activeFinding.severity}
+            </Badge>
+            <span className="text-xs font-semibold text-foreground">
+              {activeFinding.title}
+            </span>
+            <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+              {activeFinding.detector} · {activeFinding.finding_id}
+            </span>
           </div>
-        ) : null}
 
-        {/* Body: loading / error / table */}
+          {activeFinding.evidence_summary ? (
+            <p className="m-0 text-xs leading-relaxed text-muted-foreground">
+              {activeFinding.evidence_summary}
+            </p>
+          ) : null}
+
+          {/* Left vs Right column swatches */}
+          {leftSideDisplay || rightSideDisplay ? (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              {leftSideDisplay ? (
+                <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-sev-high-border bg-background px-2 py-0.5 font-mono text-foreground">
+                  <span
+                    className="size-2 shrink-0 rounded-[2px] bg-sev-high"
+                    aria-hidden
+                  />
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.04em] text-sev-high">
+                    Left
+                  </span>
+                  <span className="break-all font-medium">{leftSideDisplay}</span>
+                </span>
+              ) : null}
+              {leftSideDisplay && rightSideDisplay ? (
+                <span className="font-mono text-muted-foreground" aria-hidden>
+                  →
+                </span>
+              ) : null}
+              {rightSideDisplay ? (
+                <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-sev-low-border bg-background px-2 py-0.5 font-mono text-foreground">
+                  <span
+                    className="size-2 shrink-0 rounded-[2px] bg-sev-low"
+                    aria-hidden
+                  />
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.04em] text-sev-low">
+                    Right
+                  </span>
+                  <span className="break-all font-medium">{rightSideDisplay}</span>
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+
+          {/* Forensic metric badges */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {bannerStats.map((stat) => (
+              <Badge
+                key={stat.label}
+                variant="outline"
+                className="gap-1.5 rounded-[5px] border-border bg-background px-2 py-0.5 font-mono text-[11px] font-normal tabular-nums"
+                title={`${stat.label}: ${stat.value}`}
+              >
+                <span className="text-[10px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                  {stat.label}
+                </span>
+                <span className="font-semibold text-foreground">{stat.value}</span>
+              </Badge>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {/* Slice title / provenance strip */}
+      {slice ? (
+        <div className="flex flex-none flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b border-border bg-muted/40 px-3.5 py-1.5">
+          <h3 className="m-0 truncate text-xs font-semibold text-foreground">
+            {slice.title || selectedTable?.title || slice.table_id}
+          </h3>
+          <span className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">
+            {slice.source_file} · {slice.table_id} · {rangeLabel}
+          </span>
+        </div>
+      ) : null}
+
+      {/* Bounded scroll container so sticky TableHeader works reliably */}
+      <div className="min-h-0 flex-1 overflow-auto bg-background">
         {error ? (
-          <div className="ms-card" style={{ textAlign: "center" }} role="alert">
-            <p style={{ margin: "4px 0", fontWeight: 600 }}>
-              Couldn’t load {selectedTable?.title || "this table"}
-            </p>
-            <p className="ms-mono ms-muted" style={{ margin: "0 0 10px", fontSize: 12, wordBreak: "break-word" }}>
-              {error}
-            </p>
-            <button
-              type="button"
-              className="ms-btn"
-              onClick={() => setRetryNonce((n) => n + 1)}
+          <div className="flex h-full items-center justify-center p-6">
+            <div
+              role="alert"
+              className="flex max-w-md flex-col items-center gap-2 rounded-lg border border-sev-high-border bg-background p-4 text-center"
             >
-              <RotateCcw size={14} aria-hidden />
-              Retry
-            </button>
+              <p className="m-0 text-[13px] font-semibold text-foreground">
+                Couldn’t load {selectedTable?.title || "this table"}
+              </p>
+              <p className="m-0 break-words font-mono text-xs text-muted-foreground">
+                {error}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => setRetryNonce((n) => n + 1)}
+              >
+                <RotateCcw className="size-3" aria-hidden />
+                Retry
+              </Button>
+            </div>
           </div>
         ) : loading && !slice ? (
-          <div style={{ ...centerStyle, height: "auto" }} role="status" aria-live="polite">
-            <Loader2 size={26} aria-hidden style={{ color: "var(--ms-accent)" }} />
-            <p className="ms-muted" style={{ margin: 0, fontSize: 13 }}>
+          <div
+            className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center"
+            role="status"
+            aria-live="polite"
+          >
+            <Loader2 className="size-5 animate-spin text-primary" aria-hidden />
+            <p className="m-0 text-xs text-muted-foreground">
               Loading {selectedTable?.title || "table"}…
             </p>
           </div>
         ) : headers.length === 0 && rows.length === 0 ? (
-          <div className="ms-card" style={{ textAlign: "center" }}>
-            <p style={{ margin: "4px 0", fontWeight: 600 }}>This table has no rows</p>
-            <p className="ms-muted" style={{ margin: 0, fontSize: 13 }}>
-              {selectedTable
-                ? `${selectedTable.title || selectedTable.table_id} reported 0 rows × ${selectedTable.col_count} columns.`
-                : "No table is selected."}
-            </p>
+          <div className="flex h-full items-center justify-center p-6">
+            <div className="flex max-w-md flex-col items-center gap-1.5 rounded-lg border border-border bg-background p-4 text-center">
+              <p className="m-0 text-[13px] font-semibold text-foreground">
+                This table has no rows
+              </p>
+              <p className="m-0 text-xs text-muted-foreground">
+                {selectedTable
+                  ? `${selectedTable.title || selectedTable.table_id} reported 0 rows × ${selectedTable.col_count} columns.`
+                  : "No table is selected."}
+              </p>
+            </div>
           </div>
         ) : (
-          <div
-            style={{
-              overflowX: "auto",
-              border: "1px solid var(--ms-border)",
-              borderRadius: "var(--ms-radius)",
-              background: "var(--ms-surface)",
-              opacity: loading ? 0.55 : 1,
-            }}
+          <Table
+            data-testid="table-evidence-grid"
+            className={cn(
+              "w-full border-separate border-spacing-0 text-xs transition-opacity",
+              loading && "opacity-55",
+            )}
           >
-            <table className="ms-table" data-testid="table-evidence-grid">
-              <thead>
-                <tr>
-                  <th className="ms-num" style={{ width: 52 }}>
-                    #
-                  </th>
-                  {headers.map((header, index) => {
-                    const side = columnSideFor(header);
-                    return (
-                      <th
-                        key={`${header}-${index}`}
-                        style={headerStyleFor(header)}
-                        title={
-                          side === "left"
-                            ? `Implicated left column (${effectiveLeftColumn ?? header})`
-                            : side === "right"
-                              ? `Compared right column (${effectiveRightColumn ?? header})`
-                              : side === "both"
-                                ? "Both implicated columns"
-                                : undefined
-                        }
-                      >
-                        {header}
+            <TableHeader className="sticky top-0 z-10 bg-muted">
+              <TableRow className="border-0 hover:bg-transparent">
+                <TableHead className="w-12 border-r border-b border-border bg-muted text-right font-mono text-[11px] font-semibold text-muted-foreground tabular-nums">
+                  #
+                </TableHead>
+                {headers.map((header, index) => {
+                  const side = columnSideFor(header);
+                  return (
+                    <TableHead
+                      key={`${header}-${index}`}
+                      className={cn(
+                        "border-r border-b border-border bg-muted font-mono text-[11px] font-semibold text-foreground/85 last:border-r-0",
+                        headerHighlightClass(side),
+                      )}
+                      title={
+                        side === "left"
+                          ? `Implicated left column (${effectiveLeftColumn ?? header})`
+                          : side === "right"
+                            ? `Compared right column (${effectiveRightColumn ?? header})`
+                            : side === "both"
+                              ? "Both implicated columns"
+                              : undefined
+                      }
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <span>{header}</span>
                         {side === "left" ? (
-                          <span className="ms-badge ms-badge--high" style={{ marginLeft: 6, fontSize: 10 }}>
+                          <Badge
+                            variant="sevHigh"
+                            className="px-1.5 py-0 text-[9.5px] leading-tight"
+                          >
                             left
-                          </span>
+                          </Badge>
                         ) : null}
                         {side === "right" ? (
-                          <span className="ms-badge ms-badge--low" style={{ marginLeft: 6, fontSize: 10 }}>
+                          <Badge
+                            variant="sevLow"
+                            className="px-1.5 py-0 text-[9.5px] leading-tight"
+                          >
                             right
-                          </span>
+                          </Badge>
                         ) : null}
                         {side === "both" ? (
-                          <span className="ms-badge ms-badge--high" style={{ marginLeft: 6, fontSize: 10 }}>
+                          <Badge
+                            variant="sevHigh"
+                            className="px-1.5 py-0 text-[9.5px] leading-tight"
+                          >
                             left + right
-                          </span>
+                          </Badge>
                         ) : null}
-                      </th>
-                    );
-                  })}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row, rowIndex) => (
-                  <tr key={offset + rowIndex}>
-                    <td className="ms-num ms-faint">{offset + rowIndex + 1}</td>
-                    {Array.from({ length: Math.max(headers.length, row.length) }, (_, colIndex) => {
+                      </span>
+                    </TableHead>
+                  );
+                })}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row, rowIndex) => (
+                <TableRow
+                  key={offset + rowIndex}
+                  className="border-0 hover:bg-muted/40"
+                >
+                  <TableCell className="w-12 select-none border-r border-b border-border bg-muted/25 text-right font-mono text-[11.5px] text-muted-foreground tabular-nums">
+                    {offset + rowIndex + 1}
+                  </TableCell>
+                  {Array.from(
+                    { length: Math.max(headers.length, row.length) },
+                    (_, colIndex) => {
                       const value = row[colIndex] ?? "";
                       const header = headers[colIndex] ?? "";
+                      const side = header ? columnSideFor(header) : null;
                       return (
-                        <td key={colIndex} style={header ? cellStyleFor(header) : undefined}>
-                          {value === "" ? <span className="ms-faint">—</span> : value}
-                        </td>
+                        <TableCell
+                          key={colIndex}
+                          className={cn(
+                            "border-r border-b border-border font-mono text-[12px] text-foreground tabular-nums last:border-r-0",
+                            cellHighlightClass(side),
+                          )}
+                        >
+                          {value === "" ? (
+                            <span className="text-muted-foreground/60">—</span>
+                          ) : (
+                            value
+                          )}
+                        </TableCell>
                       );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    },
+                  )}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         )}
       </div>
 
       {/* Pagination footer */}
-      <div style={footerStyle}>
-        <button
-          type="button"
-          className="ms-btn ms-btn--ghost"
-          style={{ padding: "5px 8px", fontSize: 12.5 }}
-          disabled={!canGoPrev}
-          onClick={() => setOffsetForCurrentTable((current) => Math.max(0, current - PAGE_SIZE))}
-          aria-label="Previous rows"
-          title="Previous rows"
+      <div className="flex flex-none flex-wrap items-center gap-2 border-t border-border bg-background px-3 py-1.5 text-xs">
+        <div className="inline-flex items-center gap-1.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            disabled={!canGoPrev}
+            onClick={() =>
+              setOffsetForCurrentTable((current) => Math.max(0, current - PAGE_SIZE))
+            }
+            aria-label="Previous rows"
+            title="Previous rows"
+          >
+            <ChevronLeft className="size-3.5" aria-hidden />
+            Prev
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            disabled={!canGoNext}
+            onClick={() =>
+              setOffsetForCurrentTable((current) => current + PAGE_SIZE)
+            }
+            aria-label="Next rows"
+            title="Next rows"
+          >
+            Next
+            <ChevronRight className="size-3.5" aria-hidden />
+          </Button>
+        </div>
+
+        <Separator orientation="vertical" className="h-4" />
+
+        <span
+          className="font-mono text-[11.5px] text-muted-foreground tabular-nums"
+          aria-live="polite"
         >
-          <ChevronLeft size={15} aria-hidden />
-          Prev
-        </button>
-        <span className="ms-mono" aria-live="polite">
           {rangeLabel} · {PAGE_SIZE} per page
         </span>
-        <button
-          type="button"
-          className="ms-btn ms-btn--ghost"
-          style={{ padding: "5px 8px", fontSize: 12.5 }}
-          disabled={!canGoNext}
-          onClick={() => setOffsetForCurrentTable((current) => current + PAGE_SIZE)}
-          aria-label="Next rows"
-          title="Next rows"
-        >
-          Next
-          <ChevronRight size={15} aria-hidden />
-        </button>
+
         {loading ? (
-          <span className="ms-muted" style={{ display: "inline-flex", alignItems: "center", gap: 5, marginLeft: "auto" }}>
-            <Loader2 size={13} aria-hidden />
+          <span className="ml-auto inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+            <Loader2 className="size-3.5 animate-spin text-primary" aria-hidden />
             Loading…
           </span>
         ) : relation ? (
-          <span style={{ marginLeft: "auto", display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
-            <span className="ms-badge ms-badge--high">left column</span>
-            <span className="ms-badge ms-badge--low">right column</span>
-          </span>
+          <div className="ml-auto inline-flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-sev-high-border bg-background px-1.5 py-0.5 font-mono text-[10.5px] text-sev-high">
+              <span className="size-2 rounded-[2px] bg-sev-high" aria-hidden />
+              left column
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-sev-low-border bg-background px-1.5 py-0.5 font-mono text-[10.5px] text-sev-low">
+              <span className="size-2 rounded-[2px] bg-sev-low" aria-hidden />
+              right column
+            </span>
+          </div>
         ) : null}
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent } from "react";
+import type { KeyboardEvent } from "react";
 import {
   ArrowUp,
   FileSearch,
@@ -18,8 +18,25 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import type { ManuSiftApiClient } from "../lib/api";
-import type { AggregatedIssue, ProbeResult } from "../lib/types";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import type { ManuSiftApiClient } from "@/lib/api";
+import type { AggregatedIssue, ProbeResult, Severity } from "@/lib/types";
 
 export interface WorkbenchComposerProps {
   api: ManuSiftApiClient | null;
@@ -55,6 +72,34 @@ const FALLBACK_DETECTORS = [
   "text_tortured_phrases",
 ] as const;
 
+type SeverityBadgeVariant = "sevHigh" | "sevMedium" | "sevLow" | "sevInfo";
+
+function severityBadgeVariant(severity: Severity): SeverityBadgeVariant {
+  switch (severity) {
+    case "high":
+      return "sevHigh";
+    case "medium":
+      return "sevMedium";
+    case "low":
+      return "sevLow";
+    case "info":
+      return "sevInfo";
+  }
+}
+
+function severityLeftBorderClass(severity: Severity): string {
+  switch (severity) {
+    case "high":
+      return "border-l-sev-high";
+    case "medium":
+      return "border-l-sev-medium";
+    case "low":
+      return "border-l-sev-low";
+    case "info":
+      return "border-l-sev-info";
+  }
+}
+
 function basename(path: string): string {
   const parts = path.split(/[\\/]/).filter((part) => part.length > 0);
   return parts.length > 0 ? parts[parts.length - 1] : path;
@@ -73,57 +118,6 @@ function formatMs(ms: number): string {
 function errorMessage(cause: unknown, fallback: string): string {
   return cause instanceof Error ? cause.message : fallback;
 }
-
-const chipBaseStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 5,
-  maxWidth: 260,
-  padding: "3px 6px 3px 9px",
-  borderRadius: 999,
-  border: "1px solid var(--ms-border)",
-  background: "var(--ms-surface-2)",
-  color: "var(--ms-ink-2)",
-  fontSize: 12,
-  lineHeight: 1.25,
-};
-
-const chipActionBtnStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 5,
-  padding: "3px 9px",
-  borderRadius: 999,
-  border: "1px dashed var(--ms-border-strong)",
-  background: "#ffffff",
-  color: "var(--ms-ink-2)",
-  font: "inherit",
-  fontSize: 12,
-  fontWeight: 500,
-  cursor: "pointer",
-  whiteSpace: "nowrap",
-};
-
-const chipClearBtnStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  width: 18,
-  height: 18,
-  padding: 0,
-  border: "none",
-  borderRadius: 999,
-  background: "transparent",
-  color: "var(--ms-muted)",
-  cursor: "pointer",
-  flex: "none",
-};
-
-const chipLabelStyle: CSSProperties = {
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
-};
 
 export function WorkbenchComposer({
   api,
@@ -162,7 +156,6 @@ export function WorkbenchComposer({
 
   const probeSeqRef = useRef(0);
   const mountedRef = useRef(true);
-  const probeContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -181,32 +174,12 @@ export function WorkbenchComposer({
     }
   }, [activeDocHash]);
 
-  useEffect(() => {
-    if (!probeOpen) {
-      return;
-    }
-    const onPointerDown = (event: MouseEvent): void => {
-      const container = probeContainerRef.current;
-      if (container && !container.contains(event.target as Node)) {
-        setProbeOpen(false);
-      }
-    };
-    const onKeyDown = (event: globalThis.KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        setProbeOpen(false);
-      }
-    };
-    window.addEventListener("mousedown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("mousedown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [probeOpen]);
-
+  const filteredDetectors = availableDetectors.filter(
+    (d) => d.trim().length > 0,
+  );
   const detectors =
-    availableDetectors.length > 0
-      ? availableDetectors
+    filteredDetectors.length > 0
+      ? filteredDetectors
       : [...FALLBACK_DETECTORS];
   const effectiveDetector = detectors.includes(probeDetector)
     ? probeDetector
@@ -281,174 +254,137 @@ export function WorkbenchComposer({
     : "";
 
   return (
-    <div className="ms-composer-dock">
-      <div
-        className="ms-composer-card"
-        style={{
-          position: "relative",
-          display: "flex",
-          flexDirection: "column",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: 6,
-            padding: "9px 12px 4px",
-          }}
-        >
+    <div className="shrink-0 bg-gradient-to-t from-background via-background/95 to-transparent px-5 pt-2 pb-3.5">
+      <div className="mx-auto flex max-w-[780px] flex-col rounded-xl border border-input bg-background shadow-xs transition focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/15">
+        <div className="flex flex-wrap items-center gap-1.5 px-3 pt-2.5 pb-1">
           {pdfPath.trim() ? (
             <span
-              style={{
-                ...chipBaseStyle,
-                background: "var(--sev-low-bg)",
-                borderColor: "var(--sev-low-border)",
-                color: "var(--ms-accent)",
-                fontWeight: 550,
-              }}
               title={pdfPath}
+              className="inline-flex max-w-[260px] items-center gap-1.5 rounded-full border border-sev-low-border bg-sev-low-bg py-0.5 pr-1 pl-2.5 text-[11.5px] font-medium text-primary"
             >
-              <FileText size={12} style={{ flex: "none" }} aria-hidden />
-              <span className="ms-mono" style={chipLabelStyle}>
-                {basename(pdfPath)}
-              </span>
+              <FileText className="size-3 shrink-0" aria-hidden />
+              <span className="truncate font-mono">{basename(pdfPath)}</span>
               <button
                 type="button"
-                style={chipClearBtnStyle}
                 disabled={isRunning}
                 onClick={() => onPdfPathChange("")}
                 aria-label="Clear PDF path"
                 title="Remove PDF"
+                className="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full text-primary/70 transition-colors hover:bg-primary/10 hover:text-primary disabled:pointer-events-none disabled:opacity-40"
               >
-                <X size={12} aria-hidden />
+                <X className="size-3" aria-hidden />
               </button>
             </span>
           ) : null}
 
-          <button
+          <Button
             type="button"
-            style={{
-              ...chipActionBtnStyle,
-              opacity: isRunning ? 0.5 : 1,
-              cursor: isRunning ? "not-allowed" : "pointer",
-            }}
+            variant="outline"
+            size="xs"
             disabled={isRunning}
             onClick={onPickPdf}
             title="Choose a manuscript PDF"
+            className="rounded-full border-dashed border-input bg-background text-foreground/80 shadow-none hover:bg-accent"
           >
-            <FolderOpen size={12} aria-hidden />
+            <FolderOpen className="size-3" aria-hidden />
             Browse PDF
-          </button>
+          </Button>
 
           {!isTauri ? (
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="xs"
               data-testid="composer-path-toggle"
-              style={{
-                ...chipActionBtnStyle,
-                borderStyle: "solid",
-                background: showPathInput ? "var(--ms-surface-2)" : "#ffffff",
-                opacity: isRunning ? 0.5 : 1,
-                cursor: isRunning ? "not-allowed" : "pointer",
-              }}
+              data-active={showPathInput ? "true" : "false"}
+              aria-expanded={showPathInput}
               disabled={isRunning}
               onClick={() => setShowPathInput((prev) => !prev)}
-              aria-expanded={showPathInput}
               title="Paste a local PDF path (browser mode)"
+              className={cn(
+                "rounded-full text-foreground/80 shadow-none",
+                showPathInput && "border-border bg-secondary text-foreground",
+              )}
             >
-              <Link2 size={12} aria-hidden />
+              <Link2 className="size-3" aria-hidden />
               Path
-            </button>
+            </Button>
           ) : null}
 
           {companionPaths.map((path) => (
-            <span key={path} style={chipBaseStyle} title={path}>
+            <span
+              key={path}
+              title={path}
+              className="inline-flex max-w-[240px] items-center gap-1.5 rounded-full border border-border bg-secondary py-0.5 pr-1 pl-2.5 text-[11.5px] text-foreground/80"
+            >
               <FileSpreadsheet
-                size={12}
-                style={{ flex: "none", color: "var(--ms-muted)" }}
+                className="size-3 shrink-0 text-muted-foreground"
                 aria-hidden
               />
-              <span className="ms-mono" style={chipLabelStyle}>
-                {basename(path)}
-              </span>
+              <span className="truncate font-mono">{basename(path)}</span>
               <button
                 type="button"
-                style={chipClearBtnStyle}
                 disabled={isRunning}
                 onClick={() => handleRemoveCompanion(path)}
                 aria-label={`Remove ${basename(path)}`}
                 title={`Remove ${basename(path)}`}
+                className="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-border/60 hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
               >
-                <X size={12} aria-hidden />
+                <X className="size-3" aria-hidden />
               </button>
             </span>
           ))}
 
-          <button
+          <Button
             type="button"
-            style={{
-              ...chipActionBtnStyle,
-              opacity: isRunning ? 0.5 : 1,
-              cursor: isRunning ? "not-allowed" : "pointer",
-            }}
+            variant="outline"
+            size="xs"
             disabled={isRunning}
             onClick={onPickCompanions}
             title="Attach companion Source Data (.xlsx, .csv, etc.)"
+            className="rounded-full border-dashed border-input bg-background text-foreground/80 shadow-none hover:bg-accent"
           >
-            <Plus size={12} aria-hidden />
+            <Plus className="size-3" aria-hidden />
             Source Data
-          </button>
+          </Button>
 
           {selectedIssue ? (
-            <span
-              style={{
-                ...chipBaseStyle,
-                marginLeft: "auto",
-                background: "var(--sev-medium-bg)",
-                borderColor: "var(--sev-medium-border)",
-                color: "var(--sev-medium)",
-                fontWeight: 550,
-                maxWidth: 300,
-              }}
+            <Badge
+              variant="sevMedium"
               title={`Scoped to issue: ${selectedIssue.title}`}
+              className="ml-auto max-w-[290px] gap-1 py-0.5 pr-1 pl-2 text-[11.5px] font-medium tracking-normal normal-case"
             >
-              <Target size={12} style={{ flex: "none" }} aria-hidden />
-              <span style={chipLabelStyle}>Scoped: {scopedTitle}</span>
+              <Target className="size-3 shrink-0" aria-hidden />
+              <span className="truncate">Scoped: {scopedTitle}</span>
               <button
                 type="button"
-                style={{ ...chipClearBtnStyle, color: "var(--sev-medium)" }}
                 onClick={onClearSelectedIssue}
                 aria-label="Clear scoped issue"
                 title="Clear issue scope"
+                className="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full text-sev-medium/80 transition-colors hover:bg-sev-medium/10 hover:text-sev-medium"
               >
-                <X size={12} aria-hidden />
+                <X className="size-3" aria-hidden />
               </button>
-            </span>
+            </Badge>
           ) : null}
         </div>
 
         {!isTauri && showPathInput ? (
-          <div style={{ padding: "4px 12px 2px" }}>
-            <input
+          <div className="px-3 pt-1 pb-0.5">
+            <Input
               type="text"
               data-testid="composer-path-input"
-              className="ms-input ms-mono"
               value={pdfPath}
               disabled={isRunning}
               onChange={(event) => onPdfPathChange(event.target.value)}
               placeholder="Paste local PDF path, e.g. D:\papers\manuscript.pdf"
-              style={{
-                fontSize: 12,
-                padding: "5px 8px",
-              }}
+              className="h-7 font-mono text-xs"
             />
           </div>
         ) : null}
 
-        <div style={{ padding: "4px 12px 2px" }}>
-          <textarea
+        <div className="px-3 py-1">
+          <Textarea
             data-testid="composer-input"
             rows={2}
             value={draft}
@@ -462,45 +398,16 @@ export function WorkbenchComposer({
                   : "Ask a grounded forensic question about this manuscript… (Enter to send)"
                 : "Attach or drop a PDF to screen, or select a case to ask grounded forensic questions…"
             }
-            style={{
-              width: "100%",
-              border: "none",
-              outline: "none",
-              resize: "none",
-              background: "transparent",
-              font: "inherit",
-              fontSize: 13.5,
-              lineHeight: 1.5,
-              color: "var(--ms-ink)",
-              padding: "4px 2px",
-              cursor: activeJobId ? "text" : "not-allowed",
-              opacity: activeJobId ? 1 : 0.72,
-            }}
+            className="max-h-[160px] min-h-[44px] resize-none border-0 bg-transparent px-0.5 py-1 text-[13px] leading-relaxed shadow-none focus-visible:border-transparent focus-visible:ring-0"
           />
         </div>
 
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 8,
-            flexWrap: "wrap",
-            padding: "6px 10px 9px",
-            borderTop: "1px solid var(--ms-border)",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 px-2.5 py-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <div
               role="group"
               aria-label="Screening tier"
-              style={{
-                display: "inline-flex",
-                padding: 2,
-                borderRadius: 999,
-                border: "1px solid var(--ms-border)",
-                background: "var(--ms-surface-2)",
-              }}
+              className="inline-flex items-center rounded-full border border-border bg-secondary p-0.5"
             >
               {(["fast", "full"] as const).map((option) => {
                 const active = tier === option;
@@ -516,21 +423,12 @@ export function WorkbenchComposer({
                         ? "Fast tier — quick forensic detectors"
                         : "Full tier — complete forensic suite"
                     }
-                    style={{
-                      border: "none",
-                      borderRadius: 999,
-                      padding: "3px 10px",
-                      font: "inherit",
-                      fontSize: 12,
-                      fontWeight: active ? 650 : 500,
-                      background: active ? "#ffffff" : "transparent",
-                      color: active ? "var(--ms-ink)" : "var(--ms-muted)",
-                      boxShadow: active
-                        ? "0 1px 2px rgb(17 24 39 / 0.08)"
-                        : "none",
-                      cursor: isRunning ? "not-allowed" : "pointer",
-                      opacity: isRunning ? 0.55 : 1,
-                    }}
+                    className={cn(
+                      "cursor-pointer rounded-full px-2.5 py-0.5 text-[11.5px] transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                      active
+                        ? "bg-background font-semibold text-foreground shadow-2xs"
+                        : "font-medium text-muted-foreground hover:text-foreground",
+                    )}
                   >
                     {option === "fast" ? "Fast" : "Full"}
                   </button>
@@ -539,25 +437,22 @@ export function WorkbenchComposer({
             </div>
 
             {isRunning ? (
-              <button
+              <Button
                 type="button"
+                variant="destructive"
+                size="sm"
                 data-testid="composer-screen-btn"
-                className="ms-btn ms-btn--danger"
                 onClick={onCancelScreen}
-                style={{ padding: "5px 11px", fontSize: 12.5, borderRadius: 8 }}
               >
-                <Square size={12} aria-hidden />
+                <Square className="size-3" aria-hidden />
                 Cancel
-              </button>
+              </Button>
             ) : (
-              <button
+              <Button
                 type="button"
+                variant={canScreen && !activeJobId ? "default" : "outline"}
+                size="sm"
                 data-testid="composer-screen-btn"
-                className={
-                  canScreen && !activeJobId
-                    ? "ms-btn ms-btn--primary"
-                    : "ms-btn"
-                }
                 disabled={!canScreen}
                 onClick={onStartScreen}
                 title={
@@ -565,276 +460,201 @@ export function WorkbenchComposer({
                     ? `Run ${tier} screening on ${basename(pdfPath)}`
                     : "Attach a PDF to run screening"
                 }
-                style={{ padding: "5px 11px", fontSize: 12.5, borderRadius: 8 }}
               >
-                <Play size={12} aria-hidden />
+                <Play className="size-3" aria-hidden />
                 Screen
-              </button>
+              </Button>
             )}
 
-            <div ref={probeContainerRef} style={{ position: "relative" }}>
-              <button
-                type="button"
-                data-testid="probe-popover-btn"
-                className="ms-btn"
-                disabled={!canProbe}
-                aria-expanded={probeOpen}
-                aria-haspopup="dialog"
-                onClick={() => setProbeOpen((prev) => !prev)}
-                title={
-                  canProbe
-                    ? "Run a single detector against the cached document parse (0 re-parses)"
-                    : "Screen or select a manuscript first to run a targeted probe"
-                }
-                style={{
-                  padding: "5px 10px",
-                  fontSize: 12,
-                  borderRadius: 8,
-                  background: probeOpen ? "var(--ms-surface-2)" : "#ffffff",
-                }}
-              >
-                <FlaskConical
-                  size={13}
-                  style={{ color: canProbe ? "var(--ms-accent)" : undefined }}
-                  aria-hidden
-                />
-                Probe (0 Re-parse)
-              </button>
-
-              {probeOpen && canProbe ? (
-                <div
-                  className="ms-popover"
-                  role="dialog"
-                  aria-label="Targeted Detector Probe"
-                  style={{
-                    bottom: "calc(100% + 8px)",
-                    left: 0,
-                    width: 380,
-                    maxWidth: "min(380px, calc(100vw - 48px))",
-                    padding: 12,
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 10,
-                  }}
+            <Popover
+              open={probeOpen && canProbe}
+              onOpenChange={(open) => setProbeOpen(canProbe ? open : false)}
+            >
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-testid="probe-popover-btn"
+                  data-active={probeOpen && canProbe ? "true" : "false"}
+                  disabled={!canProbe}
+                  title={
+                    canProbe
+                      ? "Run a single detector against the cached document parse (0 re-parses)"
+                      : "Screen or select a manuscript first to run a targeted probe"
+                  }
+                  className={cn(
+                    "text-[11.5px]",
+                    probeOpen && canProbe && "bg-secondary",
+                  )}
                 >
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 8,
-                    }}
+                  <FlaskConical
+                    className={cn("size-3.5", canProbe && "text-primary")}
+                    aria-hidden
+                  />
+                  Probe (0 Re-parse)
+                </Button>
+              </PopoverTrigger>
+
+              <PopoverContent
+                side="top"
+                align="start"
+                sideOffset={8}
+                aria-label="Targeted Detector Probe"
+                className="flex w-[380px] max-w-[calc(100vw-32px)] flex-col gap-2.5 p-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-foreground">
+                    <FlaskConical
+                      className="size-3.5 text-primary"
+                      aria-hidden
+                    />
+                    Targeted Probe (0 Re-parse)
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={() => setProbeOpen(false)}
+                    aria-label="Close probe popover"
+                    className="text-muted-foreground hover:text-foreground"
                   >
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 6,
-                        fontWeight: 650,
-                        fontSize: 13,
-                      }}
-                    >
-                      <FlaskConical
-                        size={14}
-                        style={{ color: "var(--ms-accent)" }}
-                        aria-hidden
-                      />
-                      Targeted Probe (0 Re-parse)
-                    </div>
-                    <button
-                      type="button"
-                      className="ms-btn ms-btn--ghost"
-                      onClick={() => setProbeOpen(false)}
-                      aria-label="Close probe popover"
-                      style={{ padding: 4 }}
-                    >
-                      <X size={14} aria-hidden />
-                    </button>
-                  </div>
-
-                  <p className="ms-muted" style={{ margin: 0, fontSize: 12 }}>
-                    Run one detector directly against the cached parse without
-                    re-parsing the PDF.
-                  </p>
-
-                  <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-                    <select
-                      aria-label="Detector"
-                      className="ms-input ms-mono"
-                      value={effectiveDetector}
-                      disabled={probeLoading}
-                      onChange={(event) => setProbeDetector(event.target.value)}
-                      style={{
-                        flex: 1,
-                        fontSize: 12,
-                        padding: "5px 8px",
-                      }}
-                    >
-                      {detectors.map((det) => (
-                        <option key={det} value={det}>
-                          {det}
-                        </option>
-                      ))}
-                    </select>
-
-                    <button
-                      type="button"
-                      className="ms-btn ms-btn--primary"
-                      disabled={!effectiveDetector || probeLoading}
-                      onClick={() => void handleRunProbe()}
-                      style={{ padding: "5px 11px", fontSize: 12 }}
-                    >
-                      {probeLoading ? (
-                        <Loader2 size={13} className="ms-spin" aria-hidden />
-                      ) : (
-                        <Zap size={13} aria-hidden />
-                      )}
-                      {probeLoading ? "Probing…" : "Run Probe"}
-                    </button>
-                  </div>
-
-                  {probeError ? (
-                    <div
-                      role="alert"
-                      className="ms-mono"
-                      style={{
-                        padding: "7px 9px",
-                        borderRadius: 6,
-                        border: "1px solid var(--sev-high-border)",
-                        background: "var(--sev-high-bg)",
-                        color: "var(--sev-high)",
-                        fontSize: 11.5,
-                        wordBreak: "break-word",
-                      }}
-                    >
-                      {probeError}
-                    </div>
-                  ) : null}
-
-                  {probeResult ? (
-                    <div
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 8,
-                        borderTop: "1px solid var(--ms-border)",
-                        paddingTop: 9,
-                      }}
-                    >
-                      <div
-                        style={{
-                          display: "flex",
-                          flexWrap: "wrap",
-                          alignItems: "center",
-                          gap: 6,
-                        }}
-                      >
-                        <span
-                          className="ms-badge"
-                          style={{
-                            color: "#047857",
-                            background: "#ecfdf5",
-                            borderColor: "#a7f3d0",
-                            fontWeight: 700,
-                          }}
-                          title={`parse_pdf_calls: ${probeResult.parse_pdf_calls}`}
-                        >
-                          <Zap size={11} aria-hidden />
-                          {probeResult.parse_pdf_calls === 0
-                            ? "0 re-parses"
-                            : `${probeResult.parse_pdf_calls} re-parse${probeResult.parse_pdf_calls === 1 ? "" : "s"}`}
-                        </span>
-
-                        <span
-                          className={
-                            probeResult.cache_hit
-                              ? "ms-badge ms-badge--low"
-                              : "ms-badge ms-badge--info"
-                          }
-                        >
-                          {probeResult.cache_hit ? "cache hit" : "no cache hit"}
-                        </span>
-
-                        <span className="ms-trace-duration">
-                          {formatMs(probeResult.duration_ms)}
-                        </span>
-                      </div>
-
-                      {probeResult.findings.length === 0 ? (
-                        <p className="ms-muted" style={{ margin: 0, fontSize: 12 }}>
-                          No findings reported by{" "}
-                          <span className="ms-mono">{probeResult.detector}</span>.
-                        </p>
-                      ) : (
-                        <div
-                          style={{
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: 5,
-                            maxHeight: 190,
-                            overflowY: "auto",
-                          }}
-                        >
-                          {probeResult.findings.map((finding) => (
-                            <button
-                              key={finding.finding_id}
-                              type="button"
-                              onClick={() => onSelectFindingId(finding.finding_id)}
-                              title={`Inspect ${finding.finding_id}: ${finding.title}`}
-                              style={{
-                                display: "flex",
-                                alignItems: "center",
-                                gap: 6,
-                                width: "100%",
-                                padding: "6px 8px",
-                                borderRadius: 7,
-                                border: "1px solid var(--ms-border)",
-                                borderLeft: `3px solid var(--sev-${finding.severity})`,
-                                background: "#ffffff",
-                                cursor: "pointer",
-                                textAlign: "left",
-                                font: "inherit",
-                                fontSize: 12,
-                              }}
-                            >
-                              <span
-                                className={`ms-badge ms-badge--${finding.severity}`}
-                                style={{ flex: "none", fontSize: 10.5, padding: "1px 6px" }}
-                              >
-                                {finding.severity}
-                              </span>
-                              <span
-                                style={{
-                                  flex: 1,
-                                  minWidth: 0,
-                                  overflow: "hidden",
-                                  textOverflow: "ellipsis",
-                                  whiteSpace: "nowrap",
-                                  color: "var(--ms-ink)",
-                                  fontWeight: 550,
-                                }}
-                              >
-                                {finding.title}
-                              </span>
-                              <FileSearch
-                                size={12}
-                                style={{ color: "var(--ms-accent)", flex: "none" }}
-                                aria-hidden
-                              />
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ) : null}
+                    <X className="size-3.5" aria-hidden />
+                  </Button>
                 </div>
-              ) : null}
-            </div>
+
+                <p className="text-[11.5px] leading-snug text-muted-foreground">
+                  Run one detector directly against the cached parse without
+                  re-parsing the PDF.
+                </p>
+
+                <div className="flex items-center gap-1.5">
+                  <Select
+                    value={effectiveDetector}
+                    onValueChange={setProbeDetector}
+                    disabled={probeLoading}
+                  >
+                    <SelectTrigger
+                      size="xs"
+                      aria-label="Detector"
+                      className="min-w-0 flex-1 font-mono text-[11.5px]"
+                    >
+                      <SelectValue placeholder="Select detector" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {detectors.map((det) => (
+                        <SelectItem
+                          key={det}
+                          value={det}
+                          className="font-mono text-[11.5px]"
+                        >
+                          {det}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  <Button
+                    type="button"
+                    variant="default"
+                    size="xs"
+                    disabled={!effectiveDetector || probeLoading}
+                    onClick={() => void handleRunProbe()}
+                    className="h-6 px-2.5 text-[11.5px]"
+                  >
+                    {probeLoading ? (
+                      <Loader2 className="size-3 animate-spin" aria-hidden />
+                    ) : (
+                      <Zap className="size-3" aria-hidden />
+                    )}
+                    {probeLoading ? "Probing…" : "Run Probe"}
+                  </Button>
+                </div>
+
+                {probeError ? (
+                  <div
+                    role="alert"
+                    className="rounded-md border border-sev-high-border bg-sev-high-bg px-2.5 py-1.5 font-mono text-[11px] break-words text-sev-high"
+                  >
+                    {probeError}
+                  </div>
+                ) : null}
+
+                {probeResult ? (
+                  <div className="flex flex-col gap-2 border-t border-border pt-2.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge
+                        variant="duration"
+                        className="font-semibold"
+                        title={`parse_pdf_calls: ${probeResult.parse_pdf_calls}`}
+                      >
+                        <Zap className="size-2.5" aria-hidden />
+                        {probeResult.parse_pdf_calls === 0
+                          ? "0 re-parses"
+                          : `${probeResult.parse_pdf_calls} re-parse${probeResult.parse_pdf_calls === 1 ? "" : "s"}`}
+                      </Badge>
+
+                      <Badge
+                        variant={probeResult.cache_hit ? "sevLow" : "sevInfo"}
+                        className="tracking-normal normal-case"
+                      >
+                        {probeResult.cache_hit ? "cache hit" : "no cache hit"}
+                      </Badge>
+
+                      <Badge variant="duration">
+                        {formatMs(probeResult.duration_ms)}
+                      </Badge>
+                    </div>
+
+                    {probeResult.findings.length === 0 ? (
+                      <p className="text-[11.5px] text-muted-foreground">
+                        No findings reported by{" "}
+                        <span className="font-mono text-foreground">
+                          {probeResult.detector}
+                        </span>
+                        .
+                      </p>
+                    ) : (
+                      <div className="flex max-h-[190px] flex-col gap-1 overflow-y-auto">
+                        {probeResult.findings.map((finding) => (
+                          <button
+                            key={finding.finding_id}
+                            type="button"
+                            onClick={() => onSelectFindingId(finding.finding_id)}
+                            title={`Inspect ${finding.finding_id}: ${finding.title}`}
+                            className={cn(
+                              "flex w-full cursor-pointer items-center gap-1.5 rounded-md border border-border border-l-[3px] bg-background px-2 py-1.5 text-left text-[11.5px] transition-colors hover:border-input hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring",
+                              severityLeftBorderClass(finding.severity),
+                            )}
+                          >
+                            <Badge
+                              variant={severityBadgeVariant(finding.severity)}
+                              className="px-1.5 py-0 text-[9.5px] leading-4"
+                            >
+                              {finding.severity}
+                            </Badge>
+                            <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+                              {finding.title}
+                            </span>
+                            <FileSearch
+                              className="size-3 shrink-0 text-primary"
+                              aria-hidden
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : null}
+              </PopoverContent>
+            </Popover>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-            <button
+          <div className="flex items-center gap-1.5">
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               data-testid="composer-llm-toggle"
               aria-pressed={useLlm}
               disabled={isAsking}
@@ -844,56 +664,43 @@ export function WorkbenchComposer({
                   ? "LLM mode (requires API key): streams thinking trace when present + tool traces + LLM narrative. Click to switch to Offline."
                   : "Offline deterministic mode (no API key): shows read-only tool call traces only, never a thinking trace. Click to switch to LLM (requires API key)."
               }
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 5,
-                padding: "4px 10px",
-                borderRadius: 999,
-                border: useLlm
-                  ? "1px solid var(--sev-low-border)"
-                  : "1px solid var(--ms-border)",
-                background: useLlm ? "var(--sev-low-bg)" : "var(--ms-surface-2)",
-                color: useLlm ? "var(--ms-accent)" : "var(--ms-ink-2)",
-                font: "inherit",
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: isAsking ? "not-allowed" : "pointer",
-                opacity: isAsking ? 0.55 : 1,
-                whiteSpace: "nowrap",
-              }}
+              className={cn(
+                "rounded-full px-2.5 text-[11.5px] font-semibold shadow-none",
+                useLlm
+                  ? "border-sev-low-border bg-sev-low-bg text-primary hover:bg-[#dceef8] hover:text-primary"
+                  : "border-border bg-secondary text-foreground/80 hover:bg-accent",
+              )}
             >
               {useLlm ? (
                 <>
-                  <Sparkles size={12} aria-hidden />
+                  <Sparkles className="size-3" aria-hidden />
                   LLM
                 </>
               ) : (
                 <>
-                  <Terminal size={12} aria-hidden />
+                  <Terminal className="size-3" aria-hidden />
                   Offline
                 </>
               )}
-            </button>
+            </Button>
 
             {isAsking ? (
-              <button
+              <Button
                 type="button"
+                variant="destructive"
+                size="sm"
                 data-testid="composer-send-btn"
-                className="ms-btn ms-btn--danger"
                 onClick={onCancelTurn}
-                style={{
-                  padding: "5px 12px",
-                  fontSize: 12.5,
-                  borderRadius: 999,
-                }}
+                className="rounded-full px-3 text-[12px]"
               >
-                <Square size={12} aria-hidden />
+                <Square className="size-3" aria-hidden />
                 Stop
-              </button>
+              </Button>
             ) : (
-              <button
+              <Button
                 type="button"
+                variant="default"
+                size="sm"
                 data-testid="composer-send-btn"
                 disabled={!canSubmitQuestion}
                 onClick={submitDraft}
@@ -904,28 +711,16 @@ export function WorkbenchComposer({
                       ? "Type a question to send"
                       : "Screen or select a case first"
                 }
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 5,
-                  padding: "5px 12px",
-                  borderRadius: 999,
-                  border: "1px solid transparent",
-                  background: canSubmitQuestion
-                    ? "var(--ms-ink)"
-                    : "var(--ms-surface-3)",
-                  color: canSubmitQuestion ? "#ffffff" : "var(--ms-faint)",
-                  font: "inherit",
-                  fontSize: 12.5,
-                  fontWeight: 600,
-                  cursor: canSubmitQuestion ? "pointer" : "not-allowed",
-                  transition: "background 120ms ease",
-                }}
+                className={cn(
+                  "rounded-full px-3 text-[12px] font-semibold",
+                  canSubmitQuestion
+                    ? "bg-foreground text-background hover:bg-foreground/90"
+                    : "bg-secondary text-muted-foreground",
+                )}
               >
-                <ArrowUp size={14} aria-hidden />
+                <ArrowUp className="size-3.5" aria-hidden />
                 Send
-              </button>
+              </Button>
             )}
           </div>
         </div>

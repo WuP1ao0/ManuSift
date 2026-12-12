@@ -12,7 +12,29 @@ import {
   ShieldAlert,
   Tag,
 } from "lucide-react";
-import { extractPrimaryFindingPage, formatPageLabel } from "../lib/pages";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { cn } from "@/lib/utils";
+import {
+  extractPrimaryFindingPage,
+  formatPageLabel,
+  normalizeFindingPage,
+} from "../lib/pages";
 import type {
   CalibratedFinding,
   GenericEvidence,
@@ -28,63 +50,117 @@ export interface StatAndTextInspectorProps {
   onVerifyStat?: (finding: CalibratedFinding) => void;
 }
 
-interface SuspiciousToolMatch {
-  tool: string;
+interface MetadataAnomalyMatch {
+  label: string;
+  category: "editor" | "anomaly";
   tier: "high" | "medium";
   reason: string;
   regex: RegExp;
 }
 
-const SUSPICIOUS_TOOLS: readonly SuspiciousToolMatch[] = [
+const METADATA_PATTERNS: readonly MetadataAnomalyMatch[] = [
   {
-    tool: "Adobe Photoshop",
+    label: "Adobe Photoshop",
+    category: "editor",
     tier: "high",
     reason: "Raster photo-manipulation editor detected in figure/PDF provenance.",
     regex: /adobe\s+photoshop|photoshop/i,
   },
   {
-    tool: "GIMP",
+    label: "GIMP",
+    category: "editor",
     tier: "high",
     reason: "Raster image editor detected in provenance metadata.",
     regex: /\bgimp\b/i,
   },
   {
-    tool: "Affinity Photo",
+    label: "Affinity Photo",
+    category: "editor",
     tier: "high",
     reason: "Raster photo editor detected in provenance metadata.",
     regex: /affinity\s+photo/i,
   },
   {
-    tool: "PaintShop Pro",
+    label: "PaintShop Pro",
+    category: "editor",
     tier: "high",
     reason: "Raster image editor detected in provenance metadata.",
     regex: /paint\s*shop/i,
   },
   {
-    tool: "AI Image Generator",
+    label: "AI Image Generator",
+    category: "editor",
     tier: "high",
     reason: "Generative AI tool signature detected in metadata.",
     regex: /midjourney|dall-?e|stable\s*diffusion|firefly|comfyui|automatic1111/i,
   },
   {
-    tool: "CorelDRAW",
+    label: "Inverted Peer-Review Timeline",
+    category: "anomaly",
+    tier: "high",
+    reason: "Peer-review milestone ordering is inverted or chronologically impossible.",
+    regex:
+      /inverted\s*(?:peer[- ]?review\s*)?timeline|timeline\s*invert|accepted\s*(?:before|prior\s*to)\s*received|published\s*(?:before|prior\s*to)\s*(?:accepted|received)|received\s*after\s*accepted|peer[- ]?review\s*timeline/i,
+  },
+  {
+    label: "Backdated / Anomalous Date",
+    category: "anomaly",
+    tier: "high",
+    reason: "Document creation or modification timestamp shows backdating or date inconsistency.",
+    regex:
+      /backdat(?:ed|ing)?|creation\s*date.*after|mod\s*date.*before|future\s*date|timestamp\s*(?:mismatch|anomal|inconsisten)|date\s*mismatch/i,
+  },
+  {
+    label: "BioRender",
+    category: "editor",
+    tier: "medium",
+    reason: "Illustration platform (BioRender) signature detected in figure/PDF metadata.",
+    regex: /\bbiorender\b/i,
+  },
+  {
+    label: "XMP Edit History",
+    category: "anomaly",
+    tier: "medium",
+    reason: "Embedded XMP edit history or authoring provenance entries detected.",
+    regex: /\bxmp\b|xmp:creatortool|xmpmm:history|stevt:|photoshop:history|xmp\s+history/i,
+  },
+  {
+    label: "CorelDRAW",
+    category: "editor",
     tier: "medium",
     reason: "Graphics editing suite detected in document metadata.",
     regex: /corel\s*draw|corel\s*photo/i,
   },
   {
-    tool: "Adobe Illustrator",
+    label: "Adobe Illustrator",
+    category: "editor",
     tier: "medium",
     reason: "Vector/figure editing tool detected in provenance metadata.",
     regex: /adobe\s+illustrator/i,
   },
   {
-    tool: "Canva",
+    label: "Canva",
+    category: "editor",
     tier: "medium",
     reason: "Graphic design software detected in document metadata.",
     regex: /\bcanva\b/i,
   },
 ];
+
+function severityBadgeVariant(
+  severity: Severity,
+): "sevHigh" | "sevMedium" | "sevLow" | "sevInfo" {
+  switch (severity) {
+    case "high":
+      return "sevHigh";
+    case "medium":
+      return "sevMedium";
+    case "low":
+      return "sevLow";
+    default:
+      return "sevInfo";
+  }
+}
 
 function humanizeCode(raw: string): string {
   const known: Record<string, string> = {
@@ -129,8 +205,15 @@ function formatNumericValue(value: number | null | undefined): string {
   return Number(value.toFixed(4)).toString();
 }
 
-function extractFallbackPage(finding: CalibratedFinding): number | null {
-  return extractPrimaryFindingPage(finding);
+function formatSignedDelta(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return "—";
+  }
+  if (value === 0) {
+    return "0";
+  }
+  const sign = value > 0 ? "+" : "−";
+  return `${sign}${formatNumericValue(Math.abs(value))}`;
 }
 
 function escapeRegExp(input: string): string {
@@ -164,39 +247,15 @@ function renderHighlightedText(
     return text;
   }
 
-  const bgVar =
+  const markClass =
     severity === "high"
-      ? "var(--sev-high-bg)"
-      : severity === "medium"
-        ? "var(--sev-medium-bg)"
-        : "var(--sev-low-bg)";
-  const fgVar =
-    severity === "high"
-      ? "var(--sev-high)"
-      : severity === "medium"
-        ? "var(--sev-medium)"
-        : "var(--sev-low)";
-  const borderVar =
-    severity === "high"
-      ? "var(--sev-high-border)"
-      : severity === "medium"
-        ? "var(--sev-medium-border)"
-        : "var(--sev-low-border)";
+      ? "rounded-[4px] border border-sev-high-border bg-sev-high-bg px-1 py-0 font-semibold text-sev-high"
+      : "rounded-[4px] border border-sev-medium-border bg-sev-medium-bg px-1 py-0 font-semibold text-sev-medium";
 
   return parts.map((part, idx) => {
     if (idx % 2 === 1) {
       return (
-        <mark
-          key={`${idx}-${part}`}
-          style={{
-            background: bgVar,
-            color: fgVar,
-            border: `1px solid ${borderVar}`,
-            borderRadius: 4,
-            padding: "0 4px",
-            fontWeight: 650,
-          }}
-        >
+        <mark key={`${idx}-${part}`} className={markClass}>
           {part}
         </mark>
       );
@@ -214,24 +273,15 @@ function CalibrationBadge({
 }): React.JSX.Element {
   if (!original) {
     return (
-      <span className="ms-badge" data-severity={finalSeverity}>
+      <Badge variant={severityBadgeVariant(finalSeverity)}>
         {finalSeverity}
-      </span>
+      </Badge>
     );
   }
   const changed = original !== finalSeverity;
   return (
     <span
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 6,
-        padding: "2px 8px",
-        borderRadius: 999,
-        border: "1px solid var(--ms-border)",
-        background: "var(--ms-surface-2)",
-        fontSize: 11.5,
-      }}
+      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/70 py-0.5 pr-1 pl-2 text-[11px]"
       title={
         changed
           ? `Calibrated from ${original} to ${finalSeverity}`
@@ -239,20 +289,19 @@ function CalibrationBadge({
       }
     >
       <span
-        className="ms-mono"
-        style={{
-          textTransform: "uppercase",
-          fontWeight: 600,
-          color: "var(--ms-muted)",
-          textDecoration: changed ? "line-through" : "none",
-        }}
+        className={cn(
+          "font-mono text-[10.5px] font-semibold uppercase text-muted-foreground",
+          changed && "line-through",
+        )}
       >
         {original}
       </span>
-      <span style={{ color: "var(--ms-faint)" }}>→</span>
-      <span className="ms-badge" data-severity={finalSeverity}>
-        {finalSeverity}
+      <span className="text-muted-foreground/70" aria-hidden>
+        →
       </span>
+      <Badge variant={severityBadgeVariant(finalSeverity)} className="py-0 text-[10.5px]">
+        {finalSeverity}
+      </Badge>
     </span>
   );
 }
@@ -271,68 +320,53 @@ function InspectorHeader({
   extraAction?: React.ReactNode;
 }): React.JSX.Element {
   return (
-    <div
-      style={{
-        display: "flex",
-        flexWrap: "wrap",
-        alignItems: "flex-start",
-        justifyContent: "space-between",
-        gap: 10,
-        paddingBottom: 10,
-        borderBottom: "1px solid var(--ms-border)",
-      }}
-    >
-      <div style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 0, flex: 1 }}>
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+    <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2.5 p-0">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <CalibrationBadge
             original={finding.original_severity}
             finalSeverity={finding.severity}
           />
-          <span className="ms-badge ms-mono">{finding.detector}</span>
-          <span className="ms-badge">{kindLabel}</span>
-          <span className="ms-mono ms-faint" style={{ fontSize: 11.5 }}>
+          <Badge variant="outline" className="font-mono text-[10.5px] font-medium">
+            {finding.detector}
+          </Badge>
+          <Badge variant="secondary" className="text-[10.5px]">
+            {kindLabel}
+          </Badge>
+          <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
             {finding.finding_id}
           </span>
         </div>
 
-        <h3
-          className="ms-serif"
-          style={{
-            margin: 0,
-            fontSize: 16.5,
-            fontWeight: 650,
-            color: "var(--ms-ink)",
-            lineHeight: 1.35,
-          }}
-        >
+        <CardTitle className="font-serif text-[15.5px] font-semibold leading-snug text-foreground">
           {finding.title}
-        </h3>
+        </CardTitle>
 
         {finding.location ? (
-          <div style={{ fontSize: 12, color: "var(--ms-muted)" }}>
+          <div className="text-xs text-muted-foreground">
             Location:{" "}
-            <span className="ms-mono" style={{ color: "var(--ms-ink-2)" }}>
+            <span className="font-mono text-[11.5px] text-foreground/85">
               {finding.location}
             </span>
           </div>
         ) : null}
       </div>
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, flex: "none" }}>
+      <div className="flex flex-none flex-wrap items-center gap-1.5">
         {extraAction}
         {onJumpToPage && page !== null ? (
-          <button
+          <Button
             type="button"
-            className="ms-btn"
-            style={{ padding: "5px 10px", fontSize: 12 }}
+            variant="outline"
+            size="xs"
             onClick={() => onJumpToPage(page)}
           >
-            <ExternalLink size={13} />
+            <ExternalLink className="size-3" aria-hidden />
             Jump to {formatPageLabel(page)}
-          </button>
+          </Button>
         ) : null}
       </div>
-    </div>
+    </CardHeader>
   );
 }
 
@@ -340,10 +374,16 @@ function InspectorHeader({
 /* 1. StatCheckCard                                                   */
 /* ------------------------------------------------------------------ */
 
-function analyzeStatCheck(evidence: StatCheckEvidence): {
+type StatCheckEvidenceWithOptionalDecisionError = StatCheckEvidence & {
+  decision_error?: boolean | null;
+  decision_error_at_0_05?: boolean | null;
+};
+
+function analyzeStatCheck(evidence: StatCheckEvidenceWithOptionalDecisionError): {
   absDelta: number | null;
   signedDelta: number | null;
   isPValueTest: boolean;
+  explicitDecisionError: boolean;
   alphaReversal: null | {
     direction: "claimed_sig_actually_nonsig" | "claimed_nonsig_actually_sig";
     reportedSig: boolean;
@@ -397,7 +437,16 @@ function analyzeStatCheck(evidence: StatCheckEvidence): {
     }
   }
 
-  return { absDelta, signedDelta, isPValueTest, alphaReversal };
+  const explicitDecisionError =
+    evidence.decision_error === true || evidence.decision_error_at_0_05 === true;
+
+  return {
+    absDelta,
+    signedDelta,
+    isPValueTest,
+    explicitDecisionError,
+    alphaReversal,
+  };
 }
 
 function StatCheckCard({
@@ -412,8 +461,12 @@ function StatCheckCard({
   onVerifyStat?: (finding: CalibratedFinding) => void;
 }): React.JSX.Element {
   const [copied, setCopied] = useState(false);
-  const page = extractFallbackPage(finding);
+  const page =
+    normalizeFindingPage(evidence.page, finding, "single") ??
+    extractPrimaryFindingPage(finding);
   const analysis = useMemo(() => analyzeStatCheck(evidence), [evidence]);
+  const hasDecisionError =
+    analysis.alphaReversal !== null || analysis.explicitDecisionError;
 
   const handleCopy = (): void => {
     const text = evidence.reported_text || finding.evidence_summary;
@@ -455,11 +508,7 @@ function StatCheckCard({
     finding.evidence_summary.trim() !== (evidence.reported_text || "").trim();
 
   return (
-    <div
-      className="ms-card"
-      data-elevation="raised"
-      style={{ display: "flex", flexDirection: "column", gap: 14 }}
-    >
+    <Card className="gap-3 border-border bg-background p-3.5 shadow-2xs">
       <InspectorHeader
         finding={finding}
         kindLabel={humanizeCode(evidence.test_type)}
@@ -467,412 +516,289 @@ function StatCheckCard({
         onJumpToPage={onJumpToPage}
         extraAction={
           onVerifyStat ? (
-            <button
+            <Button
               type="button"
-              className="ms-btn ms-btn--primary"
-              style={{ padding: "5px 10px", fontSize: 12 }}
+              variant="default"
+              size="xs"
               onClick={() => onVerifyStat(finding)}
             >
-              <Calculator size={13} />
-              Verify Stat
-            </button>
+              <Calculator className="size-3" aria-hidden />
+              Verify in Agent
+            </Button>
           ) : null
         }
       />
 
-      {/* α = 0.05 Significance Reversal Warning Banner */}
-      {analysis.alphaReversal ? (
-        <div
-          role="alert"
-          style={{
-            display: "flex",
-            alignItems: "flex-start",
-            gap: 10,
-            padding: "10px 12px",
-            borderRadius: "var(--ms-radius-sm)",
-            border: "1px solid var(--sev-high-border)",
-            background: "var(--sev-high-bg)",
-            color: "var(--sev-high)",
-          }}
-        >
-          <ShieldAlert size={18} style={{ flex: "none", marginTop: 1 }} />
-          <div style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: 12.5 }}>
-            <strong style={{ fontWeight: 700 }}>
-              Significance Reversal at α = 0.05 (Decision Error)
-            </strong>
-            <span>
-              {analysis.alphaReversal.direction === "claimed_sig_actually_nonsig"
-                ? `Paper reports a statistically significant result (p = ${formatNumericValue(evidence.reported_value)} < 0.05), whereas recomputation yields a non-significant value (p = ${formatNumericValue(evidence.recomputed_value)} ≥ 0.05).`
-                : `Paper reports a non-significant result (p = ${formatNumericValue(evidence.reported_value)} ≥ 0.05), whereas recomputation yields a significant value (p = ${formatNumericValue(evidence.recomputed_value)} < 0.05).`}
-            </span>
+      <Separator />
+
+      <CardContent className="flex flex-col gap-3 p-0">
+        {/* α = 0.05 Significance Reversal Warning Banner */}
+        {hasDecisionError ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-md border border-sev-high-border bg-sev-high-bg px-3 py-2.5 text-sev-high"
+          >
+            <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <div className="flex flex-col gap-0.5 text-xs leading-relaxed">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <strong className="font-semibold">
+                  Significance Reversal at α = 0.05 (Decision Error)
+                </strong>
+                <Badge variant="sevHigh" className="px-1.5 py-0 text-[10px]">
+                  decision_error
+                </Badge>
+              </div>
+              <span className="text-sev-high/90">
+                {analysis.alphaReversal?.direction === "claimed_sig_actually_nonsig"
+                  ? `Paper reports a statistically significant result (p = ${formatNumericValue(evidence.reported_value)} < 0.05), whereas recomputation yields a non-significant value (p = ${formatNumericValue(evidence.recomputed_value)} ≥ 0.05).`
+                  : analysis.alphaReversal?.direction === "claimed_nonsig_actually_sig"
+                    ? `Paper reports a non-significant result (p = ${formatNumericValue(evidence.reported_value)} ≥ 0.05), whereas recomputation yields a significant value (p = ${formatNumericValue(evidence.recomputed_value)} < 0.05).`
+                    : `Reported statistic (${formatNumericValue(evidence.reported_value)}) and recomputed value (${formatNumericValue(evidence.recomputed_value)}) cross the α = 0.05 significance threshold.`}
+              </span>
+            </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
 
-      {/* Side-by-Side Comparison Boxes: Reported vs Recomputed */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
-          gap: 10,
-        }}
-      >
-        <div
-          style={{
-            padding: "12px 14px",
-            borderRadius: "var(--ms-radius-sm)",
-            border: "1px solid var(--ms-border)",
-            background: "var(--ms-surface-2)",
-            display: "flex",
-            flexDirection: "column",
-            gap: 4,
-          }}
-        >
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 650,
-              textTransform: "uppercase",
-              letterSpacing: "0.04em",
-              color: "var(--ms-muted)",
-            }}
-          >
-            Reported Value
-          </span>
-          <span
-            className="ms-mono"
-            style={{
-              fontSize: 22,
-              fontWeight: 700,
-              color: "var(--ms-ink)",
-              lineHeight: 1.2,
-            }}
-          >
-            {formatNumericValue(evidence.reported_value)}
-          </span>
-          {analysis.isPValueTest && evidence.reported_value != null ? (
-            <span className="ms-mono" style={{ fontSize: 11.5, color: "var(--ms-muted)" }}>
-              {evidence.reported_value < 0.05 ? "p < 0.05 (significant)" : "p ≥ 0.05 (n.s.)"}
+        {/* Side-by-Side Comparison Boxes: Reported vs Recomputed vs Delta/n */}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className="flex flex-col gap-1 rounded-md border border-border bg-muted/40 px-3 py-2.5">
+            <span className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+              Reported Value
             </span>
-          ) : null}
-        </div>
+            <span className="font-mono text-xl font-bold leading-tight text-foreground tabular-nums">
+              {formatNumericValue(evidence.reported_value)}
+            </span>
+            {analysis.isPValueTest && evidence.reported_value != null ? (
+              <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                {evidence.reported_value < 0.05
+                  ? "p < 0.05 (significant)"
+                  : "p ≥ 0.05 (n.s.)"}
+              </span>
+            ) : null}
+          </div>
 
-        <div
-          style={{
-            padding: "12px 14px",
-            borderRadius: "var(--ms-radius-sm)",
-            border: `1px solid ${
-              analysis.alphaReversal
-                ? "var(--sev-high-border)"
+          <div
+            className={cn(
+              "flex flex-col gap-1 rounded-md border px-3 py-2.5",
+              hasDecisionError
+                ? "border-sev-high-border bg-sev-high-bg"
                 : analysis.absDelta !== null && analysis.absDelta > 0
-                  ? "var(--sev-medium-border)"
-                  : "var(--ms-border)"
-            }`,
-            background: analysis.alphaReversal
-              ? "var(--sev-high-bg)"
-              : analysis.absDelta !== null && analysis.absDelta > 0
-                ? "var(--sev-medium-bg)"
-                : "var(--ms-surface-2)",
-            display: "flex",
-            flexDirection: "column",
-            gap: 4,
-          }}
-        >
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 650,
-              textTransform: "uppercase",
-              letterSpacing: "0.04em",
-              color: analysis.alphaReversal
-                ? "var(--sev-high)"
-                : "var(--ms-muted)",
-            }}
+                  ? "border-sev-medium-border bg-sev-medium-bg"
+                  : "border-border bg-muted/40",
+            )}
           >
-            Recomputed Value
-          </span>
-          <span
-            className="ms-mono"
-            style={{
-              fontSize: 22,
-              fontWeight: 700,
-              color: analysis.alphaReversal
-                ? "var(--sev-high)"
-                : analysis.absDelta !== null && analysis.absDelta > 0
-                  ? "var(--sev-medium)"
-                  : "var(--ms-ink)",
-              lineHeight: 1.2,
-            }}
-          >
-            {formatNumericValue(evidence.recomputed_value)}
-          </span>
-          {analysis.isPValueTest && evidence.recomputed_value != null ? (
             <span
-              className="ms-mono"
-              style={{
-                fontSize: 11.5,
-                color: analysis.alphaReversal
-                  ? "var(--sev-high)"
-                  : "var(--ms-muted)",
-              }}
+              className={cn(
+                "text-[10.5px] font-semibold uppercase tracking-[0.05em]",
+                hasDecisionError ? "text-sev-high" : "text-muted-foreground",
+              )}
             >
-              {evidence.recomputed_value < 0.05 ? "p < 0.05 (significant)" : "p ≥ 0.05 (n.s.)"}
-            </span>
-          ) : null}
-        </div>
-
-        {/* Delta & Sample Size Box */}
-        <div
-          style={{
-            padding: "12px 14px",
-            borderRadius: "var(--ms-radius-sm)",
-            border: "1px solid var(--ms-border)",
-            background: "var(--ms-bg-raised)",
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "space-between",
-            gap: 8,
-          }}
-        >
-          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span
-              style={{
-                fontSize: 11,
-                fontWeight: 650,
-                textTransform: "uppercase",
-                letterSpacing: "0.04em",
-                color: "var(--ms-muted)",
-              }}
-            >
-              Absolute Delta |Δ|
+              Recomputed Value
             </span>
             <span
-              className="ms-mono"
-              style={{ fontSize: 17, fontWeight: 700, color: "var(--ms-ink)" }}
+              className={cn(
+                "font-mono text-xl font-bold leading-tight tabular-nums",
+                hasDecisionError
+                  ? "text-sev-high"
+                  : analysis.absDelta !== null && analysis.absDelta > 0
+                    ? "text-sev-medium"
+                    : "text-foreground",
+              )}
             >
-              {analysis.absDelta !== null
-                ? formatNumericValue(analysis.absDelta)
-                : "—"}
+              {formatNumericValue(evidence.recomputed_value)}
             </span>
-          </div>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 8,
-              borderTop: "1px solid var(--ms-border)",
-              paddingTop: 6,
-              fontSize: 12,
-            }}
-          >
-            <span className="ms-muted">Sample Size</span>
-            <span className="ms-mono" style={{ fontWeight: 650 }}>
-              {evidence.sample_n != null ? `n = ${evidence.sample_n}` : "—"}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Visual α = 0.05 Threshold Track for p-value checks */}
-      {analysis.isPValueTest &&
-      evidence.reported_value != null &&
-      evidence.recomputed_value != null ? (
-        <div
-          style={{
-            padding: "10px 12px",
-            borderRadius: "var(--ms-radius-sm)",
-            border: "1px solid var(--ms-border)",
-            background: "var(--ms-bg-raised)",
-            display: "flex",
-            flexDirection: "column",
-            gap: 8,
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              fontSize: 11.5,
-              color: "var(--ms-muted)",
-            }}
-          >
-            <span className="ms-mono">p = 0</span>
-            <span className="ms-mono" style={{ fontWeight: 650, color: "var(--ms-ink-2)" }}>
-              α = 0.05 threshold
-            </span>
-            <span className="ms-mono">p = {scaleMax}</span>
-          </div>
-          <div
-            style={{
-              position: "relative",
-              height: 18,
-              borderRadius: 999,
-              background: "var(--ms-surface-2)",
-              border: "1px solid var(--ms-border)",
-            }}
-          >
-            {/* Significant zone [0, 0.05] */}
-            <div
-              style={{
-                position: "absolute",
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: `${(0.05 / scaleMax) * 100}%`,
-                background: "var(--sev-low-bg)",
-                borderRadius: "999px 0 0 999px",
-                borderRight: "2px dashed var(--sev-high)",
-              }}
-            />
-            {/* Reported marker */}
-            <div
-              title={`Reported: ${formatNumericValue(evidence.reported_value)}`}
-              style={{
-                position: "absolute",
-                left: `${Math.min(100, (evidence.reported_value / scaleMax) * 100)}%`,
-                top: "50%",
-                transform: "translate(-50%, -50%)",
-                width: 11,
-                height: 11,
-                borderRadius: "50%",
-                background: "var(--ms-accent)",
-                border: "2px solid var(--ms-surface)",
-                boxShadow: "0 1px 3px rgba(0,0,0,0.3)",
-              }}
-            />
-            {/* Recomputed marker */}
-            <div
-              title={`Recomputed: ${formatNumericValue(evidence.recomputed_value)}`}
-              style={{
-                position: "absolute",
-                left: `${Math.min(100, (evidence.recomputed_value / scaleMax) * 100)}%`,
-                top: "50%",
-                transform: "translate(-50%, -50%)",
-                width: 11,
-                height: 11,
-                borderRadius: 2,
-                background: analysis.alphaReversal
-                  ? "var(--sev-high)"
-                  : "var(--sev-medium)",
-                border: "2px solid var(--ms-surface)",
-                boxShadow: "0 1px 3px rgba(0,0,0,0.3)",
-              }}
-            />
-          </div>
-          <div
-            className="ms-mono"
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 14,
-              fontSize: 11,
-              color: "var(--ms-muted)",
-            }}
-          >
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+            {analysis.isPValueTest && evidence.recomputed_value != null ? (
               <span
+                className={cn(
+                  "font-mono text-[11px] tabular-nums",
+                  hasDecisionError ? "text-sev-high" : "text-muted-foreground",
+                )}
+              >
+                {evidence.recomputed_value < 0.05
+                  ? "p < 0.05 (significant)"
+                  : "p ≥ 0.05 (n.s.)"}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="flex flex-col justify-between gap-2 rounded-md border border-border bg-background px-3 py-2.5">
+            <div className="flex flex-col gap-0.5">
+              <span className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+                Discrepancy |Δ|
+              </span>
+              <span className="font-mono text-base font-bold text-foreground tabular-nums">
+                {analysis.absDelta !== null
+                  ? formatNumericValue(analysis.absDelta)
+                  : "—"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-xs">
+              <span className="text-muted-foreground">Sample Size</span>
+              <span className="font-mono font-semibold text-foreground tabular-nums">
+                {evidence.sample_n != null ? `n = ${evidence.sample_n}` : "—"}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Visual α = 0.05 Threshold Track for p-value checks */}
+        {analysis.isPValueTest &&
+        evidence.reported_value != null &&
+        evidence.recomputed_value != null ? (
+          <div className="flex flex-col gap-2 rounded-md border border-border bg-background px-3 py-2.5">
+            <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
+              <span>p = 0</span>
+              <span className="font-semibold text-foreground/85">
+                α = 0.05 threshold
+              </span>
+              <span>p = {scaleMax}</span>
+            </div>
+            <div className="relative h-4 rounded-full border border-border bg-secondary">
+              {/* Significant zone [0, 0.05] */}
+              <div
+                className="absolute inset-y-0 left-0 rounded-l-full border-r-2 border-dashed border-sev-high bg-sev-low-bg"
+                style={{ width: `${(0.05 / scaleMax) * 100}%` }}
+              />
+              {/* Reported marker */}
+              <div
+                title={`Reported: ${formatNumericValue(evidence.reported_value)}`}
+                className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-primary shadow-xs"
                 style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: "50%",
-                  background: "var(--ms-accent)",
-                  display: "inline-block",
+                  left: `${Math.min(100, (evidence.reported_value / scaleMax) * 100)}%`,
                 }}
               />
-              Reported ({formatNumericValue(evidence.reported_value)})
-            </span>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-              <span
+              {/* Recomputed marker */}
+              <div
+                title={`Recomputed: ${formatNumericValue(evidence.recomputed_value)}`}
+                className={cn(
+                  "absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[2px] border-2 border-background shadow-xs",
+                  hasDecisionError ? "bg-sev-high" : "bg-sev-medium",
+                )}
                 style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: 2,
-                  background: analysis.alphaReversal
-                    ? "var(--sev-high)"
-                    : "var(--sev-medium)",
-                  display: "inline-block",
+                  left: `${Math.min(100, (evidence.recomputed_value / scaleMax) * 100)}%`,
                 }}
               />
-              Recomputed ({formatNumericValue(evidence.recomputed_value)})
-            </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-3.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block size-2 rounded-full bg-primary" />
+                Reported ({formatNumericValue(evidence.reported_value)})
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className={cn(
+                    "inline-block size-2 rounded-[2px]",
+                    hasDecisionError ? "bg-sev-high" : "bg-sev-medium",
+                  )}
+                />
+                Recomputed ({formatNumericValue(evidence.recomputed_value)})
+              </span>
+            </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
 
-      {/* Verbatim Reported Text Block */}
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 8,
-          }}
-        >
-          <span
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 5,
-              fontSize: 11.5,
-              fontWeight: 650,
-              textTransform: "uppercase",
-              letterSpacing: "0.04em",
-              color: "var(--ms-muted)",
-            }}
-          >
-            <Quote size={13} />
-            Verbatim Reported Text
-          </span>
-          {evidence.reported_text ? (
-            <button
-              type="button"
-              className="ms-btn ms-btn--ghost"
-              style={{ padding: "2px 7px", fontSize: 11.5 }}
-              onClick={handleCopy}
-            >
-              {copied ? <Check size={12} /> : <Copy size={12} />}
-              {copied ? "Copied" : "Copy"}
-            </button>
-          ) : null}
+        {/* Structured Statistical Audit Grid */}
+        <div className="overflow-hidden rounded-md border border-border">
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="w-[36%] border-r border-border bg-muted">
+                  Metric
+                </TableHead>
+                <TableHead className="bg-muted">Value</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow>
+                <TableCell className="border-r border-border font-medium text-muted-foreground">
+                  Test Type
+                </TableCell>
+                <TableCell className="font-mono text-foreground">
+                  {humanizeCode(evidence.test_type)}{" "}
+                  <span className="text-muted-foreground">
+                    ({evidence.test_type})
+                  </span>
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell className="border-r border-border font-medium text-muted-foreground">
+                  Reported vs Recomputed
+                </TableCell>
+                <TableCell className="font-mono text-foreground tabular-nums">
+                  {formatNumericValue(evidence.reported_value)} →{" "}
+                  <span
+                    className={cn(
+                      "font-semibold",
+                      hasDecisionError
+                        ? "text-sev-high"
+                        : analysis.absDelta !== null && analysis.absDelta > 0
+                          ? "text-sev-medium"
+                          : "text-foreground",
+                    )}
+                  >
+                    {formatNumericValue(evidence.recomputed_value)}
+                  </span>
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell className="border-r border-border font-medium text-muted-foreground">
+                  Discrepancy (Signed / |Δ|)
+                </TableCell>
+                <TableCell className="font-mono text-foreground tabular-nums">
+                  {formatSignedDelta(analysis.signedDelta)} (|Δ| ={" "}
+                  {formatNumericValue(analysis.absDelta)})
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell className="border-r border-border font-medium text-muted-foreground">
+                  Sample Size (n)
+                </TableCell>
+                <TableCell className="font-mono text-foreground tabular-nums">
+                  {evidence.sample_n != null ? evidence.sample_n : "—"}
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
         </div>
-        <blockquote
-          className="ms-mono"
-          style={{
-            margin: 0,
-            padding: "10px 12px",
-            borderRadius: "var(--ms-radius-sm)",
-            border: "1px solid var(--ms-border)",
-            borderLeft: "3px solid var(--ms-accent)",
-            background: "var(--ms-surface-2)",
-            fontSize: 12.5,
-            lineHeight: 1.5,
-            color: "var(--ms-ink)",
-            whiteSpace: "pre-wrap",
-            wordBreak: "break-word",
-          }}
-        >
-          {evidence.reported_text || finding.evidence_summary || "No verbatim excerpt recorded."}
-        </blockquote>
-      </div>
 
-      {showSeparateSummary ? (
-        <div
-          style={{
-            fontSize: 12.5,
-            color: "var(--ms-ink-2)",
-            padding: "8px 10px",
-            borderRadius: "var(--ms-radius-sm)",
-            background: "var(--ms-bg-raised)",
-            border: "1px solid var(--ms-border)",
-          }}
-        >
-          <strong style={{ color: "var(--ms-ink)" }}>Summary: </strong>
-          {finding.evidence_summary}
+        {/* Verbatim Reported Text Block */}
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+              <Quote className="size-3" aria-hidden />
+              Verbatim Reported Text
+            </span>
+            {evidence.reported_text ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={handleCopy}
+              >
+                {copied ? (
+                  <Check className="size-3" aria-hidden />
+                ) : (
+                  <Copy className="size-3" aria-hidden />
+                )}
+                {copied ? "Copied" : "Copy"}
+              </Button>
+            ) : null}
+          </div>
+          <blockquote className="m-0 rounded-md border border-border border-l-[3px] border-l-primary bg-muted/40 px-3 py-2 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words text-foreground">
+            {evidence.reported_text ||
+              finding.evidence_summary ||
+              "No verbatim excerpt recorded."}
+          </blockquote>
         </div>
-      ) : null}
-    </div>
+
+        {showSeparateSummary ? (
+          <div className="rounded-md border border-border bg-background px-3 py-2 text-xs leading-relaxed text-foreground/85">
+            <strong className="font-semibold text-foreground">Summary: </strong>
+            {finding.evidence_summary}
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -889,15 +815,13 @@ function TextSpanCard({
   evidence: TextSpanEvidence;
   onJumpToPage?: (page: number) => void;
 }): React.JSX.Element {
-  const page = extractFallbackPage(finding);
+  const page =
+    normalizeFindingPage(evidence.page, finding, "single") ??
+    extractPrimaryFindingPage(finding);
   const count = evidence.count ?? 1;
 
   return (
-    <div
-      className="ms-card"
-      data-elevation="raised"
-      style={{ display: "flex", flexDirection: "column", gap: 14 }}
-    >
+    <Card className="gap-3 border-border bg-background p-3.5 shadow-2xs">
       <InspectorHeader
         finding={finding}
         kindLabel="Text Forensics"
@@ -905,158 +829,86 @@ function TextSpanCard({
         onJumpToPage={onJumpToPage}
       />
 
-      {/* Check Badge & Occurrence Metrics */}
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-        <span
-          className="ms-badge"
-          data-severity={finding.severity}
-          title={evidence.check}
-        >
-          <Tag size={12} />
-          {humanizeCode(evidence.check)}
-        </span>
-        <span
-          className="ms-mono"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 5,
-            padding: "3px 9px",
-            borderRadius: "var(--ms-radius-sm)",
-            border: "1px solid var(--ms-border)",
-            background: "var(--ms-surface-2)",
-            fontSize: 12,
-            fontWeight: 650,
-            color: "var(--ms-ink)",
-          }}
-        >
-          {count} {count === 1 ? "occurrence" : "occurrences"}
-        </span>
-        {page !== null ? (
-          <span
-            className="ms-mono"
-            style={{
-              padding: "3px 9px",
-              borderRadius: "var(--ms-radius-sm)",
-              border: "1px solid var(--ms-border)",
-              background: "var(--ms-bg-raised)",
-              fontSize: 12,
-              color: "var(--ms-ink-2)",
-            }}
-          >
-            {formatPageLabel(page)}
-          </span>
-        ) : null}
-        {evidence.bbox ? (
-          <span
-            className="ms-mono ms-muted"
-            style={{
-              padding: "3px 9px",
-              borderRadius: "var(--ms-radius-sm)",
-              border: "1px solid var(--ms-border)",
-              background: "var(--ms-bg-raised)",
-              fontSize: 11.5,
-            }}
-          >
-            bbox ({evidence.bbox.x0.toFixed(1)}, {evidence.bbox.y0.toFixed(1)})→(
-            {evidence.bbox.x1.toFixed(1)}, {evidence.bbox.y1.toFixed(1)}) [
-            {evidence.bbox.coord_space}]
-          </span>
-        ) : null}
-      </div>
+      <Separator />
 
-      {/* Highlighted Matched Phrase */}
-      {evidence.phrase ? (
-        <div
-          style={{
-            padding: "12px 14px",
-            borderRadius: "var(--ms-radius-sm)",
-            border: `1px solid ${
-              finding.severity === "high"
-                ? "var(--sev-high-border)"
-                : finding.severity === "medium"
-                  ? "var(--sev-medium-border)"
-                  : "var(--sev-low-border)"
-            }`,
-            background:
-              finding.severity === "high"
-                ? "var(--sev-high-bg)"
-                : finding.severity === "medium"
-                  ? "var(--sev-medium-bg)"
-                  : "var(--sev-low-bg)",
-            display: "flex",
-            flexDirection: "column",
-            gap: 4,
-          }}
-        >
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 650,
-              textTransform: "uppercase",
-              letterSpacing: "0.04em",
-              color: "var(--ms-muted)",
-            }}
+      <CardContent className="flex flex-col gap-3 p-0">
+        {/* Check Badge & Occurrence Metrics */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge
+            variant={severityBadgeVariant(finding.severity)}
+            title={evidence.check}
           >
-            Matched Phrase
-          </span>
+            <Tag className="size-3" aria-hidden />
+            {humanizeCode(evidence.check)}
+          </Badge>
+          <Badge
+            variant="outline"
+            className="rounded-[5px] font-mono text-[11px] tabular-nums"
+          >
+            {count} {count === 1 ? "occurrence" : "occurrences"}
+          </Badge>
+          {page !== null ? (
+            <Badge
+              variant="secondary"
+              className="rounded-[5px] font-mono text-[11px] tabular-nums"
+            >
+              {formatPageLabel(page)}
+            </Badge>
+          ) : null}
+          {evidence.bbox ? (
+            <Badge
+              variant="outline"
+              className="rounded-[5px] font-mono text-[10.5px] font-normal text-muted-foreground tabular-nums"
+            >
+              bbox ({evidence.bbox.x0.toFixed(1)}, {evidence.bbox.y0.toFixed(1)})→(
+              {evidence.bbox.x1.toFixed(1)}, {evidence.bbox.y1.toFixed(1)}) [
+              {evidence.bbox.coord_space}]
+            </Badge>
+          ) : null}
+        </div>
+
+        {/* Highlighted Matched Phrase Quote Block */}
+        {evidence.phrase ? (
           <div
-            className="ms-serif"
-            style={{
-              fontSize: 16,
-              fontWeight: 650,
-              color:
-                finding.severity === "high"
-                  ? "var(--sev-high)"
-                  : finding.severity === "medium"
-                    ? "var(--sev-medium)"
-                    : "var(--sev-low)",
-              wordBreak: "break-word",
-            }}
+            className={cn(
+              "flex flex-col gap-1 rounded-md border px-3 py-2.5",
+              finding.severity === "high"
+                ? "border-sev-high-border bg-sev-high-bg"
+                : "border-sev-medium-border bg-sev-medium-bg",
+            )}
           >
-            “{evidence.phrase}”
+            <span className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+              Matched Phrase
+            </span>
+            <blockquote
+              className={cn(
+                "m-0 font-serif text-[15px] font-semibold leading-snug break-words",
+                finding.severity === "high"
+                  ? "text-sev-high"
+                  : "text-sev-medium",
+              )}
+            >
+              “{evidence.phrase}”
+            </blockquote>
           </div>
-        </div>
-      ) : null}
+        ) : null}
 
-      {/* Evidence Summary with Inline Phrase Highlighting */}
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <span
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 5,
-            fontSize: 11.5,
-            fontWeight: 650,
-            textTransform: "uppercase",
-            letterSpacing: "0.04em",
-            color: "var(--ms-muted)",
-          }}
-        >
-          <FileText size={13} />
-          Evidence Summary
-        </span>
-        <div
-          style={{
-            padding: "10px 12px",
-            borderRadius: "var(--ms-radius-sm)",
-            border: "1px solid var(--ms-border)",
-            background: "var(--ms-surface-2)",
-            fontSize: 13,
-            lineHeight: 1.55,
-            color: "var(--ms-ink)",
-            whiteSpace: "pre-wrap",
-            wordBreak: "break-word",
-          }}
-        >
-          {renderHighlightedText(
-            finding.evidence_summary || "No textual context captured.",
-            evidence.phrase,
-            finding.severity,
-          )}
+        {/* Evidence Summary Quote Block with Inline <mark> Highlighting */}
+        <div className="flex flex-col gap-1.5">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+            <FileText className="size-3" aria-hidden />
+            Evidence Context
+          </span>
+          <blockquote className="m-0 rounded-md border border-border border-l-[3px] border-l-border bg-muted/40 px-3 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap break-words text-foreground">
+            {renderHighlightedText(
+              finding.evidence_summary || "No textual context captured.",
+              evidence.phrase,
+              finding.severity,
+            )}
+          </blockquote>
         </div>
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -1064,11 +916,11 @@ function TextSpanCard({
 /* 3. MetadataCard                                                    */
 /* ------------------------------------------------------------------ */
 
-function detectSuspiciousTools(text: string): SuspiciousToolMatch[] {
+function detectMetadataAnomalies(text: string): MetadataAnomalyMatch[] {
   if (!text) {
     return [];
   }
-  return SUSPICIOUS_TOOLS.filter((item) => item.regex.test(text));
+  return METADATA_PATTERNS.filter((item) => item.regex.test(text));
 }
 
 function MetadataCard({
@@ -1080,37 +932,38 @@ function MetadataCard({
   evidence: MetadataEvidence;
   onJumpToPage?: (page: number) => void;
 }): React.JSX.Element {
-  const page = extractFallbackPage(finding);
-  const combinedInspectText = [evidence.value ?? "", finding.evidence_summary]
+  const page = extractPrimaryFindingPage(finding);
+  const combinedInspectText = [
+    finding.title,
+    evidence.field ?? "",
+    evidence.value ?? "",
+    finding.evidence_summary,
+  ]
     .filter(Boolean)
     .join(" ");
 
-  const suspiciousMatches = useMemo(
-    () => detectSuspiciousTools(combinedInspectText),
+  const anomalyMatches = useMemo(
+    () => detectMetadataAnomalies(combinedInspectText),
     [combinedInspectText],
   );
-  const topMatch = suspiciousMatches[0] ?? null;
+  const topMatch = anomalyMatches[0] ?? null;
 
   const combinedHighlightRegex = useMemo(() => {
-    if (suspiciousMatches.length === 0) {
+    if (anomalyMatches.length === 0) {
       return null;
     }
     return new RegExp(
-      suspiciousMatches.map((m) => m.regex.source).join("|"),
+      anomalyMatches.map((m) => m.regex.source).join("|"),
       "gi",
     );
-  }, [suspiciousMatches]);
+  }, [anomalyMatches]);
 
   const showSeparateSummary =
     Boolean(finding.evidence_summary) &&
     finding.evidence_summary.trim() !== (evidence.value || "").trim();
 
   return (
-    <div
-      className="ms-card"
-      data-elevation="raised"
-      style={{ display: "flex", flexDirection: "column", gap: 14 }}
-    >
+    <Card className="gap-3 border-border bg-background p-3.5 shadow-2xs">
       <InspectorHeader
         finding={finding}
         kindLabel="Provenance Metadata"
@@ -1118,122 +971,118 @@ function MetadataCard({
         onJumpToPage={onJumpToPage}
       />
 
-      {/* Suspicious Creator / Producer Warning */}
-      {topMatch ? (
-        <div
-          role="alert"
-          style={{
-            display: "flex",
-            alignItems: "flex-start",
-            gap: 10,
-            padding: "10px 12px",
-            borderRadius: "var(--ms-radius-sm)",
-            border: `1px solid ${
+      <Separator />
+
+      <CardContent className="flex flex-col gap-3 p-0">
+        {/* Suspicious Editor / Metadata Anomaly Alert & Badges */}
+        {topMatch ? (
+          <div
+            role="alert"
+            className={cn(
+              "flex items-start gap-2.5 rounded-md border px-3 py-2.5",
               topMatch.tier === "high"
-                ? "var(--sev-high-border)"
-                : "var(--sev-medium-border)"
-            }`,
-            background:
-              topMatch.tier === "high"
-                ? "var(--sev-high-bg)"
-                : "var(--sev-medium-bg)",
-            color:
-              topMatch.tier === "high"
-                ? "var(--sev-high)"
-                : "var(--sev-medium)",
-          }}
-        >
-          <AlertTriangle size={18} style={{ flex: "none", marginTop: 1 }} />
-          <div style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: 12.5 }}>
-            <strong>
-              Suspicious Authoring / Editing Tool Detected:{" "}
-              {suspiciousMatches.map((m) => m.tool).join(", ")}
-            </strong>
-            <span>{topMatch.reason}</span>
+                ? "border-sev-high-border bg-sev-high-bg text-sev-high"
+                : "border-sev-medium-border bg-sev-medium-bg text-sev-medium",
+            )}
+          >
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs">
+              <strong className="font-semibold">
+                {topMatch.category === "editor"
+                  ? "Suspicious Authoring / Editing Tool Detected"
+                  : "Metadata Provenance Anomaly Detected"}
+              </strong>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {anomalyMatches.map((match) => (
+                  <Badge
+                    key={match.label}
+                    variant={match.tier === "high" ? "sevHigh" : "sevMedium"}
+                    className="normal-case"
+                    title={match.reason}
+                  >
+                    {match.label}
+                  </Badge>
+                ))}
+              </div>
+              <span className="leading-relaxed opacity-90">{topMatch.reason}</span>
+            </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
 
-      {/* Structured Provenance Key/Value Table */}
-      <div
-        style={{
-          border: "1px solid var(--ms-border)",
-          borderRadius: "var(--ms-radius-sm)",
-          overflow: "hidden",
-        }}
-      >
-        <table className="ms-table">
-          <thead>
-            <tr>
-              <th style={{ width: "30%" }}>Provenance Field</th>
-              <th>Recorded Value</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td style={{ fontWeight: 600, color: "var(--ms-ink-2)" }}>
-                Source File
-              </td>
-              <td className="ms-mono" style={{ wordBreak: "break-all" }}>
-                {evidence.source_file || "—"}
-              </td>
-            </tr>
-            <tr>
-              <td style={{ fontWeight: 600, color: "var(--ms-ink-2)" }}>
-                Metadata Field
-              </td>
-              <td className="ms-mono">{evidence.field || "—"}</td>
-            </tr>
-            <tr>
-              <td style={{ fontWeight: 600, color: "var(--ms-ink-2)" }}>
-                Value
-              </td>
-              <td
-                className="ms-mono"
-                style={{
-                  whiteSpace: "pre-wrap",
-                  wordBreak: "break-word",
-                }}
-              >
-                {evidence.value
-                  ? renderHighlightedText(
-                      evidence.value,
-                      combinedHighlightRegex,
-                      topMatch?.tier === "high" ? "high" : "medium",
-                    )
-                  : "—"}
-              </td>
-            </tr>
-            <tr>
-              <td style={{ fontWeight: 600, color: "var(--ms-ink-2)" }}>
-                Detector
-              </td>
-              <td className="ms-mono">{finding.detector}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      {showSeparateSummary ? (
-        <div
-          style={{
-            padding: "10px 12px",
-            borderRadius: "var(--ms-radius-sm)",
-            border: "1px solid var(--ms-border)",
-            background: "var(--ms-surface-2)",
-            fontSize: 12.5,
-            color: "var(--ms-ink-2)",
-          }}
-        >
-          <strong style={{ color: "var(--ms-ink)" }}>Evidence Summary: </strong>
-          {renderHighlightedText(
-            finding.evidence_summary,
-            combinedHighlightRegex,
-            topMatch?.tier === "high" ? "high" : "medium",
-          )}
+        {/* Structured Provenance Key/Value Audit Table */}
+        <div className="overflow-hidden rounded-md border border-border">
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="w-[32%] border-r border-border bg-muted">
+                  Provenance Field
+                </TableHead>
+                <TableHead className="bg-muted">Recorded Value</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow>
+                <TableCell className="border-r border-border font-medium text-muted-foreground">
+                  Source File
+                </TableCell>
+                <TableCell className="font-mono break-all whitespace-normal text-foreground">
+                  {evidence.source_file || "—"}
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell className="border-r border-border font-medium text-muted-foreground">
+                  Metadata Field
+                </TableCell>
+                <TableCell className="font-mono whitespace-normal text-foreground">
+                  {evidence.field
+                    ? renderHighlightedText(
+                        evidence.field,
+                        combinedHighlightRegex,
+                        topMatch?.tier === "high" ? "high" : "medium",
+                      )
+                    : "—"}
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell className="border-r border-border font-medium text-muted-foreground">
+                  Value
+                </TableCell>
+                <TableCell className="font-mono whitespace-pre-wrap break-words text-foreground">
+                  {evidence.value
+                    ? renderHighlightedText(
+                        evidence.value,
+                        combinedHighlightRegex,
+                        topMatch?.tier === "high" ? "high" : "medium",
+                      )
+                    : "—"}
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell className="border-r border-border font-medium text-muted-foreground">
+                  Detector
+                </TableCell>
+                <TableCell className="font-mono text-foreground">
+                  {finding.detector}
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
         </div>
-      ) : null}
-    </div>
+
+        {showSeparateSummary ? (
+          <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs leading-relaxed text-foreground/90">
+            <strong className="font-semibold text-foreground">
+              Evidence Summary:{" "}
+            </strong>
+            {renderHighlightedText(
+              finding.evidence_summary,
+              combinedHighlightRegex,
+              topMatch?.tier === "high" ? "high" : "medium",
+            )}
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -1250,121 +1099,87 @@ function GenericCard({
   evidence: GenericEvidence;
   onJumpToPage?: (page: number) => void;
 }): React.JSX.Element {
-  const page = extractFallbackPage(finding);
+  const page = extractPrimaryFindingPage(finding);
   const entries = Object.entries(evidence.summary_kv ?? {});
 
   return (
-    <div
-      className="ms-card"
-      data-elevation="raised"
-      style={{ display: "flex", flexDirection: "column", gap: 14 }}
-    >
+    <Card className="gap-3 border-border bg-background p-3.5 shadow-2xs">
       <InspectorHeader
         finding={finding}
-        kindLabel={evidence.check ? humanizeCode(evidence.check) : "Structured Evidence"}
+        kindLabel={
+          evidence.check ? humanizeCode(evidence.check) : "Structured Evidence"
+        }
         page={page}
         onJumpToPage={onJumpToPage}
       />
 
-      {finding.evidence_summary ? (
-        <div
-          style={{
-            padding: "10px 12px",
-            borderRadius: "var(--ms-radius-sm)",
-            border: "1px solid var(--ms-border)",
-            background: "var(--ms-surface-2)",
-            fontSize: 13,
-            lineHeight: 1.5,
-            color: "var(--ms-ink)",
-            whiteSpace: "pre-wrap",
-            wordBreak: "break-word",
-          }}
-        >
-          {finding.evidence_summary}
-        </div>
-      ) : null}
+      <Separator />
 
-      {entries.length > 0 ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <span
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 5,
-              fontSize: 11.5,
-              fontWeight: 650,
-              textTransform: "uppercase",
-              letterSpacing: "0.04em",
-              color: "var(--ms-muted)",
-            }}
-          >
-            <Database size={13} />
-            Evidence Attributes ({entries.length})
-          </span>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))",
-              gap: 8,
-            }}
-          >
-            {entries.map(([key, val]) => (
-              <div
-                key={key}
-                style={{
-                  padding: "9px 11px",
-                  borderRadius: "var(--ms-radius-sm)",
-                  border: "1px solid var(--ms-border)",
-                  background: "var(--ms-bg-raised)",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 3,
-                  minWidth: 0,
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 600,
-                    color: "var(--ms-muted)",
-                    textTransform: "uppercase",
-                    letterSpacing: "0.03em",
-                  }}
-                >
-                  {humanizeCode(key)}
-                </span>
-                <span
-                  className="ms-mono"
-                  style={{
-                    fontSize: 13,
-                    fontWeight: 600,
-                    color:
-                      val === null
-                        ? "var(--ms-faint)"
-                        : typeof val === "boolean"
-                          ? val
-                            ? "var(--sev-high)"
-                            : "var(--ms-ink-2)"
-                          : "var(--ms-ink)",
-                    wordBreak: "break-word",
-                  }}
-                >
-                  {val === null
-                    ? "—"
-                    : typeof val === "boolean"
-                      ? val
-                        ? "true"
-                        : "false"
-                      : typeof val === "number"
-                        ? formatNumericValue(val)
-                        : val}
-                </span>
-              </div>
-            ))}
+      <CardContent className="flex flex-col gap-3 p-0">
+        {finding.evidence_summary ? (
+          <div className="rounded-md border border-border bg-muted/40 px-3 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap break-words text-foreground">
+            {finding.evidence_summary}
           </div>
-        </div>
-      ) : null}
-    </div>
+        ) : null}
+
+        {entries.length > 0 ? (
+          <div className="flex flex-col gap-1.5">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+              <Database className="size-3" aria-hidden />
+              Evidence Attributes ({entries.length})
+            </span>
+            <div className="overflow-hidden rounded-md border border-border">
+              <Table>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="w-[36%] border-r border-border bg-muted">
+                      Attribute
+                    </TableHead>
+                    <TableHead className="bg-muted">Value</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {entries.map(([key, val]) => (
+                    <TableRow key={key}>
+                      <TableCell
+                        className="border-r border-border font-medium text-muted-foreground whitespace-normal"
+                        title={key}
+                      >
+                        {humanizeCode(key)}
+                      </TableCell>
+                      <TableCell className="font-mono whitespace-normal break-words tabular-nums">
+                        {val === null || val === undefined ? (
+                          <span className="text-muted-foreground/60">—</span>
+                        ) : typeof val === "boolean" ? (
+                          <Badge
+                            variant={val ? "sevHigh" : "outline"}
+                            className="font-mono text-[10.5px] lowercase"
+                          >
+                            {val ? "true" : "false"}
+                          </Badge>
+                        ) : typeof val === "number" ? (
+                          <span className="font-semibold text-foreground">
+                            {formatNumericValue(val)}
+                          </span>
+                        ) : (
+                          <span className="text-foreground">
+                            {val === "" ? "—" : val}
+                          </span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+        ) : !finding.evidence_summary ? (
+          <div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+            No structured evidence attributes recorded for this finding.
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -1379,14 +1194,10 @@ function FallbackEvidenceCard({
   finding: CalibratedFinding;
   onJumpToPage?: (page: number) => void;
 }): React.JSX.Element {
-  const page = extractFallbackPage(finding);
+  const page = extractPrimaryFindingPage(finding);
 
   return (
-    <div
-      className="ms-card"
-      data-elevation="raised"
-      style={{ display: "flex", flexDirection: "column", gap: 12 }}
-    >
+    <Card className="gap-3 border-border bg-background p-3.5 shadow-2xs">
       <InspectorHeader
         finding={finding}
         kindLabel={humanizeCode(finding.evidence.kind)}
@@ -1394,26 +1205,21 @@ function FallbackEvidenceCard({
         onJumpToPage={onJumpToPage}
       />
 
-      <div
-        style={{
-          display: "flex",
-          alignItems: "flex-start",
-          gap: 8,
-          padding: "10px 12px",
-          borderRadius: "var(--ms-radius-sm)",
-          border: "1px solid var(--ms-border)",
-          background: "var(--ms-surface-2)",
-          fontSize: 13,
-          color: "var(--ms-ink)",
-          lineHeight: 1.5,
-        }}
-      >
-        <Info size={16} style={{ flex: "none", marginTop: 2, color: "var(--ms-muted)" }} />
-        <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-          {finding.evidence_summary || "No additional evidence summary available."}
+      <Separator />
+
+      <CardContent className="p-0">
+        <div className="flex items-start gap-2 rounded-md border border-border bg-muted/40 px-3 py-2.5 text-[13px] leading-relaxed text-foreground">
+          <Info
+            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+            aria-hidden
+          />
+          <div className="whitespace-pre-wrap break-words">
+            {finding.evidence_summary ||
+              "No additional evidence summary available."}
+          </div>
         </div>
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 }
 

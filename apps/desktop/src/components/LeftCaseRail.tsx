@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
 import {
   ChevronDown,
   ChevronRight,
@@ -13,13 +12,34 @@ import {
   ShieldQuestion,
   TriangleAlert,
 } from "lucide-react";
+import { Badge, badgeVariants } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import type {
   AggregatedIssue,
   CalibratedFinding,
   JobSummary,
   ScreenResult,
   Severity,
-} from "../lib/types";
+} from "@/lib/types";
 
 export interface LeftCaseRailProps {
   jobs: JobSummary[];
@@ -45,50 +65,34 @@ const SEVERITY_RANK: Record<Severity, number> = {
   info: 3,
 };
 
-const sectionHeaderStyle: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  gap: 6,
-  padding: "6px 8px 6px 10px",
-  flex: "none",
-  userSelect: "none",
-};
+type SeverityBadgeVariant = "sevHigh" | "sevMedium" | "sevLow" | "sevInfo";
+type VerdictBadgeVariant = "verdictClean" | "verdictSuspect" | "verdictFlagged";
 
-const sectionToggleBtnStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 5,
-  flex: 1,
-  minWidth: 0,
-  padding: "2px 0",
-  border: "none",
-  background: "transparent",
-  color: "var(--ms-muted)",
-  font: "inherit",
-  fontSize: 11,
-  fontWeight: 650,
-  letterSpacing: "0.06em",
-  textTransform: "uppercase",
-  cursor: "pointer",
-  textAlign: "left",
-};
+function severityBadgeVariant(severity: Severity): SeverityBadgeVariant {
+  switch (severity) {
+    case "high":
+      return "sevHigh";
+    case "medium":
+      return "sevMedium";
+    case "low":
+      return "sevLow";
+    case "info":
+      return "sevInfo";
+  }
+}
 
-const countPillStyle: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  minWidth: 18,
-  height: 16,
-  padding: "0 5px",
-  borderRadius: 999,
-  background: "var(--ms-surface-3)",
-  color: "var(--ms-ink-2)",
-  fontSize: 10.5,
-  fontWeight: 600,
-  letterSpacing: 0,
-  textTransform: "none",
-};
+function severityLeftBorderClass(severity: Severity): string {
+  switch (severity) {
+    case "high":
+      return "border-l-sev-high";
+    case "medium":
+      return "border-l-sev-medium";
+    case "low":
+      return "border-l-sev-low";
+    case "info":
+      return "border-l-sev-info";
+  }
+}
 
 function basename(path: string, fallback: string): string {
   const parts = path.split(/[\\/]/).filter((part) => part.length > 0);
@@ -134,34 +138,30 @@ function scorePct(score: number): number {
 
 function verdictConfig(verdict: ScreenResult["verdict"]): {
   label: string;
-  colorVar: string;
-  bgColor: string;
-  borderColor: string;
+  variant: VerdictBadgeVariant;
+  barClass: string;
   Icon: typeof ShieldCheck;
 } {
   switch (verdict) {
     case "clean":
       return {
         label: "CLEAN",
-        colorVar: "var(--verdict-clean)",
-        bgColor: "#ecfdf5",
-        borderColor: "#a7f3d0",
+        variant: "verdictClean",
+        barClass: "bg-verdict-clean",
         Icon: ShieldCheck,
       };
     case "suspect":
       return {
         label: "SUSPECT",
-        colorVar: "var(--verdict-suspect)",
-        bgColor: "var(--sev-medium-bg)",
-        borderColor: "var(--sev-medium-border)",
+        variant: "verdictSuspect",
+        barClass: "bg-verdict-suspect",
         Icon: ShieldQuestion,
       };
     case "flagged":
       return {
         label: "FLAGGED",
-        colorVar: "var(--verdict-flagged)",
-        bgColor: "var(--sev-high-bg)",
-        borderColor: "var(--sev-high-border)",
+        variant: "verdictFlagged",
+        barClass: "bg-verdict-flagged",
         Icon: ShieldAlert,
       };
   }
@@ -169,10 +169,8 @@ function verdictConfig(verdict: ScreenResult["verdict"]): {
 
 interface JobBadgeSpec {
   label: string;
-  dotColor: string;
-  textColor: string;
-  bgColor: string;
-  borderColor: string;
+  dotClass: string;
+  variant: VerdictBadgeVariant | SeverityBadgeVariant;
   spinning: boolean;
 }
 
@@ -181,71 +179,48 @@ function jobBadgeSpec(job: JobSummary): JobBadgeSpec {
     if (job.verdict === "flagged") {
       return {
         label: "FLAGGED",
-        dotColor: "var(--verdict-flagged)",
-        textColor: "var(--sev-high)",
-        bgColor: "var(--sev-high-bg)",
-        borderColor: "var(--sev-high-border)",
+        dotClass: "bg-verdict-flagged",
+        variant: "verdictFlagged",
         spinning: false,
       };
     }
     if (job.verdict === "suspect") {
       return {
         label: "SUSPECT",
-        dotColor: "var(--verdict-suspect)",
-        textColor: "var(--sev-medium)",
-        bgColor: "var(--sev-medium-bg)",
-        borderColor: "var(--sev-medium-border)",
+        dotClass: "bg-verdict-suspect",
+        variant: "verdictSuspect",
         spinning: false,
       };
     }
     return {
       label: "CLEAN",
-      dotColor: "var(--verdict-clean)",
-      textColor: "var(--verdict-clean)",
-      bgColor: "#ecfdf5",
-      borderColor: "#a7f3d0",
+      dotClass: "bg-verdict-clean",
+      variant: "verdictClean",
       spinning: false,
     };
   }
   if (job.status === "running" || job.status === "queued") {
     return {
       label: job.status === "running" ? "RUNNING" : "QUEUED",
-      dotColor: "var(--ms-accent)",
-      textColor: "var(--sev-low)",
-      bgColor: "var(--sev-low-bg)",
-      borderColor: "var(--sev-low-border)",
+      dotClass: "text-primary",
+      variant: "sevLow",
       spinning: true,
     };
   }
   if (job.status === "failed") {
     return {
       label: "FAILED",
-      dotColor: "var(--sev-high)",
-      textColor: "var(--sev-high)",
-      bgColor: "var(--sev-high-bg)",
-      borderColor: "var(--sev-high-border)",
+      dotClass: "bg-sev-high",
+      variant: "sevHigh",
       spinning: false,
     };
   }
   return {
     label: "CANCELLED",
-    dotColor: "var(--ms-faint)",
-    textColor: "var(--sev-info)",
-    bgColor: "var(--sev-info-bg)",
-    borderColor: "var(--sev-info-border)",
+    dotClass: "bg-muted-foreground/50",
+    variant: "sevInfo",
     spinning: false,
   };
-}
-
-function severityPill(severity: Severity): ReactNode {
-  return (
-    <span
-      className={`ms-badge ms-badge--${severity}`}
-      style={{ fontSize: 10, padding: "1px 6px", lineHeight: 1.35 }}
-    >
-      {severity}
-    </span>
-  );
 }
 
 export function LeftCaseRail({
@@ -271,7 +246,6 @@ export function LeftCaseRail({
   const [expandedIssueIds, setExpandedIssueIds] = useState<Set<string>>(
     () => new Set(),
   );
-  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
 
   const activeResultJobId = activeResult?.job_id ?? null;
 
@@ -329,16 +303,20 @@ export function LeftCaseRail({
         }
         for (const findingId of issue.finding_ids) {
           const finding = findingsById.get(findingId);
-          if (finding) {
+          if (finding?.evidence.kind) {
             kinds.add(finding.evidence.kind);
           }
         }
       }
       for (const finding of activeResult.findings) {
-        kinds.add(finding.evidence.kind);
+        if (finding.evidence.kind) {
+          kinds.add(finding.evidence.kind);
+        }
       }
     }
-    return [...kinds].sort((a, b) => a.localeCompare(b));
+    return [...kinds]
+      .filter((k) => k.length > 0)
+      .sort((a, b) => a.localeCompare(b));
   }, [activeResult, findingsById]);
 
   useEffect(() => {
@@ -417,973 +395,605 @@ export function LeftCaseRail({
     ? Object.entries(activeResult.detector_errors ?? {})
     : [];
 
-  const casesFlexStyle: CSSProperties = !casesExpanded
-    ? { flex: "none" }
-    : activeResult && triageExpanded
-      ? {
-          flex: "0 1 auto",
-          maxHeight: 204,
-          overflowY: "auto",
-          padding: "0 8px 8px",
-        }
-      : {
-          flex: "1 1 0",
-          minHeight: 0,
-          overflowY: "auto",
-          padding: "0 8px 10px",
-        };
+  const casesTakesFlex = casesExpanded && (!activeResult || !triageExpanded);
 
   return (
-    <aside
-      className="ms-left-rail"
-      data-testid="left-case-rail"
-      aria-label="Cases and triage"
-    >
-      <div
-        style={{
-          padding: "10px 10px 8px",
-          flex: "none",
-          borderBottom: "1px solid var(--ms-border)",
-        }}
+    <TooltipProvider delayDuration={250}>
+      <aside
+        data-testid="left-case-rail"
+        aria-label="Cases and triage"
+        className="flex min-h-0 w-[256px] shrink-0 flex-col overflow-hidden border-r border-border bg-sidebar"
       >
-        <button
-          type="button"
-          className="ms-btn"
-          data-testid="new-screening-btn"
-          onClick={onNewScreening}
-          style={{
-            width: "100%",
-            height: 34,
-            padding: "0 12px",
-            justifyContent: "flex-start",
-            background: "#ffffff",
-            borderColor: "var(--ms-border)",
-            borderRadius: 8,
-            boxShadow: "0 1px 2px rgb(17 24 39 / 0.04)",
-            fontSize: 13,
-            fontWeight: 550,
-            color: "var(--ms-ink)",
-          }}
-        >
-          <Plus
-            size={15}
-            aria-hidden
-            style={{ color: "var(--ms-accent)", flex: "none" }}
-          />
-          <span>New Screening</span>
-        </button>
-      </div>
-
-      <section
-        aria-label="Recent screening cases"
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          minHeight: 0,
-          flex:
-            casesExpanded && (!activeResult || !triageExpanded)
-              ? "1 1 0"
-              : "none",
-        }}
-      >
-        <div style={sectionHeaderStyle}>
-          <button
+        <div className="shrink-0 border-b border-border px-2.5 py-2">
+          <Button
             type="button"
-            style={sectionToggleBtnStyle}
-            aria-expanded={casesExpanded}
-            onClick={() => setCasesExpanded((prev) => !prev)}
+            variant="outline"
+            size="sm"
+            data-testid="new-screening-btn"
+            onClick={onNewScreening}
+            className="h-8 w-full justify-start rounded-md border-border bg-background px-2.5 text-[12.5px] font-medium text-foreground shadow-2xs hover:bg-accent/70"
           >
-            {casesExpanded ? (
-              <ChevronDown size={13} aria-hidden style={{ flex: "none" }} />
-            ) : (
-              <ChevronRight size={13} aria-hidden style={{ flex: "none" }} />
-            )}
-            <span>Cases</span>
-            <span className="ms-mono" style={countPillStyle}>
-              {jobs.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className="ms-btn ms-btn--ghost"
-            data-testid="refresh-cases-btn"
-            onClick={onRefreshJobs}
-            disabled={jobsLoading}
-            title="Refresh cases"
-            aria-label="Refresh cases"
-            style={{
-              padding: 4,
-              height: 22,
-              width: 22,
-              borderRadius: 5,
-              color: "var(--ms-muted)",
-              flex: "none",
-            }}
-          >
-            <RefreshCw
-              size={12.5}
-              aria-hidden
-              className={jobsLoading ? "ms-spin" : undefined}
-            />
-          </button>
+            <Plus className="size-3.5 shrink-0 text-primary" aria-hidden />
+            <span>New Screening</span>
+          </Button>
         </div>
 
-        {casesExpanded ? (
-          <div style={casesFlexStyle}>
-            {jobs.length === 0 ? (
-              <div
-                style={{
-                  padding: "14px 10px",
-                  textAlign: "center",
-                  color: "var(--ms-muted)",
-                  fontSize: 12,
-                  background: "#ffffff",
-                  border: "1px dashed var(--ms-border)",
-                  borderRadius: 8,
-                }}
-              >
-                {jobsLoading ? (
-                  <span
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 6,
-                    }}
-                  >
-                    <Loader2 size={13} aria-hidden className="ms-spin" />
-                    Loading cases…
-                  </span>
-                ) : (
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      gap: 4,
-                    }}
-                  >
-                    <FileText
-                      size={18}
-                      aria-hidden
-                      style={{ color: "var(--ms-faint)" }}
-                    />
-                    <span style={{ fontWeight: 550, color: "var(--ms-ink-2)" }}>
-                      No cases yet
-                    </span>
-                    <span className="ms-faint" style={{ fontSize: 11.5 }}>
-                      Start a screening or drop a PDF
-                    </span>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                {jobs.map((job) => {
-                  const isActive = job.job_id === activeJobId;
-                  const hoverId = `case:${job.job_id}`;
-                  const isHovered = hoveredKey === hoverId;
-                  const badge = jobBadgeSpec(job);
-                  const filename = basename(job.pdf_path, job.job_id);
-                  const timestamp = formatJobTime(
-                    job.finished_at ?? job.updated_at ?? job.created_at,
-                  );
-
-                  return (
-                    <button
-                      key={job.job_id}
-                      type="button"
-                      data-testid="case-item"
-                      data-job-id={job.job_id}
-                      data-active={isActive ? "true" : "false"}
-                      aria-current={isActive ? "true" : undefined}
-                      onClick={() => onSelectJob(job)}
-                      onMouseEnter={() => setHoveredKey(hoverId)}
-                      onMouseLeave={() =>
-                        setHoveredKey((prev) => (prev === hoverId ? null : prev))
-                      }
-                      title={`${job.pdf_path || job.job_id} (${badge.label})`}
-                      style={{
-                        position: "relative",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 4,
-                        width: "100%",
-                        textAlign: "left",
-                        font: "inherit",
-                        cursor: "pointer",
-                        padding: "7px 8px 7px 11px",
-                        borderRadius: 7,
-                        border: isActive
-                          ? "1px solid var(--ms-border)"
-                          : "1px solid transparent",
-                        background: isActive
-                          ? "#ffffff"
-                          : isHovered
-                            ? "#eceef2"
-                            : "transparent",
-                        boxShadow: isActive
-                          ? "0 1px 2px rgb(17 24 39 / 0.05)"
-                          : "none",
-                        color: "var(--ms-ink)",
-                        transition:
-                          "background 110ms ease, border-color 110ms ease",
-                        overflow: "hidden",
-                      }}
-                    >
-                      {isActive ? (
-                        <span
-                          aria-hidden
-                          style={{
-                            position: "absolute",
-                            left: 0,
-                            top: 5,
-                            bottom: 5,
-                            width: 3,
-                            borderRadius: "0 3px 3px 0",
-                            background: "var(--ms-accent)",
-                          }}
-                        />
-                      ) : null}
-
-                      <span
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 6,
-                          minWidth: 0,
-                          width: "100%",
-                        }}
-                      >
-                        {badge.spinning ? (
-                          <Loader2
-                            size={11}
-                            aria-hidden
-                            className="ms-spin"
-                            style={{ color: badge.dotColor, flex: "none" }}
-                          />
-                        ) : (
-                          <span
-                            aria-hidden
-                            style={{
-                              width: 7,
-                              height: 7,
-                              borderRadius: 999,
-                              background: badge.dotColor,
-                              flex: "none",
-                            }}
-                          />
-                        )}
-                        <span
-                          style={{
-                            flex: 1,
-                            minWidth: 0,
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                            fontSize: 12.5,
-                            fontWeight: isActive ? 600 : 500,
-                            color: "var(--ms-ink)",
-                          }}
-                        >
-                          {filename}
-                        </span>
-                        <span
-                          style={{
-                            flex: "none",
-                            fontSize: 9.5,
-                            fontWeight: 650,
-                            letterSpacing: "0.03em",
-                            lineHeight: 1.25,
-                            padding: "1px 5px",
-                            borderRadius: 999,
-                            color: badge.textColor,
-                            background: badge.bgColor,
-                            border: `1px solid ${badge.borderColor}`,
-                          }}
-                        >
-                          {badge.label}
-                        </span>
-                      </span>
-
-                      <span
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: 6,
-                          paddingLeft: 13,
-                          fontSize: 11,
-                          color: "var(--ms-muted)",
-                        }}
-                      >
-                        <span
-                          className="ms-mono"
-                          style={{
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {badge.spinning && job.progress_pct > 0
-                            ? `${Math.round(job.progress_pct)}% · ${job.stage}`
-                            : `${job.issue_count}i / ${job.finding_count}f`}
-                        </span>
-                        {timestamp ? (
-                          <span
-                            className="ms-mono ms-faint"
-                            style={{ fontSize: 10.5, flex: "none" }}
-                          >
-                            {timestamp}
-                          </span>
-                        ) : null}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        ) : null}
-      </section>
-
-      {activeResult ? (
-        <section
-          aria-label="Active case triage issues"
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            minHeight: 0,
-            flex: triageExpanded ? "1 1 0" : "none",
-            borderTop: "1px solid var(--ms-border)",
-          }}
+        <Collapsible
+          open={casesExpanded}
+          onOpenChange={setCasesExpanded}
+          asChild
         >
-          <div style={sectionHeaderStyle}>
-            <button
-              type="button"
-              style={sectionToggleBtnStyle}
-              aria-expanded={triageExpanded}
-              onClick={() => setTriageExpanded((prev) => !prev)}
-            >
-              {triageExpanded ? (
-                <ChevronDown size={13} aria-hidden style={{ flex: "none" }} />
-              ) : (
-                <ChevronRight size={13} aria-hidden style={{ flex: "none" }} />
-              )}
-              <span>Triage Issues</span>
-              <span className="ms-mono" style={countPillStyle}>
-                {filtersActive
-                  ? `${visibleIssues.length}/${activeResult.issue_count}`
-                  : activeResult.issue_count}
-              </span>
-            </button>
-            <span
-              className="ms-mono ms-faint"
-              style={{ fontSize: 10.5, flex: "none", paddingRight: 2 }}
-              title={`${activeResult.finding_count} calibrated finding(s)`}
-            >
-              {activeResult.finding_count}f
-            </span>
-          </div>
-
-          {triageExpanded ? (
-            <div
-              style={{
-                flex: "1 1 0",
-                minHeight: 0,
-                overflowY: "auto",
-                padding: "0 8px 12px",
-                display: "flex",
-                flexDirection: "column",
-                gap: 8,
-              }}
-            >
-              {(() => {
-                const verdict = verdictConfig(activeResult.verdict);
-                const VerdictIcon = verdict.Icon;
-                const pct = scorePct(activeResult.score);
-                const clampedScore = Math.min(
-                  1,
-                  Math.max(0, Number.isFinite(activeResult.score) ? activeResult.score : 0),
-                );
-                return (
-                  <div
-                    style={{
-                      background: "#ffffff",
-                      border: "1px solid var(--ms-border)",
-                      borderRadius: 8,
-                      padding: "8px 10px",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 6,
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 6,
-                        justifyContent: "space-between",
-                      }}
-                    >
-                      <span
-                        data-verdict={activeResult.verdict}
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 4,
-                          fontSize: 11,
-                          fontWeight: 650,
-                          letterSpacing: "0.03em",
-                          padding: "2px 7px",
-                          borderRadius: 999,
-                          color: verdict.colorVar,
-                          background: verdict.bgColor,
-                          border: `1px solid ${verdict.borderColor}`,
-                        }}
-                      >
-                        <VerdictIcon size={12} aria-hidden />
-                        {verdict.label}
-                      </span>
-
-                      <span
-                        className="ms-mono"
-                        style={{
-                          fontSize: 12,
-                          fontWeight: 650,
-                          color: "var(--ms-ink)",
-                        }}
-                        title={`Risk score ${activeResult.score.toFixed(3)} (${Math.round(pct)}%)`}
-                      >
-                        {activeResult.score.toFixed(3)}
-                      </span>
-                    </div>
-
-                    <div
-                      role="meter"
-                      aria-label="Severity-weighted risk score"
-                      aria-valuemin={0}
-                      aria-valuemax={1}
-                      aria-valuenow={clampedScore}
-                      aria-valuetext={`${activeResult.score.toFixed(3)} (${Math.round(pct)}%)`}
-                      style={{
-                        height: 6,
-                        borderRadius: 999,
-                        background: "var(--ms-surface-3)",
-                        overflow: "hidden",
-                      }}
-                    >
-                      <div
-                        style={{
-                          width: `${pct}%`,
-                          height: "100%",
-                          borderRadius: 999,
-                          background: verdict.colorVar,
-                          transition: "width 240ms ease",
-                        }}
-                      />
-                    </div>
-
-                    <div
-                      className="ms-mono ms-faint"
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: 6,
-                        fontSize: 10.5,
-                      }}
-                    >
-                      <span>
-                        {formatMs(activeResult.parse_ms)} /{" "}
-                        {formatMs(activeResult.total_ms)}
-                      </span>
-                      {activeResult.cache_hit ? (
-                        <span
-                          style={{
-                            color: "var(--sev-low)",
-                            fontWeight: 600,
-                          }}
-                        >
-                          cached
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-                );
-              })()}
-
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 6,
-                }}
-              >
-                <div
-                  role="group"
-                  aria-label="Filter issues by severity"
-                  style={{ display: "flex", gap: 4, flexWrap: "wrap" }}
+          <section
+            aria-label="Recent screening cases"
+            className={cn(
+              "flex min-h-0 flex-col",
+              casesTakesFlex ? "flex-1" : "shrink-0",
+            )}
+          >
+            <div className="flex shrink-0 items-center justify-between gap-1.5 px-2.5 py-1.5 select-none">
+              <CollapsibleTrigger asChild>
+                <button
+                  type="button"
+                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 py-0.5 text-left text-[10.5px] font-semibold tracking-[0.06em] text-muted-foreground uppercase transition-colors hover:text-foreground focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-ring"
                 >
-                  {SEVERITIES.map((severity) => {
-                    const active = severityFilter.has(severity);
+                  {casesExpanded ? (
+                    <ChevronDown className="size-3 shrink-0" aria-hidden />
+                  ) : (
+                    <ChevronRight className="size-3 shrink-0" aria-hidden />
+                  )}
+                  <span>Cases</span>
+                  <span className="inline-flex h-4 min-w-[18px] items-center justify-center rounded-full bg-border/80 px-1.5 font-mono text-[10px] font-semibold tracking-normal text-foreground/80 normal-case tabular-nums">
+                    {jobs.length}
+                  </span>
+                </button>
+              </CollapsibleTrigger>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                data-testid="refresh-cases-btn"
+                onClick={onRefreshJobs}
+                disabled={jobsLoading}
+                title="Refresh cases"
+                aria-label="Refresh cases"
+                className="size-5.5 shrink-0 text-muted-foreground hover:text-foreground"
+              >
+                <RefreshCw
+                  className={cn("size-3", jobsLoading && "animate-spin")}
+                  aria-hidden
+                />
+              </Button>
+            </div>
+
+            <CollapsibleContent
+              className={cn(
+                "overflow-y-auto px-2",
+                activeResult && triageExpanded
+                  ? "max-h-[192px] pb-2"
+                  : "min-h-0 flex-1 pb-2.5",
+              )}
+            >
+              {jobs.length === 0 ? (
+                <div className="rounded-md border border-dashed border-border bg-background px-2.5 py-3.5 text-center text-xs text-muted-foreground">
+                  {jobsLoading ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Loader2
+                        className="size-3.5 animate-spin text-primary"
+                        aria-hidden
+                      />
+                      Loading cases…
+                    </span>
+                  ) : (
+                    <div className="flex flex-col items-center gap-1">
+                      <FileText
+                        className="size-4 text-muted-foreground/50"
+                        aria-hidden
+                      />
+                      <span className="font-medium text-foreground/85">
+                        No cases yet
+                      </span>
+                      <span className="text-[11px] text-muted-foreground/80">
+                        Start a screening or drop a PDF
+                      </span>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="flex flex-col gap-0.5">
+                  {jobs.map((job) => {
+                    const isActive = job.job_id === activeJobId;
+                    const badge = jobBadgeSpec(job);
+                    const filename = basename(job.pdf_path, job.job_id);
+                    const timestamp = formatJobTime(
+                      job.finished_at ?? job.updated_at ?? job.created_at,
+                    );
+
                     return (
                       <button
-                        key={severity}
+                        key={job.job_id}
                         type="button"
-                        aria-pressed={active}
-                        onClick={() => toggleSeverity(severity)}
-                        className={`ms-badge ms-badge--${severity}`}
-                        title={`${active ? "Hide" : "Show"} ${severity} issues`}
-                        style={{
-                          cursor: "pointer",
-                          font: "inherit",
-                          fontSize: 10.5,
-                          fontWeight: 600,
-                          padding: "2px 6px",
-                          opacity: active ? 1 : 0.38,
-                          textDecoration: active ? "none" : "line-through",
-                        }}
+                        data-testid="case-item"
+                        data-job-id={job.job_id}
+                        data-active={isActive ? "true" : "false"}
+                        aria-current={isActive ? "true" : undefined}
+                        onClick={() => onSelectJob(job)}
+                        title={`${job.pdf_path || job.job_id} (${badge.label})`}
+                        className={cn(
+                          "relative flex w-full cursor-pointer flex-col gap-1 overflow-hidden rounded-md border px-2.5 py-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+                          isActive
+                            ? "border-border bg-background shadow-2xs"
+                            : "border-transparent bg-transparent hover:border-border/70 hover:bg-accent/90",
+                        )}
                       >
-                        {severity} {severityCounts[severity]}
+                        {isActive ? (
+                          <span
+                            aria-hidden
+                            className="absolute top-1.5 bottom-1.5 left-0 w-[2.5px] rounded-r-full bg-primary"
+                          />
+                        ) : null}
+
+                        <span className="flex w-full min-w-0 items-center gap-1.5">
+                          {badge.spinning ? (
+                            <Loader2
+                              aria-hidden
+                              className={cn(
+                                "size-2.5 shrink-0 animate-spin",
+                                badge.dotClass,
+                              )}
+                            />
+                          ) : (
+                            <span
+                              aria-hidden
+                              className={cn(
+                                "size-1.5 shrink-0 rounded-full",
+                                badge.dotClass,
+                              )}
+                            />
+                          )}
+                          <span
+                            className={cn(
+                              "min-w-0 flex-1 truncate text-[12px] text-foreground",
+                              isActive ? "font-semibold" : "font-medium",
+                            )}
+                          >
+                            {filename}
+                          </span>
+                          <Badge
+                            variant={badge.variant}
+                            className="px-1.5 py-0 text-[9.5px] leading-4"
+                          >
+                            {badge.label}
+                          </Badge>
+                        </span>
+
+                        <span className="flex items-center justify-between gap-1.5 pl-3 text-[10.5px] text-muted-foreground">
+                          <span className="truncate font-mono tabular-nums">
+                            {badge.spinning && job.progress_pct > 0
+                              ? `${Math.round(job.progress_pct)}% · ${job.stage}`
+                              : `${job.issue_count}i / ${job.finding_count}f`}
+                          </span>
+                          {timestamp ? (
+                            <span className="shrink-0 font-mono text-[10px] text-muted-foreground/75 tabular-nums">
+                              {timestamp}
+                            </span>
+                          ) : null}
+                        </span>
                       </button>
                     );
                   })}
                 </div>
+              )}
+            </CollapsibleContent>
+          </section>
+        </Collapsible>
 
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 5,
-                  }}
-                >
-                  <select
-                    aria-label="Filter by evidence kind"
-                    className="ms-input"
-                    value={kindFilter}
-                    onChange={(event) => setKindFilter(event.target.value)}
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      padding: "4px 7px",
-                      fontSize: 11.5,
-                      background: "#ffffff",
-                      borderColor: "var(--ms-border)",
-                      borderRadius: 6,
-                    }}
-                  >
-                    <option value="all">All evidence kinds</option>
-                    {kindOptions.map((kind) => (
-                      <option key={kind} value={kind}>
-                        {kind}
-                      </option>
-                    ))}
-                  </select>
-
-                  {filtersActive ? (
-                    <button
-                      type="button"
-                      className="ms-btn ms-btn--ghost"
-                      onClick={clearFilters}
-                      style={{
-                        padding: "3px 6px",
-                        fontSize: 11,
-                        color: "var(--ms-accent)",
-                        flex: "none",
-                      }}
-                    >
-                      Reset
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-
-              {detectorErrors.length > 0 ? (
-                <div
-                  role="alert"
-                  aria-label="Detector errors"
-                  style={{
-                    background: "var(--sev-medium-bg)",
-                    border: "1px solid var(--sev-medium-border)",
-                    borderRadius: 8,
-                    padding: "8px 9px",
-                    fontSize: 11.5,
-                  }}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 5,
-                      fontWeight: 600,
-                      color: "var(--sev-medium)",
-                    }}
-                  >
-                    <TriangleAlert size={13} aria-hidden style={{ flex: "none" }} />
-                    <span>
-                      {detectorErrors.length} detector error
-                      {detectorErrors.length === 1 ? "" : "s"}
-                    </span>
-                  </div>
-                  <ul
-                    className="ms-mono"
-                    style={{
-                      margin: "5px 0 0",
-                      paddingLeft: 15,
-                      fontSize: 10.5,
-                      color: "var(--ms-ink-2)",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 2,
-                    }}
-                  >
-                    {detectorErrors.map(([detector, message]) => (
-                      <li
-                        key={detector}
-                        title={`${detector}: ${message}`}
-                        style={{ wordBreak: "break-word" }}
-                      >
-                        <strong>{detector}:</strong> {message}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-
-              {activeResult.issues.length === 0 ? (
-                <div
-                  style={{
-                    background: "#ffffff",
-                    border: "1px solid var(--ms-border)",
-                    borderRadius: 8,
-                    padding: "14px 10px",
-                    textAlign: "center",
-                  }}
-                >
-                  <ShieldCheck
-                    size={20}
-                    aria-hidden
-                    style={{ color: "var(--verdict-clean)" }}
-                  />
-                  <p
-                    style={{
-                      margin: "5px 0 2px",
-                      fontSize: 12.5,
-                      fontWeight: 600,
-                    }}
-                  >
-                    No issues found
-                  </p>
-                  <p className="ms-muted" style={{ margin: 0, fontSize: 11.5 }}>
-                    Screening completed cleanly.
-                  </p>
-                </div>
-              ) : visibleIssues.length === 0 ? (
-                <div
-                  style={{
-                    background: "#ffffff",
-                    border: "1px solid var(--ms-border)",
-                    borderRadius: 8,
-                    padding: "12px 10px",
-                    textAlign: "center",
-                  }}
-                >
-                  <p
-                    style={{
-                      margin: "0 0 6px",
-                      fontSize: 12,
-                      fontWeight: 600,
-                    }}
-                  >
-                    No matching issues
-                  </p>
+        {activeResult ? (
+          <Collapsible
+            open={triageExpanded}
+            onOpenChange={setTriageExpanded}
+            asChild
+          >
+            <section
+              aria-label="Active case triage issues"
+              className={cn(
+                "flex min-h-0 flex-col border-t border-border",
+                triageExpanded ? "flex-1" : "shrink-0",
+              )}
+            >
+              <div className="flex shrink-0 items-center justify-between gap-1.5 px-2.5 py-1.5 select-none">
+                <CollapsibleTrigger asChild>
                   <button
                     type="button"
-                    className="ms-btn"
-                    onClick={clearFilters}
-                    style={{ padding: "4px 10px", fontSize: 11.5 }}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 py-0.5 text-left text-[10.5px] font-semibold tracking-[0.06em] text-muted-foreground uppercase transition-colors hover:text-foreground focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-ring"
                   >
-                    Clear filters
+                    {triageExpanded ? (
+                      <ChevronDown className="size-3 shrink-0" aria-hidden />
+                    ) : (
+                      <ChevronRight className="size-3 shrink-0" aria-hidden />
+                    )}
+                    <span>Triage Issues</span>
+                    <span className="inline-flex h-4 min-w-[18px] items-center justify-center rounded-full bg-border/80 px-1.5 font-mono text-[10px] font-semibold tracking-normal text-foreground/80 normal-case tabular-nums">
+                      {filtersActive
+                        ? `${visibleIssues.length}/${activeResult.issue_count}`
+                        : activeResult.issue_count}
+                    </span>
                   </button>
-                </div>
-              ) : (
-                <div
-                  style={{ display: "flex", flexDirection: "column", gap: 6 }}
+                </CollapsibleTrigger>
+
+                <span
+                  className="shrink-0 pr-0.5 font-mono text-[10px] text-muted-foreground/80 tabular-nums"
+                  title={`${activeResult.finding_count} calibrated finding(s)`}
                 >
-                  {visibleIssues.map((issue) => {
-                    const isSelected = issue.issue_id === selectedIssueId;
-                    const isExpanded = expandedIssueIds.has(issue.issue_id);
-                    const members = memberFindings(issue);
-                    const hoverId = `issue:${issue.issue_id}`;
-                    const isHovered = hoveredKey === hoverId;
+                  {activeResult.finding_count}f
+                </span>
+              </div>
 
+              <CollapsibleContent className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+                <div className="flex flex-col gap-2">
+                  {(() => {
+                    const verdict = verdictConfig(activeResult.verdict);
+                    const VerdictIcon = verdict.Icon;
+                    const pct = scorePct(activeResult.score);
+                    const clampedScore = Math.min(
+                      1,
+                      Math.max(
+                        0,
+                        Number.isFinite(activeResult.score)
+                          ? activeResult.score
+                          : 0,
+                      ),
+                    );
                     return (
-                      <article
-                        key={issue.issue_id}
-                        data-testid="triage-issue-item"
-                        data-issue-id={issue.issue_id}
-                        data-severity={issue.severity}
-                        data-selected={isSelected ? "true" : "false"}
-                        onMouseEnter={() => setHoveredKey(hoverId)}
-                        onMouseLeave={() =>
-                          setHoveredKey((prev) =>
-                            prev === hoverId ? null : prev,
-                          )
-                        }
-                        style={{
-                          background: isSelected ? "var(--sev-low-bg)" : "#ffffff",
-                          border: isSelected
-                            ? "1px solid var(--ms-accent)"
-                            : isHovered
-                              ? "1px solid var(--ms-border-strong)"
-                              : "1px solid var(--ms-border)",
-                          borderLeft: isSelected
-                            ? "3px solid var(--ms-accent)"
-                            : `3px solid var(--sev-${issue.severity})`,
-                          borderRadius: 8,
-                          padding: "7px 7px 7px 6px",
-                          boxShadow: isSelected
-                            ? "0 1px 4px rgb(23 85 122 / 0.12)"
-                            : "none",
-                          transition:
-                            "border-color 110ms ease, box-shadow 110ms ease",
-                        }}
-                      >
-                        <div
-                          style={{
-                            display: "flex",
-                            alignItems: "flex-start",
-                            gap: 4,
-                          }}
-                        >
-                          <button
-                            type="button"
-                            className="ms-btn ms-btn--ghost"
-                            aria-expanded={isExpanded}
-                            aria-label={`${isExpanded ? "Collapse" : "Expand"} member findings for ${issue.title}`}
-                            onClick={() => toggleIssueExpanded(issue.issue_id)}
-                            style={{
-                              padding: 2,
-                              width: 20,
-                              height: 20,
-                              flex: "none",
-                              color: "var(--ms-muted)",
-                              borderRadius: 4,
-                            }}
+                      <div className="flex flex-col gap-1.5 rounded-md border border-border bg-background p-2">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <Badge
+                            variant={verdict.variant}
+                            data-verdict={activeResult.verdict}
+                            className="px-2 py-0.5 text-[10.5px]"
                           >
-                            {isExpanded ? (
-                              <ChevronDown size={13.5} aria-hidden />
-                            ) : (
-                              <ChevronRight size={13.5} aria-hidden />
-                            )}
-                          </button>
+                            <VerdictIcon className="size-3" aria-hidden />
+                            {verdict.label}
+                          </Badge>
 
-                          <button
-                            type="button"
-                            aria-pressed={isSelected}
-                            onClick={() => onSelectIssue(issue)}
-                            style={{
-                              flex: 1,
-                              minWidth: 0,
-                              textAlign: "left",
-                              font: "inherit",
-                              background: "transparent",
-                              border: "none",
-                              padding: 0,
-                              cursor: "pointer",
-                              color: "var(--ms-ink)",
-                            }}
+                          <span
+                            className="font-mono text-xs font-semibold text-foreground tabular-nums"
+                            title={`Risk score ${activeResult.score.toFixed(3)} (${Math.round(pct)}%)`}
                           >
-                            <span
-                              style={{
-                                display: "flex",
-                                alignItems: "center",
-                                gap: 5,
-                                flexWrap: "wrap",
-                              }}
-                            >
-                              {severityPill(issue.severity)}
-                              <span
-                                className="ms-mono ms-faint"
-                                style={{ fontSize: 10.5 }}
-                              >
-                                ×{issue.member_count}
-                              </span>
-                            </span>
-
-                            <span
-                              style={{
-                                display: "block",
-                                fontSize: 12.5,
-                                fontWeight: 600,
-                                lineHeight: 1.32,
-                                marginTop: 4,
-                                color: "var(--ms-ink)",
-                                wordBreak: "break-word",
-                              }}
-                            >
-                              {issue.title}
-                            </span>
-
-                            <span
-                              className="ms-mono ms-muted"
-                              title={`${issue.primary_detector} · ${issue.kind}`}
-                              style={{
-                                display: "block",
-                                fontSize: 10.5,
-                                marginTop: 2,
-                                overflow: "hidden",
-                                textOverflow: "ellipsis",
-                                whiteSpace: "nowrap",
-                              }}
-                            >
-                              {issue.primary_detector}
-                            </span>
-                          </button>
-
-                          <button
-                            type="button"
-                            className="ms-btn ms-btn--ghost"
-                            data-testid="ask-issue-btn"
-                            title="Ask assistant about this issue"
-                            aria-label={`Ask about ${issue.title}`}
-                            onClick={() => onAskAboutIssue(issue)}
-                            style={{
-                              padding: 3,
-                              width: 22,
-                              height: 22,
-                              flex: "none",
-                              borderRadius: 5,
-                              color: "var(--ms-muted)",
-                            }}
-                          >
-                            <MessageSquare size={12.5} aria-hidden />
-                          </button>
+                            {activeResult.score.toFixed(3)}
+                          </span>
                         </div>
 
-                        {isExpanded ? (
+                        <div
+                          role="meter"
+                          aria-label="Severity-weighted risk score"
+                          aria-valuemin={0}
+                          aria-valuemax={1}
+                          aria-valuenow={clampedScore}
+                          aria-valuetext={`${activeResult.score.toFixed(3)} (${Math.round(pct)}%)`}
+                          className="h-1.5 w-full overflow-hidden rounded-full bg-secondary"
+                        >
                           <div
-                            style={{
-                              marginTop: 7,
-                              marginLeft: 9,
-                              paddingLeft: 8,
-                              borderLeft: "1px solid var(--ms-border)",
-                              display: "flex",
-                              flexDirection: "column",
-                              gap: 4,
-                            }}
-                          >
-                            {members.length > 0 ? (
-                              members.map((finding) => {
-                                const isFindingSelected =
-                                  finding.finding_id === selectedFindingId;
-                                const fHoverId = `finding:${finding.finding_id}`;
-                                const isFindingHovered =
-                                  hoveredKey === fHoverId;
-                                return (
-                                  <button
-                                    key={finding.finding_id}
-                                    type="button"
-                                    data-testid="triage-finding-item"
-                                    data-finding-id={finding.finding_id}
-                                    aria-pressed={isFindingSelected}
-                                    onClick={() =>
-                                      onSelectFinding(finding, issue.issue_id)
-                                    }
-                                    onMouseEnter={() => setHoveredKey(fHoverId)}
-                                    onMouseLeave={() =>
-                                      setHoveredKey((prev) =>
-                                        prev === fHoverId ? null : prev,
-                                      )
-                                    }
-                                    style={{
-                                      display: "block",
-                                      width: "100%",
-                                      textAlign: "left",
-                                      font: "inherit",
-                                      cursor: "pointer",
-                                      padding: "5px 7px",
-                                      borderRadius: 6,
-                                      border: isFindingSelected
-                                        ? "1px solid var(--ms-focus)"
-                                        : "1px solid var(--ms-border)",
-                                      background: isFindingSelected
-                                        ? "var(--sev-low-bg)"
-                                        : isFindingHovered
-                                          ? "var(--ms-surface-2)"
-                                          : "#fafafa",
-                                      color: "var(--ms-ink)",
-                                      transition:
-                                        "background 100ms ease, border-color 100ms ease",
-                                    }}
-                                  >
-                                    <span
-                                      style={{
-                                        display: "flex",
-                                        alignItems: "center",
-                                        gap: 4,
-                                        flexWrap: "wrap",
-                                      }}
-                                    >
-                                      {severityPill(finding.severity)}
-                                      <span
-                                        className="ms-mono ms-muted"
-                                        style={{ fontSize: 10 }}
-                                      >
-                                        {finding.evidence.kind}
-                                      </span>
-                                    </span>
-                                    <span
-                                      style={{
-                                        display: "block",
-                                        fontSize: 11.5,
-                                        fontWeight: 550,
-                                        lineHeight: 1.3,
-                                        marginTop: 3,
-                                        wordBreak: "break-word",
-                                      }}
-                                    >
-                                      {finding.title}
-                                    </span>
-                                    <span
-                                      className="ms-mono ms-faint"
-                                      title={`${finding.location || finding.finding_id} · ${finding.detector}`}
-                                      style={{
-                                        display: "block",
-                                        fontSize: 10,
-                                        marginTop: 2,
-                                        overflow: "hidden",
-                                        textOverflow: "ellipsis",
-                                        whiteSpace: "nowrap",
-                                      }}
-                                    >
-                                      {finding.location || finding.detector}
-                                    </span>
-                                  </button>
-                                );
-                              })
-                            ) : (
-                              <p
-                                className="ms-muted"
-                                style={{ margin: 0, fontSize: 11 }}
-                              >
-                                {issue.member_count > 0
-                                  ? `${issue.member_count} member finding(s) unavailable.`
-                                  : "No member findings."}
-                              </p>
+                            className={cn(
+                              "h-full rounded-full transition-[width] duration-200",
+                              verdict.barClass,
                             )}
-                          </div>
-                        ) : null}
-                      </article>
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+
+                        <div className="flex items-center justify-between gap-1.5 font-mono text-[10px] text-muted-foreground tabular-nums">
+                          <span>
+                            {formatMs(activeResult.parse_ms)} /{" "}
+                            {formatMs(activeResult.total_ms)}
+                          </span>
+                          {activeResult.cache_hit ? (
+                            <span className="font-semibold text-sev-low">
+                              cached
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
                     );
-                  })}
+                  })()}
+
+                  <div className="flex flex-col gap-1.5">
+                    <div
+                      role="group"
+                      aria-label="Filter issues by severity"
+                      className="flex flex-wrap gap-1"
+                    >
+                      {SEVERITIES.map((severity) => {
+                        const active = severityFilter.has(severity);
+                        return (
+                          <button
+                            key={severity}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => toggleSeverity(severity)}
+                            title={`${active ? "Hide" : "Show"} ${severity} issues`}
+                            className={cn(
+                              badgeVariants({
+                                variant: severityBadgeVariant(severity),
+                              }),
+                              "cursor-pointer px-1.5 py-0 text-[10px] leading-4.5 tabular-nums transition-opacity",
+                              active ? "opacity-100" : "opacity-35 line-through",
+                            )}
+                          >
+                            {severity} {severityCounts[severity]}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <Select value={kindFilter} onValueChange={setKindFilter}>
+                        <SelectTrigger
+                          size="xs"
+                          aria-label="Filter by evidence kind"
+                          className="min-w-0 flex-1 border-border bg-background text-[11px]"
+                        >
+                          <SelectValue placeholder="All evidence kinds" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All evidence kinds</SelectItem>
+                          {kindOptions.map((kind) => (
+                            <SelectItem key={kind} value={kind}>
+                              {kind}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+
+                      {filtersActive ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          onClick={clearFilters}
+                          className="h-6 shrink-0 px-1.5 text-[11px] text-primary"
+                        >
+                          Reset
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {detectorErrors.length > 0 ? (
+                    <div
+                      role="alert"
+                      aria-label="Detector errors"
+                      className="rounded-md border border-sev-medium-border bg-sev-medium-bg p-2 text-[11px]"
+                    >
+                      <div className="flex items-center gap-1.5 font-semibold text-sev-medium">
+                        <TriangleAlert
+                          className="size-3.5 shrink-0"
+                          aria-hidden
+                        />
+                        <span>
+                          {detectorErrors.length} detector error
+                          {detectorErrors.length === 1 ? "" : "s"}
+                        </span>
+                      </div>
+                      <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-4 font-mono text-[10px] text-foreground/80">
+                        {detectorErrors.map(([detector, message]) => (
+                          <li
+                            key={detector}
+                            title={`${detector}: ${message}`}
+                            className="break-words"
+                          >
+                            <strong className="font-semibold">
+                              {detector}:
+                            </strong>{" "}
+                            {message}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+
+                  {activeResult.issues.length === 0 ? (
+                    <div className="flex flex-col items-center rounded-md border border-border bg-background px-2.5 py-3.5 text-center">
+                      <ShieldCheck
+                        className="size-5 text-verdict-clean"
+                        aria-hidden
+                      />
+                      <p className="mt-1.5 text-xs font-semibold text-foreground">
+                        No issues found
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        Screening completed cleanly.
+                      </p>
+                    </div>
+                  ) : visibleIssues.length === 0 ? (
+                    <div className="flex flex-col items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-3 text-center">
+                      <p className="text-xs font-semibold text-foreground">
+                        No matching issues
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={clearFilters}
+                      >
+                        Clear filters
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-1.5">
+                      {visibleIssues.map((issue) => {
+                        const isSelected = issue.issue_id === selectedIssueId;
+                        const isExpanded = expandedIssueIds.has(issue.issue_id);
+                        const members = memberFindings(issue);
+
+                        return (
+                          <article
+                            key={issue.issue_id}
+                            data-testid="triage-issue-item"
+                            data-issue-id={issue.issue_id}
+                            data-severity={issue.severity}
+                            data-selected={isSelected ? "true" : "false"}
+                            className={cn(
+                              "rounded-md border border-l-[3px] p-1.5 transition-colors",
+                              isSelected
+                                ? "border-primary/70 border-l-primary bg-sev-low-bg/75 shadow-2xs"
+                                : cn(
+                                    "border-border bg-background hover:border-input",
+                                    severityLeftBorderClass(issue.severity),
+                                  ),
+                            )}
+                          >
+                            <div className="flex items-start gap-1">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                aria-expanded={isExpanded}
+                                aria-label={`${isExpanded ? "Collapse" : "Expand"} member findings for ${issue.title}`}
+                                onClick={() =>
+                                  toggleIssueExpanded(issue.issue_id)
+                                }
+                                className="size-5 shrink-0 text-muted-foreground hover:text-foreground"
+                              >
+                                {isExpanded ? (
+                                  <ChevronDown
+                                    className="size-3.5"
+                                    aria-hidden
+                                  />
+                                ) : (
+                                  <ChevronRight
+                                    className="size-3.5"
+                                    aria-hidden
+                                  />
+                                )}
+                              </Button>
+
+                              <button
+                                type="button"
+                                aria-pressed={isSelected}
+                                onClick={() => onSelectIssue(issue)}
+                                className="min-w-0 flex-1 cursor-pointer text-left text-foreground focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-ring"
+                              >
+                                <span className="flex flex-wrap items-center gap-1">
+                                  <Badge
+                                    variant={severityBadgeVariant(
+                                      issue.severity,
+                                    )}
+                                    className="px-1.5 py-0 text-[9.5px] leading-4"
+                                  >
+                                    {issue.severity}
+                                  </Badge>
+                                  <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                                    ×{issue.member_count}
+                                  </span>
+                                </span>
+
+                                <span className="mt-1 block text-[12px] leading-snug font-semibold break-words text-foreground">
+                                  {issue.title}
+                                </span>
+
+                                <span
+                                  className="mt-0.5 block truncate font-mono text-[10px] text-muted-foreground"
+                                  title={`${issue.primary_detector} · ${issue.kind}`}
+                                >
+                                  {issue.primary_detector}
+                                </span>
+                              </button>
+
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    data-testid="ask-issue-btn"
+                                    aria-label={`Ask about ${issue.title}`}
+                                    onClick={() => onAskAboutIssue(issue)}
+                                    className="size-5.5 shrink-0 text-muted-foreground hover:text-primary"
+                                  >
+                                    <MessageSquare
+                                      className="size-3"
+                                      aria-hidden
+                                    />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent side="right">
+                                  Ask assistant about this issue
+                                </TooltipContent>
+                              </Tooltip>
+                            </div>
+
+                            {isExpanded ? (
+                              <div className="mt-1.5 ml-2 flex flex-col gap-1 border-l border-border pl-2">
+                                {members.length > 0 ? (
+                                  members.map((finding) => {
+                                    const isFindingSelected =
+                                      finding.finding_id === selectedFindingId;
+                                    return (
+                                      <button
+                                        key={finding.finding_id}
+                                        type="button"
+                                        data-testid="triage-finding-item"
+                                        data-finding-id={finding.finding_id}
+                                        aria-pressed={isFindingSelected}
+                                        onClick={() =>
+                                          onSelectFinding(
+                                            finding,
+                                            issue.issue_id,
+                                          )
+                                        }
+                                        className={cn(
+                                          "block w-full cursor-pointer rounded-[5px] border px-2 py-1 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+                                          isFindingSelected
+                                            ? "border-ring bg-sev-low-bg/85"
+                                            : "border-border bg-muted/50 hover:border-input hover:bg-accent/80",
+                                        )}
+                                      >
+                                        <span className="flex flex-wrap items-center gap-1">
+                                          <Badge
+                                            variant={severityBadgeVariant(
+                                              finding.severity,
+                                            )}
+                                            className="px-1.5 py-0 text-[9px] leading-3.5"
+                                          >
+                                            {finding.severity}
+                                          </Badge>
+                                          <span className="font-mono text-[9.5px] text-muted-foreground">
+                                            {finding.evidence.kind}
+                                          </span>
+                                        </span>
+                                        <span className="mt-0.5 block text-[11px] leading-snug font-medium break-words text-foreground">
+                                          {finding.title}
+                                        </span>
+                                        <span
+                                          className="mt-0.5 block truncate font-mono text-[10px] text-muted-foreground/80"
+                                          title={`${finding.location || finding.finding_id} · ${finding.detector}`}
+                                        >
+                                          {finding.location || finding.detector}
+                                        </span>
+                                      </button>
+                                    );
+                                  })
+                                ) : (
+                                  <p className="text-[11px] text-muted-foreground">
+                                    {issue.member_count > 0
+                                      ? `${issue.member_count} member finding(s) unavailable.`
+                                      : "No member findings."}
+                                  </p>
+                                )}
+                              </div>
+                            ) : null}
+                          </article>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          ) : null}
-        </section>
-      ) : null}
-    </aside>
+              </CollapsibleContent>
+            </section>
+          </Collapsible>
+        ) : null}
+      </aside>
+    </TooltipProvider>
   );
 }

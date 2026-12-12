@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
+import type { FormEvent } from "react";
+import type {
+  Layout,
+  LayoutChangedMeta,
+  PanelImperativeHandle,
+  PanelSize,
+} from "react-resizable-panels";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   AlertCircle,
@@ -16,6 +22,18 @@ import {
   Table2,
   X,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+} from "@/components/ui/resizable";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import { ImageForensicsCanvas } from "./components/ImageForensicsCanvas";
 import { InvestigationStream } from "./components/InvestigationStream";
 import { LeftCaseRail } from "./components/LeftCaseRail";
@@ -272,7 +290,6 @@ export default function App(): React.JSX.Element {
   const [evidenceDrawerWidth, setEvidenceDrawerWidth] = useState<number>(() =>
     clampEvidenceDrawerWidth(settings.evidenceDrawerWidth),
   );
-  const [isResizingDrawer, setIsResizingDrawer] = useState(false);
   const [dragHoverPaths, setDragHoverPaths] = useState<string[] | null>(null);
 
   const [backendInfo, setBackendInfo] = useState<BackendConnectionInfo | null>(null);
@@ -325,6 +342,7 @@ export default function App(): React.JSX.Element {
   const pdfPathRef = useRef<string>(pdfPath);
   const companionPathsRef = useRef<string[]>(companionPaths);
   const drawerWidthRef = useRef<number>(evidenceDrawerWidth);
+  const evidencePanelRef = useRef<PanelImperativeHandle | null>(null);
 
   const activeDocHash = activeResult?.doc_hash ?? overview?.doc_hash ?? null;
   activeDocHashRef.current = activeDocHash;
@@ -1735,110 +1753,74 @@ export default function App(): React.JSX.Element {
     [activeResult, handleAsk, isAsking, selectedIssueId],
   );
 
-  const handleSplitterPointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>): void => {
-      event.preventDefault();
-      const startX = event.clientX;
-      const startWidth = drawerWidthRef.current;
-      setIsResizingDrawer(true);
+  const handleEvidencePanelResize = useCallback((panelSize: PanelSize): void => {
+    if (Number.isFinite(panelSize.inPixels) && panelSize.inPixels > 0) {
+      drawerWidthRef.current = clampEvidenceDrawerWidth(
+        panelSize.inPixels,
+        window.innerWidth,
+      );
+    }
+  }, []);
 
-      const prevCursor = document.body.style.cursor;
-      const prevUserSelect = document.body.style.userSelect;
-      document.body.style.cursor = "col-resize";
-      document.body.style.userSelect = "none";
-
-      let latestWidth = startWidth;
-
-      const onPointerMove = (moveEvent: PointerEvent): void => {
-        const delta = startX - moveEvent.clientX;
-        latestWidth = clampEvidenceDrawerWidth(startWidth + delta, window.innerWidth);
-        drawerWidthRef.current = latestWidth;
-        setEvidenceDrawerWidth(latestWidth);
-      };
-
-      const finish = (): void => {
-        window.removeEventListener("pointermove", onPointerMove);
-        window.removeEventListener("pointerup", finish);
-        window.removeEventListener("pointercancel", finish);
-        document.body.style.cursor = prevCursor;
-        document.body.style.userSelect = prevUserSelect;
-        setIsResizingDrawer(false);
-        handleUpdateSettings({ evidenceDrawerWidth: latestWidth });
-      };
-
-      window.addEventListener("pointermove", onPointerMove);
-      window.addEventListener("pointerup", finish);
-      window.addEventListener("pointercancel", finish);
-    },
-    [handleUpdateSettings],
-  );
-
-  const handleSplitterKeyDown = useCallback(
-    (event: ReactKeyboardEvent<HTMLDivElement>): void => {
-      if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        handleUpdateSettings({
-          evidenceDrawerWidth: clampEvidenceDrawerWidth(drawerWidthRef.current + 24),
-        });
-      } else if (event.key === "ArrowRight") {
-        event.preventDefault();
-        handleUpdateSettings({
-          evidenceDrawerWidth: clampEvidenceDrawerWidth(drawerWidthRef.current - 24),
-        });
+  const handlePanelLayoutChanged = useCallback(
+    (_layout: Layout, meta: LayoutChangedMeta): void => {
+      if (!meta.isUserInteraction) {
+        return;
+      }
+      const measured =
+        evidencePanelRef.current?.getSize().inPixels ?? drawerWidthRef.current;
+      if (Number.isFinite(measured) && measured > 0) {
+        const clamped = clampEvidenceDrawerWidth(measured, window.innerWidth);
+        drawerWidthRef.current = clamped;
+        handleUpdateSettings({ evidenceDrawerWidth: clamped });
       }
     },
     [handleUpdateSettings],
   );
+
+  const handleEvidenceTabChange = useCallback((value: string): void => {
+    if (value === "evidence" || value === "pdf" || value === "tables") {
+      setEvidenceTab(value);
+    }
+  }, []);
 
   const activeModality = modalityLabel(activeFinding);
 
   const renderEvidenceTab = (): React.JSX.Element => {
     if (!api) {
       return (
-        <div className="ms-pane-body">
-          <div
-            className="ms-card"
-            data-elevation="raised"
-            style={{ textAlign: "center", padding: 28 }}
-          >
+        <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
+          <Card className="items-center gap-2 p-7 text-center">
             <Loader2
-              size={24}
+              className="size-6 animate-spin text-primary"
               aria-hidden
-              className="ms-spin"
-              style={{ color: "var(--ms-accent)" }}
             />
-            <p style={{ margin: "10px 0 4px", fontWeight: 600 }}>
+            <p className="m-0 text-[13.5px] font-semibold text-foreground">
               Initializing ManuSift Workbench…
             </p>
-            <p className="ms-muted" style={{ margin: 0, fontSize: 13 }}>
+            <p className="m-0 text-xs text-muted-foreground">
               Connecting to the local forensic sidecar.
             </p>
-          </div>
+          </Card>
         </div>
       );
     }
 
     if (loadingJobResult) {
       return (
-        <div className="ms-pane-body">
-          <div
-            className="ms-card"
-            data-elevation="raised"
-            style={{ textAlign: "center", padding: 28 }}
-          >
+        <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
+          <Card className="items-center gap-2 p-7 text-center">
             <Loader2
-              size={24}
+              className="size-6 animate-spin text-primary"
               aria-hidden
-              className="ms-spin"
-              style={{ color: "var(--ms-accent)" }}
             />
-            <p style={{ margin: "10px 0 4px", fontWeight: 600 }}>
+            <p className="m-0 text-[13.5px] font-semibold text-foreground">
               Loading screening evidence…
             </p>
-            <p className="ms-muted" style={{ margin: 0, fontSize: 13 }}>
+            <p className="m-0 text-xs text-muted-foreground">
               Fetching calibrated findings and document overview.
             </p>
-          </div>
+          </Card>
         </div>
       );
     }
@@ -1847,7 +1829,7 @@ export default function App(): React.JSX.Element {
       const kind = activeFinding.evidence.kind;
       if (kind === "image_pair" || kind === "image_region") {
         return (
-          <div className="ms-pane-body">
+          <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
             <ImageForensicsCanvas
               api={api}
               finding={activeFinding}
@@ -1858,7 +1840,7 @@ export default function App(): React.JSX.Element {
       }
       if (kind === "table_relation") {
         return (
-          <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             <TableEvidenceViewer
               api={api}
               docHash={activeDocHash}
@@ -1869,7 +1851,7 @@ export default function App(): React.JSX.Element {
         );
       }
       return (
-        <div className="ms-pane-body">
+        <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
           <StatAndTextInspector
             finding={activeFinding}
             onJumpToPage={handleJumpToPage}
@@ -1886,474 +1868,519 @@ export default function App(): React.JSX.Element {
           : activeResult.verdict === "flagged"
             ? ShieldAlert
             : ShieldQuestion;
-      const verdictColor =
+      const verdictIconClass =
         activeResult.verdict === "clean"
-          ? "var(--verdict-clean)"
+          ? "text-verdict-clean"
           : activeResult.verdict === "flagged"
-            ? "var(--verdict-flagged)"
-            : "var(--verdict-suspect)";
+            ? "text-verdict-flagged"
+            : "text-verdict-suspect";
+      const verdictBadgeVariant =
+        activeResult.verdict === "clean"
+          ? "verdictClean"
+          : activeResult.verdict === "flagged"
+            ? "verdictFlagged"
+            : "verdictSuspect";
 
       return (
-        <div className="ms-pane-body">
-          <div
-            className="ms-card"
-            data-elevation="raised"
-            style={{ display: "flex", flexDirection: "column", gap: 14 }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-              <VerdictIcon size={20} aria-hidden style={{ color: verdictColor, flex: "none" }} />
-              <div style={{ minWidth: 0, flex: 1 }}>
+        <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
+          <Card className="gap-3.5 p-4">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <VerdictIcon
+                className={cn("size-5 shrink-0", verdictIconClass)}
+                aria-hidden
+              />
+              <div className="min-w-0 flex-1">
                 <h2
-                  className="ms-serif"
-                  style={{
-                    margin: 0,
-                    fontSize: 16.5,
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
+                  className="m-0 truncate font-serif text-base font-semibold text-foreground"
                   title={overview?.source_filename || "Screened Document"}
                 >
                   {overview?.source_filename || "Screened Document"}
                 </h2>
-                <div className="ms-mono ms-faint" style={{ fontSize: 11 }}>
+                <div className="font-mono text-[11px] text-muted-foreground tabular-nums">
                   job {activeResult.job_id} · doc {activeResult.doc_hash.slice(0, 14)}…
                 </div>
               </div>
-              <span
-                className="ms-badge"
-                style={{
-                  color: verdictColor,
-                  borderColor: verdictColor,
-                  fontSize: 11.5,
-                  padding: "3px 9px",
-                }}
+              <Badge
+                variant={verdictBadgeVariant}
+                className="font-mono text-[11px] tabular-nums"
               >
                 {activeResult.verdict.toUpperCase()} · {activeResult.score.toFixed(3)}
-              </span>
+              </Badge>
             </div>
 
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                gap: 8,
-              }}
-            >
-              <div className="ms-card" style={{ padding: 10 }}>
-                <div className="ms-faint" style={{ fontSize: 10.5, textTransform: "uppercase" }}>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-md border border-border bg-muted/40 px-2.5 py-2">
+                <div className="text-[10.5px] font-medium tracking-wider text-muted-foreground uppercase">
                   Pages
                 </div>
-                <div className="ms-mono" style={{ fontSize: 17, fontWeight: 700 }}>
+                <div className="font-mono text-[17px] font-bold text-foreground tabular-nums">
                   {overview?.page_count ?? "—"}
                 </div>
               </div>
-              <div className="ms-card" style={{ padding: 10 }}>
-                <div className="ms-faint" style={{ fontSize: 10.5, textTransform: "uppercase" }}>
+              <div className="rounded-md border border-border bg-muted/40 px-2.5 py-2">
+                <div className="text-[10.5px] font-medium tracking-wider text-muted-foreground uppercase">
                   Images
                 </div>
-                <div className="ms-mono" style={{ fontSize: 17, fontWeight: 700 }}>
+                <div className="font-mono text-[17px] font-bold text-foreground tabular-nums">
                   {overview?.image_count ?? "—"}
                 </div>
               </div>
-              <div className="ms-card" style={{ padding: 10 }}>
-                <div className="ms-faint" style={{ fontSize: 10.5, textTransform: "uppercase" }}>
+              <div className="rounded-md border border-border bg-muted/40 px-2.5 py-2">
+                <div className="text-[10.5px] font-medium tracking-wider text-muted-foreground uppercase">
                   Tables
                 </div>
-                <div className="ms-mono" style={{ fontSize: 17, fontWeight: 700 }}>
+                <div className="font-mono text-[17px] font-bold text-foreground tabular-nums">
                   {overview?.table_count ?? "—"}
                 </div>
               </div>
-              <div className="ms-card" style={{ padding: 10 }}>
-                <div className="ms-faint" style={{ fontSize: 10.5, textTransform: "uppercase" }}>
+              <div className="rounded-md border border-border bg-muted/40 px-2.5 py-2">
+                <div className="text-[10.5px] font-medium tracking-wider text-muted-foreground uppercase">
                   Findings
                 </div>
-                <div className="ms-mono" style={{ fontSize: 17, fontWeight: 700 }}>
+                <div className="font-mono text-[17px] font-bold text-foreground tabular-nums">
                   {activeResult.finding_count}
                 </div>
               </div>
             </div>
 
-            <p className="ms-muted" style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5 }}>
+            <p className="m-0 text-xs leading-relaxed text-muted-foreground">
               {activeResult.finding_count > 0
                 ? "Select any triage issue or finding chip from the left rail or investigation stream to inspect pixel-diff canvases, statistical checks, or tabular relations."
                 : "No forensic anomalies were flagged. You can inspect rendered PDF pages, browse extracted Source Data tables, or run a targeted 0-reparse detector probe from the composer."}
             </p>
 
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button
+            <div className="flex flex-wrap gap-2">
+              <Button
                 type="button"
-                className="ms-btn"
-                style={{ fontSize: 12.5, padding: "6px 11px" }}
+                variant="outline"
+                size="sm"
                 onClick={() => setEvidenceTab("pdf")}
                 disabled={!activeDocHash}
               >
-                <BookOpen size={13} aria-hidden />
+                <BookOpen className="size-3.5" aria-hidden />
                 Browse PDF Pages
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className="ms-btn"
-                style={{ fontSize: 12.5, padding: "6px 11px" }}
+                variant="outline"
+                size="sm"
                 onClick={() => setEvidenceTab("tables")}
                 disabled={!overview || overview.table_count === 0}
               >
-                <Table2 size={13} aria-hidden />
+                <Table2 className="size-3.5" aria-hidden />
                 Source Data Tables
-              </button>
+              </Button>
             </div>
-          </div>
+          </Card>
         </div>
       );
     }
 
     return (
-      <div className="ms-pane-body">
-        <div
-          className="ms-card"
-          data-elevation="raised"
-          style={{ display: "flex", flexDirection: "column", gap: 12 }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <FileSearch2 size={20} aria-hidden style={{ color: "var(--ms-accent)", flex: "none" }} />
-            <div>
-              <h2 className="ms-serif" style={{ margin: 0, fontSize: 16.5 }}>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
+        <Card className="gap-3 p-4">
+          <div className="flex items-start gap-2.5">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-md border border-sev-low-border bg-sev-low-bg text-primary">
+              <FileSearch2 className="size-4" aria-hidden />
+            </div>
+            <div className="min-w-0">
+              <h2 className="m-0 font-serif text-base font-semibold text-foreground">
                 Evidence Inspector
               </h2>
-              <p className="ms-muted" style={{ margin: "2px 0 0", fontSize: 12.5 }}>
+              <p className="mt-0.5 mb-0 text-xs leading-relaxed text-muted-foreground">
                 Docked forensic viewers stay synchronized with your active case and investigation stream.
               </p>
             </div>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 12.5 }}>
-            <div className="ms-card" style={{ padding: 10 }}>
-              <strong>Image Forensics</strong>
-              <p className="ms-muted" style={{ margin: "3px 0 0" }}>
+          <div className="flex flex-col gap-2 text-xs">
+            <div className="rounded-md border border-border bg-background px-3 py-2.5">
+              <div className="font-semibold text-foreground">Image Forensics</div>
+              <p className="mt-0.5 mb-0 text-muted-foreground">
                 Side-by-side crops, pixel-diff heatmaps, and panel duplication overlays.
               </p>
             </div>
-            <div className="ms-card" style={{ padding: 10 }}>
-              <strong>Statistical &amp; Text Checks</strong>
-              <p className="ms-muted" style={{ margin: "3px 0 0" }}>
+            <div className="rounded-md border border-border bg-background px-3 py-2.5">
+              <div className="font-semibold text-foreground">
+                Statistical &amp; Text Checks
+              </div>
+              <p className="mt-0.5 mb-0 text-muted-foreground">
                 GRIM / p-value recomputations, tortured phrases, and PDF metadata audits.
               </p>
             </div>
-            <div className="ms-card" style={{ padding: 10 }}>
-              <strong>PDF Pages &amp; Source Data Tables</strong>
-              <p className="ms-muted" style={{ margin: "3px 0 0" }}>
+            <div className="rounded-md border border-border bg-background px-3 py-2.5">
+              <div className="font-semibold text-foreground">
+                PDF Pages &amp; Source Data Tables
+              </div>
+              <p className="mt-0.5 mb-0 text-muted-foreground">
                 Page-level bounding boxes and extracted spreadsheet / table inspection.
               </p>
             </div>
           </div>
-        </div>
+        </Card>
       </div>
     );
   };
 
+  const bannerToneClass =
+    banner?.kind === "error"
+      ? "border-sev-high-border bg-sev-high-bg text-sev-high"
+      : banner?.kind === "warning"
+        ? "border-sev-medium-border bg-sev-medium-bg text-sev-medium"
+        : "border-sev-low-border bg-sev-low-bg text-sev-low";
+
   return (
-    <div
-      className="ms-app-frame"
-      data-maximized={isMaximized ? "true" : undefined}
-    >
-      <TitleBar
-        leftRailOpen={leftRailOpen}
-        onToggleLeftRail={() => setLeftRailOpen((prev) => !prev)}
-        evidenceOpen={evidenceOpen}
-        onToggleEvidence={() => setEvidenceOpen((prev) => !prev)}
-        activeFilename={activeFilename}
-        activeVerdict={activeResult?.verdict ?? null}
-        isRunning={isRunning}
-        connecting={connecting}
-        backendInfo={backendInfo}
-        health={health}
-        detectorCount={detectors.length}
-        onRestartBackend={() => void bootstrapBackend(true)}
-        onReconnectBackend={() => void bootstrapBackend(false)}
-        settings={settings}
-        onUpdateSettings={handleUpdateSettings}
-        isTauri={isTauri}
-      />
+    <TooltipProvider delayDuration={300}>
+      <div
+        className={cn(
+          "relative flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground",
+          isTauri && !isMaximized && "border border-border",
+        )}
+        data-maximized={isMaximized ? "true" : undefined}
+      >
+        <TitleBar
+          leftRailOpen={leftRailOpen}
+          onToggleLeftRail={() => setLeftRailOpen((prev) => !prev)}
+          evidenceOpen={evidenceOpen}
+          onToggleEvidence={() => setEvidenceOpen((prev) => !prev)}
+          activeFilename={activeFilename}
+          activeVerdict={activeResult?.verdict ?? null}
+          isRunning={isRunning}
+          connecting={connecting}
+          backendInfo={backendInfo}
+          health={health}
+          detectorCount={detectors.length}
+          onRestartBackend={() => void bootstrapBackend(true)}
+          onReconnectBackend={() => void bootstrapBackend(false)}
+          settings={settings}
+          onUpdateSettings={handleUpdateSettings}
+          isTauri={isTauri}
+        />
 
-      {banner ? (
-        <div
-          className={`ms-banner ms-banner--${banner.kind}`}
-          role={banner.kind === "error" ? "alert" : "status"}
-        >
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-            {banner.kind === "info" ? (
-              <Info size={15} aria-hidden style={{ flex: "none" }} />
-            ) : (
-              <AlertCircle size={15} aria-hidden style={{ flex: "none" }} />
+        {banner ? (
+          <div
+            className={cn(
+              "flex flex-none items-center justify-between gap-2.5 border-b px-3.5 py-2 text-xs font-medium",
+              bannerToneClass,
             )}
-            <span style={{ wordBreak: "break-word" }}>{banner.message}</span>
-          </span>
-          <button
-            type="button"
-            className="ms-btn ms-btn--ghost"
-            style={{ padding: 3, color: "inherit", flex: "none" }}
-            aria-label="Dismiss notification"
-            onClick={() => setBanner(null)}
+            role={banner.kind === "error" ? "alert" : "status"}
           >
-            <X size={14} aria-hidden />
-          </button>
-        </div>
-      ) : null}
-
-      <div className="ms-codex-body">
-        {leftRailOpen ? (
-          <LeftCaseRail
-            jobs={jobs}
-            jobsLoading={jobsLoading}
-            activeJobId={runningJobId ?? activeJobId}
-            activeResult={activeResult}
-            selectedIssueId={selectedIssueId}
-            selectedFindingId={selectedFindingId}
-            onNewScreening={handleNewScreening}
-            onSelectJob={handleSelectHistoryJob}
-            onRefreshJobs={() => {
-              if (api) {
-                void refreshJobs(api);
-              }
-            }}
-            onSelectIssue={handleSelectIssue}
-            onSelectFinding={handleSelectFinding}
-            onAskAboutIssue={handleAskAboutIssue}
-          />
+            <span className="inline-flex min-w-0 items-center gap-2">
+              {banner.kind === "info" ? (
+                <Info className="size-3.5 shrink-0" aria-hidden />
+              ) : (
+                <AlertCircle className="size-3.5 shrink-0" aria-hidden />
+              )}
+              <span className="break-words">{banner.message}</span>
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              className="shrink-0 text-current hover:bg-black/5 hover:text-current"
+              aria-label="Dismiss notification"
+              onClick={() => setBanner(null)}
+            >
+              <X className="size-3.5" aria-hidden />
+            </Button>
+          </div>
         ) : null}
 
-        <main className="ms-center-col" aria-label="Forensic Investigation Workspace">
-          <InvestigationStream
-            isRunning={isRunning}
-            progressEvent={progressEvent}
-            activeResult={activeResult}
-            overview={overview}
-            loadingJobResult={loadingJobResult}
-            turns={turns}
-            liveTurn={liveTurn}
-            autoScreenOnDrop={settings.autoScreenOnDrop}
-            onCancelScreen={() => void handleCancelScreen()}
-            onPickPdf={() => void handlePickPdf()}
-            onSelectIssue={handleSelectIssue}
-            onSelectFindingId={handleSelectFindingId}
-            onRunQuickPrompt={(prompt) => void handleAsk(prompt)}
-            onCancelTurn={() => void handleCancelTurn()}
-          />
-
-          {!isTauri && showManualCompanion ? (
-            <form
-              onSubmit={handleAddManualCompanion}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                maxWidth: 780,
-                width: "calc(100% - 48px)",
-                margin: "0 auto 4px",
-                padding: "7px 10px",
-                background: "var(--ms-surface-2)",
-                border: "1px solid var(--ms-border)",
-                borderRadius: 10,
-                flex: "none",
+        <div className="flex min-h-0 flex-1 overflow-hidden bg-background">
+          {leftRailOpen ? (
+            <LeftCaseRail
+              jobs={jobs}
+              jobsLoading={jobsLoading}
+              activeJobId={runningJobId ?? activeJobId}
+              activeResult={activeResult}
+              selectedIssueId={selectedIssueId}
+              selectedFindingId={selectedFindingId}
+              onNewScreening={handleNewScreening}
+              onSelectJob={handleSelectHistoryJob}
+              onRefreshJobs={() => {
+                if (api) {
+                  void refreshJobs(api);
+                }
               }}
-            >
-              <label
-                htmlFor="ms-manual-companion"
-                className="ms-muted"
-                style={{ fontSize: 12, fontWeight: 600, whiteSpace: "nowrap" }}
-              >
-                Source Data path:
-              </label>
-              <input
-                id="ms-manual-companion"
-                className="ms-input ms-mono"
-                style={{ flex: 1, padding: "4px 8px", fontSize: 12 }}
-                type="text"
-                placeholder="D:\papers\source_data.xlsx"
-                value={manualCompanionDraft}
-                disabled={isRunning}
-                onChange={(event) => setManualCompanionDraft(event.target.value)}
-              />
-              <button
-                type="submit"
-                className="ms-btn ms-btn--primary"
-                style={{ padding: "4px 10px", fontSize: 12 }}
-                disabled={isRunning || manualCompanionDraft.trim().length === 0}
-              >
-                <Plus size={12} aria-hidden />
-                Add
-              </button>
-              <button
-                type="button"
-                className="ms-btn ms-btn--ghost"
-                style={{ padding: "4px 8px", fontSize: 12 }}
-                onClick={() => setShowManualCompanion(false)}
-              >
-                Done
-              </button>
-            </form>
+              onSelectIssue={handleSelectIssue}
+              onSelectFinding={handleSelectFinding}
+              onAskAboutIssue={handleAskAboutIssue}
+            />
           ) : null}
 
-          <WorkbenchComposer
-            api={api}
-            isTauri={isTauri}
-            pdfPath={pdfPath}
-            onPdfPathChange={setPdfPath}
-            companionPaths={companionPaths}
-            onCompanionPathsChange={setCompanionPaths}
-            tier={tier}
-            onTierChange={setTier}
-            isRunning={isRunning}
-            onStartScreen={() => void handleStartScreen()}
-            onCancelScreen={() => void handleCancelScreen()}
-            onPickPdf={() => void handlePickPdf()}
-            onPickCompanions={() => void handlePickCompanions()}
-            activeJobId={activeResult?.job_id ?? null}
-            activeDocHash={activeDocHash}
-            selectedIssue={selectedIssue}
-            onClearSelectedIssue={() => setSelectedIssueId(null)}
-            useLlm={useLlm}
-            onUseLlmChange={setUseLlm}
-            isAsking={isAsking}
-            onAsk={(question) => void handleAsk(question)}
-            onCancelTurn={() => void handleCancelTurn()}
-            availableDetectors={detectors}
-            onSelectFindingId={handleSelectFindingId}
-          />
-        </main>
-
-        {evidenceOpen ? (
-          <>
-            <div
-              className="ms-splitter"
-              role="separator"
-              tabIndex={0}
-              aria-orientation="vertical"
-              aria-label="Resize evidence drawer"
-              aria-valuemin={MIN_DRAWER_WIDTH}
-              aria-valuemax={MAX_DRAWER_WIDTH}
-              aria-valuenow={evidenceDrawerWidth}
-              data-testid="evidence-splitter"
-              data-dragging={isResizingDrawer ? "true" : undefined}
-              onPointerDown={handleSplitterPointerDown}
-              onKeyDown={handleSplitterKeyDown}
-            />
-
-            <aside
-              className="ms-right-drawer"
-              data-testid="evidence-drawer"
-              aria-label="Evidence Drawer"
-              style={{ width: evidenceDrawerWidth }}
+          <ResizablePanelGroup
+            orientation="horizontal"
+            id="manusift-workbench-panels"
+            className="min-h-0 min-w-0 flex-1"
+            onLayoutChanged={handlePanelLayoutChanged}
+          >
+            <ResizablePanel
+              id="center"
+              minSize={320}
+              groupResizeBehavior="preserve-relative-size"
+              className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-background"
             >
-              <div className="ms-tabs" role="tablist" aria-label="Evidence views">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={evidenceTab === "evidence"}
-                  className={`ms-tab${evidenceTab === "evidence" ? " ms-tab--active" : ""}`}
-                  onClick={() => setEvidenceTab("evidence")}
-                >
-                  <Layers size={14} aria-hidden />
-                  Evidence Inspector
-                  {activeModality ? (
-                    <span className="ms-badge ms-badge--info" style={{ fontSize: 10 }}>
-                      {activeModality}
-                    </span>
-                  ) : null}
-                </button>
+              <main
+                className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background"
+                aria-label="Forensic Investigation Workspace"
+              >
+                <InvestigationStream
+                  isRunning={isRunning}
+                  progressEvent={progressEvent}
+                  activeResult={activeResult}
+                  overview={overview}
+                  loadingJobResult={loadingJobResult}
+                  turns={turns}
+                  liveTurn={liveTurn}
+                  autoScreenOnDrop={settings.autoScreenOnDrop}
+                  onCancelScreen={() => void handleCancelScreen()}
+                  onPickPdf={() => void handlePickPdf()}
+                  onSelectIssue={handleSelectIssue}
+                  onSelectFindingId={handleSelectFindingId}
+                  onRunQuickPrompt={(prompt) => void handleAsk(prompt)}
+                  onCancelTurn={() => void handleCancelTurn()}
+                />
 
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={evidenceTab === "pdf"}
-                  className={`ms-tab${evidenceTab === "pdf" ? " ms-tab--active" : ""}`}
-                  onClick={() => setEvidenceTab("pdf")}
-                >
-                  <BookOpen size={14} aria-hidden />
-                  PDF Pages
-                  {overview && overview.page_count > 0 ? (
-                    <span className="ms-badge ms-badge--info ms-mono" style={{ fontSize: 10 }}>
-                      p.{currentPage + 1}/{overview.page_count}
-                    </span>
-                  ) : null}
-                </button>
-
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={evidenceTab === "tables"}
-                  className={`ms-tab${evidenceTab === "tables" ? " ms-tab--active" : ""}`}
-                  onClick={() => setEvidenceTab("tables")}
-                >
-                  <Table2 size={14} aria-hidden />
-                  Source Data Tables
-                  {overview ? (
-                    <span className="ms-badge ms-badge--info ms-mono" style={{ fontSize: 10 }}>
-                      {overview.table_count}
-                    </span>
-                  ) : null}
-                </button>
-              </div>
-
-              {evidenceTab === "evidence" ? (
-                renderEvidenceTab()
-              ) : evidenceTab === "pdf" ? (
-                api ? (
-                  <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
-                    <PdfPageViewer
-                      api={api}
-                      docHash={activeDocHash}
-                      pageCount={overview?.page_count ?? 0}
-                      page={currentPage}
-                      onPageChange={setCurrentPage}
-                      highlightBoxes={pageHighlightBoxes}
+                {!isTauri && showManualCompanion ? (
+                  <form
+                    onSubmit={handleAddManualCompanion}
+                    className="mx-auto mb-1 flex w-[calc(100%-40px)] max-w-[780px] flex-none items-center gap-2 rounded-lg border border-border bg-secondary px-2.5 py-1.5"
+                  >
+                    <label
+                      htmlFor="ms-manual-companion"
+                      className="shrink-0 text-xs font-semibold whitespace-nowrap text-muted-foreground"
+                    >
+                      Source Data path:
+                    </label>
+                    <Input
+                      id="ms-manual-companion"
+                      className="h-7 flex-1 font-mono text-xs"
+                      type="text"
+                      placeholder="D:\papers\source_data.xlsx"
+                      value={manualCompanionDraft}
+                      disabled={isRunning}
+                      onChange={(event) => setManualCompanionDraft(event.target.value)}
                     />
-                  </div>
-                ) : (
-                  <div className="ms-pane-body">
-                    <p className="ms-muted">Connecting to backend…</p>
-                  </div>
-                )
-              ) : api ? (
-                <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
-                  <TableEvidenceViewer
-                    api={api}
-                    docHash={activeDocHash}
-                    overview={overview}
-                    activeFinding={activeFinding}
-                  />
-                </div>
-              ) : (
-                <div className="ms-pane-body">
-                  <p className="ms-muted">Connecting to backend…</p>
-                </div>
-              )}
-            </aside>
-          </>
-        ) : null}
-      </div>
+                    <Button
+                      type="submit"
+                      size="xs"
+                      disabled={isRunning || manualCompanionDraft.trim().length === 0}
+                    >
+                      <Plus className="size-3" aria-hidden />
+                      Add
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => setShowManualCompanion(false)}
+                    >
+                      Done
+                    </Button>
+                  </form>
+                ) : null}
 
-      {dragHoverPaths !== null ? (
-        <div
-          className="ms-drop-overlay"
-          data-testid="drop-overlay"
-          aria-live="polite"
-        >
-          <div className="ms-drop-overlay-card">
-            <FileUp size={32} aria-hidden style={{ color: "var(--ms-accent)" }} />
-            <div style={{ fontSize: 16, fontWeight: 650, color: "var(--ms-ink)" }}>
-              {settings.autoScreenOnDrop
-                ? "Drop to start offline screening immediately"
-                : "Drop to attach files to composer"}
-            </div>
-            <div className="ms-muted" style={{ fontSize: 13 }}>
-              {dragHoverPaths.length === 1
-                ? basename(dragHoverPaths[0])
-                : `${dragHoverPaths.length} file${dragHoverPaths.length === 1 ? "" : "s"} selected (.pdf / .xlsx / .xls / .csv)`}
+                <WorkbenchComposer
+                  api={api}
+                  isTauri={isTauri}
+                  pdfPath={pdfPath}
+                  onPdfPathChange={setPdfPath}
+                  companionPaths={companionPaths}
+                  onCompanionPathsChange={setCompanionPaths}
+                  tier={tier}
+                  onTierChange={setTier}
+                  isRunning={isRunning}
+                  onStartScreen={() => void handleStartScreen()}
+                  onCancelScreen={() => void handleCancelScreen()}
+                  onPickPdf={() => void handlePickPdf()}
+                  onPickCompanions={() => void handlePickCompanions()}
+                  activeJobId={activeResult?.job_id ?? null}
+                  activeDocHash={activeDocHash}
+                  selectedIssue={selectedIssue}
+                  onClearSelectedIssue={() => setSelectedIssueId(null)}
+                  useLlm={useLlm}
+                  onUseLlmChange={setUseLlm}
+                  isAsking={isAsking}
+                  onAsk={(question) => void handleAsk(question)}
+                  onCancelTurn={() => void handleCancelTurn()}
+                  availableDetectors={detectors}
+                  onSelectFindingId={handleSelectFindingId}
+                />
+              </main>
+            </ResizablePanel>
+
+            {evidenceOpen ? (
+              <>
+                <ResizableHandle
+                  withHandle
+                  data-testid="evidence-splitter"
+                  aria-label="Resize evidence drawer"
+                />
+
+                <ResizablePanel
+                  id="evidence"
+                  panelRef={evidencePanelRef}
+                  defaultSize={evidenceDrawerWidth}
+                  minSize={MIN_DRAWER_WIDTH}
+                  maxSize="65%"
+                  groupResizeBehavior="preserve-pixel-size"
+                  onResize={handleEvidencePanelResize}
+                  className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-background"
+                >
+                  <aside
+                    className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-background"
+                    data-testid="evidence-drawer"
+                    aria-label="Evidence Drawer"
+                  >
+                    <Tabs
+                      value={evidenceTab}
+                      onValueChange={handleEvidenceTabChange}
+                      className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
+                    >
+                      <TabsList
+                        variant="line"
+                        aria-label="Evidence views"
+                        className="h-9 w-full shrink-0 justify-start gap-0.5 overflow-x-auto overflow-y-hidden border-b border-border bg-background px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                      >
+                        <TabsTrigger
+                          value="evidence"
+                          className="shrink-0 gap-1.5 px-2.5 text-xs"
+                        >
+                          <Layers className="size-3.5 shrink-0" aria-hidden />
+                          Evidence Inspector
+                          {activeModality ? (
+                            <Badge
+                              variant="sevInfo"
+                              className="h-4 px-1.5 py-0 text-[10px] leading-none font-medium tracking-normal normal-case"
+                            >
+                              {activeModality}
+                            </Badge>
+                          ) : null}
+                        </TabsTrigger>
+
+                        <TabsTrigger
+                          value="pdf"
+                          className="shrink-0 gap-1.5 px-2.5 text-xs"
+                        >
+                          <BookOpen className="size-3.5 shrink-0" aria-hidden />
+                          PDF Pages
+                          {overview && overview.page_count > 0 ? (
+                            <Badge
+                              variant="sevInfo"
+                              className="h-4 px-1.5 py-0 font-mono text-[10px] leading-none font-medium tracking-normal normal-case tabular-nums"
+                            >
+                              p.{currentPage + 1}/{overview.page_count}
+                            </Badge>
+                          ) : null}
+                        </TabsTrigger>
+
+                        <TabsTrigger
+                          value="tables"
+                          className="shrink-0 gap-1.5 px-2.5 text-xs"
+                        >
+                          <Table2 className="size-3.5 shrink-0" aria-hidden />
+                          Source Data Tables
+                          {overview ? (
+                            <Badge
+                              variant="sevInfo"
+                              className="h-4 px-1.5 py-0 font-mono text-[10px] leading-none font-medium tracking-normal normal-case tabular-nums"
+                            >
+                              {overview.table_count}
+                            </Badge>
+                          ) : null}
+                        </TabsTrigger>
+                      </TabsList>
+
+                      <TabsContent
+                        value="evidence"
+                        className="flex min-h-0 flex-1 flex-col overflow-hidden data-[state=inactive]:hidden"
+                      >
+                        {renderEvidenceTab()}
+                      </TabsContent>
+
+                      <TabsContent
+                        value="pdf"
+                        className="flex min-h-0 flex-1 flex-col overflow-hidden data-[state=inactive]:hidden"
+                      >
+                        {api ? (
+                          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                            <PdfPageViewer
+                              api={api}
+                              docHash={activeDocHash}
+                              pageCount={overview?.page_count ?? 0}
+                              page={currentPage}
+                              onPageChange={setCurrentPage}
+                              highlightBoxes={pageHighlightBoxes}
+                            />
+                          </div>
+                        ) : (
+                          <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
+                            <p className="m-0 text-xs text-muted-foreground">
+                              Connecting to backend…
+                            </p>
+                          </div>
+                        )}
+                      </TabsContent>
+
+                      <TabsContent
+                        value="tables"
+                        className="flex min-h-0 flex-1 flex-col overflow-hidden data-[state=inactive]:hidden"
+                      >
+                        {api ? (
+                          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                            <TableEvidenceViewer
+                              api={api}
+                              docHash={activeDocHash}
+                              overview={overview}
+                              activeFinding={activeFinding}
+                            />
+                          </div>
+                        ) : (
+                          <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
+                            <p className="m-0 text-xs text-muted-foreground">
+                              Connecting to backend…
+                            </p>
+                          </div>
+                        )}
+                      </TabsContent>
+                    </Tabs>
+                  </aside>
+                </ResizablePanel>
+              </>
+            ) : null}
+          </ResizablePanelGroup>
+        </div>
+
+        {dragHoverPaths !== null ? (
+          <div
+            className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center border-2 border-dashed border-primary bg-background/88 p-6 backdrop-blur-xs"
+            data-testid="drop-overlay"
+            aria-live="polite"
+          >
+            <div className="flex max-w-[460px] min-w-[320px] flex-col items-center justify-center gap-2.5 rounded-xl border border-primary/40 bg-background px-8 py-7 text-center shadow-lg">
+              <div className="flex size-11 items-center justify-center rounded-xl border border-sev-low-border bg-sev-low-bg text-primary">
+                <FileUp className="size-5" aria-hidden />
+              </div>
+              <div className="text-[15px] font-semibold text-foreground">
+                {settings.autoScreenOnDrop
+                  ? "Drop to start offline screening immediately"
+                  : "Drop to attach files to composer"}
+              </div>
+              <div className="text-xs text-muted-foreground">
+                {dragHoverPaths.length === 1
+                  ? basename(dragHoverPaths[0])
+                  : `${dragHoverPaths.length} file${dragHoverPaths.length === 1 ? "" : "s"} ready (.pdf / .xlsx / .xls / .csv)`}
+              </div>
+              <Badge
+                variant={settings.autoScreenOnDrop ? "sevLow" : "secondary"}
+                className="mt-0.5 text-[10.5px] font-medium tracking-normal normal-case"
+              >
+                Auto-screen on drop: {settings.autoScreenOnDrop ? "ON" : "OFF"}
+              </Badge>
             </div>
           </div>
-        </div>
-      ) : null}
-    </div>
+        ) : null}
+      </div>
+    </TooltipProvider>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -20,6 +20,15 @@ import {
   Terminal,
   Wrench,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { cn } from "@/lib/utils";
 import type {
   AgentToolCallTrace,
   AgentTurnRecord,
@@ -31,7 +40,7 @@ import type {
   ScreenResult,
   Severity,
   Verdict,
-} from "../lib/types";
+} from "@/lib/types";
 
 export interface InvestigationStreamProps {
   isRunning: boolean;
@@ -69,6 +78,49 @@ const CAPABILITY_CHIPS = [
   { label: "Source Data Table & Formula Audits", icon: Table2 },
 ] as const;
 
+type SeverityBadgeVariant = "sevHigh" | "sevMedium" | "sevLow" | "sevInfo";
+type VerdictBadgeVariant = "verdictClean" | "verdictSuspect" | "verdictFlagged";
+
+function severityBadgeVariant(severity: Severity): SeverityBadgeVariant {
+  switch (severity) {
+    case "high":
+      return "sevHigh";
+    case "medium":
+      return "sevMedium";
+    case "low":
+      return "sevLow";
+    case "info":
+      return "sevInfo";
+  }
+}
+
+function severityLeftBorderClass(severity: Severity): string {
+  switch (severity) {
+    case "high":
+      return "border-l-sev-high";
+    case "medium":
+      return "border-l-sev-medium";
+    case "low":
+      return "border-l-sev-low";
+    case "info":
+      return "border-l-sev-info";
+  }
+}
+
+function verdictMeta(verdict: Verdict): {
+  label: string;
+  variant: VerdictBadgeVariant;
+} {
+  switch (verdict) {
+    case "flagged":
+      return { label: "FLAGGED", variant: "verdictFlagged" };
+    case "suspect":
+      return { label: "SUSPECT", variant: "verdictSuspect" };
+    case "clean":
+      return { label: "CLEAN", variant: "verdictClean" };
+  }
+}
+
 function formatMs(ms: number | null | undefined): string {
   if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0) {
     return "—";
@@ -97,37 +149,6 @@ function stringifyJson(value: unknown): string {
   }
 }
 
-function verdictMeta(verdict: Verdict): {
-  label: string;
-  color: string;
-  bg: string;
-  border: string;
-} {
-  switch (verdict) {
-    case "flagged":
-      return {
-        label: "FLAGGED",
-        color: "var(--verdict-flagged)",
-        bg: "var(--sev-high-bg)",
-        border: "var(--sev-high-border)",
-      };
-    case "suspect":
-      return {
-        label: "SUSPECT",
-        color: "var(--verdict-suspect)",
-        bg: "var(--sev-medium-bg)",
-        border: "var(--sev-medium-border)",
-      };
-    case "clean":
-      return {
-        label: "CLEAN",
-        color: "var(--verdict-clean)",
-        bg: "#ecfdf3",
-        border: "#abefc6",
-      };
-  }
-}
-
 function sortIssues(issues: AggregatedIssue[]): AggregatedIssue[] {
   return [...issues].sort((a, b) => {
     const sevDiff = SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity];
@@ -149,16 +170,6 @@ function dedupeStrings(items: string[]): string[] {
   }
   return out;
 }
-
-const inlineCodeStyle: CSSProperties = {
-  fontFamily: "var(--ms-font-mono)",
-  fontSize: "0.9em",
-  padding: "1px 5px",
-  borderRadius: 4,
-  background: "var(--ms-surface-2)",
-  border: "1px solid var(--ms-border)",
-  color: "var(--ms-ink)",
-};
 
 function isWordChar(ch: string | undefined): boolean {
   if (!ch) {
@@ -187,7 +198,10 @@ function renderInlineMarkdown(text: string, keyPrefix: string): ReactNode[] {
       if (close > cursor + 1) {
         flushPlain(cursor);
         nodes.push(
-          <code key={`${keyPrefix}-c-${tokenIdx++}`} style={inlineCodeStyle}>
+          <code
+            key={`${keyPrefix}-c-${tokenIdx++}`}
+            className="rounded border border-border bg-secondary px-1.5 py-px font-mono text-[0.88em] text-foreground"
+          >
             {text.slice(cursor + 1, close)}
           </code>,
         );
@@ -202,7 +216,10 @@ function renderInlineMarkdown(text: string, keyPrefix: string): ReactNode[] {
       if (close > cursor + 2) {
         flushPlain(cursor);
         nodes.push(
-          <strong key={`${keyPrefix}-b-${tokenIdx++}`} style={{ fontWeight: 650 }}>
+          <strong
+            key={`${keyPrefix}-b-${tokenIdx++}`}
+            className="font-semibold text-foreground"
+          >
             {renderInlineMarkdown(
               text.slice(cursor + 2, close),
               `${keyPrefix}-b${tokenIdx}`,
@@ -225,7 +242,7 @@ function renderInlineMarkdown(text: string, keyPrefix: string): ReactNode[] {
         nodes.push(
           <em
             key={`${keyPrefix}-i-${tokenIdx++}`}
-            style={{ color: "var(--ms-ink-2)" }}
+            className="text-foreground/80 italic"
           >
             {renderInlineMarkdown(
               text.slice(cursor + 1, close),
@@ -266,17 +283,20 @@ function SafeMarkdown({ content }: { content: string }): React.JSX.Element {
       if (headingMatch) {
         const level = headingMatch[1].length;
         const headingText = headingMatch[2];
-        const fontSize = level === 1 ? 16 : level === 2 ? 15 : 14;
+        const sizeClass =
+          level === 1
+            ? "text-[15.5px]"
+            : level === 2
+              ? "text-[14.5px]"
+              : "text-[13.5px]";
         elements.push(
           <h4
             key={`h-${blockIdx++}`}
-            style={{
-              margin: elements.length === 0 ? "0 0 6px" : "12px 0 6px",
-              fontSize,
-              fontWeight: 650,
-              color: "var(--ms-ink)",
-              lineHeight: 1.35,
-            }}
+            className={cn(
+              "leading-snug font-semibold text-foreground",
+              sizeClass,
+              elements.length === 0 ? "mb-1.5" : "mt-3 mb-1.5",
+            )}
           >
             {renderInlineMarkdown(headingText, `h-${blockIdx}`)}
           </h4>,
@@ -295,16 +315,10 @@ function SafeMarkdown({ content }: { content: string }): React.JSX.Element {
         elements.push(
           <ul
             key={listKey}
-            style={{
-              margin: "4px 0 8px",
-              paddingLeft: 20,
-              display: "flex",
-              flexDirection: "column",
-              gap: 4,
-            }}
+            className="my-1.5 flex list-disc flex-col gap-1 pl-5"
           >
             {items.map((item, idx) => (
-              <li key={`${listKey}-${idx}`} style={{ lineHeight: 1.55 }}>
+              <li key={`${listKey}-${idx}`} className="leading-relaxed">
                 {renderInlineMarkdown(item, `${listKey}-${idx}`)}
               </li>
             ))}
@@ -323,16 +337,10 @@ function SafeMarkdown({ content }: { content: string }): React.JSX.Element {
         elements.push(
           <ol
             key={listKey}
-            style={{
-              margin: "4px 0 8px",
-              paddingLeft: 20,
-              display: "flex",
-              flexDirection: "column",
-              gap: 4,
-            }}
+            className="my-1.5 flex list-decimal flex-col gap-1 pl-5"
           >
             {items.map((item, idx) => (
-              <li key={`${listKey}-${idx}`} style={{ lineHeight: 1.55 }}>
+              <li key={`${listKey}-${idx}`} className="leading-relaxed">
                 {renderInlineMarkdown(item, `${listKey}-${idx}`)}
               </li>
             ))}
@@ -356,11 +364,10 @@ function SafeMarkdown({ content }: { content: string }): React.JSX.Element {
       elements.push(
         <p
           key={paraKey}
-          style={{
-            margin: elements.length === 0 ? "0 0 8px" : "6px 0 8px",
-            lineHeight: 1.6,
-            whiteSpace: "pre-wrap",
-          }}
+          className={cn(
+            "leading-relaxed whitespace-pre-wrap",
+            elements.length === 0 ? "mb-2" : "my-1.5",
+          )}
         >
           {renderInlineMarkdown(paraLines.join("\n"), paraKey)}
         </p>,
@@ -370,7 +377,7 @@ function SafeMarkdown({ content }: { content: string }): React.JSX.Element {
     return elements;
   }, [content]);
 
-  return <div style={{ color: "var(--ms-ink)", fontSize: 13.5 }}>{blocks}</div>;
+  return <div className="text-[13.5px] text-foreground">{blocks}</div>;
 }
 
 interface DisplayToolStep {
@@ -452,142 +459,129 @@ function fromLive(live: LiveAgentTurn): DisplayTurn {
   };
 }
 
-function ToolStepCard({
+function ToolStepRow({
   step,
+  totalDurationMs,
   onSelectFindingId,
 }: {
   step: DisplayToolStep;
+  totalDurationMs: number;
   onSelectFindingId: (findingId: string) => void;
 }): React.JSX.Element {
   const [argsOpen, setArgsOpen] = useState(false);
   const argKeys = Object.keys(step.arguments);
 
+  const waterfallPct =
+    step.duration_ms !== undefined && totalDurationMs > 0
+      ? Math.min(100, Math.max(8, (step.duration_ms / totalDurationMs) * 100))
+      : 0;
+
   return (
-    <div className="ms-trace-card" data-testid="tool-trace-item">
+    <Collapsible open={argsOpen} onOpenChange={setArgsOpen} asChild>
       <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-          padding: "7px 10px",
-          flexWrap: "wrap",
-        }}
+        data-testid="tool-trace-item"
+        className="bg-background transition-colors hover:bg-muted/25"
       >
-        {step.status === "running" ? (
-          <Loader2
-            size={14}
-            className="ms-spin"
-            style={{ color: "var(--ms-focus)", flex: "none" }}
-            aria-label="Running"
-          />
-        ) : step.status === "error" ? (
-          <AlertCircle
-            size={14}
-            style={{ color: "var(--sev-high)", flex: "none" }}
-            aria-label="Error"
-          />
-        ) : (
-          <CheckCircle2
-            size={14}
-            style={{ color: "#059669", flex: "none" }}
-            aria-label="Done"
-          />
-        )}
+        <div className="flex flex-wrap items-center gap-2 px-2.5 py-1.5">
+          {step.status === "running" ? (
+            <Loader2
+              className="size-3.5 shrink-0 animate-spin text-ring"
+              aria-label="Running"
+            />
+          ) : step.status === "error" ? (
+            <AlertCircle
+              className="size-3.5 shrink-0 text-sev-high"
+              aria-label="Error"
+            />
+          ) : (
+            <CheckCircle2
+              className="size-3.5 shrink-0 text-emerald-600"
+              aria-label="Done"
+            />
+          )}
 
-        <span
-          className="ms-mono"
-          style={{
-            fontWeight: 650,
-            fontSize: 12,
-            color: "var(--ms-ink)",
-          }}
-        >
-          {step.tool}
-        </span>
-
-        {step.duration_ms !== undefined ? (
-          <span className="ms-trace-duration">{formatMs(step.duration_ms)}</span>
-        ) : step.status === "running" ? (
-          <span
-            className="ms-mono"
-            style={{ fontSize: 11, color: "var(--ms-focus)" }}
-          >
-            running…
+          <span className="font-mono text-[11.5px] font-semibold text-foreground">
+            {step.tool}
           </span>
+
+          {step.duration_ms !== undefined ? (
+            <span className="inline-flex items-center gap-1.5">
+              {totalDurationMs > 0 ? (
+                <span
+                  aria-hidden
+                  className="hidden h-1 w-10 overflow-hidden rounded-full bg-secondary sm:inline-block"
+                >
+                  <span
+                    className="block h-full rounded-full bg-emerald-500/70"
+                    style={{ width: `${waterfallPct}%` }}
+                  />
+                </span>
+              ) : null}
+              <Badge
+                variant="duration"
+                className="px-1.5 py-0 text-[10px] leading-4"
+              >
+                {formatMs(step.duration_ms)}
+              </Badge>
+            </span>
+          ) : step.status === "running" ? (
+            <span className="animate-pulse font-mono text-[10.5px] text-ring">
+              running…
+            </span>
+          ) : null}
+
+          <CollapsibleTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="ml-auto h-5.5 px-1.5 text-[10.5px] text-muted-foreground hover:text-foreground"
+            >
+              {argsOpen ? (
+                <ChevronDown className="size-3" aria-hidden />
+              ) : (
+                <ChevronRight className="size-3" aria-hidden />
+              )}
+              Arguments{argKeys.length > 0 ? ` (${argKeys.length})` : ""}
+            </Button>
+          </CollapsibleTrigger>
+        </div>
+
+        {step.summary ? (
+          <div className="px-2.5 pb-1.5 pl-8 text-[12px] leading-snug text-foreground/80">
+            {step.summary}
+          </div>
         ) : null}
 
-        <button
-          type="button"
-          className="ms-btn ms-btn--ghost"
-          onClick={() => setArgsOpen((prev) => !prev)}
-          aria-expanded={argsOpen}
-          style={{
-            marginLeft: "auto",
-            padding: "2px 6px",
-            fontSize: 11,
-            color: "var(--ms-muted)",
-          }}
-        >
-          {argsOpen ? (
-            <ChevronDown size={12} aria-hidden />
-          ) : (
-            <ChevronRight size={12} aria-hidden />
-          )}
-          Arguments{argKeys.length > 0 ? ` (${argKeys.length})` : ""}
-        </button>
+        {step.referenced_finding_ids.length > 0 ? (
+          <div className="flex flex-wrap gap-1 px-2.5 pb-2 pl-8">
+            {step.referenced_finding_ids.map((fid) => (
+              <Badge
+                key={fid}
+                variant="sevLow"
+                asChild
+                className="cursor-pointer font-mono text-[10.5px] font-medium normal-case hover:bg-[#dceef8]"
+              >
+                <button
+                  type="button"
+                  onClick={() => onSelectFindingId(fid)}
+                  title={`Inspect finding ${fid}`}
+                >
+                  <FileSearch className="size-2.5" aria-hidden />
+                  {fid.length > 20 ? `${fid.slice(0, 18)}…` : fid}
+                </button>
+              </Badge>
+            ))}
+          </div>
+        ) : null}
+
+        <CollapsibleContent>
+          <pre className="m-0 overflow-x-auto border-t border-border/70 bg-muted/60 px-3 py-2 font-mono text-[11px] leading-relaxed break-words whitespace-pre-wrap text-foreground/80">
+            {stringifyJson(step.arguments)}
+          </pre>
+        </CollapsibleContent>
       </div>
-
-      {step.summary ? (
-        <div
-          style={{
-            padding: "0 10px 8px 32px",
-            fontSize: 12.5,
-            color: "var(--ms-ink-2)",
-            lineHeight: 1.45,
-          }}
-        >
-          {step.summary}
-        </div>
-      ) : null}
-
-      {step.referenced_finding_ids.length > 0 ? (
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: 5,
-            padding: "0 10px 8px 32px",
-          }}
-        >
-          {step.referenced_finding_ids.map((fid) => (
-            <button
-              key={fid}
-              type="button"
-              onClick={() => onSelectFindingId(fid)}
-              className="ms-mono"
-              title={`Inspect finding ${fid}`}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 4,
-                padding: "2px 7px",
-                fontSize: 11,
-                borderRadius: 999,
-                border: "1px solid var(--sev-low-border)",
-                background: "var(--sev-low-bg)",
-                color: "var(--ms-accent)",
-                cursor: "pointer",
-              }}
-            >
-              <FileSearch size={11} aria-hidden />
-              {fid.length > 20 ? `${fid.slice(0, 18)}…` : fid}
-            </button>
-          ))}
-        </div>
-      ) : null}
-
-      {argsOpen ? <pre>{stringifyJson(step.arguments)}</pre> : null}
-    </div>
+    </Collapsible>
   );
 }
 
@@ -611,9 +605,12 @@ function AgentTurnView({
     turn.thinking_finished_at === null &&
     turn.thinking_text.trim().length > 0;
 
-  const [thinkingOverride, setThinkingOverride] = useState<boolean | null>(null);
+  const [thinkingOverride, setThinkingOverride] = useState<boolean | null>(
+    null,
+  );
   const thinkingExpanded = thinkingOverride ?? isCurrentlyThinking;
 
+  // STRICT INVARIANT: Render Thinking Trace ONLY in llm_assisted mode with non-empty thinking_text.
   const showThinking =
     turn.mode === "llm_assisted" && turn.thinking_text.trim().length > 0;
 
@@ -629,235 +626,158 @@ function AgentTurnView({
       : "";
 
   return (
-    <article
-      data-testid="agent-turn"
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: 10,
-      }}
-    >
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
+    <article data-testid="agent-turn" className="flex flex-col gap-2.5">
+      <div className="flex flex-col items-end gap-1">
         {turn.issue_id ? (
-          <span
-            className="ms-mono"
-            style={{
-              fontSize: 11,
-              color: "var(--ms-accent)",
-              background: "var(--sev-low-bg)",
-              border: "1px solid var(--sev-low-border)",
-              borderRadius: 999,
-              padding: "1px 8px",
-            }}
+          <Badge
+            variant="sevLow"
+            className="font-mono text-[10.5px] font-medium normal-case"
           >
             Scoped: {turn.issue_id}
-          </span>
+          </Badge>
         ) : null}
-        <div
-          style={{
-            maxWidth: "85%",
-            padding: "9px 14px",
-            borderRadius: "14px 14px 4px 14px",
-            background: "var(--ms-surface-2)",
-            border: "1px solid var(--ms-border)",
-            color: "var(--ms-ink)",
-            fontSize: 13.5,
-            lineHeight: 1.5,
-            whiteSpace: "pre-wrap",
-            wordBreak: "break-word",
-          }}
-        >
+        <div className="max-w-[85%] rounded-2xl rounded-br-sm border border-border bg-secondary px-3.5 py-2 text-[13px] leading-relaxed break-words whitespace-pre-wrap text-foreground">
           {turn.question}
         </div>
       </div>
 
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: 8,
-        }}
-      >
+      <div className="flex flex-col gap-2">
         {showThinking ? (
-          <div className="ms-thinking-box" data-testid="thinking-trace">
-            <button
-              type="button"
-              onClick={() => setThinkingOverride(!thinkingExpanded)}
-              aria-expanded={thinkingExpanded}
-              style={{
-                width: "100%",
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                padding: "8px 12px",
-                border: "none",
-                background: "transparent",
-                cursor: "pointer",
-                font: "inherit",
-                fontWeight: 550,
-                fontSize: 12.5,
-                color: "var(--ms-muted)",
-                textAlign: "left",
-              }}
+          <Collapsible
+            open={thinkingExpanded}
+            onOpenChange={(open) => setThinkingOverride(open)}
+            asChild
+          >
+            <div
+              data-testid="thinking-trace"
+              className="overflow-hidden rounded-lg border border-border border-l-[3px] border-l-primary bg-muted/50"
             >
-              {isCurrentlyThinking ? (
-                <Loader2
-                  size={13}
-                  className="ms-spin"
-                  style={{ color: "var(--ms-accent)", flex: "none" }}
-                  aria-hidden
-                />
-              ) : (
-                <Brain
-                  size={14}
-                  style={{ color: "var(--ms-accent)", flex: "none" }}
-                  aria-hidden
-                />
-              )}
-              <span>
-                {isCurrentlyThinking
-                  ? "Thinking…"
-                  : `Thought · ${turn.thinking_text.length} chars${thinkingElapsedLabel}`}
-              </span>
-              <span style={{ marginLeft: "auto", display: "inline-flex" }}>
-                {thinkingExpanded ? (
-                  <ChevronDown size={14} aria-hidden />
-                ) : (
-                  <ChevronRight size={14} aria-hidden />
-                )}
-              </span>
-            </button>
-            {thinkingExpanded ? (
-              <pre
-                className="ms-mono"
-                style={{
-                  margin: 0,
-                  padding: "10px 12px",
-                  borderTop: "1px solid var(--ms-border)",
-                  background: "#f9fafb",
-                  fontSize: 12,
-                  lineHeight: 1.55,
-                  color: "var(--ms-ink-2)",
-                  whiteSpace: "pre-wrap",
-                  wordBreak: "break-word",
-                  maxHeight: 280,
-                  overflowY: "auto",
-                }}
-              >
-                {turn.thinking_text}
-              </pre>
-            ) : null}
-          </div>
+              <CollapsibleTrigger asChild>
+                <button
+                  type="button"
+                  className="flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left text-[12px] font-medium text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  {isCurrentlyThinking ? (
+                    <Loader2
+                      className="size-3.5 shrink-0 animate-spin text-primary"
+                      aria-hidden
+                    />
+                  ) : (
+                    <Brain
+                      className="size-3.5 shrink-0 text-primary"
+                      aria-hidden
+                    />
+                  )}
+                  <span className="tabular-nums">
+                    {isCurrentlyThinking
+                      ? "Thinking…"
+                      : `Thought · ${turn.thinking_text.length} chars${thinkingElapsedLabel}`}
+                  </span>
+                  <span className="ml-auto inline-flex text-muted-foreground">
+                    {thinkingExpanded ? (
+                      <ChevronDown className="size-3.5" aria-hidden />
+                    ) : (
+                      <ChevronRight className="size-3.5" aria-hidden />
+                    )}
+                  </span>
+                </button>
+              </CollapsibleTrigger>
+
+              <CollapsibleContent>
+                <pre className="m-0 max-h-[260px] overflow-y-auto border-t border-border bg-muted/70 px-3 py-2.5 font-mono text-[11.5px] leading-relaxed break-words whitespace-pre-wrap text-foreground/80">
+                  {turn.thinking_text}
+                </pre>
+              </CollapsibleContent>
+            </div>
+          </Collapsible>
         ) : null}
 
         {turn.tool_calls.length > 0 ? (
-          <div className="ms-trace-group" data-testid="tool-trace-group">
-            <button
-              type="button"
-              data-testid="tool-trace-toggle"
-              aria-expanded={traceExpanded}
-              onClick={() => setTraceOverride(!traceExpanded)}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                width: "100%",
-                padding: "7px 10px",
-                borderRadius: 8,
-                border: "1px solid var(--ms-border)",
-                background: "#f9fafb",
-                color: "var(--ms-ink-2)",
-                font: "inherit",
-                fontSize: 12.5,
-                fontWeight: 550,
-                cursor: "pointer",
-                textAlign: "left",
-              }}
+          <Collapsible
+            open={traceExpanded}
+            onOpenChange={(open) => setTraceOverride(open)}
+            asChild
+          >
+            <div
+              data-testid="tool-trace-group"
+              className="overflow-hidden rounded-lg border border-border bg-background"
             >
-              {activeToolStep ? (
-                <Loader2
-                  size={14}
-                  className="ms-spin"
-                  style={{ color: "var(--ms-focus)", flex: "none" }}
-                  aria-hidden
-                />
-              ) : (
-                <Wrench
-                  size={14}
-                  style={{ color: "var(--ms-accent)", flex: "none" }}
-                  aria-hidden
-                />
-              )}
+              <CollapsibleTrigger asChild>
+                <button
+                  type="button"
+                  data-testid="tool-trace-toggle"
+                  className="flex w-full cursor-pointer items-center gap-2 bg-muted/50 px-2.5 py-1.5 text-left text-[12px] font-medium text-foreground/85 transition-colors hover:bg-accent/70 focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  {activeToolStep ? (
+                    <Loader2
+                      className="size-3.5 shrink-0 animate-spin text-ring"
+                      aria-hidden
+                    />
+                  ) : (
+                    <Wrench
+                      className="size-3.5 shrink-0 text-primary"
+                      aria-hidden
+                    />
+                  )}
 
-              <span>
-                {activeToolStep ? (
-                  <>
-                    Running{" "}
-                    <span className="ms-mono" style={{ color: "var(--ms-ink)" }}>
-                      {activeToolStep.tool}
-                    </span>
-                    …
-                  </>
-                ) : (
-                  `Used ${turn.tool_calls.length} forensic tool${turn.tool_calls.length === 1 ? "" : "s"}`
-                )}
-              </span>
+                  <span className="truncate">
+                    {activeToolStep ? (
+                      <>
+                        Running{" "}
+                        <span className="font-mono text-foreground">
+                          {activeToolStep.tool}
+                        </span>
+                        …
+                      </>
+                    ) : (
+                      `Used ${turn.tool_calls.length} forensic tool${turn.tool_calls.length === 1 ? "" : "s"}`
+                    )}
+                  </span>
 
-              {totalToolDurationMs > 0 || !activeToolStep ? (
-                <span className="ms-trace-duration">
-                  {formatMs(totalToolDurationMs)}
-                </span>
-              ) : null}
+                  {totalToolDurationMs > 0 || !activeToolStep ? (
+                    <Badge
+                      variant="duration"
+                      className="px-1.5 py-0 text-[10.5px] leading-4.5"
+                    >
+                      {formatMs(totalToolDurationMs)}
+                    </Badge>
+                  ) : null}
 
-              <span
-                style={{
-                  marginLeft: "auto",
-                  display: "inline-flex",
-                  color: "var(--ms-muted)",
-                }}
-              >
-                {traceExpanded ? (
-                  <ChevronDown size={14} aria-hidden />
-                ) : (
-                  <ChevronRight size={14} aria-hidden />
-                )}
-              </span>
-            </button>
+                  <span className="ml-auto inline-flex text-muted-foreground">
+                    {traceExpanded ? (
+                      <ChevronDown className="size-3.5" aria-hidden />
+                    ) : (
+                      <ChevronRight className="size-3.5" aria-hidden />
+                    )}
+                  </span>
+                </button>
+              </CollapsibleTrigger>
 
-            {traceExpanded ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: 6, paddingLeft: 6 }}>
-                {turn.tool_calls.map((step) => (
-                  <ToolStepCard
-                    key={step.key}
-                    step={step}
-                    onSelectFindingId={onSelectFindingId}
-                  />
-                ))}
-              </div>
-            ) : null}
-          </div>
+              <CollapsibleContent>
+                <div className="divide-y divide-border/70 border-t border-border">
+                  {turn.tool_calls.map((step) => (
+                    <ToolStepRow
+                      key={step.key}
+                      step={step}
+                      totalDurationMs={totalToolDurationMs}
+                      onSelectFindingId={onSelectFindingId}
+                    />
+                  ))}
+                </div>
+              </CollapsibleContent>
+            </div>
+          </Collapsible>
         ) : null}
 
-        <div
-          data-testid="turn-answer"
-          style={{
-            padding: "2px 2px 0",
-          }}
-        >
+        <div data-testid="turn-answer" className="px-0.5 pt-0.5">
           {turn.answer.trim().length > 0 ? (
             <SafeMarkdown content={turn.answer} />
           ) : turn.isLive && turn.status === "running" ? (
-            <div
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 7,
-                fontSize: 13,
-                color: "var(--ms-muted)",
-                padding: "4px 0",
-              }}
-            >
-              <Loader2 size={14} className="ms-spin" aria-hidden />
+            <div className="inline-flex items-center gap-2 py-1 text-[12.5px] text-muted-foreground">
+              <Loader2
+                className="size-3.5 animate-spin text-primary"
+                aria-hidden
+              />
               <span>
                 {activeToolStep
                   ? `Inspecting with ${activeToolStep.tool}…`
@@ -869,126 +789,79 @@ function AgentTurnView({
           {turn.error || turn.status === "failed" ? (
             <div
               role="alert"
-              style={{
-                marginTop: 6,
-                padding: "8px 10px",
-                borderRadius: 8,
-                border: "1px solid var(--sev-high-border)",
-                background: "var(--sev-high-bg)",
-                color: "var(--sev-high)",
-                fontSize: 12.5,
-                display: "flex",
-                alignItems: "flex-start",
-                gap: 8,
-              }}
+              className="mt-1.5 flex items-start gap-2 rounded-md border border-sev-high-border bg-sev-high-bg px-2.5 py-2 text-[12px] text-sev-high"
             >
-              <AlertCircle size={15} style={{ flex: "none", marginTop: 1 }} aria-hidden />
-              <span className="ms-mono" style={{ wordBreak: "break-word" }}>
+              <AlertCircle
+                className="mt-0.5 size-3.5 shrink-0"
+                aria-hidden
+              />
+              <span className="font-mono break-words">
                 {turn.error || "This investigation turn failed."}
               </span>
             </div>
           ) : null}
 
           {turn.status === "cancelled" ? (
-            <p className="ms-muted" style={{ margin: "6px 0 0", fontSize: 12, fontStyle: "italic" }}>
+            <p className="mt-1.5 text-xs text-muted-foreground italic">
               Turn cancelled by operator.
             </p>
           ) : null}
 
           {turn.referenced_finding_ids.length > 0 ? (
             <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "center",
-                gap: 6,
-                marginTop: 8,
-              }}
               aria-label="Referenced findings"
+              className="mt-2 flex flex-wrap items-center gap-1.5"
             >
-              <span
-                style={{
-                  fontSize: 11,
-                  fontWeight: 600,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.04em",
-                  color: "var(--ms-muted)",
-                }}
-              >
+              <span className="text-[10.5px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">
                 Evidence:
               </span>
               {turn.referenced_finding_ids.map((fid) => (
-                <button
+                <Badge
                   key={fid}
-                  type="button"
-                  data-testid="finding-ref-chip"
-                  onClick={() => onSelectFindingId(fid)}
-                  className="ms-mono"
-                  title={`Open finding ${fid} in Evidence Drawer`}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 5,
-                    padding: "3px 9px",
-                    fontSize: 11.5,
-                    fontWeight: 550,
-                    borderRadius: 999,
-                    border: "1px solid var(--sev-low-border)",
-                    background: "var(--sev-low-bg)",
-                    color: "var(--ms-accent)",
-                    cursor: "pointer",
-                    transition: "background 120ms ease, border-color 120ms ease",
-                  }}
+                  variant="sevLow"
+                  asChild
+                  className="cursor-pointer px-2 py-0.5 font-mono text-[11px] font-medium normal-case transition-colors hover:bg-[#dceef8]"
                 >
-                  <FileSearch size={12} aria-hidden />
-                  {fid.length > 24 ? `${fid.slice(0, 22)}…` : fid}
-                </button>
+                  <button
+                    type="button"
+                    data-testid="finding-ref-chip"
+                    onClick={() => onSelectFindingId(fid)}
+                    title={`Open finding ${fid} in Evidence Drawer`}
+                  >
+                    <FileSearch className="size-3" aria-hidden />
+                    {fid.length > 24 ? `${fid.slice(0, 22)}…` : fid}
+                  </button>
+                </Badge>
               ))}
             </div>
           ) : null}
         </div>
 
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 8,
-            paddingTop: 2,
-          }}
-        >
-          <span
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 5,
-              fontSize: 11.5,
-              color: "var(--ms-faint)",
-            }}
-          >
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground/80">
             {turn.mode === "llm_assisted" ? (
               <>
-                <Sparkles size={12} aria-hidden />
+                <Sparkles className="size-3" aria-hidden />
                 LLM narrative
               </>
             ) : (
               <>
-                <Terminal size={12} aria-hidden />
+                <Terminal className="size-3" aria-hidden />
                 Offline deterministic · read-only tools
               </>
             )}
           </span>
 
           {turn.isLive && turn.status === "running" ? (
-            <button
+            <Button
               type="button"
-              className="ms-btn ms-btn--danger"
+              variant="destructive"
+              size="xs"
               onClick={onCancelTurn}
-              style={{ padding: "3px 9px", fontSize: 11.5 }}
             >
-              <Square size={11} aria-hidden />
+              <Square className="size-2.5" aria-hidden />
               Stop
-            </button>
+            </Button>
           ) : null}
         </div>
       </div>
@@ -1044,7 +917,8 @@ export function InvestigationStream({
     if (!el) {
       return;
     }
-    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const distanceFromBottom =
+      el.scrollHeight - el.scrollTop - el.clientHeight;
     stickToBottomRef.current = distanceFromBottom < 96;
   };
 
@@ -1095,133 +969,65 @@ export function InvestigationStream({
   return (
     <div
       ref={scrollRef}
-      className="ms-stream-scroll"
       onScroll={handleScroll}
       role="region"
       aria-label="Forensic investigation stream"
+      className="min-h-0 flex-1 overflow-y-auto bg-background"
     >
       {isEmptyWelcome ? (
-        <div
-          style={{
-            minHeight: "100%",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "24px 0",
-          }}
-        >
-          <section
-            style={{
-              maxWidth: 640,
-              width: "100%",
-              textAlign: "center",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: 16,
-            }}
-          >
-            <div
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: 12,
-                background: "var(--sev-low-bg)",
-                border: "1px solid var(--sev-low-border)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "var(--ms-accent)",
-              }}
-            >
-              <ShieldCheck size={24} aria-hidden />
+        <div className="flex min-h-full items-center justify-center px-5 py-6">
+          <section className="flex w-full max-w-[600px] flex-col items-center gap-4 text-center">
+            <div className="flex size-11 items-center justify-center rounded-xl border border-sev-low-border bg-sev-low-bg text-primary">
+              <ShieldCheck className="size-5.5" aria-hidden />
             </div>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <h1
-                className="ms-serif"
-                style={{
-                  margin: 0,
-                  fontSize: 26,
-                  fontWeight: 650,
-                  color: "var(--ms-ink)",
-                  letterSpacing: "-0.01em",
-                  lineHeight: 1.25,
-                }}
-              >
+            <div className="flex flex-col items-center gap-1.5">
+              <h1 className="font-serif text-[25px] leading-tight font-semibold tracking-[-0.015em] text-foreground">
                 Screen a manuscript for forensic integrity
               </h1>
-              <p
-                className="ms-muted"
-                style={{
-                  margin: 0,
-                  fontSize: 14,
-                  lineHeight: 1.55,
-                  maxWidth: 520,
-                }}
-              >
+              <p className="max-w-[480px] text-[13.5px] leading-relaxed text-muted-foreground">
                 Drag &amp; drop a PDF (and optional .xlsx/.csv Source Data)
                 anywhere into this window, or browse below.
               </p>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
-              <button
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <Button
                 type="button"
-                className="ms-btn ms-btn--primary"
+                size="default"
                 onClick={onPickPdf}
-                style={{ padding: "9px 18px", fontSize: 13.5, borderRadius: 8 }}
+                className="h-9 px-4 text-[13px] shadow-2xs"
               >
-                <FolderOpen size={15} aria-hidden />
+                <FolderOpen className="size-4" aria-hidden />
                 Choose PDF…
-              </button>
+              </Button>
 
-              <span
-                className="ms-badge"
-                style={{
-                  textTransform: "none",
-                  letterSpacing: 0,
-                  fontWeight: 550,
-                  padding: "4px 10px",
-                  color: autoScreenOnDrop
-                    ? "var(--verdict-clean)"
-                    : "var(--ms-muted)",
-                  background: autoScreenOnDrop ? "#ecfdf3" : "var(--ms-surface-2)",
-                  borderColor: autoScreenOnDrop ? "#abefc6" : "var(--ms-border)",
-                }}
+              <Badge
+                variant={autoScreenOnDrop ? "verdictClean" : "secondary"}
+                className="px-2.5 py-1 text-[11.5px] font-medium tracking-normal normal-case"
               >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    autoScreenOnDrop
+                      ? "bg-verdict-clean"
+                      : "bg-muted-foreground/50",
+                  )}
+                />
                 {autoScreenOnDrop
                   ? "Auto-screen on drop: ON"
                   : "Auto-screen on drop: OFF — configure in Settings"}
-              </span>
+              </Badge>
             </div>
 
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                justifyContent: "center",
-                gap: 8,
-                marginTop: 6,
-              }}
-            >
+            <div className="mt-1 flex flex-wrap justify-center gap-2">
               {CAPABILITY_CHIPS.map(({ label, icon: Icon }) => (
                 <span
                   key={label}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 6,
-                    padding: "6px 11px",
-                    borderRadius: 999,
-                    border: "1px solid var(--ms-border)",
-                    background: "#ffffff",
-                    color: "var(--ms-ink-2)",
-                    fontSize: 12,
-                    fontWeight: 500,
-                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-[11.5px] font-medium text-foreground/80"
                 >
-                  <Icon size={13} style={{ color: "var(--ms-accent)" }} aria-hidden />
+                  <Icon className="size-3.5 text-primary" aria-hidden />
                   {label}
                 </span>
               ))}
@@ -1229,137 +1035,91 @@ export function InvestigationStream({
           </section>
         </div>
       ) : (
-        <div className="ms-stream-inner">
+        <div className="mx-auto flex max-w-[780px] flex-col gap-4 px-5 py-5">
           {isRunning ? (
-            <section
-              className="ms-card"
-              data-elevation="raised"
+            <Card
               aria-live="polite"
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 10,
-                padding: 16,
-              }}
+              className="gap-2.5 p-3.5 shadow-2xs"
             >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 10,
-                  flexWrap: "wrap",
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-                  <Loader2
-                    size={16}
-                    className="ms-spin"
-                    style={{ color: "var(--ms-accent)", flex: "none" }}
-                    aria-hidden
-                  />
-                  <div>
-                    <div style={{ fontWeight: 650, fontSize: 14, color: "var(--ms-ink)" }}>
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <Badge
+                    variant="sevLow"
+                    className="gap-1.5 px-2 py-0.5 text-[10.5px] font-semibold tracking-normal normal-case"
+                  >
+                    <span className="relative flex size-2" aria-hidden>
+                      <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60" />
+                      <span className="relative inline-flex size-2 rounded-full bg-primary" />
+                    </span>
+                    Running
+                  </Badge>
+                  <div className="min-w-0">
+                    <div className="text-[13.5px] font-semibold text-foreground">
                       Screening manuscript…
                     </div>
-                    <div className="ms-muted" style={{ fontSize: 12 }}>
+                    <div className="truncate text-xs text-muted-foreground">
                       {progressEvent?.stage
                         ? `Stage: ${progressEvent.stage}`
                         : "Starting forensic pipeline…"}
-                      {progressEvent?.message ? ` · ${progressEvent.message}` : ""}
+                      {progressEvent?.message
+                        ? ` · ${progressEvent.message}`
+                        : ""}
                     </div>
                   </div>
                 </div>
 
-                <button
+                <Button
                   type="button"
-                  className="ms-btn ms-btn--danger"
+                  variant="destructive"
+                  size="xs"
                   onClick={onCancelScreen}
-                  style={{ padding: "5px 11px", fontSize: 12.5 }}
                 >
-                  <Square size={12} aria-hidden />
+                  <Square className="size-3" aria-hidden />
                   Cancel
-                </button>
+                </Button>
               </div>
 
               <div
-                style={{
-                  height: 7,
-                  borderRadius: 999,
-                  background: "var(--ms-surface-3)",
-                  overflow: "hidden",
-                }}
                 role="progressbar"
                 aria-valuenow={Math.round(progressPct)}
                 aria-valuemin={0}
                 aria-valuemax={100}
+                className="h-1.5 w-full overflow-hidden rounded-full bg-secondary"
               >
                 <div
-                  style={{
-                    width: `${progressPct}%`,
-                    height: "100%",
-                    background: "var(--ms-accent)",
-                    borderRadius: 999,
-                    transition: "width 200ms ease",
-                  }}
+                  className="h-full rounded-full bg-primary transition-[width] duration-200"
+                  style={{ width: `${progressPct}%` }}
                 />
               </div>
 
-              <div
-                className="ms-mono"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 10,
-                  fontSize: 12,
-                  color: "var(--ms-muted)",
-                }}
-              >
+              <div className="flex items-center justify-between gap-2 font-mono text-[11.5px] text-muted-foreground tabular-nums">
                 <span>
                   {stepsTotal > 0
                     ? `${stepsDone} / ${stepsTotal} steps (${Math.round(progressPct)}%)`
                     : `${Math.round(progressPct)}%`}
                 </span>
                 <span>
-                  {liveFindingCount} finding{liveFindingCount === 1 ? "" : "s"} so far
+                  {liveFindingCount} finding
+                  {liveFindingCount === 1 ? "" : "s"} so far
                 </span>
               </div>
-            </section>
+            </Card>
           ) : null}
 
           {!isRunning && loadingJobResult && !activeResult ? (
-            <section
-              className="ms-card"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 10,
-                padding: 16,
-                color: "var(--ms-muted)",
-              }}
-            >
+            <Card className="flex-row items-center gap-2.5 p-3.5 text-[13px] text-muted-foreground shadow-2xs">
               <Loader2
-                size={16}
-                className="ms-spin"
-                style={{ color: "var(--ms-accent)" }}
+                className="size-4 shrink-0 animate-spin text-primary"
                 aria-hidden
               />
               <span>Loading screening results…</span>
-            </section>
+            </Card>
           ) : null}
 
           {activeResult && !isRunning ? (
-            <section
-              className="ms-card"
-              data-elevation="raised"
+            <Card
               data-testid="screening-summary-card"
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 12,
-                padding: 16,
-              }}
+              className="gap-3 p-3.5 shadow-2xs"
             >
               {(() => {
                 const vm = verdictMeta(activeResult.verdict);
@@ -1372,39 +1132,20 @@ export function InvestigationStream({
 
                 return (
                   <>
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "flex-start",
-                        justifyContent: "space-between",
-                        gap: 12,
-                        flexWrap: "wrap",
-                      }}
-                    >
-                      <div style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-2">
                         <FileText
-                          size={18}
-                          style={{ color: "var(--ms-accent)", flex: "none" }}
+                          className="size-4 shrink-0 text-primary"
                           aria-hidden
                         />
-                        <div style={{ minWidth: 0 }}>
+                        <div className="min-w-0">
                           <div
-                            style={{
-                              fontWeight: 650,
-                              fontSize: 15,
-                              color: "var(--ms-ink)",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                              whiteSpace: "nowrap",
-                            }}
+                            className="truncate text-[14px] font-semibold text-foreground"
                             title={filename}
                           >
                             {filename}
                           </div>
-                          <div
-                            className="ms-mono ms-muted"
-                            style={{ fontSize: 11.5, marginTop: 2 }}
-                          >
+                          <div className="mt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
                             parse {formatMs(activeResult.parse_ms)} · total{" "}
                             {formatMs(activeResult.total_ms)}
                             {activeResult.cache_hit ? " · cache hit" : ""}
@@ -1412,293 +1153,190 @@ export function InvestigationStream({
                         </div>
                       </div>
 
-                      <div style={{ display: "flex", alignItems: "center", gap: 8, flex: "none" }}>
-                        <span
-                          className="ms-badge"
-                          style={{
-                            color: vm.color,
-                            background: vm.bg,
-                            borderColor: vm.border,
-                            fontWeight: 700,
-                            padding: "3px 10px",
-                          }}
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <Badge
+                          variant={vm.variant}
+                          className="px-2.5 py-0.5 text-[11px] font-bold"
                         >
                           {activeResult.verdict === "clean" ? (
-                            <ShieldCheck size={13} aria-hidden />
+                            <ShieldCheck className="size-3" aria-hidden />
                           ) : (
-                            <ShieldAlert size={13} aria-hidden />
+                            <ShieldAlert className="size-3" aria-hidden />
                           )}
                           {vm.label}
-                        </span>
+                        </Badge>
                         <span
-                          className="ms-mono"
                           title="Aggregated forensic risk score"
-                          style={{
-                            fontSize: 13,
-                            fontWeight: 650,
-                            color: "var(--ms-ink)",
-                            padding: "2px 8px",
-                            borderRadius: 6,
-                            background: "var(--ms-surface-2)",
-                            border: "1px solid var(--ms-border)",
-                          }}
+                          className="rounded-md border border-border bg-secondary px-2 py-0.5 font-mono text-[12.5px] font-semibold text-foreground tabular-nums"
                         >
                           {activeResult.score.toFixed(3)}
                         </span>
                       </div>
                     </div>
 
-                    <div
-                      style={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        gap: 8,
-                        paddingTop: 2,
-                      }}
-                    >
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {[
                         { label: "pages", value: overview?.page_count ?? "—" },
-                        { label: "figures", value: overview?.image_count ?? "—" },
-                        { label: "tables", value: overview?.table_count ?? "—" },
+                        {
+                          label: "figures",
+                          value: overview?.image_count ?? "—",
+                        },
+                        {
+                          label: "tables",
+                          value: overview?.table_count ?? "—",
+                        },
                         { label: "issues", value: activeResult.issue_count },
-                        { label: "findings", value: activeResult.finding_count },
+                        {
+                          label: "findings",
+                          value: activeResult.finding_count,
+                        },
                       ].map((stat) => (
                         <div
                           key={stat.label}
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "baseline",
-                            gap: 5,
-                            padding: "4px 10px",
-                            borderRadius: 6,
-                            background: "#f9fafb",
-                            border: "1px solid var(--ms-border)",
-                            fontSize: 12,
-                          }}
+                          className="inline-flex items-baseline gap-1 rounded-md border border-border bg-muted/60 px-2 py-0.5 text-[11.5px]"
                         >
-                          <span
-                            className="ms-mono"
-                            style={{ fontWeight: 650, color: "var(--ms-ink)" }}
-                          >
+                          <span className="font-mono font-semibold text-foreground tabular-nums">
                             {stat.value}
                           </span>
-                          <span className="ms-muted">{stat.label}</span>
+                          <span className="text-muted-foreground">
+                            {stat.label}
+                          </span>
                         </div>
                       ))}
                     </div>
 
                     {detectorErrors.length > 0 ? (
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 7,
-                          padding: "6px 10px",
-                          borderRadius: 6,
-                          background: "var(--sev-medium-bg)",
-                          border: "1px solid var(--sev-medium-border)",
-                          color: "var(--sev-medium)",
-                          fontSize: 12,
-                        }}
-                      >
-                        <AlertTriangle size={14} style={{ flex: "none" }} aria-hidden />
+                      <div className="flex items-center gap-1.5 rounded-md border border-sev-medium-border bg-sev-medium-bg px-2.5 py-1.5 text-[11.5px] text-sev-medium">
+                        <AlertTriangle
+                          className="size-3.5 shrink-0"
+                          aria-hidden
+                        />
                         <span>
                           {detectorErrors.length} detector warning
                           {detectorErrors.length === 1 ? "" : "s"}:{" "}
-                          <span className="ms-mono">
+                          <span className="font-mono">
                             {detectorErrors.map(([det]) => det).join(", ")}
                           </span>
                         </span>
                       </div>
                     ) : null}
 
-                    <div
-                      style={{
-                        borderTop: "1px solid var(--ms-border)",
-                        paddingTop: 10,
-                      }}
+                    <Collapsible
+                      open={issuesExpanded}
+                      onOpenChange={setIssuesExpanded}
                     >
-                      <button
-                        type="button"
-                        onClick={() => setIssuesExpanded((prev) => !prev)}
-                        aria-expanded={issuesExpanded}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 6,
-                          width: "100%",
-                          padding: "2px 0",
-                          border: "none",
-                          background: "transparent",
-                          cursor: "pointer",
-                          font: "inherit",
-                          fontSize: 12.5,
-                          fontWeight: 650,
-                          color: "var(--ms-ink-2)",
-                          textAlign: "left",
-                        }}
-                      >
-                        {issuesExpanded ? (
-                          <ChevronDown size={14} aria-hidden />
-                        ) : (
-                          <ChevronRight size={14} aria-hidden />
-                        )}
-                        <span>
-                          Prioritized Issues ({sortedIssues.length})
-                        </span>
-                      </button>
-
-                      {issuesExpanded ? (
-                        sortedIssues.length === 0 ? (
-                          <p
-                            className="ms-muted"
-                            style={{ margin: "8px 0 2px", fontSize: 12.5 }}
+                      <div className="border-t border-border pt-2.5">
+                        <CollapsibleTrigger asChild>
+                          <button
+                            type="button"
+                            className="flex w-full cursor-pointer items-center gap-1.5 py-0.5 text-left text-[12px] font-semibold text-foreground/85 transition-colors hover:text-foreground focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-ring"
                           >
-                            No integrity issues were flagged in this screening run.
-                          </p>
-                        ) : (
-                          <div
-                            style={{
-                              display: "flex",
-                              flexDirection: "column",
-                              gap: 6,
-                              marginTop: 8,
-                            }}
-                          >
-                            {visibleIssues.map((issue) => (
-                              <button
-                                key={issue.issue_id}
-                                type="button"
-                                onClick={() => onSelectIssue(issue)}
-                                style={{
-                                  display: "flex",
-                                  alignItems: "center",
-                                  gap: 8,
-                                  width: "100%",
-                                  padding: "8px 10px",
-                                  borderRadius: 8,
-                                  border: "1px solid var(--ms-border)",
-                                  borderLeft: `3px solid var(--sev-${issue.severity})`,
-                                  background: "#ffffff",
-                                  cursor: "pointer",
-                                  textAlign: "left",
-                                  font: "inherit",
-                                  transition: "background 110ms ease, border-color 110ms ease",
-                                }}
-                              >
-                                <span
-                                  className={`ms-badge ms-badge--${issue.severity}`}
-                                  style={{ flex: "none" }}
-                                >
-                                  {issue.severity}
-                                </span>
-                                <span
-                                  style={{
-                                    flex: 1,
-                                    minWidth: 0,
-                                    fontWeight: 550,
-                                    fontSize: 13,
-                                    color: "var(--ms-ink)",
-                                    overflow: "hidden",
-                                    textOverflow: "ellipsis",
-                                    whiteSpace: "nowrap",
-                                  }}
-                                  title={issue.title}
-                                >
-                                  {issue.title}
-                                </span>
-                                <span
-                                  className="ms-mono ms-faint"
-                                  style={{ fontSize: 11.5, flex: "none" }}
-                                >
-                                  {issue.primary_detector}
-                                </span>
-                                <span
-                                  className="ms-mono ms-muted"
-                                  style={{
-                                    fontSize: 11.5,
-                                    flex: "none",
-                                    padding: "1px 6px",
-                                    borderRadius: 999,
-                                    background: "var(--ms-surface-2)",
-                                  }}
-                                >
-                                  {issue.member_count}
-                                </span>
-                                <ChevronRight
-                                  size={14}
-                                  style={{ color: "var(--ms-faint)", flex: "none" }}
-                                  aria-hidden
-                                />
-                              </button>
-                            ))}
+                            {issuesExpanded ? (
+                              <ChevronDown
+                                className="size-3.5 shrink-0"
+                                aria-hidden
+                              />
+                            ) : (
+                              <ChevronRight
+                                className="size-3.5 shrink-0"
+                                aria-hidden
+                              />
+                            )}
+                            <span>
+                              Prioritized Issues ({sortedIssues.length})
+                            </span>
+                          </button>
+                        </CollapsibleTrigger>
 
-                            {sortedIssues.length > 5 ? (
-                              <button
-                                type="button"
-                                className="ms-btn ms-btn--ghost"
-                                onClick={() => setShowAllIssues((prev) => !prev)}
-                                style={{
-                                  alignSelf: "flex-start",
-                                  padding: "4px 8px",
-                                  fontSize: 12,
-                                  color: "var(--ms-accent)",
-                                }}
-                              >
-                                {showAllIssues
-                                  ? "Show top 5 issues"
-                                  : `Show all ${sortedIssues.length} issues`}
-                              </button>
-                            ) : null}
-                          </div>
-                        )
-                      ) : null}
-                    </div>
+                        <CollapsibleContent>
+                          {sortedIssues.length === 0 ? (
+                            <p className="mt-1.5 text-xs text-muted-foreground">
+                              No integrity issues were flagged in this screening
+                              run.
+                            </p>
+                          ) : (
+                            <div className="mt-2 flex flex-col gap-1.5">
+                              {visibleIssues.map((issue) => (
+                                <button
+                                  key={issue.issue_id}
+                                  type="button"
+                                  onClick={() => onSelectIssue(issue)}
+                                  className={cn(
+                                    "group flex w-full cursor-pointer items-center gap-2 rounded-md border border-border border-l-[3px] bg-background px-2.5 py-1.5 text-left transition-colors hover:border-input hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring",
+                                    severityLeftBorderClass(issue.severity),
+                                  )}
+                                >
+                                  <Badge
+                                    variant={severityBadgeVariant(
+                                      issue.severity,
+                                    )}
+                                    className="px-1.5 py-0 text-[10px] leading-4"
+                                  >
+                                    {issue.severity}
+                                  </Badge>
+                                  <span
+                                    className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-foreground"
+                                    title={issue.title}
+                                  >
+                                    {issue.title}
+                                  </span>
+                                  <span className="shrink-0 font-mono text-[11px] text-muted-foreground/80">
+                                    {issue.primary_detector}
+                                  </span>
+                                  <span className="shrink-0 rounded-full bg-secondary px-1.5 py-px font-mono text-[11px] text-muted-foreground tabular-nums">
+                                    {issue.member_count}
+                                  </span>
+                                  <ChevronRight
+                                    className="size-3.5 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-foreground"
+                                    aria-hidden
+                                  />
+                                </button>
+                              ))}
 
-                    <div
-                      style={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        gap: 6,
-                        paddingTop: 6,
-                        borderTop: "1px solid var(--ms-border)",
-                      }}
-                    >
+                              {sortedIssues.length > 5 ? (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="xs"
+                                  onClick={() =>
+                                    setShowAllIssues((prev) => !prev)
+                                  }
+                                  className="self-start text-primary"
+                                >
+                                  {showAllIssues
+                                    ? "Show top 5 issues"
+                                    : `Show all ${sortedIssues.length} issues`}
+                                </Button>
+                              ) : null}
+                            </div>
+                          )}
+                        </CollapsibleContent>
+                      </div>
+                    </Collapsible>
+
+                    <div className="flex flex-wrap gap-1.5 border-t border-border pt-2.5">
                       {QUICK_PROMPTS.map((prompt) => (
-                        <button
+                        <Button
                           key={prompt}
                           type="button"
+                          variant="outline"
+                          size="xs"
                           disabled={isAskingLive}
                           onClick={() => onRunQuickPrompt(prompt)}
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 5,
-                            padding: "5px 11px",
-                            borderRadius: 999,
-                            border: "1px solid var(--ms-border)",
-                            background: "var(--ms-surface-2)",
-                            color: "var(--ms-ink-2)",
-                            font: "inherit",
-                            fontSize: 12,
-                            fontWeight: 500,
-                            cursor: isAskingLive ? "not-allowed" : "pointer",
-                            opacity: isAskingLive ? 0.55 : 1,
-                          }}
+                          className="h-6.5 rounded-full border-border bg-muted/50 px-2.5 text-[11.5px] font-medium text-foreground/85 shadow-none hover:bg-accent"
                         >
                           <Sparkles
-                            size={12}
-                            style={{ color: "var(--ms-accent)" }}
+                            className="size-3 text-primary"
                             aria-hidden
                           />
                           {prompt}
-                        </button>
+                        </Button>
                       ))}
                     </div>
                   </>
                 );
               })()}
-            </section>
+            </Card>
           ) : null}
 
           {displayTurns.map((turn, idx) => (

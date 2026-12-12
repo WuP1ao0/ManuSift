@@ -93,28 +93,53 @@ CROSS_TOLERANCE_PX: int = 3
 # Recognition threshold: at least this many of the 4 signals.
 MIN_SIGNALS: int = 2
 
-# Numeric column pattern: "1.23 [0.98, 1.55]" / "1.23 (0.98, 1.55)"
-# / "1.23 [0.98 to 1.55]". The estimate itself may be negative
-# (linear axes: mean differences, beta coefficients).
+# Numeric column pattern: "1.23 [0.98, 1.55]" / "1.23 (0.98–1.55)"
+# / "1.23 (0.98-1.55)" / "1.23 [0.98 to 1.55]" with Unicode minus support.
+_NUM_SIGNED = r"[-−]?\d+(?:\.\d+)?"
 _TRIPLE = re.compile(
-    r"(-?\d+(?:\.\d+)?)\s*"
+    rf"({_NUM_SIGNED})\s*"
     r"[\[\(]\s*"
-    r"(-?\d+(?:\.\d+)?)\s*"
-    r"(?:[,;]|\bto\b)\s*"
-    r"(-?\d+(?:\.\d+)?)\s*"
+    rf"({_NUM_SIGNED})\s*"
+    r"(?:[,;–—]|\bto\b|-)\s*"
+    rf"({_NUM_SIGNED})\s*"
     r"[\]\)]"
 )
 
-# Forest-plot vocabulary. The spelled-out phrases are matched
-# case-insensitively; the bare abbreviations are matched
-# case-sensitively so the English word "or" does not false-fire.
+# Forest-plot vocabulary (for page-level forest-plot recognition).
 _KEYWORDS_CI = re.compile(
     r"\b(odds ratio|hazard ratio|risk ratio|relative risk|"
     r"rate ratio|mean difference|forest plot|favou?rs|"
     r"weight|95%\s*ci|confidence interval)\b",
     re.IGNORECASE,
 )
-_KEYWORDS_CS = re.compile(r"\b(OR|HR|RR|RRR|SMD|WMD|ES)\b")
+_KEYWORDS_CS = re.compile(r"\b(OR|aOR|HR|aHR|RR|RRR|MD|SMD|WMD|ES)\b")
+
+# Split log-ratio vs linear axis keywords so linear MD/SMD/WMD/beta plots
+# are never misclassified as log-ratio axes!
+_LOG_RATIO_KW_CI = re.compile(
+    r"\b(odds ratio|hazard ratio|risk ratio|relative risk|"
+    r"rate ratio|incidence rate ratio)\b",
+    re.IGNORECASE,
+)
+_LOG_RATIO_KW_CS = re.compile(r"\b(OR|aOR|HR|aHR|RR|RRR|IRR)\b")
+_LINEAR_KW_CI = re.compile(
+    r"\b(mean difference|weighted mean difference|"
+    r"standardized mean difference|standardised mean difference|"
+    r"beta(?:\s+coefficient)?|regression coefficient|difference in means)\b",
+    re.IGNORECASE,
+)
+_LINEAR_KW_CS = re.compile(r"\b(MD|SMD|WMD)\b")
+
+# Guard against text-only Median (IQR) clinical pages masquerading as forest plots
+_MEDIAN_IQR_RE = re.compile(
+    r"\b(median|iqr|interquartile\s+range|q1\s*[-–—]\s*q3)\b",
+    re.IGNORECASE,
+)
+_STRONG_FOREST_TEXT_RE = re.compile(
+    r"\b(forest\s+plot|favou?rs|weight\s*\(%\)|heterogeneity|"
+    r"pooled\s+(?:or|hr|rr|md|smd|estimate))\b|I[²2]\s*=",
+    re.IGNORECASE,
+)
 
 
 def _forest_plot_enabled() -> bool:
@@ -244,16 +269,26 @@ def _evenly_spaced(segments: list[tuple[int, int, int]]) -> bool:
 
 def _parse_triples(text: str) -> list[tuple[float, float, float]]:
     """Extract ``(estimate, lo, hi)`` triples from the numeric
-    column pattern in reading order."""
+    column pattern in reading order, skipping Median (IQR) lines."""
     out: list[tuple[float, float, float]] = []
-    for m in _TRIPLE.finditer(text):
-        try:
-            est = float(m.group(1))
-            lo = float(m.group(2))
-            hi = float(m.group(3))
-        except ValueError:
+    for line in (text or "").splitlines():
+        if _MEDIAN_IQR_RE.search(line) and not re.search(
+            r"\b(?:95%\s*ci|or|hr|rr|odds ratio|hazard ratio|risk ratio|mean difference)\b",
+            line,
+            re.IGNORECASE,
+        ):
             continue
-        out.append((est, lo, hi))
+        for m in _TRIPLE.finditer(line):
+            try:
+                est = float(m.group(1).replace("−", "-"))
+                lo = float(m.group(2).replace("−", "-"))
+                hi = float(m.group(3).replace("−", "-"))
+            except ValueError:
+                continue
+            # Skip obvious calendar year ranges like "Study 1 (2018-2020)"
+            if 1900 <= lo <= 2100 and 1900 <= hi <= 2100 and lo < hi and est < 100:
+                continue
+            out.append((est, lo, hi))
     return out
 
 
@@ -263,13 +298,32 @@ def _has_keywords(text: str) -> bool:
 
 def _is_log_axis(page_text: str, triples: list[tuple[float, float, float]]) -> bool:
     """Decide whether the plot uses a log ratio axis (OR/HR/RR,
-    null at 1) or a linear axis (mean difference, null at 0).
-    Ratio keywords or an all-positive numeric column imply log;
-    any non-positive value forces linear."""
-    if _KEYWORDS_CI.search(page_text) or re.search(
-        r"\b(OR|HR|RR|RRR)\b", page_text
-    ):
+    null at 1) or a linear axis (mean difference/SMD/WMD/beta, null at 0).
+
+    Explicit linear keywords beat generic '95% CI' / 'forest plot';
+    any non-positive value always forces linear."""
+    if triples and any(v <= 0 for t in triples for v in t):
+        return False
+    has_log = bool(
+        _LOG_RATIO_KW_CI.search(page_text) or _LOG_RATIO_KW_CS.search(page_text)
+    )
+    has_linear = bool(
+        _LINEAR_KW_CI.search(page_text)
+        or _LINEAR_KW_CS.search(page_text)
+        or "β" in page_text
+    )
+    if has_linear and not has_log:
+        return False
+    if has_log and not has_linear:
         return True
+    if has_log and has_linear:
+        n_log = len(_LOG_RATIO_KW_CI.findall(page_text)) + len(
+            _LOG_RATIO_KW_CS.findall(page_text)
+        )
+        n_lin = len(_LINEAR_KW_CI.findall(page_text)) + len(
+            _LINEAR_KW_CS.findall(page_text)
+        )
+        return n_log >= n_lin
     if triples and all(v > 0 for t in triples for v in t):
         return True
     return False
@@ -325,15 +379,12 @@ class ForestPlotDetector:
             text_by_page.setdefault(block.page, "")
             text_by_page[block.page] += block.text + "\n"
 
-        # Candidate pages: every page with an image, plus pages
-        # whose text alone already looks like a forest plot
-        # (the numeric column may be the only machine-readable
-        # part if the graphic is a vector drawing with no
-        # extracted raster).
-        images_by_page: dict[int, Any] = {}
+        # Collect ALL images per page (not only the first) so multi-figure pages
+        # don't miss a forest plot placed after a banner or flowchart.
+        images_by_page: dict[int, list[Any]] = {}
         for img in doc.images:
-            if img.image_path and img.page not in images_by_page:
-                images_by_page[img.page] = img
+            if img.image_path:
+                images_by_page.setdefault(img.page, []).append(img)
 
         pages = sorted(set(images_by_page) | set(text_by_page))
         plots_found = 0
@@ -351,15 +402,35 @@ class ForestPlotDetector:
             null_x: int | None = None
             segments: list[tuple[int, int, int]] = []
 
-            img = images_by_page.get(page)
-            if img is not None:
-                null_x, segments = _analyze_geometry(img.image_path)
-                signals["null_line"] = null_x is not None
-                signals["ci_segments"] = _evenly_spaced(segments)
+            page_imgs = images_by_page.get(page) or []
+            best_vis_score = (-1, -1)
+            for img in page_imgs:
+                cand_null, cand_segs = _analyze_geometry(img.image_path)
+                vis_score = (
+                    int(cand_null is not None) + int(_evenly_spaced(cand_segs)),
+                    len(cand_segs),
+                )
+                if vis_score > best_vis_score:
+                    best_vis_score = vis_score
+                    null_x = cand_null
+                    segments = cand_segs
 
+            signals["null_line"] = null_x is not None
+            signals["ci_segments"] = _evenly_spaced(segments)
+
+            has_visual = signals["null_line"] or signals["ci_segments"]
             score = sum(1 for v in signals.values() if v)
             if score < MIN_SIGNALS:
                 continue
+            # Guard against text-only clinical pages (e.g. Median (IQR) + "95% CI")
+            # being falsely classified as forest plots when no visual plot exists.
+            if not has_visual:
+                if _MEDIAN_IQR_RE.search(page_text) and not _STRONG_FOREST_TEXT_RE.search(
+                    page_text
+                ):
+                    continue
+                if not _STRONG_FOREST_TEXT_RE.search(page_text) or len(triples) < 3:
+                    continue
 
             plots_found += 1
             rows_parsed += len(triples)

@@ -449,6 +449,55 @@ def _is_variability_header(header: str) -> bool:
     return bool(tokens & {"sd", "std", "stdev", "sem"} or "standarddeviation" in compact)
 
 
+_ARITH_SUMMARY_TOKENS = frozenset(
+    {
+        "total", "totals", "sum", "sums", "net", "diff", "diffs",
+        "difference", "differences", "delta", "change", "changes",
+        "balance", "subtotal", "subtotals", "combined", "overall",
+    }
+)
+_AXIS_DESIGN_TOKENS = frozenset(
+    {
+        "time", "day", "days", "hour", "hours", "hr", "hrs",
+        "min", "mins", "minute", "minutes", "sec", "secs", "second", "seconds",
+        "week", "weeks", "month", "months", "year", "years",
+        "id", "idx", "index", "row", "step", "bin", "bins",
+        "dose", "visit", "cycle", "trial", "block", "n",
+    }
+)
+_PCT_PROP_HEADER_RE = re.compile(
+    r"(?i)(?:\b(?:pct|percent|percentage|proportion|ratio|frac|fraction|share|rate)\b|%)"
+)
+
+
+def _header_tokens(header: str) -> set[str]:
+    spaced = re.sub(r"([a-z])([A-Z])", r"\1 \2", header or "")
+    return set(re.findall(r"[a-z]+", spaced.lower()))
+
+
+def _is_arith_summary_header(header: str) -> bool:
+    return bool(_header_tokens(header) & _ARITH_SUMMARY_TOKENS)
+
+
+def _is_axis_or_design_header(header: str) -> bool:
+    if _header_tokens(header) & _AXIS_DESIGN_TOKENS:
+        return True
+    return bool(re.search(r"(?i)(?:_h|_hr|_d|_s|_ms|_min|_day)$", (header or "").strip()))
+
+
+def _is_pct_or_prop_header(header: str) -> bool:
+    return bool(_PCT_PROP_HEADER_RE.search(header or ""))
+
+
+def _is_structural_axis(header: str, values: list[Decimal]) -> bool:
+    """True if column is an axis/time/day/index column that should skip pattern checks."""
+    if _is_axis_or_design_header(header):
+        return True
+    if not values:
+        return False
+    return _is_pure_index_or_axis(values, sorted(values)) or _is_axis_like(values)
+
+
 def _json_ready(value: Any) -> Any:
     if isinstance(value, Decimal):
         as_int = int(value)
@@ -878,8 +927,10 @@ class TableRelationshipDetector:
             for col, values in cols.items():
                 if len(values) < window:
                     continue
-                q = _quantize_seq(values)
                 header = headers[col] if col < len(headers) else f"col_{col + 1}"
+                if _is_structural_axis(header, values):
+                    continue
+                q = _quantize_seq(values)
                 for start in range(0, len(q) - window + 1):
                     sig = tuple(q[start : start + window])
                     # skip pure constant windows (often pad zeros)
@@ -1079,19 +1130,22 @@ class TableRelationshipDetector:
                             },
                         )
                     )
+            is_axis = _is_structural_axis(header, values)
+            is_pval_hdr = "p-value" in header.lower() or "p value" in header.lower()
             if len(set(values)) == 1:
-                findings.append(
-                    self._finding(
-                        doc,
-                        "medium",
-                        f"{label} column '{header}' has zero variance",
-                        f"{label}, column {col + 1} ('{header}')",
-                        {"check": "zero_variance", "n": len(values), "value": values[0]},
+                if not is_axis and not is_pval_hdr:
+                    findings.append(
+                        self._finding(
+                            doc,
+                            "medium",
+                            f"{label} column '{header}' has zero variance",
+                            f"{label}, column {col + 1} ('{header}')",
+                            {"check": "zero_variance", "n": len(values), "value": values[0]},
+                        )
                     )
-                )
             else:
                 value, count = Counter(values).most_common(1)[0]
-                if count / len(values) >= MIN_DUPLICATE_FRACTION:
+                if not is_axis and not is_pval_hdr and count / len(values) >= MIN_DUPLICATE_FRACTION:
                     findings.append(
                         self._finding(
                             doc,
@@ -1107,7 +1161,7 @@ class TableRelationshipDetector:
                         )
                     )
 
-            if len(values) >= 6:
+            if len(values) >= 6 and not is_axis:
                 diffs = [_round_decimal(values[i + 1] - values[i]) for i in range(len(values) - 1)]
                 if len(set(diffs)) == 1 and diffs[0] != 0:
                     findings.append(
@@ -1147,7 +1201,7 @@ class TableRelationshipDetector:
             texts = _cell_texts(table, col)
             digit_counts = Counter(d for d in (_terminal_digit(t) for t in texts) if d is not None)
             total_digits = sum(digit_counts.values())
-            if total_digits >= MIN_DIGIT_VALUES:
+            if total_digits >= MIN_DIGIT_VALUES and not is_axis:
                 digit, count = digit_counts.most_common(1)[0]
                 if count / total_digits >= MIN_CONCENTRATION_FRACTION:
                     findings.append(
@@ -1221,6 +1275,8 @@ class TableRelationshipDetector:
                 right = right_values[:n]
                 left_header = headers[left_col] if left_col < len(headers) else f"col_{left_col + 1}"
                 right_header = headers[right_col] if right_col < len(headers) else f"col_{right_col + 1}"
+                if _is_structural_axis(left_header, left) or _is_structural_axis(right_header, right):
+                    continue
                 diffs = [_round_decimal(right[i] - left[i]) for i in range(n)]
                 if len(set(diffs)) == 1:
                     findings.append(
@@ -1331,21 +1387,32 @@ class TableRelationshipDetector:
 
                 sums = [_round_decimal(right[i] + left[i]) for i in range(n)]
                 if len(set(sums)) == 1:
-                    findings.append(
-                        self._finding(
-                            doc,
-                            "medium",
-                            f"{label} columns '{left_header}' and '{right_header}' are mirror-symmetric",
-                            f"{label}, columns {left_col + 1} and {right_col + 1}",
-                            {
-                                "check": "mirror_symmetry",
-                                "n": n,
-                                "left_column": left_header,
-                                "right_column": right_header,
-                                "sum": sums[0],
-                            },
+                    s0 = sums[0]
+                    # Exempt complementary percentages / proportions summing to 1 or 100
+                    is_comp_pct = s0 in (Decimal("1"), Decimal("100")) and (
+                        _is_pct_or_prop_header(left_header)
+                        or _is_pct_or_prop_header(right_header)
+                        or (
+                            all(Decimal("0") <= x <= s0 for x in left)
+                            and all(Decimal("0") <= x <= s0 for x in right)
                         )
                     )
+                    if not is_comp_pct:
+                        findings.append(
+                            self._finding(
+                                doc,
+                                "medium",
+                                f"{label} columns '{left_header}' and '{right_header}' are mirror-symmetric",
+                                f"{label}, columns {left_col + 1} and {right_col + 1}",
+                                {
+                                    "check": "mirror_symmetry",
+                                    "n": n,
+                                    "left_column": left_header,
+                                    "right_column": right_header,
+                                    "sum": s0,
+                                },
+                            )
+                        )
 
                 left_tails = [_decimal_tail(t) for t in _cell_texts(table, left_col)]
                 right_tails = [_decimal_tail(t) for t in _cell_texts(table, right_col)]
@@ -1490,67 +1557,65 @@ class TableRelationshipDetector:
     ) -> list[Finding]:
         findings: list[Finding] = []
         items = sorted(cols.items())
-        for a_i, (a_col, a_values) in enumerate(items):
-            for b_i, (b_col, b_values) in enumerate(items):
-                if b_i == a_i:
+        seen_triples: set[frozenset[int]] = set()
+        for i in range(len(items)):
+            a_col, a_values = items[i]
+            a_header = headers[a_col] if a_col < len(headers) else f"col_{a_col + 1}"
+            if _is_arith_summary_header(a_header) or _is_structural_axis(a_header, a_values):
+                continue
+            for j in range(i + 1, len(items)):
+                b_col, b_values = items[j]
+                b_header = headers[b_col] if b_col < len(headers) else f"col_{b_col + 1}"
+                if _is_arith_summary_header(b_header) or _is_structural_axis(b_header, b_values):
                     continue
-                for c_col, c_values in items:
-                    if c_col in {a_col, b_col}:
+                for k in range(j + 1, len(items)):
+                    c_col, c_values = items[k]
+                    c_header = headers[c_col] if c_col < len(headers) else f"col_{c_col + 1}"
+                    if _is_arith_summary_header(c_header) or _is_structural_axis(c_header, c_values):
+                        continue
+                    triple_key = frozenset({a_col, b_col, c_col})
+                    if triple_key in seen_triples:
                         continue
                     n = min(len(a_values), len(b_values), len(c_values))
                     if n < MIN_COLUMN_VALUES:
                         continue
-                    a_header = headers[a_col] if a_col < len(headers) else f"col_{a_col + 1}"
-                    b_header = headers[b_col] if b_col < len(headers) else f"col_{b_col + 1}"
-                    c_header = headers[c_col] if c_col < len(headers) else f"col_{c_col + 1}"
-                    additive = all(
-                        _round_decimal(a_values[i] + b_values[i]) == c_values[i]
-                        for i in range(n)
+                    # Check the 3 canonical additive identities for {a, b, c}
+                    # (subtractive x - y = z is algebraically y + z = x).
+                    candidates = (
+                        (a_col, a_header, a_values, b_col, b_header, b_values, c_col, c_header, c_values),
+                        (a_col, a_header, a_values, c_col, c_header, c_values, b_col, b_header, b_values),
+                        (b_col, b_header, b_values, c_col, c_header, c_values, a_col, a_header, a_values),
                     )
-                    if additive:
-                        findings.append(
-                            self._finding(
-                                doc,
-                                "high",
-                                (
-                                    f"{label} columns '{a_header}', '{b_header}', "
-                                    f"and '{c_header}' show an additive relationship"
-                                ),
-                                f"{label}, columns {a_col + 1}, {b_col + 1}, {c_col + 1}",
-                                {
-                                    "check": "three_column_additive_relationship",
-                                    "n": n,
-                                    "formula": f"{a_header} + {b_header} = {c_header}",
-                                    "left_column": a_header,
-                                    "right_column": b_header,
-                                    "result_column": c_header,
-                                },
+                    for (
+                        l_col, l_hdr, l_vals,
+                        r_col, r_hdr, r_vals,
+                        res_col, res_hdr, res_vals,
+                    ) in candidates:
+                        if all(
+                            _round_decimal(l_vals[idx] + r_vals[idx]) == res_vals[idx]
+                            for idx in range(n)
+                        ):
+                            seen_triples.add(triple_key)
+                            findings.append(
+                                self._finding(
+                                    doc,
+                                    "medium",
+                                    (
+                                        f"{label} columns '{l_hdr}', '{r_hdr}', "
+                                        f"and '{res_hdr}' show an additive relationship"
+                                    ),
+                                    f"{label}, columns {l_col + 1}, {r_col + 1}, {res_col + 1}",
+                                    {
+                                        "check": "three_column_additive_relationship",
+                                        "n": n,
+                                        "formula": f"{l_hdr} + {r_hdr} = {res_hdr}",
+                                        "left_column": l_hdr,
+                                        "right_column": r_hdr,
+                                        "result_column": res_hdr,
+                                    },
+                                )
                             )
-                        )
-                    subtractive = all(
-                        _round_decimal(a_values[i] - b_values[i]) == c_values[i]
-                        for i in range(n)
-                    )
-                    if subtractive:
-                        findings.append(
-                            self._finding(
-                                doc,
-                                "high",
-                                (
-                                    f"{label} columns '{a_header}', '{b_header}', "
-                                    f"and '{c_header}' show a subtractive relationship"
-                                ),
-                                f"{label}, columns {a_col + 1}, {b_col + 1}, {c_col + 1}",
-                                {
-                                    "check": "three_column_subtractive_relationship",
-                                    "n": n,
-                                    "formula": f"{a_header} - {b_header} = {c_header}",
-                                    "left_column": a_header,
-                                    "right_column": b_header,
-                                    "result_column": c_header,
-                                },
-                            )
-                        )
+                            break
         return findings
 
     def _cross_table_findings(
@@ -1589,6 +1654,10 @@ class TableRelationshipDetector:
                             if right_col < len(right_headers)
                             else f"col_{right_col + 1}"
                         )
+                        if _is_structural_axis(left_header, left_values) or _is_structural_axis(
+                            right_header, right_values
+                        ):
+                            continue
                         exact = sum(
                             1
                             for i in range(n)
@@ -1836,26 +1905,37 @@ class TableRelationshipDetector:
                 rec["scope"] = ("column", col)
                 records.append(rec)
         if len(cols) >= 2:
-            # Exclude axis-like columns from the pooled scope --
-            # their ties are structural (repeated sweeps share the
-            # same bin grid), not copied data. P-value columns are
-            # excluded too (rounded thresholds repeat legitimately).
-            data_cols = []
+            # Group non-axis, non-summary, non-p-value decimal columns by their
+            # modal decimal precision (>= 1) before running the pooled birthday-
+            # collision test. Mixing integer count columns (prec=0) with 2-dec
+            # floats inflates r_values by 100x and causes massive FPs on normal
+            # count+measurement tables.
+            by_prec: dict[int, list[tuple[list[Decimal], list[str]]]] = {}
             for col, (values, texts) in cols.items():
                 col_header = (
                     headers[col] if col < len(headers) else ""
-                ).lower()
-                if "p-value" in col_header or "p value" in col_header:
+                )
+                col_header_l = col_header.lower()
+                if "p-value" in col_header_l or "p value" in col_header_l:
                     continue
-                if _is_axis_like(values):
+                if _is_structural_axis(col_header, values) or _is_arith_summary_header(col_header):
                     continue
-                data_cols.append((values, texts))
-            all_values = [v for values, _ in data_cols for v in values]
-            all_texts = [t for _, texts in data_cols for t in texts]
-            rec = _duplicate_excess_record(all_values, all_texts)
-            if rec is not None:
-                rec["scope"] = ("table", None)
-                records.append(rec)
+                col_precs = [p for p in (_fraction_len(t) for t in texts) if p is not None]
+                if not col_precs:
+                    continue
+                modal_p = Counter(col_precs).most_common(1)[0][0]
+                if modal_p < 1:
+                    continue
+                by_prec.setdefault(modal_p, []).append((values, texts))
+            for modal_p, group_cols in sorted(by_prec.items()):
+                if len(group_cols) < 2:
+                    continue
+                all_values = [v for values, _ in group_cols for v in values]
+                all_texts = [t for _, texts in group_cols for t in texts]
+                rec = _duplicate_excess_record(all_values, all_texts)
+                if rec is not None:
+                    rec["scope"] = ("table", None)
+                    records.append(rec)
         if not records:
             return findings
         qvals = _bh_adjust([float(rec["p"]) for rec in records])

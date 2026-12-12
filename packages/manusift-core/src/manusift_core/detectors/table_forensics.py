@@ -21,6 +21,7 @@ from .table_stats import (
     DuplicateRowDetector,
     OutlierDetector,
     RoundBiasDetector,
+    _coerce_number,
     _format_table_label,
     _safe_tables,
 )
@@ -71,9 +72,10 @@ _DLS_EXPLICIT = re.compile(
     r")\b"
 )
 
-# Minimum sample sizes for Benford applicability.
-BENFORD_MIN_N = 50
+# Minimum sample sizes and magnitude span for Benford applicability.
+BENFORD_MIN_N = 100
 BENFORD_RELIABLE_N = 100
+BENFORD_MIN_LOG10_SPAN = 1.5
 
 
 def _looks_like_size_bin_axis(values: list[float] | None) -> bool:
@@ -237,27 +239,40 @@ def assess_benford_applicability(
                 )
                 flags.append("dls_skewed_channel")
 
-    # Values confined to a narrow positive range (e.g. all in [1, 10))
-    if values and len(values) >= BENFORD_MIN_N:
+    # Values confined to a narrow positive range (<1.5 orders of magnitude)
+    # mathematically never follow Benford's law — suppress completely.
+    if values:
         pos = [v for v in values if v > 0]
-        if len(pos) >= BENFORD_MIN_N:
-            logs = [math.log10(v) for v in pos]
-            span = max(logs) - min(logs)
-            if span < 1.0:
-                max_sev = "low"
-                reasons.append(
-                    f"values span <1 order of magnitude (log10 span={span:.2f}); "
-                    "Benford assumes multi-scale free data"
-                )
-                flags.append("narrow_magnitude")
-            # DLS intensity often spans >1 decade but is still instrument output
-            elif span < 2.5 and (psd_ctx or dls_explicit or channel_in_header):
-                max_sev = "low"
-                reasons.append(
-                    f"values span only {span:.2f} decades under DLS/PSD "
-                    "context; treat as instrument channel not free-scale data"
-                )
-                flags.append("limited_magnitude_dls")
+        if len(pos) < BENFORD_MIN_N:
+            return {
+                "applicable": False,
+                "max_severity": "low",
+                "reasons": [
+                    f"only {len(pos)} positive values (< {BENFORD_MIN_N}); "
+                    "Benford not applicable"
+                ],
+                "flags": ["small_n"],
+            }
+        logs = [math.log10(v) for v in pos]
+        span = max(logs) - min(logs)
+        if span < BENFORD_MIN_LOG10_SPAN:
+            return {
+                "applicable": False,
+                "max_severity": "low",
+                "reasons": [
+                    f"values span <{BENFORD_MIN_LOG10_SPAN} orders of magnitude "
+                    f"(log10 span={span:.2f}); Benford assumes multi-scale free data"
+                ],
+                "flags": ["narrow_magnitude"],
+            }
+        # DLS intensity often spans >1.5 decades but is still instrument output
+        if span < 2.5 and (psd_ctx or dls_explicit or channel_in_header):
+            max_sev = "low"
+            reasons.append(
+                f"values span only {span:.2f} decades under DLS/PSD "
+                "context; treat as instrument channel not free-scale data"
+            )
+            flags.append("limited_magnitude_dls")
 
     return {
         "applicable": True,
@@ -297,12 +312,19 @@ def _row_hamming(a: tuple[str, ...], b: tuple[str, ...]) -> int:
 
 
 class NearDuplicateRowDetector:
-    """Flag rows that differ by only 1–2 cells (copy-paste + tweak)."""
+    """Flag rows that differ by only 1–2 cells (copy-paste + tweak).
+
+    Requires >= 5 total columns and >= 4 matching numeric cells (ignoring
+    categorical grouping columns) so 3-column replicate tables like
+    ``Group | Day | Measurement`` never false-positive.
+    """
 
     name = "table_near_duplicate_row"
     # Cap pairwise work for large tables.
     MAX_ROWS = 400
     MAX_PAIRS_REPORTED = 25
+    MIN_TOTAL_COLS = 5
+    MIN_MATCHING_NUMERIC_CELLS = 4
 
     def run(self, doc: ParsedDoc) -> DetectorResult:
         findings: list[Finding] = []
@@ -322,18 +344,32 @@ class NearDuplicateRowDetector:
                 continue
             sample = unique_keys[: self.MAX_ROWS]
             min_cols = min(len(k) for k in sample) if sample else 0
-            if min_cols < 3:
+            if min_cols < self.MIN_TOTAL_COLS:
                 continue
+            num_flags = [
+                [(_coerce_number(cell) is not None) for cell in row]
+                for row in sample
+            ]
             pairs: list[dict[str, Any]] = []
             for i in range(len(sample)):
                 for j in range(i + 1, len(sample)):
                     d = _row_hamming(sample[i], sample[j])
                     if 1 <= d <= 2:
+                        shared_num = sum(
+                            1
+                            for c_idx in range(min(len(sample[i]), len(sample[j])))
+                            if sample[i][c_idx] == sample[j][c_idx]
+                            and num_flags[i][c_idx]
+                            and num_flags[j][c_idx]
+                        )
+                        if shared_num < self.MIN_MATCHING_NUMERIC_CELLS:
+                            continue
                         pairs.append(
                             {
                                 "row_a": list(sample[i])[:12],
                                 "row_b": list(sample[j])[:12],
                                 "diff_cells": d,
+                                "matching_numeric_cells": shared_num,
                             }
                         )
                         if len(pairs) >= self.MAX_PAIRS_REPORTED:
@@ -342,6 +378,7 @@ class NearDuplicateRowDetector:
                     break
             if not pairs:
                 continue
+            label = _format_table_label(table, t_index)
             severity = "high" if any(p["diff_cells"] == 1 for p in pairs) else "medium"
             findings.append(
                 Finding.make(
@@ -349,21 +386,29 @@ class NearDuplicateRowDetector:
                     detector=self.name,
                     severity=severity,
                     title=(
-                        f"{_format_table_label(table, t_index)} has "
+                        f"{label} has "
                         f"{len(pairs)} near-duplicate row pair(s)"
                     ),
-                    location=_format_table_label(table, t_index),
+                    location=label,
                     evidence=json.dumps(
                         {
                             "pair_count": len(pairs),
                             "pairs_preview": pairs[:10],
                             "note": (
-                                "Rows differ by 1–2 cells only; often "
-                                "copy-paste with a single cell tweak."
+                                "Rows share >=4 identical numeric cells and "
+                                "differ by 1–2 cells only; often copy-paste "
+                                "with a single cell tweak."
                             ),
                         },
                         ensure_ascii=False,
                     ),
+                    raw={
+                        "check": "near_duplicate_row",
+                        "left_table": label,
+                        "n": len(pairs),
+                        "pair_count": len(pairs),
+                        "min_diff_cells": min(p["diff_cells"] for p in pairs),
+                    },
                 )
             )
         return DetectorResult(
@@ -371,11 +416,28 @@ class NearDuplicateRowDetector:
         )
 
 
+def _row_has_substantive_numbers(key: tuple[str, ...]) -> bool:
+    """True when a row has >= 3 numeric cells, at least 2 non-trivial/decimal."""
+    num_cells: list[tuple[str, float]] = []
+    for cell in key:
+        val = _coerce_number(cell)
+        if val is not None:
+            num_cells.append((cell, val))
+    if len(num_cells) < 3:
+        return False
+    nontrivial = sum(
+        1
+        for cell, val in num_cells
+        if "." in cell or (abs(val) > 10.0 and abs(val % 10.0) > 1e-9)
+    )
+    return nontrivial >= 2
+
+
 class CrossTableCopyDetector:
     """Detect identical data rows shared across different tables/sheets."""
 
     name = "table_cross_copy"
-    MIN_ROW_LEN = 2
+    MIN_ROW_LEN = 3
     MAX_SHARED_REPORT = 20
 
     def run(self, doc: ParsedDoc) -> DetectorResult:
@@ -399,8 +461,7 @@ class CrossTableCopyDetector:
                 key = _row_key(row)
                 if len(key) < self.MIN_ROW_LEN:
                     continue
-                # Skip all-empty
-                if all(not c for c in key):
+                if not _row_has_substantive_numbers(key):
                     continue
                 if key in seen_in_table:
                     continue
@@ -421,9 +482,6 @@ class CrossTableCopyDetector:
             distinct = {loc["table_id"] for loc in locs}
             if len(distinct) < 2:
                 continue
-            # Ignore pure header-like short tokens
-            if sum(1 for c in key if c) < 2:
-                continue
             shared.append(
                 {
                     "row": list(key)[:12],
@@ -442,13 +500,14 @@ class CrossTableCopyDetector:
 
         multi = [s for s in shared if s["n_tables"] >= 3]
         severity = "high" if multi else "medium"
+        first_labels = shared[0]["labels"]
         findings.append(
             Finding.make(
                 trace_id=doc.trace_id,
                 detector=self.name,
                 severity=severity,
                 title=(
-                    f"{len(shared)} row pattern(s) reused across "
+                    f"{len(shared)} numeric row pattern(s) reused across "
                     f"multiple tables/sheets"
                 ),
                 location="cross-table",
@@ -457,13 +516,20 @@ class CrossTableCopyDetector:
                         "shared_count": len(shared),
                         "shared_preview": shared[:10],
                         "note": (
-                            "Identical non-empty rows appear in multiple "
-                            "tables. May be legitimate shared group labels "
-                            "or copy-paste across sheets — review context."
+                            "Identical multi-number rows appear in multiple "
+                            "tables/sheets — review for copy-paste."
                         ),
                     },
                     ensure_ascii=False,
                 ),
+                raw={
+                    "check": "cross_table_copy",
+                    "n": len(shared),
+                    "shared_count": len(shared),
+                    "max_tables": max(s["n_tables"] for s in shared),
+                    "left_table": first_labels[0] if len(first_labels) > 0 else None,
+                    "right_table": first_labels[1] if len(first_labels) > 1 else None,
+                },
             )
         )
         return DetectorResult(
@@ -472,7 +538,7 @@ class CrossTableCopyDetector:
 
 
 class TableFileMetadataDetector:
-    """Inspect companion spreadsheet file metadata (creator, timestamps)."""
+    """Inspect companion spreadsheet file metadata, hidden sheets, and hidden rows/cols."""
 
     name = "table_file_metadata"
 
@@ -483,10 +549,6 @@ class TableFileMetadataDetector:
             path = str(getattr(table, "source_path", "") or "")
             if not path:
                 continue
-            kind = str(getattr(table, "source_kind", "") or "").lower()
-            if kind not in ("xlsx", "csv", "tsv", "json", ""):
-                # still allow by suffix
-                pass
             p = Path(path)
             if p.suffix.lower() not in {".xlsx", ".xlsm", ".csv", ".tsv"}:
                 continue
@@ -499,20 +561,18 @@ class TableFileMetadataDetector:
                 detector=self.name, findings=[], ok=True
             )
 
-        creators: list[str] = []
         meta_rows: list[dict[str, Any]] = []
         for path_str, labels in paths.items():
             p = Path(path_str)
             entry: dict[str, Any] = {
                 "path": path_str,
+                "name": p.name,
                 "labels": labels[:4],
                 "exists": p.exists(),
             }
             if p.exists() and p.suffix.lower() in {".xlsx", ".xlsm"}:
                 props = _read_xlsx_props(p)
                 entry.update(props)
-                if props.get("creator"):
-                    creators.append(str(props["creator"]))
             elif p.exists():
                 try:
                     st = p.stat()
@@ -524,7 +584,113 @@ class TableFileMetadataDetector:
                     pass
             meta_rows.append(entry)
 
-        # Flag: multiple xlsx share identical creator + identical created second
+            # 1. Timestamp inversion: created > modified
+            if entry.get("timestamp_inversion"):
+                findings.append(
+                    Finding.make(
+                        trace_id=doc.trace_id,
+                        detector=self.name,
+                        severity="medium",
+                        title=(
+                            f"Spreadsheet '{p.name}' has inverted timestamps "
+                            f"(created {entry.get('created')} > modified {entry.get('modified')})"
+                        ),
+                        location=p.name,
+                        evidence=json.dumps(
+                            {
+                                "check": "timestamp_inversion",
+                                "file": p.name,
+                                "created": entry.get("created"),
+                                "modified": entry.get("modified"),
+                                "creator": entry.get("creator"),
+                                "last_modified_by": entry.get("last_modified_by"),
+                            },
+                            ensure_ascii=False,
+                        ),
+                        raw={
+                            "check": "timestamp_inversion",
+                            "left_table": p.name,
+                            "created": entry.get("created"),
+                            "modified": entry.get("modified"),
+                        },
+                    )
+                )
+
+            # 2. Hidden / veryHidden worksheets containing data
+            for hs in entry.get("hidden_sheets") or []:
+                if hs.get("non_empty_cells", 0) <= 0:
+                    continue
+                state = str(hs.get("state") or "hidden")
+                num_cells = int(hs.get("numeric_cells") or 0)
+                sev = (
+                    "high"
+                    if state == "veryHidden" and num_cells > 0
+                    else "medium"
+                )
+                findings.append(
+                    Finding.make(
+                        trace_id=doc.trace_id,
+                        detector=self.name,
+                        severity=sev,
+                        title=(
+                            f"Spreadsheet '{p.name}' contains {state} worksheet "
+                            f"'{hs['sheet']}' with {hs['non_empty_cells']} non-empty cell(s)"
+                        ),
+                        location=f"{p.name}:{hs['sheet']}",
+                        evidence=json.dumps(
+                            {
+                                "check": "hidden_worksheet",
+                                "file": p.name,
+                                **hs,
+                            },
+                            ensure_ascii=False,
+                        ),
+                        raw={
+                            "check": "hidden_worksheet",
+                            "left_table": f"{p.name}:{hs['sheet']}",
+                            "state": state,
+                            "n": int(hs.get("non_empty_cells") or 0),
+                            "numeric_cells": num_cells,
+                        },
+                    )
+                )
+
+            # 3. Hidden rows / columns in visible worksheets
+            hidden_rc = entry.get("hidden_rows_cols") or []
+            if hidden_rc:
+                total_hr = sum(int(x.get("hidden_row_count") or 0) for x in hidden_rc)
+                total_hc = sum(int(x.get("hidden_col_count") or 0) for x in hidden_rc)
+                findings.append(
+                    Finding.make(
+                        trace_id=doc.trace_id,
+                        detector=self.name,
+                        severity="medium",
+                        title=(
+                            f"Spreadsheet '{p.name}' contains hidden rows/columns "
+                            f"({total_hr} row(s), {total_hc} col(s))"
+                        ),
+                        location=p.name,
+                        evidence=json.dumps(
+                            {
+                                "check": "hidden_rows_or_columns",
+                                "file": p.name,
+                                "sheets": hidden_rc[:12],
+                                "total_hidden_rows": total_hr,
+                                "total_hidden_cols": total_hc,
+                            },
+                            ensure_ascii=False,
+                        ),
+                        raw={
+                            "check": "hidden_rows_or_columns",
+                            "left_table": p.name,
+                            "n": total_hr + total_hc,
+                            "total_hidden_rows": total_hr,
+                            "total_hidden_cols": total_hc,
+                        },
+                    )
+                )
+
+        # 4. Flag: multiple xlsx share identical creator + identical created second
         by_fingerprint: dict[str, list[str]] = defaultdict(list)
         for m in meta_rows:
             if not m.get("creator") and not m.get("created"):
@@ -556,30 +722,23 @@ class TableFileMetadataDetector:
                         },
                         ensure_ascii=False,
                     ),
+                    raw={
+                        "check": "shared_file_fingerprint",
+                        "n": len(plist),
+                        "fingerprint": fp,
+                    },
                 )
             )
 
-        # Always emit a low informational summary so audit trail exists.
-        findings.append(
-            Finding.make(
-                trace_id=doc.trace_id,
-                detector=self.name,
-                severity="low",
-                title=f"audited metadata for {len(meta_rows)} data file(s)",
-                location="source-data files",
-                evidence=json.dumps(
-                    {
-                        "files": meta_rows[:20],
-                        "unique_creators": sorted(set(creators))[:20],
-                    },
-                    ensure_ascii=False,
-                    default=str,
-                ),
-            )
-        )
         return DetectorResult(
             detector=self.name, findings=findings, ok=True
         )
+
+
+def _strip_tz(dt: datetime) -> datetime:
+    if dt.tzinfo is not None:
+        return dt.replace(tzinfo=None)
+    return dt
 
 
 def _read_xlsx_props(path: Path) -> dict[str, Any]:
@@ -588,24 +747,82 @@ def _read_xlsx_props(path: Path) -> dict[str, Any]:
     except ImportError:
         return {"error": "openpyxl missing"}
     try:
-        wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+        wb = openpyxl.load_workbook(path, read_only=False, data_only=True)
     except Exception as exc:  # noqa: BLE001
         return {"error": f"{type(exc).__name__}: {exc}"}
     try:
         props = wb.properties
-        def _dt(v: Any) -> str | None:
+
+        def _dt_str(v: Any) -> str | None:
             if v is None:
                 return None
             if isinstance(v, datetime):
                 return v.isoformat(timespec="seconds")
             return str(v)
 
+        created_raw = getattr(props, "created", None)
+        modified_raw = getattr(props, "modified", None)
+        timestamp_inversion = False
+        if isinstance(created_raw, datetime) and isinstance(modified_raw, datetime):
+            if (_strip_tz(created_raw) - _strip_tz(modified_raw)).total_seconds() > 60:
+                timestamp_inversion = True
+
+        hidden_sheets: list[dict[str, Any]] = []
+        hidden_rows_cols: list[dict[str, Any]] = []
+        for sname in wb.sheetnames:
+            ws = wb[sname]
+            state = str(getattr(ws, "sheet_state", "visible") or "visible")
+            if state in ("hidden", "veryHidden"):
+                non_empty = 0
+                num_cells = 0
+                max_r = min(ws.max_row or 0, 500)
+                max_c = min(ws.max_column or 0, 50)
+                for r in range(1, max_r + 1):
+                    for c in range(1, max_c + 1):
+                        val = ws.cell(row=r, column=c).value
+                        if val is not None and str(val).strip():
+                            non_empty += 1
+                            if isinstance(val, (int, float)) and not isinstance(val, bool):
+                                num_cells += 1
+                hidden_sheets.append(
+                    {
+                        "sheet": sname,
+                        "state": state,
+                        "non_empty_cells": non_empty,
+                        "numeric_cells": num_cells,
+                    }
+                )
+            else:
+                h_rows = sorted(
+                    r
+                    for r, dim in (ws.row_dimensions or {}).items()
+                    if getattr(dim, "hidden", False)
+                )
+                h_cols = sorted(
+                    str(c)
+                    for c, dim in (ws.column_dimensions or {}).items()
+                    if getattr(dim, "hidden", False)
+                )
+                if h_rows or h_cols:
+                    hidden_rows_cols.append(
+                        {
+                            "sheet": sname,
+                            "hidden_row_count": len(h_rows),
+                            "hidden_col_count": len(h_cols),
+                            "hidden_rows_sample": h_rows[:12],
+                            "hidden_cols_sample": h_cols[:12],
+                        }
+                    )
+
         return {
             "creator": getattr(props, "creator", None) or "",
             "last_modified_by": getattr(props, "lastModifiedBy", None) or "",
-            "created": _dt(getattr(props, "created", None)),
-            "modified": _dt(getattr(props, "modified", None)),
+            "created": _dt_str(created_raw),
+            "modified": _dt_str(modified_raw),
             "title": getattr(props, "title", None) or "",
+            "timestamp_inversion": timestamp_inversion,
+            "hidden_sheets": hidden_sheets,
+            "hidden_rows_cols": hidden_rows_cols,
         }
     finally:
         try:
@@ -700,6 +917,13 @@ class TableForensicsDetector:
             summary_sev = "medium"
         else:
             summary_sev = "low"
+
+        if actionable == 0 and not all_findings:
+            return DetectorResult(
+                detector=self.name,
+                findings=[],
+                ok=True,
+            )
 
         n_tables = len(_safe_tables(doc))
         summary = Finding.make(

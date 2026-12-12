@@ -129,6 +129,98 @@ def grimmer_sd_max(mean: float, n: int, lo: float, hi: float) -> float:
     return math.sqrt(var * n / (n - 1))
 
 
+def grimmer_exact_consistent(
+    mean: float,
+    sd: float,
+    n: int,
+    decimals_mean: int = 2,
+    decimals_sd: int = 2,
+    *,
+    lo: int | None = None,
+    hi: int | None = None,
+) -> bool:
+    """Allard (2018) exact analytic GRIMMER test for integer-valued data.
+
+    Checks three exact mathematical invariants for ``n`` integer scores
+    ``x_1, ..., x_n`` whose rounded sample mean and SD are reported:
+
+    1. **GRIM mean granularity**: there must exist an integer total sum
+       ``S`` in ``[(mean - half_m)*n, (mean + half_m)*n]`` (intersected
+       with ``[n*lo, n*hi]`` when discrete bounds are supplied).
+    2. **Sum-of-squares parity**: because ``x_i^2 ≡ x_i (mod 2)`` for
+       every integer, ``SS = sum(x_i^2)`` must have the same parity as ``S``.
+    3. **Achievable integer variance**: ``SS = (n - 1) * sigma^2 + S^2 / n``
+       must admit at least one integer ``K`` within the rounding bounds of
+       ``sd``, with ``K % 2 == S % 2``, ``K >= SS_min(S, n)``, and
+       (when bounds are supplied) ``K <= SS_max(S, n, lo, hi)``.
+    """
+    if n < 2 or sd < 0 or decimals_mean < 0 or decimals_sd < 0:
+        return True
+    if any(math.isnan(v) or math.isinf(v) for v in (mean, sd)):
+        return True
+    if not grim_consistent(mean, n, decimals=decimals_mean, n_items=1):
+        return False
+
+    half_m = 0.5 * (10.0 ** (-decimals_mean))
+    s_lo = math.ceil((mean - half_m) * n - 1e-12)
+    s_hi = math.floor((mean + half_m) * n + 1e-12)
+    if lo is not None and hi is not None:
+        if hi < lo:
+            return False
+        s_lo = max(s_lo, n * int(lo))
+        s_hi = min(s_hi, n * int(hi))
+    if s_lo > s_hi:
+        return False
+
+    # Avoid excessive loops if decimals_mean=0 and n is huge
+    if s_hi - s_lo > 500:
+        return True
+
+    half_s = 0.5 * (10.0 ** (-decimals_sd))
+    sd_lo = max(0.0, sd - half_s)
+    sd_hi = sd + half_s
+    var_lo_scaled = (n - 1) * (sd_lo * sd_lo)
+    var_hi_scaled = (n - 1) * (sd_hi * sd_hi)
+
+    for s in range(s_lo, s_hi + 1):
+        q, r = divmod(s, n)
+        ss_min = (n - r) * (q * q) + r * ((q + 1) * (q + 1))
+
+        ss_max: int | None = None
+        if lo is not None and hi is not None:
+            ilo, ihi = int(lo), int(hi)
+            span = ihi - ilo
+            if span == 0:
+                ss_max = n * ilo * ilo
+            else:
+                k_hi, rem = divmod(s - n * ilo, span)
+                if rem == 0:
+                    ss_max = k_hi * (ihi * ihi) + (n - k_hi) * (ilo * ilo)
+                else:
+                    mid_val = ilo + rem
+                    ss_max = (
+                        k_hi * (ihi * ihi)
+                        + mid_val * mid_val
+                        + (n - k_hi - 1) * (ilo * ilo)
+                    )
+
+        mean_sq_term = (s * s) / n
+        k_lo = max(ss_min, math.ceil(var_lo_scaled + mean_sq_term - 1e-9))
+        k_hi_bound = math.floor(var_hi_scaled + mean_sq_term + 1e-9)
+        if ss_max is not None:
+            k_hi_bound = min(k_hi_bound, ss_max)
+
+        if k_lo > k_hi_bound:
+            continue
+        # Check whether [k_lo, k_hi_bound] contains an integer with parity s % 2
+        if k_lo % 2 == s % 2:
+            return True
+        if k_lo + 1 <= k_hi_bound:
+            return True
+
+    return False
+
+
 def grimmer_sd_possible(
     mean: float,
     sd: float,
@@ -137,55 +229,51 @@ def grimmer_sd_possible(
     decimals_mean: int = 2,
     decimals_sd: int = 2,
     n_items: int = 1,
+    lo: float | None = None,
+    hi: float | None = None,
 ) -> bool:
-    """Lightweight SD consistency (GRIMMER bound, not full SPRITE search).
+    """Lightweight SD consistency (GRIMMER analytic + endpoint bound).
 
-    For integer data, sample variance has hard bounds given mean and n.
-    Returns True if the reported SD could arise from some integer dataset
-    with the given mean (GRIM-consistent) and n.
-
-    Full SPRITE enumeration (Heathers) is O(large); this only checks
-    mathematical bounds used by rsprite2-style tools as a fast pre-filter.
-    The upper bound is mean-aware (``grimmer_sd_max``): all mass at the
-    scale endpoints, which maximises variance for a fixed mean.
+    Checks Allard (2018) analytic GRIMMER when ``n_items == 1`` and, when
+    explicit scale bounds ``(lo, hi)`` are supplied, the closed-form
+    endpoint upper bound ``grimmer_sd_max``.  Never guesses Likert bounds
+    when ``lo``/``hi`` are omitted.
     """
     if n < 2 or sd < 0:
         return True
     if not grim_consistent(mean, n, decimals=decimals_mean, n_items=n_items):
-        # Impossible mean → treat SD check as failed too
         return False
+    if n_items == 1:
+        ilo = int(lo) if lo is not None and float(lo).is_integer() else None
+        ihi = int(hi) if hi is not None and float(hi).is_integer() else None
+        if not grimmer_exact_consistent(
+            mean,
+            sd,
+            n,
+            decimals_mean=decimals_mean,
+            decimals_sd=decimals_sd,
+            lo=ilo,
+            hi=ihi,
+        ):
+            return False
+    if lo is None or hi is None or hi <= lo:
+        return True
+
     total = n * n_items
-    # Reconstruct nearest valid mean for bound calc
     gran_m = 10.0 ** (-decimals_mean)
-    # Possible sum range for the mean
     half_m = 0.5 * gran_m
-    s_lo = math.ceil((mean - half_m) * total + 1e-12)
+    s_lo = math.ceil((mean - half_m) * total - 1e-12)
     s_hi = math.floor((mean + half_m) * total + 1e-12)
     if s_lo > s_hi:
         return False
-    # GRIMMER requires item min/max. Default Likert 1–7 if mean in [1,7].
-    if 1.0 <= mean <= 7.0:
-        lo_item, hi_item = 1, 7
-    elif 0.0 <= mean <= 10.0:
-        lo_item, hi_item = 0, 10
-    else:
-        # No assumed bounds — cannot refute SD
-        return True
-
-    # Max possible sample SD for n integers in [lo,hi] with mean ≈ mean:
-    # all mass at the endpoints.  Mean-aware closed form (see
-    # ``grimmer_sd_max``); take the max over the achievable mean range
-    # [s_lo/total, s_hi/total] implied by the reported (rounded) mean.
     m_lo = s_lo / total
     m_hi = s_hi / total
     sd_max = max(
-        grimmer_sd_max(m_lo, n, lo_item, hi_item),
-        grimmer_sd_max(m_hi, n, lo_item, hi_item),
+        grimmer_sd_max(m_lo, n, lo, hi),
+        grimmer_sd_max(m_hi, n, lo, hi),
     )
-    # Min SD ~ 0 if mean is achievable
     gran_s = 10.0 ** (-decimals_sd)
-    # Allow half-granularity slack on reported SD
-    if sd > sd_max + gran_s:
+    if sd > sd_max + 0.5 * gran_s + 1e-12:
         return False
     return True
 
@@ -522,30 +610,44 @@ def iqr_outlier_fraction(values: Sequence[float], k: float = 1.5) -> dict[str, A
 # The statistic may carry an operator (=, <, >; ≤/≥ are normalised away
 # before matching) and the reported p is kept as a *string* so the
 # rounding-interval decision can use its decimal places.
+_STAT_NUM_SIGNED = r"[-−]?(?:\d+(?:\.\d+)?|\.\d+)"
+_STAT_NUM_POS = r"(?:\d+(?:\.\d+)?|\.\d+)"
+_P_NUM = r"(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?"
+_P_CLAUSE = rf"(?:\s*[,;]\s*p\s*([=<>])\s*({_P_NUM}))?"
+
 _RE_T = re.compile(
-    r"\bt\s*\(\s*(\d+(?:\.\d+)?)\s*\)\s*([=<>])\s*"
-    r"([-−]?\d+(?:\.\d+)?)"
-    r"(?:\s*,\s*p\s*([=<>])\s*(\d*\.?\d+))?",
+    rf"\bt\s*\(\s*(\d+(?:\.\d+)?)\s*\)\s*([=<>])\s*"
+    rf"({_STAT_NUM_SIGNED})"
+    rf"{_P_CLAUSE}",
     re.I,
 )
 _RE_F = re.compile(
-    r"\bF\s*\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*\)\s*([=<>])\s*"
-    r"(\d+(?:\.\d+)?)"
-    r"(?:\s*,\s*p\s*([=<>])\s*(\d*\.?\d+))?",
+    rf"\bF\s*\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*\)\s*([=<>])\s*"
+    rf"({_STAT_NUM_POS})"
+    rf"{_P_CLAUSE}",
     re.I,
 )
 _RE_CHI2 = re.compile(
-    r"(?:χ|chi)\s*²?\s*(?:\(\s*(\d+(?:\.\d+)?)\s*\))?\s*([=<>])\s*"
-    r"(\d+(?:\.\d+)?)"
-    r"(?:\s*,\s*p\s*([=<>])\s*(\d*\.?\d+))?",
+    rf"(?<![A-Za-z0-9_])(?:(?:χ|chi)\s*(?:²|\^?2)?|X\s*(?:²|\^2))\s*"
+    rf"(?:\(\s*(\d+(?:\.\d+)?)(?:\s*,\s*[Nn]\s*=\s*\d+)?\s*\))?\s*([=<>])\s*"
+    rf"({_STAT_NUM_POS})"
+    rf"{_P_CLAUSE}",
     re.I,
 )
 # z statistics have no df: ``z = 1.96, p = .05``.  The ``z`` must be a
 # standalone token -- preceded by a non-letter/non-digit, and not part
 # of ``z-score`` or an identifier like ``Az`` -- to avoid false matches.
 _RE_Z = re.compile(
-    r"(?<![A-Za-z0-9_.])[zZ]\s*([=<>])\s*(-?\d+(?:\.\d+)?)"
-    r"(?:\s*,\s*p\s*([=<>])\s*(\d*\.?\d+))?"
+    rf"(?<![A-Za-z0-9_.])[zZ]\s*([=<>])\s*({_STAT_NUM_SIGNED})"
+    rf"{_P_CLAUSE}"
+)
+# Pearson r with df in parentheses: ``r(48) = 0.42, p = .003``.
+# Strict word boundary prevents matching ``for (10) = 0.50``.
+_RE_R = re.compile(
+    rf"\br\s*\(\s*(\d+)\s*\)\s*([=<>])\s*"
+    rf"({_STAT_NUM_SIGNED})"
+    rf"{_P_CLAUSE}",
+    re.I,
 )
 
 # One-tailed exemption context (statcheck: correct for one-sided tests
@@ -618,7 +720,15 @@ def _dec_count(s: str | None, default: int = 2) -> int:
     """Decimal places in a reported-number string (trailing zeros count)."""
     if not s:
         return default
-    s = s.strip().lstrip("+-")
+    s = s.strip().lstrip("+-−")
+    if "e" in s or "E" in s:
+        mantissa, exp_str = re.split(r"[eE]", s, maxsplit=1)
+        try:
+            exp = int(exp_str)
+        except ValueError:
+            exp = 0
+        m_dec = len(mantissa.split(".", 1)[1]) if "." in mantissa else 0
+        return max(0, m_dec - exp)
     if "." in s:
         return len(s.split(".", 1)[1])
     return 0
@@ -666,12 +776,12 @@ def _interval_inconsistent(
 
     ``p = x``: x (reported at ``p_dec`` decimals) must fall inside the
     recomputed p-interval ``[low_p, up_p]`` after rounding the interval
-    to ``p_dec``; a miss counts only when the gap beyond the interval
-    exceeds the tolerance floor ``max(tol, 10% relative)`` -- a guard
-    for the approximate p routines used here.
-    ``p < x``: inconsistent only when even the smallest recomputed p is
-    clearly >= x.  ``p > x``: only when the largest recomputed p is
-    clearly <= x.
+    to ``p_dec``; a miss counts when the gap beyond the rounded interval
+    exceeds ``tol`` (default ``1e-4`` since distribution math is
+    ``~1e-14`` accurate).
+    ``p < x``: inconsistent when even the smallest recomputed p exceeds
+    ``x + tol``.  ``p > x``: when the largest recomputed p is below
+    ``x - tol``.
     """
     eps = 1e-9
     if p_op == "=":
@@ -680,12 +790,11 @@ def _interval_inconsistent(
         if lo_r - eps <= p_rep <= up_r + eps:
             return False
         gap = max(lo_r - p_rep, p_rep - up_r)
-        return gap > max(tol, 0.1 * max(p_rep, mid_p, 1e-12))
-    half_ulp = 0.5 * 10.0 ** (-p_dec)
+        return gap > max(tol, 0.05 * max(p_rep, mid_p, 1e-12))
     if p_op == "<":
-        return low_p - p_rep > half_ulp
+        return low_p - p_rep > tol
     if p_op == ">":
-        return p_rep - up_p > half_ulp
+        return p_rep - up_p > tol
     return False
 
 
@@ -700,7 +809,7 @@ def _judge_statcheck(
     *,
     one_tailed_text: bool,
     allow_one_tailed: bool,
-    tol: float = 0.01,
+    tol: float = 1e-4,
 ) -> dict[str, Any]:
     """Decide consistency for one parsed statistic/p pair.
 
@@ -733,6 +842,15 @@ def _judge_statcheck(
     elif stat_op == "<":
         up_p = 1.0
     res["p_low"], res["p_up"] = low_p, up_p
+
+    # Evaluate decision_error independently of tol using rounding-interval
+    # endpoints so alpha=.05 significance reversals are never swallowed.
+    rep_sig = _reported_significance(p_rep, p_op)
+    rec_sig = _recomputed_significance(low_p, up_p)
+    interval_decision_err = (
+        rep_sig is not None and rec_sig is not None and rep_sig != rec_sig
+    )
+
     if p_op == "=" and p_rep == 0.0:
         # pZeroError: a p-value is never exactly 0.
         res["inconsistent"] = True
@@ -741,9 +859,15 @@ def _judge_statcheck(
         res["inconsistent"] = _interval_inconsistent(
             p_rep, p_op, p_dec, low_p, up_p, mid_p, tol
         )
+        if not res["inconsistent"] and interval_decision_err:
+            # Confirm reported p is genuinely outside rounded interval
+            if p_op != "=" or not (
+                round(low_p, p_dec) - 1e-9 <= p_rep <= round(up_p, p_dec) + 1e-9
+            ):
+                res["inconsistent"] = True
     # One-tailed exemption: the text declares one-sided/directional
     # tests and the pair becomes consistent when p is recomputed
-    # one-tailed (only meaningful for symmetric statistics: t and z).
+    # one-tailed (only meaningful for symmetric statistics: t, z, r).
     if (
         res["inconsistent"]
         and not res["p_zero_error"]
@@ -756,18 +880,21 @@ def _judge_statcheck(
             low1 = 0.0
         elif stat_op == "<":
             up1 = 1.0
+        rec_sig_1 = _recomputed_significance(low1, up1)
+        dec_err_1 = (
+            rep_sig is not None
+            and rec_sig_1 is not None
+            and rep_sig != rec_sig_1
+        )
         if not _interval_inconsistent(
             p_rep, p_op, p_dec, low1, up1, mid1, tol
-        ):
+        ) and not dec_err_1:
             res["inconsistent"] = False
             res["one_tailed_exempt"] = True
     # decision_error: reported and recomputed significance at
     # alpha = .05 point in opposite directions.
     if res["inconsistent"]:
-        rep_sig = _reported_significance(p_rep, p_op)
-        rec_sig = _recomputed_significance(low_p, up_p)
-        if rep_sig is not None and rec_sig is not None:
-            res["decision_error"] = rep_sig != rec_sig
+        res["decision_error"] = interval_decision_err
     return res
 
 
@@ -924,6 +1051,50 @@ def extract_statcheck_hits(text: str) -> list[dict[str, Any]]:
                 "p_reported": p_rep,
                 "p_op": m.group(3),
                 "p_computed": math.erfc(abs(zval) / math.sqrt(2.0)),
+                "span": m.group(0),
+                **j,
+            }
+        )
+
+    for m in _RE_R.finditer(text):
+        try:
+            df = int(m.group(1))
+            rval = float(m.group(3))
+        except ValueError:
+            continue
+        if df < 1 or abs(rval) > 1.0:
+            continue
+        p_rep = _p_float(m.group(5))
+        stat_op = m.group(2) or "="
+
+        def _r_p(s: float, df: int = df) -> float:
+            a = abs(s)
+            if a >= 1.0:
+                return 0.0
+            t_stat = a * math.sqrt(df / (1.0 - a * a))
+            return _t_survival(t_stat, float(df))
+
+        j = _judge_statcheck(
+            _r_p,
+            rval,
+            stat_op,
+            _dec_count(m.group(3)),
+            p_rep,
+            m.group(4),
+            _dec_count(m.group(5)),
+            one_tailed_text=one_tailed,
+            allow_one_tailed=True,
+        )
+        hits.append(
+            {
+                "stat": "r",
+                "df": df,
+                "n": df + 2,
+                "value": rval,
+                "stat_op": stat_op,
+                "p_reported": p_rep,
+                "p_op": m.group(4),
+                "p_computed": _r_p(rval),
                 "span": m.group(0),
                 **j,
             }

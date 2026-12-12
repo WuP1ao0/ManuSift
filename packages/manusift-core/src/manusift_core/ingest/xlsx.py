@@ -89,16 +89,65 @@ log = logging.getLogger(__name__)
 # do not want to
 # false-positive on.
 SUPPORTED_EXTENSIONS: frozenset[str] = frozenset(
-    {".xlsx", ".csv", ".tsv", ".json"}
+    {".xlsx", ".xlsm", ".csv", ".tsv", ".json"}
 )
 ARCHIVE_EXTENSIONS: frozenset[str] = frozenset({".zip"})
 MAX_ARCHIVE_MEMBER_BYTES = 25 * 1024 * 1024
+
+
+_EXCEL_DEC_ZERO_RE = re.compile(r"\.(0+)(#*)")
+
+
+def _format_excel_number(value: int | float, number_format: str) -> str:
+    """Format an Excel numeric value using ``cell.number_format`` to preserve
+    displayed trailing zeros (e.g. ``102.30`` under ``0.00``)."""
+    fmt = (number_format or "").strip()
+    if not fmt or fmt.lower() in ("general", "@"):
+        return str(value)
+    # Positive format section (before first ';')
+    sec = fmt.split(";", 1)[0]
+    # Remove quoted literal text and bracketed color/locale tokens
+    sec = re.sub(r'"[^"]*"', "", sec)
+    sec = re.sub(r"\[[^\]]*\]", "", sec)
+    # Skip scientific notation and date/time formats
+    if re.search(r"[eE][+-]|(?:yy|mm|dd|hh|ss)", sec):
+        return str(value)
+    is_pct = "%" in sec
+    m = _EXCEL_DEC_ZERO_RE.search(sec)
+    if is_pct:
+        scaled = float(value) * 100.0
+        dec = len(m.group(1)) if m else 0
+        return f"{scaled:.{dec}f}%"
+    if not m:
+        return str(value)
+    min_dec = len(m.group(1))
+    opt_dec = len(m.group(2))
+    if opt_dec == 0:
+        return f"{float(value):.{min_dec}f}"
+    # Format to max decimals, then trim trailing zeros down to min_dec
+    s = f"{float(value):.{min_dec + opt_dec}f}"
+    if "." in s:
+        head, frac = s.split(".", 1)
+        trimmed = frac.rstrip("0")
+        if len(trimmed) < min_dec:
+            trimmed = trimmed.ljust(min_dec, "0")
+        return f"{head}.{trimmed}" if trimmed else head
+    return s
 
 
 def _cell_text(cell: object) -> str:
     value = getattr(cell, "value", None)
     if value is None:
         return ""
+    if isinstance(value, bool):
+        return str(value)
+    if isinstance(value, (int, float)):
+        import math
+
+        if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
+            return str(value)
+        fmt = str(getattr(cell, "number_format", "") or "")
+        return _format_excel_number(value, fmt)
     return str(value)
 
 
@@ -579,10 +628,16 @@ def _append_sheet_as_one_table(
     headers: list[str] = []
     rows: list[list[str]] = []
     highlighted_cells: list[dict[str, object]] = []
+    header_found = False
     for i, row in enumerate(ws.iter_rows()):
         cells = [_cell_text(cell) for cell in row]
-        if i == 0:
-            headers = cells
+        if not header_found:
+            if any(c.strip() for c in cells):
+                headers = cells
+                header_found = True
+                continue
+            if i >= 9:
+                return
             continue
         if not any(c.strip() for c in cells):
             continue
@@ -868,7 +923,7 @@ def parse_data_file(
     ext = p.suffix.lower()
     if ext not in SUPPORTED_EXTENSIONS:
         return []
-    if ext == ".xlsx":
+    if ext in (".xlsx", ".xlsm"):
         try:
             return parse_xlsx(p)
         except ModuleNotFoundError as exc:

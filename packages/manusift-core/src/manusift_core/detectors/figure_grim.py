@@ -56,7 +56,8 @@ from importlib.util import find_spec
 from typing import Any, Iterable
 
 _HAS_EASYOCR = find_spec("easyocr") is not None
-_HAS_FITZ = find_spec("fitz") is not None
+_HAS_PYMUPDF = find_spec("pymupdf") is not None or find_spec("fitz") is not None
+_HAS_FITZ = _HAS_PYMUPDF
 
 from ..contracts import Finding, ParsedDoc
 from .base import DetectorResult
@@ -126,18 +127,38 @@ class FigureGRIMDetector:
         return self._reader
 
     def run(self, doc: ParsedDoc) -> DetectorResult:
-        if not _HAS_FITZ or not _HAS_EASYOCR:
+        if not _HAS_PYMUPDF:
             log.warning(
-                "figure_grim: PyMuPDF / EasyOCR missing -- no-op"
+                "figure_grim: PyMuPDF missing -- no-op"
             )
             return DetectorResult(
                 detector=self.name, findings=[], ok=True,
             )
 
         try:
-            import pymupdf as fitz  # type: ignore
+            import pymupdf  # type: ignore
+        except Exception as exc:  # noqa: BLE001
+            log.warning("figure_grim: failed to import pymupdf: %s", exc)
+            return DetectorResult(
+                detector=self.name, findings=[], ok=True,
+            )
 
-            pdf = fitz.open(doc.source_path)
+        from .page_raster_dup import _RENDER_DPI, _extract_figure_regions
+        px_to_pt = 72.0 / float(_RENDER_DPI or 200)
+
+        paper_text_by_page: dict[int, str] = {}
+        for tb in doc.text_blocks:
+            page_idx_0 = (tb.page or 1) - 1
+            paper_text_by_page.setdefault(page_idx_0, "")
+            paper_text_by_page[page_idx_0] += " " + tb.text
+
+        findings: list[Finding] = []
+        pages_scanned = 0
+        reader: Any = None
+        reader_checked = False
+
+        try:
+            pdf_ctx = pymupdf.open(doc.source_path)
         except Exception as exc:  # noqa: BLE001
             log.warning(
                 "figure_grim: failed to open %s: %s",
@@ -147,141 +168,166 @@ class FigureGRIMDetector:
                 detector=self.name, findings=[], ok=True,
             )
 
-        from .page_raster_dup import _extract_figure_regions
-
-        reader = self._get_reader()
-        if reader is None:
-            return DetectorResult(
-                detector=self.name, findings=[], ok=True,
-            )
-
-        # Build
-        # a
-        # list
-        # of
-        # (page_idx, text)
-        # from
-        # doc.text_blocks
-        # so
-        # we
-        # can
-        # search
-        # the
-        # surrounding
-        # paper
-        # text
-        # for
-        # "n = N".
-        paper_text_by_page: dict[int, str] = {}
-        for tb in doc.text_blocks:
-            page_idx_0 = (tb.page or 1) - 1
-            paper_text_by_page.setdefault(page_idx_0, "")
-            paper_text_by_page[page_idx_0] += " " + tb.text
-
-        findings: list[Finding] = []
-        pages_ocrd = 0
-        for page_idx in range(len(pdf)):
-            if pages_ocrd >= _MAX_PAGES_TO_OCR:
-                break
-            try:
-                page = pdf[page_idx]
-            except Exception:  # noqa: BLE001
-                continue
-            try:
-                regions = _extract_figure_regions(page)
-            except Exception:  # noqa: BLE001
-                continue
-            if not regions:
-                continue
-            pages_ocrd += 1
-            page_findings: list[Finding] = []
-            for r_idx, (crop, _bbox) in enumerate(regions):
-                if len(page_findings) >= _MAX_FINDINGS_PER_PAGE:
+        with pdf_ctx as pdf:
+            for page_idx in range(len(pdf)):
+                if pages_scanned >= _MAX_PAGES_TO_OCR:
                     break
                 try:
-                    import numpy as np
-
-                    arr = np.array(crop.convert("RGB"))
-                    result = reader.readtext(arr)
-                except Exception as exc:  # noqa: BLE001
-                    log.debug(
-                        "OCR failed on page %d region %d: %s",
-                        page_idx + 1, r_idx, exc,
-                    )
+                    page = pdf[page_idx]
+                except Exception:  # noqa: BLE001
                     continue
-                for box, text, conf in result:
-                    if conf < _MIN_OCR_CONF:
-                        continue
-                    pcts = _PCT_PATTERN.findall(text)
-                    if not pcts:
-                        continue
-                    # Look
-                    # for
-                    # the
-                    # closest
-                    # "n = N" in
-                    # nearby
-                    # text.
-                    n_candidate = _find_nearby_n(
-                        paper_text_by_page, page_idx,
-                    )
-                    for pct_str in pcts:
-                        if (
-                            len(page_findings)
-                            >= _MAX_FINDINGS_PER_PAGE
-                        ):
-                            break
+                try:
+                    regions = _extract_figure_regions(page)
+                except Exception:  # noqa: BLE001
+                    continue
+                if not regions:
+                    continue
+                pages_scanned += 1
+                page_findings: list[Finding] = []
+                for r_idx, (crop, bbox) in enumerate(regions):
+                    if len(page_findings) >= _MAX_FINDINGS_PER_PAGE:
+                        break
+                    # 1. Try PyMuPDF native vector text extraction inside figure bbox first
+                    text_items: list[tuple[str, float, str]] = []
+                    if bbox is not None and len(bbox) == 4:
                         try:
-                            pct = float(pct_str)
-                        except ValueError:
-                            continue
-                        if pct < 0.0 or pct > 100.0:
-                            continue
-                        failure = _grim_check(
-                            pct, n_candidate,
-                            _DEFAULT_N_RANGE,
-                        )
-                        if failure is None:
-                            continue
-                        n_used, count = failure
-                        page_findings.append(
-                            Finding.make(
-                                trace_id=doc.trace_id,
-                                detector=self.name,
-                                severity="medium",
-                                title=(
-                                    "GRIM-inconsistent "
-                                    "percentage recognised "
-                                    "in figure body"
-                                ),
-                                evidence=(
-                                    f"Page {page_idx + 1} "
-                                    f"figure region: "
-                                    f"recognised text "
-                                    f"{text!r} (confidence "
-                                    f"{conf:.2f}) contains "
-                                    f"{pct:.1f}%. With "
-                                    f"sample size N={n_used}, "
-                                    f"the implied count "
-                                    f"is {count:.3f} (not "
-                                    f"an integer)."
-                                ),
-                                location=(
-                                    f"Page {page_idx + 1}/"
-                                    f"region {r_idx}"
-                                ),
-                                raw={
-                                    "page": page_idx + 1,
-                                    "region": r_idx,
-                                    "text": text,
-                                    "confidence": conf,
-                                    "percentage": pct,
-                                    "n_used": n_used,
-                                    "implied_count": count,
-                                },
+                            rx, ry, rw, rh = (
+                                float(bbox[0]),
+                                float(bbox[1]),
+                                float(bbox[2]),
+                                float(bbox[3]),
                             )
-                        )
-            findings.extend(page_findings)
+                            clip = pymupdf.Rect(
+                                rx * px_to_pt,
+                                ry * px_to_pt,
+                                (rx + rw) * px_to_pt,
+                                (ry + rh) * px_to_pt,
+                            )
+                            words = page.get_text("words", clip=clip) or []
+                            if words:
+                                lines_map: dict[tuple[int, int], list[str]] = {}
+                                for w in words:
+                                    if len(w) >= 7:
+                                        key = (int(w[5]), int(w[6]))
+                                        lines_map.setdefault(key, []).append(str(w[4]))
+                                for _, wlist in sorted(lines_map.items()):
+                                    line_txt = " ".join(wlist).strip()
+                                    if line_txt:
+                                        text_items.append((line_txt, 1.0, "pymupdf_vector"))
+                        except Exception as exc:  # noqa: BLE001
+                            log.debug(
+                                "Vector text extraction failed on page %d region %d: %s",
+                                page_idx + 1, r_idx, exc,
+                            )
+
+                    # 2. Fall back to optional EasyOCR only if no vector text found
+                    if not text_items and _HAS_EASYOCR:
+                        if not reader_checked:
+                            reader = self._get_reader()
+                            reader_checked = True
+                        if reader is not None:
+                            try:
+                                import numpy as np
+
+                                arr = np.array(crop.convert("RGB"))
+                                ocr_res = reader.readtext(arr)
+                                for _box, otxt, conf in ocr_res:
+                                    if conf >= _MIN_OCR_CONF and otxt:
+                                        text_items.append((str(otxt), float(conf), "easyocr"))
+                            except Exception as exc:  # noqa: BLE001
+                                log.debug(
+                                    "OCR failed on page %d region %d: %s",
+                                    page_idx + 1, r_idx, exc,
+                                )
+
+                    if not text_items:
+                        continue
+
+                    # Prefer an explicit n = N inside the figure's own text;
+                    # fall back to the page's text/caption only if unambiguous.
+                    region_blob = " ".join(t for t, _, _ in text_items)
+                    m_reg_n = _N_PATTERN.search(region_blob)
+                    if m_reg_n:
+                        try:
+                            n_candidate: int | None = int(m_reg_n.group(1))
+                        except ValueError:
+                            n_candidate = None
+                    else:
+                        n_candidate = _find_nearby_n(paper_text_by_page, page_idx)
+                    if n_candidate is None:
+                        continue
+
+                    for text, conf, src_mode in text_items:
+                        pcts = _PCT_PATTERN.findall(text)
+                        if not pcts:
+                            continue
+                        for pct_str in pcts:
+                            if len(page_findings) >= _MAX_FINDINGS_PER_PAGE:
+                                break
+                            try:
+                                pct = float(pct_str)
+                            except ValueError:
+                                continue
+                            if pct < 0.0 or pct > 100.0:
+                                continue
+                            dec = (
+                                len(pct_str.split(".", 1)[1])
+                                if "." in pct_str
+                                else 0
+                            )
+                            failure = _grim_check(
+                                pct,
+                                n_candidate,
+                                _DEFAULT_N_RANGE,
+                                decimals=dec,
+                            )
+                            if failure is None:
+                                continue
+                            n_used, count = failure
+                            page_findings.append(
+                                Finding.make(
+                                    trace_id=doc.trace_id,
+                                    detector=self.name,
+                                    severity="medium",
+                                    title=(
+                                        "GRIM-inconsistent "
+                                        "percentage recognised "
+                                        "in figure body"
+                                    ),
+                                    evidence=(
+                                        f"Page {page_idx + 1} "
+                                        f"figure region ({src_mode}): "
+                                        f"recognised text "
+                                        f"{text!r} (confidence "
+                                        f"{conf:.2f}) contains "
+                                        f"{pct_str}%. With "
+                                        f"sample size N={n_used}, "
+                                        f"the implied count "
+                                        f"is {count:.3f} (not "
+                                        f"an integer)."
+                                    ),
+                                    location=(
+                                        f"Page {page_idx + 1}/"
+                                        f"region {r_idx}"
+                                    ),
+                                    raw={
+                                        "check": "figure_grim",
+                                        "page": page_idx + 1,
+                                        "region": r_idx,
+                                        "text": text,
+                                        "confidence": conf,
+                                        "extraction_source": src_mode,
+                                        "percentage": pct,
+                                        "reported": pct,
+                                        "n_used": n_used,
+                                        "n": n_used,
+                                        "decimals": dec,
+                                        "implied_count": count,
+                                        "expected": round(count) * 100.0 / n_used,
+                                    },
+                                )
+                            )
+                findings.extend(page_findings)
 
         return DetectorResult(
             detector=self.name, ok=True, findings=findings,
@@ -305,58 +351,33 @@ def _find_nearby_n(
         return None
 
 
+def _infer_pct_decimals(pct: float) -> int:
+    s = f"{pct:.6f}".rstrip("0").rstrip(".")
+    if "." in s:
+        return len(s.split(".", 1)[1])
+    return 0
+
+
 def _grim_check(
     pct: float,
     n_candidate: int | None,
-    n_range: Iterable[int],
+    n_range: Iterable[int] = _DEFAULT_N_RANGE,
+    *,
+    decimals: int | None = None,
 ) -> tuple[int, float] | None:
-    """Apply the GRIM test to ``pct``.
+    """Apply rounding-aware GRIM to ``pct`` against an explicitly verified ``n_candidate``.
 
-    If ``n_candidate`` is provided, test against that
-    single N. Otherwise sweep ``n_range`` and report the
-    first N for which the percentage fails the GRIM test.
-
-    Returns (n_used, implied_count) for the failure, or
-    None if every N is consistent.
+    Never sweeps ``range(3, 101)`` to fail on the first incompatible ``n``:
+    when ``n_candidate`` is ``None`` (or outside ``[2, 200]``), returns ``None``
+    because GRIM cannot refute a percentage without a known sample size.
     """
-    if n_candidate is not None:
-        n_values: tuple[int, ...] = (n_candidate,)
-    else:
-        n_values = tuple(n_range)
-    for n in n_values:
-        if n <= 0:
-            continue
-        count = pct / 100.0 * n
-        # GRIM
-        # is
-        # satisfied
-        # if
-        # the
-        # count
-        # is
-        # within
-        # 0.01
-        # of
-        # an
-        # integer
-        # (we
-        # use
-        # 0.5/n
-        # to
-        # account
-        # for
-        # the
-        # fact
-        # that
-        # OCR
-        # percentages
-        # are
-        # themselves
-        # rounded
-        # to
-        # 1
-        # decimal
-        # place).
-        if abs(count - round(count)) > 0.05:
-            return (n, count)
-    return None
+    from ..stats_algo import grim_consistent
+
+    if n_candidate is None or n_candidate < 2 or n_candidate > 200:
+        return None
+    if pct < 0.0 or pct > 100.0:
+        return None
+    dec = _infer_pct_decimals(pct) if decimals is None else max(0, int(decimals))
+    if grim_consistent(pct / 100.0, n_candidate, decimals=dec + 2):
+        return None
+    return (n_candidate, pct / 100.0 * n_candidate)

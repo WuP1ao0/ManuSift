@@ -100,8 +100,9 @@ from .base import DetectorResult
 
 # Tunable constants.
 MIN_BAR_HEIGHT_FRACTION: float = 0.05
-MAX_BAR_WIDTH_FRACTION: float = 0.10
+MAX_BAR_WIDTH_FRACTION: float = 0.30
 MIN_BAR_PIXELS: int = 30
+MIN_BAR_WIDTH_PX: int = 5
 
 
 def _chart_extract_enabled() -> bool:
@@ -201,91 +202,89 @@ def _find_baseline(
         minLineLength=max(40, w // 8),
         maxLineGap=20,
     )
-    if lines is None:
-        return None
-    # Pick the line with
-    # the longest horizontal
-    # extent *and* the
-    # largest y (closest to
-    # the bottom of the
-    # image).
     best_y: int | None = None
     best_length = 0
-    for line in lines:
-        x1, y1, x2, y2 = (int(v) for v in np.asarray(line).reshape(-1)[:4])
-        if abs(y1 - y2) > 5:
-            # Not a horizontal
-            # line.
-            continue
-        y = int((y1 + y2) // 2)
-        length = abs(x2 - x1)
-        if best_y is None or y > best_y:
-            best_y = y
-            best_length = length
-        elif y == best_y and length > best_length:
-            best_length = length
+    if lines is not None:
+        for line in lines:
+            x1, y1, x2, y2 = (int(v) for v in np.asarray(line).reshape(-1)[:4])
+            if abs(y1 - y2) > 5:
+                # Not a horizontal line.
+                continue
+            y = int((y1 + y2) // 2)
+            length = abs(x2 - x1)
+            if best_y is None or length > best_length or (length == best_length and y > best_y):
+                best_y = y
+                best_length = length
+
+    # Complement HoughLinesP with direct morphological horizontal-line detection
+    # on ``binary``: thin (1-2px) x-axes touched by bars fragment under Canny NMS
+    # even when the solid baseline spans most of the plot width.
+    min_horiz_len = max(40, w // 4)
+    lower = binary[h // 3 :, :]
+    if lower.size > 0 and w >= min_horiz_len:
+        h_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (min_horiz_len, 1))
+        h_mask = cv2.morphologyEx(lower, cv2.MORPH_OPEN, h_kernel)
+        h_contours, _ = cv2.findContours(
+            h_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
+        )
+        for c in h_contours:
+            _cx, cy, cw, ch = cv2.boundingRect(c)
+            if cw < min_horiz_len or ch > 12:
+                continue
+            y_abs = int(h // 3 + cy + ch // 2)
+            if y_abs >= h - 2:
+                continue
+            if best_y is None or cw > best_length or (cw == best_length and y_abs > best_y):
+                best_y = y_abs
+                best_length = int(cw)
     return best_y
 
 
 def _find_bars(
     binary: Any, baseline_y: int
 ) -> list[tuple[int, int]]:
-    """Find the bars in the
-    chart. Returns a list
-    of ``(top_y, bottom_y)``
-    pairs (pixel coordinates
-    from the top of the
-    image). The bottom of
-    every bar must sit on
-    the baseline."""
+    """Find the bars in the chart. Returns a list of ``(top_y, bottom_y)``
+    pairs sorted strictly left-to-right by x."""
     cv2 = _load_cv2()
     if cv2 is None:
         return []
     h, w = binary.shape
-    # Erode to break the
-    # connection between
-    # the bars and the
-    # baseline; the bars
-    # are 30 pixels wide
-    # so an erosion of 3
-    # pixels is enough to
-    # disconnect them
-    # without making them
-    # disappear.
-    kernel = cv2.getStructuringElement(
-        cv2.MORPH_RECT, (3, 3)
-    )
-    eroded = cv2.erode(binary, kernel, iterations=1)
+    # Suppress the horizontal x-axis line and anything below it before
+    # finding contours so solid bars touching the baseline detach cleanly.
+    cut_y = max(0, min(h, baseline_y - 2))
+    if cut_y < MIN_BAR_PIXELS:
+        return []
+    above = binary[:cut_y, :].copy()
+    # Also remove any residual long horizontal axis / grid line wider than a bar
+    horiz_w = max(int(w * MAX_BAR_WIDTH_FRACTION) + 5, 20)
+    horiz_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (horiz_w, 1))
+    horiz_lines = cv2.morphologyEx(above, cv2.MORPH_OPEN, horiz_kernel)
+    above = cv2.subtract(above, horiz_lines)
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
+    eroded = cv2.erode(above, kernel, iterations=1)
     contours, _ = cv2.findContours(
         eroded,
         cv2.RETR_EXTERNAL,
         cv2.CHAIN_APPROX_SIMPLE,
     )
-    out: list[tuple[int, int]] = []
+    candidates: list[tuple[int, int, int]] = []
     min_h = h * MIN_BAR_HEIGHT_FRACTION
     max_w = w * MAX_BAR_WIDTH_FRACTION
     for c in contours:
         x, y, bw, bh = cv2.boundingRect(c)
         if bh < min_h:
             continue
-        if bw > max_w:
-            # Too wide; this is
-            # probably the
-            # chart background
-            # or the legend.
+        if bw < MIN_BAR_WIDTH_PX or bw > max_w:
             continue
         if bh < MIN_BAR_PIXELS:
             continue
-        # The bottom of the
-        # bar must be on the
-        # baseline (within 10
-        # pixels).
-        if abs(y + bh - baseline_y) > 10:
+        # The bottom of the bar must sit near the cut/baseline.
+        if abs((y + bh) - cut_y) > 12:
             continue
-        out.append((int(y), int(y + bh)))
-    # Sort left-to-right.
-    out.sort()
-    return out
+        candidates.append((int(x), int(y), int(y + bh)))
+    # Sort strictly left-to-right by x.
+    candidates.sort(key=lambda item: item[0])
+    return [(top_y, bottom_y) for _x, top_y, bottom_y in candidates]
 
 
 def _extract_chart(path: str) -> dict[str, Any]:
@@ -507,6 +506,14 @@ class ChartDataExtractorDetector:
                             "bars_max_pct": bars_max_pct,
                         }
                     ),
+                    raw={
+                        "check": "chart_bar_extract",
+                        "image_index": i,
+                        "page": img.page,
+                        "bar_count": len(bars),
+                        "baseline": data["baseline"],
+                        "bars_max_pct": bars_max_pct,
+                    },
                 )
             )
         return DetectorResult(

@@ -338,6 +338,20 @@ class GrimTestDetector:
                         [0.0] * n, v, decimals
                     ):
                         continue
+                    grim_payload = {
+                        "check": "grim_mean",
+                        "table": t_idx + 1,
+                        "column": header,
+                        "row_index": r_idx,
+                        "reported_mean": v,
+                        "reported": v,
+                        "mean": v,
+                        "n": n,
+                        "n_used": n,
+                        "decimals": decimals,
+                        "expected_product": v * n,
+                        "expected": round(v * n) / n,
+                    }
                     findings.append(
                         Finding.make(
                             trace_id=doc.trace_id,
@@ -363,18 +377,8 @@ class GrimTestDetector:
                                 f"table {t_idx + 1}, "
                                 f"column {c_idx + 1}"
                             ),
-                            evidence=json.dumps(
-                                {
-                                    "check": "grim_mean",
-                                    "table": t_idx + 1,
-                                    "column": header,
-                                    "row_index": r_idx,
-                                    "reported_mean": v,
-                                    "n": n,
-                                    "decimals": decimals,
-                                    "expected_product": v * n,
-                                }
-                            ),
+                            evidence=json.dumps(grim_payload),
+                            raw=grim_payload,
                         )
                     )
             # ---- (b) T5.1: sensitive
@@ -429,11 +433,21 @@ class GrimTestDetector:
                 # is a category error there.
                 if _is_stat_quantity_column(h):
                     continue
+                from ..stats_algo import grim_consistent
+
+                _pct_header = bool(
+                    re.search(
+                        r"(?:\b(?:pct|percent|percentage|proportion)\b|%)",
+                        h,
+                    )
+                )
                 # Per-cell check.
                 for r_idx, row in enumerate(rows):
                     if c_idx >= len(row):
                         continue
-                    cell = str(row[c_idx]).strip()
+                    cell_raw = str(row[c_idx]).strip()
+                    has_pct_sign = cell_raw.endswith("%")
+                    cell = cell_raw.rstrip("%").strip()
                     v = _safe_float(cell)
                     if v is None:
                         continue
@@ -447,51 +461,67 @@ class GrimTestDetector:
                         # discriminative power.
                         continue
                     decimals = _decimal_places(cell)
-                    # The cell must have at
-                    # least 1 decimal
-                    # place for the GRIM
-                    # test to be
-                    # meaningful -- an
-                    # integer cell is
-                    # always GRIM-consistent
-                    # regardless of n.
-                    if decimals < 1:
+                    is_pct = _pct_header or has_pct_sign
+                    # For non-percentage columns, require at least 1 decimal
+                    # place (an integer mean is always GRIM-consistent).
+                    if not is_pct and decimals < 1:
                         continue
-                    # Also skip very large
-                    # or very small values
-                    # -- GRIM is designed
-                    # for values that are
-                    # plausibly averages /
-                    # percentages, not for
-                    # raw counts.
+                    # Also skip very large values -- GRIM is designed for
+                    # averages / percentages, not raw counts.
                     if abs(v) > 1000:
                         continue
-                    if _grim_test(
-                        [0.0] * n, v, decimals
-                    ):
-                        continue
-                    # 2026-07 (negative_controls_v1): only
-                    # pct-like columns (counts expressed as
-                    # percentages/proportions) are definitely
-                    # in GRIM's integer domain and justify
-                    # high; other decimal columns may be
-                    # continuous means, so they stay low.
-                    _pct_header = bool(
-                        re.search(
-                            r"\b(pct|percent|percentage|"
-                            r"proportion|%)\b",
-                            h,
+                    if is_pct:
+                        is_prop_unit = (
+                            "proportion" in h
+                            and "%" not in h
+                            and "percent" not in h
+                            and "pct" not in h
+                            and not has_pct_sign
+                            and 0.0 <= v <= 1.0
                         )
-                    )
+                        if is_prop_unit:
+                            if grim_consistent(v, n, decimals=decimals):
+                                continue
+                            expected_count = v * n
+                            expected_val = round(expected_count) / n
+                        else:
+                            if not (0.0 <= v <= 100.0):
+                                continue
+                            if grim_consistent(
+                                v / 100.0, n, decimals=decimals + 2
+                            ):
+                                continue
+                            expected_count = v * n / 100.0
+                            expected_val = round(expected_count) * 100.0 / n
+                    else:
+                        if grim_consistent(v, n, decimals=decimals):
+                            continue
+                        expected_count = v * n
+                        expected_val = round(expected_count) / n
+                    sens_payload = {
+                        "check": "grim_sensitive",
+                        "table": t_idx + 1,
+                        "column": header,
+                        "row_index": r_idx,
+                        "reported_value": v,
+                        "reported": v,
+                        "percentage": v if is_pct else None,
+                        "n": n,
+                        "n_used": n,
+                        "decimals": decimals,
+                        "expected_product": expected_count,
+                        "implied_count": expected_count,
+                        "expected": expected_val,
+                    }
                     findings.append(
                         Finding.make(
                             trace_id=doc.trace_id,
                             detector=self.name,
-                            severity="high" if _pct_header else "low",
+                            severity="high" if is_pct else "low",
                             title=(
                                 f"Table {t_idx + 1} "
                                 f"column '{header}' "
-                                f"value {cell} "
+                                f"value {cell_raw} "
                                 f"fails GRIM test for "
                                 f"N={n} (decimals="
                                 f"{decimals})"
@@ -501,18 +531,8 @@ class GrimTestDetector:
                                 f"column {c_idx + 1}, "
                                 f"row {r_idx + 1}"
                             ),
-                            evidence=json.dumps(
-                                {
-                                    "check": "grim_sensitive",
-                                    "table": t_idx + 1,
-                                    "column": header,
-                                    "row_index": r_idx,
-                                    "reported_value": v,
-                                    "n": n,
-                                    "decimals": decimals,
-                                    "expected_product": v * n,
-                                }
-                            ),
+                            evidence=json.dumps(sens_payload),
+                            raw=sens_payload,
                         )
                     )
             # ---- (c) 2026-07: DEBIT
@@ -551,9 +571,35 @@ class GrimTestDetector:
         from ..stats_algo import debit_check
 
         out: list[Finding] = []
-        sd_col = _find_sd_column(headers)
+        sd_cols = [
+            i
+            for i, h in enumerate(headers)
+            if (h or "").lower().strip() in _SD_COLUMN_HEADERS
+        ]
+        mean_cols = {
+            i
+            for i, h in enumerate(headers)
+            if any(
+                k in (h or "").lower()
+                for k in ("mean", "average", "m ", "avg")
+            )
+        }
         prop_col = _find_binary_prop_column(headers)
-        if sd_col is None or prop_col is None:
+        if not sd_cols or prop_col is None:
+            return out
+        # Never pair a Mean column's SD with an unrelated binary % column:
+        # prefer the SD column immediately following prop_col; only fall
+        # back to another SD column when the table has no Mean column at all.
+        sd_col: int | None = None
+        if (prop_col + 1) in sd_cols:
+            sd_col = prop_col + 1
+        elif not mean_cols:
+            sd_col = sd_cols[0]
+        if sd_col is None:
+            return out
+        # Extra guard: if the column right before sd_col is a Mean column,
+        # that SD belongs to the Mean, not to prop_col.
+        if (sd_col - 1) in mean_cols:
             return out
         for r_idx, row in enumerate(rows):
             if prop_col >= len(row) or sd_col >= len(row):
@@ -563,7 +609,9 @@ class GrimTestDetector:
             n = n_values[r_idx]
             if n < 2:
                 continue
-            p_cell = str(row[prop_col]).strip()
+            p_cell_raw = str(row[prop_col]).strip()
+            has_pct_sign = p_cell_raw.endswith("%")
+            p_cell = p_cell_raw.rstrip("%").strip()
             s_cell = str(row[sd_col]).strip()
             p_val = _safe_float(p_cell)
             s_val = _safe_float(s_cell)
@@ -576,7 +624,8 @@ class GrimTestDetector:
             h_p = (headers[prop_col] or "").lower()
             p_dec = _decimal_places(p_cell)
             if (
-                "%" in h_p
+                has_pct_sign
+                or "%" in h_p
                 or "percent" in h_p
                 or "pct" in h_p
                 or p_val > 1.0
@@ -597,6 +646,22 @@ class GrimTestDetector:
             )
             if res["consistent"]:
                 continue
+            debit_payload = {
+                "check": "debit",
+                "table": t_idx + 1,
+                "row_index": r_idx,
+                "prop_column": headers[prop_col],
+                "sd_column": headers[sd_col],
+                "reported_prop": prop,
+                "reported_sd": s_val,
+                "reported": s_val,
+                "n": n,
+                "n_used": n,
+                "expected_sd": res["expected_sd"],
+                "expected": res["expected_sd"],
+                "delta": res["delta"],
+                "tol": res["tol"],
+            }
             out.append(
                 Finding.make(
                     trace_id=doc.trace_id,
@@ -605,38 +670,22 @@ class GrimTestDetector:
                     title=(
                         f"Table {t_idx + 1} row {r_idx + 1}: "
                         f"reported SD {s_cell} impossible for "
-                        f"binary proportion {p_cell} at N={n} "
+                        f"binary proportion {p_cell_raw} at N={n} "
                         f"(DEBIT; expected SD≈"
                         f"{res['expected_sd']:.4g})"
                     ),
                     location=(
                         f"table {t_idx + 1}, row {r_idx + 1}"
                     ),
-                    evidence=json.dumps(
-                        {
-                            "check": "debit",
-                            "table": t_idx + 1,
-                            "row_index": r_idx,
-                            "prop_column": headers[prop_col],
-                            "sd_column": headers[sd_col],
-                            "reported_prop": prop,
-                            "reported_sd": s_val,
-                            "n": n,
-                            "expected_sd": res["expected_sd"],
-                            "delta": res["delta"],
-                            "tol": res["tol"],
-                        }
-                    ),
+                    evidence=json.dumps(debit_payload),
+                    raw=debit_payload,
                 )
             )
         return out
 
-    # ---- (d) GRIMMER upper bound: the
-    # sample SD of integer scale data with a
-    # fixed mean is maximised when all
-    # responses sit at the scale endpoints
-    # (closed form). A reported SD above
-    # that bound cannot exist.
+    # ---- (d) GRIMMER exact analytic + upper bound:
+    # only applied when explicit integer/Likert scale context is present
+    # so continuous clinical means are never falsely assumed Likert [1, 7].
     def _scan_grimmer_rows(
         self,
         doc: ParsedDoc,
@@ -645,12 +694,22 @@ class GrimTestDetector:
         rows: list[list[str]],
         n_values: list[int],
     ) -> list[Finding]:
-        from ..stats_algo import grim_consistent, grimmer_sd_max
+        from ..stats_algo import (
+            grim_consistent,
+            grimmer_exact_consistent,
+            grimmer_sd_max,
+        )
 
         out: list[Finding] = []
         sd_col = _find_sd_column(headers)
         if sd_col is None:
             return out
+        tables = getattr(doc, "tables", []) or []
+        table = tables[t_idx] if t_idx < len(tables) else None
+        scale_bounds = _detect_discrete_scale_bounds(doc, table, headers)
+        if scale_bounds is None:
+            return out
+        lo_b, hi_b = scale_bounds
         for c_idx, header in enumerate(headers):
             h = (header or "").lower()
             if c_idx == sd_col:
@@ -673,75 +732,73 @@ class GrimTestDetector:
                 sd = _safe_float(s_cell)
                 if mean is None or sd is None or sd < 0:
                     continue
-                # Scale bounds follow the
-                # heuristic already used by
-                # ``grimmer_sd_possible``
-                # (Likert 1-7 / 0-10); without
-                # assumed bounds the SD cannot
-                # be refuted.
-                if 1.0 <= mean <= 7.0:
-                    lo_b, hi_b = 1.0, 7.0
-                elif 0.0 <= mean <= 10.0:
-                    lo_b, hi_b = 0.0, 10.0
-                else:
+                if not (lo_b <= mean <= hi_b):
                     continue
                 dec_m = _decimal_places(m_cell)
                 dec_s = _decimal_places(s_cell)
-                # Only judge means that are
-                # GRIM-consistent, i.e. data
-                # that plausibly ARE integer
-                # scale responses; continuous
-                # means are out of domain.
-                if not grim_consistent(
-                    mean, n, decimals=dec_m
-                ):
+                if not grim_consistent(mean, n, decimals=dec_m):
                     continue
                 half_m = 0.5 * 10.0 ** (-dec_m)
                 bound = max(
-                    grimmer_sd_max(
-                        mean - half_m, n, lo_b, hi_b
-                    ),
-                    grimmer_sd_max(
-                        mean + half_m, n, lo_b, hi_b
-                    ),
+                    grimmer_sd_max(mean - half_m, n, lo_b, hi_b),
+                    grimmer_sd_max(mean + half_m, n, lo_b, hi_b),
                 )
                 slack = 0.5 * 10.0 ** (-dec_s)
-                if sd <= bound + slack:
+                exceeds_bound = sd > bound + slack
+                exact_ok = grimmer_exact_consistent(
+                    mean,
+                    sd,
+                    n,
+                    decimals_mean=dec_m,
+                    decimals_sd=dec_s,
+                    lo=int(lo_b),
+                    hi=int(hi_b),
+                )
+                if not exceeds_bound and exact_ok:
                     continue
+                check_name = (
+                    "grimmer_sd_bound"
+                    if exceeds_bound
+                    else "grimmer_exact_parity"
+                )
+                reason = (
+                    f"exceeds maximum possible SD (≈{bound:.3g})"
+                    if exceeds_bound
+                    else "fails exact analytic GRIMMER integer-variance/parity test"
+                )
+                grimmer_payload = {
+                    "check": check_name,
+                    "table": t_idx + 1,
+                    "row_index": r_idx,
+                    "mean_column": header,
+                    "sd_column": headers[sd_col],
+                    "reported_mean": mean,
+                    "reported_sd": sd,
+                    "reported": sd,
+                    "mean": mean,
+                    "n": n,
+                    "n_used": n,
+                    "scale_lo": lo_b,
+                    "scale_hi": hi_b,
+                    "sd_max": bound,
+                    "expected": bound,
+                }
                 out.append(
                     Finding.make(
                         trace_id=doc.trace_id,
                         detector=self.name,
                         severity="high",
                         title=(
-                            f"Table {t_idx + 1} row "
-                            f"{r_idx + 1}: reported SD "
-                            f"{s_cell} exceeds the maximum "
-                            f"possible SD "
-                            f"(≈{bound:.3g}) for mean "
-                            f"{m_cell} on scale "
-                            f"[{lo_b:g},{hi_b:g}] at "
-                            f"N={n} (GRIMMER bound)"
+                            f"Table {t_idx + 1} row {r_idx + 1}: "
+                            f"reported SD {s_cell} {reason} for mean "
+                            f"{m_cell} on scale [{lo_b:g},{hi_b:g}] "
+                            f"at N={n} (GRIMMER)"
                         ),
                         location=(
-                            f"table {t_idx + 1}, "
-                            f"row {r_idx + 1}"
+                            f"table {t_idx + 1}, row {r_idx + 1}"
                         ),
-                        evidence=json.dumps(
-                            {
-                                "check": "grimmer_sd_bound",
-                                "table": t_idx + 1,
-                                "row_index": r_idx,
-                                "mean_column": header,
-                                "sd_column": headers[sd_col],
-                                "reported_mean": mean,
-                                "reported_sd": sd,
-                                "n": n,
-                                "scale_lo": lo_b,
-                                "scale_hi": hi_b,
-                                "sd_max": bound,
-                            }
-                        ),
+                        evidence=json.dumps(grimmer_payload),
+                        raw=grimmer_payload,
                     )
                 )
         return out
@@ -875,6 +932,46 @@ _BINARY_OUTCOME_RE = re.compile(
 )
 
 
+_EXPLICIT_SCALE_RANGE_RE = re.compile(
+    r"(?:\b(\d{1,2})\s*(?:[-–—]|to)\s*(\d{1,2})\s*(?:[-–—]?\s*point\s+)?"
+    r"(?:likert|scale|rating|vas|score|item|questionnaire)\b"
+    r"|\b(?:likert|rating|vas|visual\s+analog(?:ue)?)\s*(?:scale)?\s*"
+    r"(?:of\s*|from\s*|range[d]?\s*)?(\d{1,2})\s*(?:[-–—]|to)\s*(\d{1,2})\b"
+    r"|\b([2-9]|10)\s*[-–]?\s*point\s+(?:likert|rating|scale|response)\b)",
+    re.IGNORECASE,
+)
+
+
+def _detect_discrete_scale_bounds(
+    doc: ParsedDoc,
+    table: Any,
+    headers: list[str],
+) -> tuple[float, float] | None:
+    """Return explicit integer scale ``(lo, hi)`` only when declared in context."""
+    parts = [
+        str(getattr(table, "fig_name", "") or ""),
+        str(getattr(table, "sheet_name", "") or ""),
+        " ".join(str(h or "") for h in headers),
+    ]
+    for b in getattr(doc, "text_blocks", None) or []:
+        parts.append(str(getattr(b, "text", "") or ""))
+    blob = "\n".join(parts)
+    m = _EXPLICIT_SCALE_RANGE_RE.search(blob)
+    if not m:
+        return None
+    if m.group(1) is not None and m.group(2) is not None:
+        lo, hi = int(m.group(1)), int(m.group(2))
+    elif m.group(3) is not None and m.group(4) is not None:
+        lo, hi = int(m.group(3)), int(m.group(4))
+    elif m.group(5) is not None:
+        lo, hi = 1, int(m.group(5))
+    else:
+        return None
+    if hi <= lo or hi > 100:
+        return None
+    return float(lo), float(hi)
+
+
 def _find_binary_prop_column(headers: list[str]) -> int | None:
     """Index of a proportion/percent column whose header signals a
     binary outcome (DEBIT domain), or None."""
@@ -906,6 +1003,8 @@ class PercentDivisibilityDetector:
     name = "stat_percent"
 
     def run(self, doc: ParsedDoc) -> DetectorResult:
+        from ..stats_algo import grim_consistent
+
         findings: list[Finding] = []
         tables = getattr(doc, "tables", []) or []
         for t_idx, table in enumerate(tables):
@@ -924,17 +1023,54 @@ class PercentDivisibilityDetector:
                 n_col = _find_n_column(headers, c_idx)
                 if n_col is None:
                     continue
+                is_prop_only = (
+                    "proportion" in h
+                    and "%" not in header
+                    and "percent" not in h
+                )
                 for r_idx, row in enumerate(rows):
                     if c_idx >= len(row) or n_col >= len(row):
                         continue
-                    cell = str(row[c_idx]).strip()
+                    n_raw = _safe_float(str(row[n_col]).strip())
+                    if n_raw is None or abs(n_raw - round(n_raw)) > 1e-6:
+                        continue
+                    n = int(round(n_raw))
+                    if n < 2 or n > 200:
+                        continue
+                    cell_raw = str(row[c_idx]).strip()
+                    has_pct_sign = cell_raw.endswith("%")
+                    cell = cell_raw.rstrip("%").strip()
                     pct = _safe_float(cell)
                     if pct is None:
                         continue
-                    n = int(float(row[n_col]))
-                    expected = pct * n / 100
-                    if abs(expected - round(expected)) < 1e-9:
-                        continue
+                    dec = _decimal_places(cell)
+                    if is_prop_only and not has_pct_sign and 0.0 <= pct <= 1.0:
+                        if grim_consistent(pct, n, decimals=dec):
+                            continue
+                        expected = pct * n
+                        expected_rep = round(expected) / n
+                    else:
+                        if not (0.0 <= pct <= 100.0):
+                            continue
+                        if grim_consistent(pct / 100.0, n, decimals=dec + 2):
+                            continue
+                        expected = pct * n / 100.0
+                        expected_rep = round(expected) * 100.0 / n
+                    pct_payload = {
+                        "check": "percent_divisibility",
+                        "table": t_idx + 1,
+                        "column": header,
+                        "row": r_idx + 1,
+                        "percent": pct,
+                        "percentage": pct,
+                        "reported": pct,
+                        "n": n,
+                        "n_used": n,
+                        "decimals": dec,
+                        "expected_count": expected,
+                        "implied_count": expected,
+                        "expected": expected_rep,
+                    }
                     findings.append(
                         Finding.make(
                             trace_id=doc.trace_id,
@@ -952,16 +1088,8 @@ class PercentDivisibilityDetector:
                                 f"column {c_idx + 1}, "
                                 f"row {r_idx + 1}"
                             ),
-                            evidence=json.dumps(
-                                {
-                                    "table": t_idx + 1,
-                                    "column": header,
-                                    "row": r_idx + 1,
-                                    "percent": pct,
-                                    "n": n,
-                                    "expected_count": expected,
-                                }
-                            ),
+                            evidence=json.dumps(pct_payload),
+                            raw=pct_payload,
                         )
                     )
         return DetectorResult(
@@ -1158,22 +1286,10 @@ class PValueConsistencyDetector:
 
     name = "stat_pvalue"
 
-    # ``r(48) = .42, p = .003``
-    # is a common style. The
-    # regex captures the
-    # three numbers. We also
-    # accept
-    # ``r = .42, p < .001``.
-    _RE_R_P = re.compile(
-        r"r\s*[\(\[]?\s*(\d+)?\s*[\)\]]?\s*=\s*"
-        r"(-?\d*\.?\d+).{0,60}?"
-        r"p\s*[<=]\s*\.?(\d+(?:\.\d+)?(?:e-?\d+)?)"
-    )
-
     def run(self, doc: ParsedDoc) -> DetectorResult:
         findings: list[Finding] = []
-        text = "".join(
-            getattr(b, "text", "") for b in doc.text_blocks
+        text = "\n".join(
+            getattr(b, "text", "") or "" for b in (doc.text_blocks or [])
         )
         # Early return only when there is nothing to scan at
         # all: the table-based t/p scan below must run even
@@ -1185,63 +1301,8 @@ class PValueConsistencyDetector:
                 findings=findings,
                 ok=True,
             )
-        for match in self._RE_R_P.finditer(text):
-            df_text, r_text, p_text = match.groups()
-            r = _safe_float(r_text)
-            p_reported = _safe_float(p_text)
-            if r is None or p_reported is None:
-                continue
-            # N is the df + 2 (Pearson df = n - 2). If the
-            # report did not include the df in parens we
-            # cannot recompute; skip.
-            if df_text is None:
-                continue
-            n = int(df_text) + 2
-            if n < 3:
-                continue
-            p_recomputed = _pearson_p(r, n)
-            # The reported p might
-            # be "< 0.001" -- a
-            # ceiling, not the
-            # exact value. The
-            # comparison only
-            # flags a finding when
-            # the recomputed
-            # p-value is
-            # *substantially*
-            # different from the
-            # reported one.
-            # A 0.01 tolerance
-            # covers most rounding.
-            if (
-                abs(p_reported - p_recomputed) < 0.01
-            ):
-                continue
-            findings.append(
-                Finding.make(
-                    trace_id=doc.trace_id,
-                    detector=self.name,
-                    severity="high",
-                    title=(
-                        f"Reported p={p_reported:.3g} "
-                        f"disagrees with recomputed "
-                        f"p={p_recomputed:.3g} for "
-                        f"r={r}, n={n}"
-                    ),
-                    location="text",
-                    evidence=json.dumps(
-                        {
-                            "r": r,
-                            "n": n,
-                            "p_reported": p_reported,
-                            "p_recomputed": p_recomputed,
-                            "match": match.group(0)[:80],
-                        }
-                    ),
-                )
-            )
-        # statcheck-style t / F / χ² / z + p (Nuijten et al. R package,
-        # rounding-interval decision)
+        # Unified statcheck-style t / F / χ² / z / r + p (Nuijten et al.
+        # rounding-interval decision, with operator-aware exact recomputation)
         from ..stats_algo import extract_statcheck_hits
 
         for hit in extract_statcheck_hits(text):
@@ -1255,6 +1316,15 @@ class PValueConsistencyDetector:
                     "decision error: significance reverses at alpha=.05"
                 )
             suffix = f" ({'; '.join(flags)})" if flags else ""
+            stat_payload = {
+                **{k: hit[k] for k in hit if k != "span"},
+                "test": hit.get("stat"),
+                "reported_p": hit.get("p_reported"),
+                "computed_p": hit.get("p_computed"),
+                "match": str(hit.get("span") or "")[:120],
+                "method": "statcheck_t_F_chi2_z_r",
+                "source": "Nuijten et al. statcheck-compatible",
+            }
             findings.append(
                 Finding.make(
                     trace_id=doc.trace_id,
@@ -1268,15 +1338,11 @@ class PValueConsistencyDetector:
                     ),
                     location="text",
                     evidence=json.dumps(
-                        {
-                            **{k: hit[k] for k in hit if k != "span"},
-                            "match": str(hit.get("span") or "")[:120],
-                            "method": "statcheck_t_F_chi2_z",
-                            "source": "Nuijten et al. statcheck-compatible",
-                        },
+                        stat_payload,
                         ensure_ascii=False,
                         default=str,
                     ),
+                    raw=stat_payload,
                 )
             )
         findings.extend(self._scan_table_tp_pairs(doc))
@@ -1352,6 +1418,29 @@ class PValueConsistencyDetector:
                 severity = "medium"
             else:
                 continue
+            first_inc = inconsistent[0]
+            tp_ev = {
+                "table_id": getattr(table, "table_id", ""),
+                "headers": headers,
+                "inconsistent_pairs": inconsistent[:10],
+                "method": "normal_approx_two_tailed",
+                "tolerance": 0.15,
+                "note": (
+                    "df not recoverable from the table; "
+                    "coarse screen, wide tolerance"
+                ),
+            }
+            tp_raw = {
+                "check": "table_tp_pairs",
+                "test": "t",
+                "table_id": getattr(table, "table_id", ""),
+                "inconsistent_count": len(inconsistent),
+                "reported_p": first_inc["p_reported"],
+                "computed_p": first_inc["p_recomputed"],
+                "t": first_inc["t"],
+                "delta": first_inc["delta"],
+                "method": "normal_approx_two_tailed",
+            }
             out.append(
                 Finding.make(
                     trace_id=doc.trace_id,
@@ -1364,20 +1453,11 @@ class PValueConsistencyDetector:
                     ),
                     location="table",
                     evidence=json.dumps(
-                        {
-                            "table_id": getattr(table, "table_id", ""),
-                            "headers": headers,
-                            "inconsistent_pairs": inconsistent[:10],
-                            "method": "normal_approx_two_tailed",
-                            "tolerance": 0.15,
-                            "note": (
-                                "df not recoverable from the table; "
-                                "coarse screen, wide tolerance"
-                            ),
-                        },
+                        tp_ev,
                         ensure_ascii=False,
                         default=str,
                     ),
+                    raw=tp_raw,
                 )
             )
         return out
@@ -1404,7 +1484,12 @@ def _f_sf(f_stat: float, d1: int, d2: int) -> float:
     return _regularized_incomplete_beta(x, d2 / 2.0, d1 / 2.0)
 
 
-def _parse_group_row(row: list[str], n_idx: int | None, msd_idx: int | None) -> dict:
+def _parse_group_row(
+    row: list[str],
+    n_idx: int | None,
+    msd_idx: int | None,
+    sd_idx: int | None = None,
+) -> dict:
     label = ""
     n_val: int | None = None
     mean: float | None = None
@@ -1414,6 +1499,12 @@ def _parse_group_row(row: list[str], n_idx: int | None, msd_idx: int | None) -> 
     if m:
         mean = float(m.group(1))
         sd = float(m.group(2))
+    elif msd_idx is not None and sd_idx is not None:
+        if msd_idx < len(row) and sd_idx < len(row):
+            mv = _safe_float(str(row[msd_idx]).strip())
+            sv = _safe_float(str(row[sd_idx]).strip())
+            if mv is not None and sv is not None:
+                mean, sd = mv, sv
     # N: prefer the dedicated N column, else first bare integer
     # token in the joined row (merged-cell layouts like
     # 'Female 172 3.9 ± 0.8').
@@ -1474,6 +1565,10 @@ def _scan_summary_stat_blocks_impl(self, doc: ParsedDoc) -> list[Finding]:
             (i for i, h in enumerate(headers) if _F_HEADER_RE.match(h)),
             None,
         )
+        sd_idx = next(
+            (i for i, h in enumerate(headers) if h in _SD_COLUMN_HEADERS),
+            None,
+        )
         p_idx = next(
             (i for i, h in enumerate(headers) if _P_HEADER_RE.match(h)),
             None,
@@ -1481,20 +1576,47 @@ def _scan_summary_stat_blocks_impl(self, doc: ParsedDoc) -> list[Finding]:
         if t_idx is None and f_idx is None:
             continue
 
-        # Group rows into variable blocks: a row whose first
-        # cell is non-empty starts a new block.
+        rows = getattr(table, "rows", []) or []
+        has_blank_first = any(row and not str(row[0]).strip() for row in rows)
+
+        # Group rows into variable blocks:
+        # - Multi-variable tables with blank col 0 continuation rows start a
+        #   new block whenever col 0 is non-empty.
+        # - Standard flat group tables (col 0 = group name on every row,
+        #   t/F/p reported on row 0 and blank on row 1) start a new block
+        #   only when the current block already carries a stat and the new
+        #   row introduces another stat.
         blocks: list[dict] = []
         cur: dict | None = None
-        for row in getattr(table, "rows", []) or []:
+        for row in rows:
             if not row:
                 continue
             first = str(row[0]).strip()
-            if first:
-                cur = {"var": first, "rows": [], "t": None, "f": None, "p": None}
-                blocks.append(cur)
+            row_has_stat = any(
+                idx is not None
+                and idx < len(row)
+                and PValueConsistencyDetector._plain_decimal(row[idx]) is not None
+                for idx in (t_idx, f_idx)
+            )
+            if has_blank_first:
+                if first:
+                    cur = {"var": first, "rows": [], "t": None, "f": None, "p": None}
+                    blocks.append(cur)
+            else:
+                if cur is None or (
+                    row_has_stat and (cur["t"] is not None or cur["f"] is not None)
+                ):
+                    cur = {
+                        "var": first or "group",
+                        "rows": [],
+                        "t": None,
+                        "f": None,
+                        "p": None,
+                    }
+                    blocks.append(cur)
             if cur is None:
                 continue
-            g = _parse_group_row(row, n_idx, msd_idx)
+            g = _parse_group_row(row, n_idx, msd_idx, sd_idx)
             if g["mean"] is not None:
                 cur["rows"].append(g)
             for idx, key in ((t_idx, "t"), (f_idx, "f"), (p_idx, "p")):
@@ -1517,18 +1639,43 @@ def _scan_summary_stat_blocks_impl(self, doc: ParsedDoc) -> list[Finding]:
             ns = [g["n"] for g in groups]
             means = [g["mean"] for g in groups]
             sds = [g["sd"] for g in groups]
-            # ---- Welch t (k=2) vs reported t ----
+            # ---- Welch / pooled Student t (k=2) vs reported |t| ----
             if k == 2 and blk["t"] is not None:
                 se2 = sds[0] ** 2 / ns[0] + sds[1] ** 2 / ns[1]
-                if se2 > 0:
+                df_pool = ns[0] + ns[1] - 2
+                if se2 > 0 and df_pool > 0:
                     t_welch = (means[0] - means[1]) / math.sqrt(se2)
-                    delta = abs(t_welch - blk["t"])
+                    sp2 = (
+                        (ns[0] - 1) * (sds[0] ** 2)
+                        + (ns[1] - 1) * (sds[1] ** 2)
+                    ) / df_pool
+                    se_pool = (
+                        math.sqrt(sp2 * (1.0 / ns[0] + 1.0 / ns[1]))
+                        if sp2 > 0
+                        else 0.0
+                    )
+                    t_pooled = (
+                        (means[0] - means[1]) / se_pool
+                        if se_pool > 0
+                        else t_welch
+                    )
+                    rep_abs = abs(blk["t"])
+                    d_welch = abs(abs(t_welch) - rep_abs)
+                    d_pooled = abs(abs(t_pooled) - rep_abs)
+                    if d_pooled < d_welch:
+                        delta = d_pooled
+                        t_re = t_pooled
+                    else:
+                        delta = d_welch
+                        t_re = t_welch
                     if delta > 0.35:
                         mismatches.append({
                             "kind": "welch_t",
                             "variable": blk["var"],
                             "reported": blk["t"],
-                            "recomputed": round(t_welch, 3),
+                            "recomputed": round(t_re, 3),
+                            "t_welch": round(t_welch, 3),
+                            "t_pooled": round(t_pooled, 3),
                             "delta": round(delta, 3),
                         })
             # ---- one-way ANOVA F (k>=2) vs reported F ----
@@ -1569,6 +1716,24 @@ def _scan_summary_stat_blocks_impl(self, doc: ParsedDoc) -> list[Finding]:
             severity = "high"
         else:
             severity = "medium"
+        first_mm = mismatches[0]
+        mm_ev = {
+            "table_id": getattr(table, "table_id", ""),
+            "headers": headers,
+            "mismatches": mismatches[:10],
+            "method": "summary_stat_recompute",
+            "tolerances": {"welch_t": 0.35, "anova_f": "0.35rel", "f_to_p": 0.15},
+        }
+        mm_raw = {
+            "check": "summary_stat_recompute",
+            "kind": first_mm["kind"],
+            "test": first_mm["kind"],
+            "table_id": getattr(table, "table_id", ""),
+            "reported": first_mm["reported"],
+            "expected": first_mm["recomputed"],
+            "delta": first_mm["delta"],
+            "mismatch_count": len(mismatches),
+        }
         out.append(
             Finding.make(
                 trace_id=doc.trace_id,
@@ -1581,16 +1746,11 @@ def _scan_summary_stat_blocks_impl(self, doc: ParsedDoc) -> list[Finding]:
                 ),
                 location="table",
                 evidence=json.dumps(
-                    {
-                        "table_id": getattr(table, "table_id", ""),
-                        "headers": headers,
-                        "mismatches": mismatches[:10],
-                        "method": "summary_stat_recompute",
-                        "tolerances": {"welch_t": 0.35, "anova_f": "0.35rel", "f_to_p": 0.15},
-                    },
+                    mm_ev,
                     ensure_ascii=False,
                     default=str,
                 ),
+                raw=mm_raw,
             )
         )
     return out

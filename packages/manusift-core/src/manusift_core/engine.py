@@ -87,6 +87,9 @@ class DetectorStepOutcome:
     duration_ms: float
     finding_count: int = 0
     reason: str = ""
+    module_file: str = ""
+    category: str = "other"
+    tier: str = "fast"
 
 
 @dataclass(frozen=True)
@@ -200,6 +203,7 @@ def run_screening(
     detectors: list[str] | None = None,
     config: CoreConfig | None = None,
     on_step: Callable[[DetectorStepOutcome, int, int], None] | None = None,
+    on_step_start: Callable[[str, str, str, str, int, int], None] | None = None,
 ) -> ScreeningOutcome:
     """Run tiered screening -> severity calibration -> union-find issue aggregation."""
     cfg = config or CoreConfig()
@@ -214,16 +218,33 @@ def run_screening(
     steps: list[DetectorStepOutcome] = []
     errors: dict[str, str] = {}
     total = len(selected)
+    heavy_set = frozenset(HEAVY_VISION_DETECTORS)
 
     with use_config(cfg):
         for idx, dname in enumerate(selected, 1):
+            spec = _SPEC_BY_NAME.get(dname)
+            module_file = f"{spec.module}.py" if spec else f"{dname}.py"
+            category = spec.category if spec else "other"
+            det_tier = "heavy" if dname in heavy_set else "fast"
+
             skip_it, skip_reason = should_skip_detector(dname, doc, is_builtin=True)
             if skip_it:
-                step = DetectorStepOutcome(detector=dname, status="skipped", duration_ms=0.0, reason=skip_reason)
+                step = DetectorStepOutcome(
+                    detector=dname,
+                    status="skipped",
+                    duration_ms=0.0,
+                    reason=skip_reason,
+                    module_file=module_file,
+                    category=category,
+                    tier=det_tier,
+                )
                 steps.append(step)
                 if on_step:
                     on_step(step, idx, total)
                 continue
+
+            if on_step_start:
+                on_step_start(dname, module_file, category, det_tier, idx, total)
 
             t0 = time.perf_counter()
             try:
@@ -233,17 +254,39 @@ def run_screening(
                 if res.ok:
                     raw_findings.extend(res.findings)
                     step = DetectorStepOutcome(
-                        detector=dname, status="done", duration_ms=dur, finding_count=len(res.findings)
+                        detector=dname,
+                        status="done",
+                        duration_ms=dur,
+                        finding_count=len(res.findings),
+                        module_file=module_file,
+                        category=category,
+                        tier=det_tier,
                     )
                 else:
                     err = str(res.error or "unknown detector failure")
                     errors[dname] = err
-                    step = DetectorStepOutcome(detector=dname, status="failed", duration_ms=dur, reason=err)
+                    step = DetectorStepOutcome(
+                        detector=dname,
+                        status="failed",
+                        duration_ms=dur,
+                        reason=err,
+                        module_file=module_file,
+                        category=category,
+                        tier=det_tier,
+                    )
             except Exception as exc:  # noqa: BLE001
                 dur = round((time.perf_counter() - t0) * 1000.0, 1)
                 err = f"{type(exc).__name__}: {exc}"
                 errors[dname] = err
-                step = DetectorStepOutcome(detector=dname, status="failed", duration_ms=dur, reason=err)
+                step = DetectorStepOutcome(
+                    detector=dname,
+                    status="failed",
+                    duration_ms=dur,
+                    reason=err,
+                    module_file=module_file,
+                    category=category,
+                    tier=det_tier,
+                )
 
             steps.append(step)
             if on_step:

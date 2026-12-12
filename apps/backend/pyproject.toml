@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "manusift-server"
+version = "2.0.0-alpha.1"
+description = "ManuSift v2 lightweight async control plane, isolated worker pool, CAS store, and converged agent primitives"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.32",
+    "pydantic>=2.9",
+    "httpx>=0.27",
+    "manusift-core",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.6",
+    "psutil>=6.0",
+]
+
+[project.scripts]
+manusift-server = "manusift_server.app:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/manusift_server"]

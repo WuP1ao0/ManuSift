@@ -297,6 +297,7 @@ def cmd_screen(args: argparse.Namespace) -> None:
             CalibratedFinding.model_validate(normalize_finding(f, art_map))
             for f in outcome.findings
         ]
+        finding_detector_by_id = {f.finding_id: f.detector for f in typed_findings}
         typed_issues = [
             AggregatedIssue(
                 issue_id=str(iss.issue_id),
@@ -305,7 +306,13 @@ def cmd_screen(args: argparse.Namespace) -> None:
                 title=str(iss.title),
                 member_count=int(getattr(iss, "member_count", len(iss.finding_ids))),
                 finding_ids=list(iss.finding_ids),
-                primary_detector=str(getattr(iss, "primary_detector", "")),
+                primary_detector=str(
+                    getattr(iss, "primary_detector", "")
+                    or next(
+                        (finding_detector_by_id[fid] for fid in iss.finding_ids if fid in finding_detector_by_id),
+                        "",
+                    )
+                ),
             )
             for iss in outcome.issues
         ]

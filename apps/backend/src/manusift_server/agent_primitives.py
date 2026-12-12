@@ -998,8 +998,10 @@ class ForensicAgentService:
                         if top:
                             lines = ["### Prioritized Triage Issues"]
                             for iss in top:
+                                det_label = (iss.get("primary_detector") or iss.get("kind") or "").strip()
+                                det_tag = f" `{det_label}`" if det_label else ""
                                 lines.append(
-                                    f"- **[{iss['severity'].upper()}]** `{iss['primary_detector']}` "
+                                    f"- **[{iss['severity'].upper()}]**{det_tag} "
                                     f"(×{iss['member_count']}) — {iss['title']}"
                                 )
                             sections.append("\n".join(lines))
@@ -1493,7 +1495,9 @@ class ForensicAgentService:
             if top:
                 lines = ["Top prioritized issues:"]
                 for iss in top:
-                    lines.append(f"- [{iss['severity'].upper()}] ({iss['primary_detector']}, {iss['member_count']}x) {iss['title']}")
+                    det_label = (iss.get("primary_detector") or iss.get("kind") or "").strip()
+                    det_prefix = f"{det_label}, " if det_label else ""
+                    lines.append(f"- [{iss['severity'].upper()}] ({det_prefix}{iss['member_count']}x) {iss['title']}")
                 context_blocks.append("\n".join(lines))
 
         api_key = os.environ.get("MANUSIFT_LLM_API_KEY") or os.environ.get("OPENAI_API_KEY")

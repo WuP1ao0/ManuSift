@@ -1,0 +1,37 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "manusift-core"
+version = "2.0.0-alpha.1"
+description = "Pure deterministic academic-integrity forensic kernel (ingest, detectors, calibration, aggregation, evidence)"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "pymupdf>=1.24",
+    "pdfplumber>=0.10",
+    "pikepdf>=9.0",
+    "openpyxl>=3.1",
+    "Pillow>=10.0",
+    "numpy>=1.26",
+    "opencv-python-headless>=4.8",
+    "imagehash>=4.3",
+    "scipy>=1.11",
+    "scikit-image>=0.22",
+]
+
+[project.optional-dependencies]
+network = [
+    "httpx>=0.27",
+]
+ocr = [
+    "easyocr>=1.7",
+]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/manusift_core"]

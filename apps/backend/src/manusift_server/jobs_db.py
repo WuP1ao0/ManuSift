@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from .contracts import AgentToolCallTrace, AgentTurnRecord, JobStatus, JobSummary, Verdict
+from .contracts import AgentTimelineItem, AgentToolCallTrace, AgentTurnRecord, JobStatus, JobSummary, Verdict
 
 
 class JobStore:
@@ -58,6 +58,7 @@ class JobStore:
                     mode TEXT NOT NULL,
                     thinking_text TEXT NOT NULL DEFAULT '',
                     tool_calls_json TEXT NOT NULL DEFAULT '[]',
+                    timeline_json TEXT NOT NULL DEFAULT '[]',
                     answer TEXT NOT NULL DEFAULT '',
                     referenced_finding_ids_json TEXT NOT NULL DEFAULT '[]',
                     status TEXT NOT NULL DEFAULT 'done',
@@ -66,6 +67,14 @@ class JobStore:
                 )
                 """
             )
+            turn_cols = {
+                row["name"]
+                for row in self._conn.execute("PRAGMA table_info(agent_turns)").fetchall()
+            }
+            if "timeline_json" not in turn_cols:
+                self._conn.execute(
+                    "ALTER TABLE agent_turns ADD COLUMN timeline_json TEXT NOT NULL DEFAULT '[]'"
+                )
             self._conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_agent_turns_job ON agent_turns(job_id, created_at)"
             )
@@ -191,9 +200,9 @@ class JobStore:
                 """
                 INSERT OR REPLACE INTO agent_turns (
                     turn_id, job_id, question, issue_id, mode, thinking_text,
-                    tool_calls_json, answer, referenced_finding_ids_json,
+                    tool_calls_json, timeline_json, answer, referenced_finding_ids_json,
                     status, created_at, finished_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     turn.turn_id,
@@ -203,6 +212,7 @@ class JobStore:
                     turn.mode,
                     turn.thinking_text,
                     json.dumps([tc.model_dump() for tc in turn.tool_calls], ensure_ascii=False),
+                    json.dumps([item.model_dump() for item in turn.timeline], ensure_ascii=False),
                     turn.answer,
                     json.dumps(turn.referenced_finding_ids, ensure_ascii=False),
                     turn.status,
@@ -221,6 +231,37 @@ class JobStore:
         for r in rows:
             raw_calls = json.loads(r["tool_calls_json"] or "[]")
             raw_refs = json.loads(r["referenced_finding_ids_json"] or "[]")
+            tool_calls = [AgentToolCallTrace.model_validate(c) for c in raw_calls]
+            thinking_text = r["thinking_text"] or ""
+            raw_timeline = json.loads(r["timeline_json"] or "[]")
+            if raw_timeline:
+                timeline = [AgentTimelineItem.model_validate(item) for item in raw_timeline]
+            else:
+                timeline = []
+                seq = 0
+                if r["mode"] == "llm_assisted" and thinking_text.strip():
+                    timeline.append(
+                        AgentTimelineItem(
+                            kind="reasoning",
+                            seq=seq,
+                            round_index=0,
+                            text=thinking_text,
+                        )
+                    )
+                    seq += 1
+                for tc in tool_calls:
+                    timeline.append(
+                        AgentTimelineItem(
+                            kind="tool_call",
+                            seq=seq,
+                            round_index=0,
+                            tool=tc.tool,
+                            arguments=tc.arguments,
+                            duration_ms=tc.duration_ms,
+                            summary=tc.summary,
+                        )
+                    )
+                    seq += 1
             out.append(
                 AgentTurnRecord(
                     turn_id=r["turn_id"],
@@ -228,8 +269,9 @@ class JobStore:
                     question=r["question"],
                     issue_id=r["issue_id"],
                     mode=r["mode"],
-                    thinking_text=r["thinking_text"] or "",
-                    tool_calls=[AgentToolCallTrace.model_validate(c) for c in raw_calls],
+                    thinking_text=thinking_text,
+                    tool_calls=tool_calls,
+                    timeline=timeline,
                     answer=r["answer"] or "",
                     referenced_finding_ids=[str(x) for x in raw_refs],
                     status=r["status"],

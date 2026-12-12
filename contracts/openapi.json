@@ -924,6 +924,17 @@
                       "title": "Mode",
                       "type": "string"
                     },
+                    "round_index": {
+                      "anyOf": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "title": "Round Index"
+                    },
                     "call_id": {
                       "anyOf": [
                         {
@@ -1237,6 +1248,100 @@
         ],
         "title": "AgentQueryResponse"
       },
+      "AgentTimelineItem": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "reasoning",
+              "tool_call"
+            ],
+            "title": "Kind"
+          },
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "round_index": {
+            "type": "integer",
+            "title": "Round Index",
+            "default": 0
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "call_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
+          },
+          "tool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool"
+          },
+          "arguments": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Arguments"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "referenced_finding_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Referenced Finding Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "seq"
+        ],
+        "title": "AgentTimelineItem"
+      },
       "AgentToolCallTrace": {
         "properties": {
           "tool": {
@@ -1334,6 +1439,13 @@
             },
             "type": "array",
             "title": "Tool Calls"
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/AgentTimelineItem"
+            },
+            "type": "array",
+            "title": "Timeline"
           },
           "answer": {
             "type": "string",
@@ -2490,6 +2602,13 @@
             },
             "type": "object",
             "title": "Detector Errors"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/ScreeningStepRecord"
+            },
+            "type": "array",
+            "title": "Steps"
           }
         },
         "type": "object",
@@ -2508,6 +2627,73 @@
           "issues"
         ],
         "title": "ScreenResult"
+      },
+      "ScreeningStepRecord": {
+        "properties": {
+          "detector": {
+            "type": "string",
+            "title": "Detector"
+          },
+          "module_file": {
+            "type": "string",
+            "title": "Module File",
+            "default": ""
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "image",
+              "stat",
+              "table",
+              "pdf",
+              "bio",
+              "text",
+              "other"
+            ],
+            "title": "Category",
+            "default": "other"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "fast",
+              "heavy",
+              ""
+            ],
+            "title": "Tier",
+            "default": ""
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "done",
+              "skipped",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "duration_ms": {
+            "type": "number",
+            "title": "Duration Ms",
+            "default": 0.0
+          },
+          "finding_count": {
+            "type": "integer",
+            "title": "Finding Count",
+            "default": 0
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "detector",
+          "status"
+        ],
+        "title": "ScreeningStepRecord"
       },
       "StatCheckEvidence": {
         "properties": {

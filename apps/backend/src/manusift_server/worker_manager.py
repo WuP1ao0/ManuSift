@@ -130,11 +130,12 @@ class WorkerManager:
                                 # Hold terminal job_done until proc exits & SQLite commits status='done'
                                 deferred_done_event.append(ev)
                                 continue
-                            self.jobs_db.update(
-                                active.job_id,
-                                progress_pct=ev.progress_pct,
-                                stage=ev.stage,
-                            )
+                            if ev.event_type != "detector_started":
+                                self.jobs_db.update(
+                                    active.job_id,
+                                    progress_pct=ev.progress_pct,
+                                    stage=ev.stage,
+                                )
                             active.publish(ev)
                         except Exception:
                             pass
@@ -218,6 +219,7 @@ class WorkerManager:
                             progress_pct=100,
                             duration_ms=res.total_ms,
                             finding_count=res.finding_count,
+                            cumulative_findings=res.finding_count,
                             message=f"verdict={res.verdict}, score={res.score}, issues={res.issue_count}",
                         )
                     )
@@ -267,6 +269,7 @@ class WorkerManager:
                 stage=job.stage,
                 progress_pct=job.progress_pct,
                 finding_count=job.finding_count,
+                cumulative_findings=job.finding_count,
                 message=job.error or f"status={job.status}",
             )
             yield f"data: {ev.model_dump_json()}\n\n"

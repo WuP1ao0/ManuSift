@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 Severity = Literal["info", "low", "medium", "high"]
 JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
 Verdict = Literal["clean", "suspect", "flagged"]
+DetectorCategory = Literal["image", "stat", "table", "pdf", "bio", "text", "other"]
 
 
 class BBox(BaseModel):
@@ -175,6 +176,7 @@ class JobProgressEvent(BaseModel):
     event_type: Literal[
         "job_started",
         "ingest_done",
+        "detector_started",
         "detector_done",
         "detector_skipped",
         "detector_failed",
@@ -184,12 +186,28 @@ class JobProgressEvent(BaseModel):
     ]
     job_id: str
     stage: str
+    detector: str = ""
+    module_file: str = ""
+    category: DetectorCategory = "other"
+    tier: Literal["fast", "heavy", "ingest", ""] = ""
     steps_done: int = 0
     steps_total: int = 0
     progress_pct: int = 0
     duration_ms: float = 0.0
     finding_count: int = 0
+    cumulative_findings: int = 0
     message: str = ""
+
+
+class ScreeningStepRecord(BaseModel):
+    detector: str
+    module_file: str = ""
+    category: DetectorCategory = "other"
+    tier: Literal["fast", "heavy", ""] = ""
+    status: Literal["done", "skipped", "failed"]
+    duration_ms: float = 0.0
+    finding_count: int = 0
+    reason: str = ""
 
 
 class ScreenResult(BaseModel):
@@ -207,6 +225,7 @@ class ScreenResult(BaseModel):
     findings: list[CalibratedFinding]
     issues: list[AggregatedIssue]
     detector_errors: dict[str, str] = Field(default_factory=dict)
+    steps: list[ScreeningStepRecord] = Field(default_factory=list)
 
 
 class ProbeResult(BaseModel):
@@ -293,6 +312,19 @@ class AgentQueryResponse(BaseModel):
     referenced_finding_ids: list[str] = Field(default_factory=list)
 
 
+class AgentTimelineItem(BaseModel):
+    kind: Literal["reasoning", "tool_call"]
+    seq: int
+    round_index: int = 0
+    text: str | None = None
+    call_id: str | None = None
+    tool: str | None = None
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    duration_ms: float | None = None
+    summary: str | None = None
+    referenced_finding_ids: list[str] = Field(default_factory=list)
+
+
 class AgentStreamEvent(BaseModel):
     event_type: Literal[
         "turn_started",
@@ -307,6 +339,7 @@ class AgentStreamEvent(BaseModel):
     turn_id: str
     job_id: str
     mode: Literal["deterministic_offline", "llm_assisted"] = "deterministic_offline"
+    round_index: int | None = None
     call_id: str | None = None
     tool: str | None = None
     arguments: dict[str, Any] | None = None
@@ -325,6 +358,7 @@ class AgentTurnRecord(BaseModel):
     mode: Literal["deterministic_offline", "llm_assisted"]
     thinking_text: str = ""
     tool_calls: list[AgentToolCallTrace] = Field(default_factory=list)
+    timeline: list[AgentTimelineItem] = Field(default_factory=list)
     answer: str = ""
     referenced_finding_ids: list[str] = Field(default_factory=list)
     status: Literal["running", "done", "failed", "cancelled"] = "done"

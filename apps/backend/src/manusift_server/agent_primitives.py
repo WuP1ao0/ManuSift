@@ -5,9 +5,10 @@ import json
 import logging
 import math
 import os
+import re
 import time
 import uuid
-from typing import Any, AsyncIterator
+from typing import Any, AsyncIterator, NamedTuple
 
 import httpx
 
@@ -38,7 +39,7 @@ AGENT_TOOL_SPECS: list[AgentToolSpec] = [
     ),
     AgentToolSpec(
         name="list_issues",
-        description="List calibrated & union-find aggregated issues for a job, optionally filtered by severity.",
+        description="List calibrated & union-find aggregated issues (plus any detector_errors) for a job, optionally filtered by severity.",
         parameters={
             "type": "object",
             "properties": {
@@ -62,7 +63,7 @@ AGENT_TOOL_SPECS: list[AgentToolSpec] = [
     ),
     AgentToolSpec(
         name="list_findings",
-        description="Filter calibrated findings by detector name, severity, or evidence kind (image_pair, table_relation, stat_check, etc.).",
+        description="Filter calibrated findings by detector name, severity, or evidence kind (image_pair, image_region, table_relation, stat_check, text_span, metadata, generic) with offset/limit pagination.",
         parameters={
             "type": "object",
             "properties": {
@@ -70,6 +71,8 @@ AGENT_TOOL_SPECS: list[AgentToolSpec] = [
                 "detector": {"type": "string"},
                 "severity": {"type": "string"},
                 "kind": {"type": "string"},
+                "offset": {"type": "integer", "default": 0},
+                "limit": {"type": "integer", "default": 50},
             },
             "required": ["job_id"],
         },
@@ -115,39 +118,494 @@ AGENT_TOOL_SPECS: list[AgentToolSpec] = [
     ),
     AgentToolSpec(
         name="verify_stat_recompute",
-        description="Deterministically verify a reported z or chi2 statistic against a reported p-value (stdlib math, no heavy imports).",
+        description="Deterministically verify z, t, F, r, chi2(df>=1), OR/HR/RR 95% CI, GRIM, or k/N percentage arithmetic using pure stdlib math (zero heavy imports).",
         parameters={
             "type": "object",
             "properties": {
-                "test_type": {"type": "string", "enum": ["z", "chi2"]},
+                "test_type": {
+                    "type": "string",
+                    "enum": ["z", "t", "F", "r", "chi2", "OR_CI", "GRIM", "k_over_n"],
+                },
                 "stat_value": {"type": "number"},
-                "df": {"type": "integer", "default": 1},
+                "df": {"type": "number", "default": 1},
+                "df2": {"type": "number"},
                 "reported_p": {"type": "number"},
+                "ci_low": {"type": "number"},
+                "ci_high": {"type": "number"},
+                "k": {"type": "integer"},
+                "n": {"type": "integer"},
+                "decimals": {"type": "integer"},
             },
-            "required": ["test_type", "stat_value", "reported_p"],
+            "required": ["test_type"],
+        },
+    ),
+    AgentToolSpec(
+        name="search_document_text",
+        description="Search the cached parsed manuscript text blocks by literal substring or regex and return matching pages and snippets (zero PDF re-parse).",
+        parameters={
+            "type": "object",
+            "properties": {
+                "doc_hash": {"type": "string"},
+                "query": {"type": "string"},
+                "regex": {"type": "boolean", "default": False},
+                "limit": {"type": "integer", "default": 15},
+            },
+            "required": ["doc_hash", "query"],
         },
     ),
 ]
 
 
-def _recompute_stat(test_type: str, stat_value: float, df: int, reported_p: float) -> dict[str, Any]:
-    if test_type == "z":
-        p_comp = math.erfc(abs(stat_value) / math.sqrt(2.0))
-    elif test_type == "chi2" and df == 1:
-        p_comp = math.erfc(math.sqrt(max(0.0, stat_value)) / math.sqrt(2.0))
+def _reg_gamma_q(a: float, x: float) -> float:
+    if x <= 0.0:
+        return 1.0
+    if a <= 0.0:
+        raise ValueError("gamma shape parameter a must be > 0")
+    gln = math.lgamma(a)
+    if x < a + 1.0:
+        ap = a
+        term = 1.0 / a
+        total = term
+        for _ in range(300):
+            ap += 1.0
+            term *= x / ap
+            total += term
+            if abs(term) <= abs(total) * 1e-13:
+                break
+        p_lower = total * math.exp(-x + a * math.log(x) - gln)
+        return max(0.0, min(1.0, 1.0 - p_lower))
+    fpmin = 1e-300
+    b = x + 1.0 - a
+    c = 1.0 / fpmin
+    d = 1.0 / b if abs(b) > fpmin else 1.0 / fpmin
+    h = d
+    for i in range(1, 300):
+        an = -i * (i - a)
+        b += 2.0
+        d = an * d + b
+        if abs(d) < fpmin:
+            d = fpmin
+        c = b + an / c
+        if abs(c) < fpmin:
+            c = fpmin
+        d = 1.0 / d
+        delta = d * c
+        h *= delta
+        if abs(delta - 1.0) <= 1e-13:
+            break
+    q = math.exp(-x + a * math.log(x) - gln) * h
+    return max(0.0, min(1.0, q))
+
+
+def _betacf(a: float, b: float, x: float) -> float:
+    fpmin = 1e-300
+    qab = a + b
+    qap = a + 1.0
+    qam = a - 1.0
+    c = 1.0
+    d = 1.0 - qab * x / qap
+    if abs(d) < fpmin:
+        d = fpmin
+    d = 1.0 / d
+    h = d
+    for m in range(1, 300):
+        m2 = 2 * m
+        aa = m * (b - m) * x / ((qam + m2) * (a + m2))
+        d = 1.0 + aa * d
+        if abs(d) < fpmin:
+            d = fpmin
+        c = 1.0 + aa / c
+        if abs(c) < fpmin:
+            c = fpmin
+        d = 1.0 / d
+        h *= d * c
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))
+        d = 1.0 + aa * d
+        if abs(d) < fpmin:
+            d = fpmin
+        c = 1.0 + aa / c
+        if abs(c) < fpmin:
+            c = fpmin
+        d = 1.0 / d
+        delta = d * c
+        h *= delta
+        if abs(delta - 1.0) <= 1e-13:
+            break
+    return h
+
+
+def _reg_inc_beta(a: float, b: float, x: float) -> float:
+    if x <= 0.0:
+        return 0.0
+    if x >= 1.0:
+        return 1.0
+    bt = math.exp(
+        math.lgamma(a + b)
+        - math.lgamma(a)
+        - math.lgamma(b)
+        + a * math.log(x)
+        + b * math.log(1.0 - x)
+    )
+    if x < (a + 1.0) / (a + b + 2.0):
+        return max(0.0, min(1.0, bt * _betacf(a, b, x) / a))
+    return max(0.0, min(1.0, 1.0 - bt * _betacf(b, a, 1.0 - x) / b))
+
+
+def _infer_decimals(val: float, default: int = 2) -> int:
+    s = f"{val:.10f}".rstrip("0").rstrip(".")
+    if "." not in s:
+        return 0
+    return min(6, max(default, len(s.split(".", 1)[1])))
+
+
+def _p_from_z(z: float) -> float:
+    return max(0.0, min(1.0, math.erfc(abs(z) / math.sqrt(2.0))))
+
+
+def _p_from_t(t_val: float, df: float) -> float:
+    x = df / (df + t_val * t_val)
+    return _reg_inc_beta(0.5 * df, 0.5, x)
+
+
+def _p_from_f(f_val: float, df1: float, df2: float) -> float:
+    if f_val <= 0.0:
+        return 1.0
+    x = df2 / (df2 + df1 * f_val)
+    return _reg_inc_beta(0.5 * df2, 0.5 * df1, x)
+
+
+def _p_from_chi2(chi2_val: float, df: float) -> float:
+    return _reg_gamma_q(0.5 * df, 0.5 * chi2_val)
+
+
+def _p_from_r(r_val: float, df: float) -> float:
+    ar = abs(r_val)
+    if ar >= 1.0:
+        return 0.0
+    x = max(0.0, 1.0 - ar * ar)
+    return _reg_inc_beta(0.5 * df, 0.5, x)
+
+
+class _RoundingDecisionCheck(NamedTuple):
+    consistent_with_rounding: bool
+    decision_error_at_0_05: bool
+
+
+def _rounding_decision_check(
+    reported_p: float,
+    p_comp: float,
+    p_lo: float,
+    p_hi: float,
+    alpha: float = 0.05,
+) -> _RoundingDecisionCheck:
+    p_dec = _infer_decimals(reported_p, default=2)
+    u_p = 0.5 * (10.0 ** (-min(p_dec, 4)))
+    rep_lo = max(0.0, reported_p - u_p)
+    rep_hi = min(1.0, reported_p + u_p)
+    consistent = not (rep_hi < p_lo - 1e-9 or rep_lo > p_hi + 1e-9)
+
+    if abs(reported_p - alpha) <= u_p + 1e-9:
+        decision_err = not (p_lo <= alpha + u_p + 1e-9 and p_hi >= alpha - u_p - 1e-9)
+    elif reported_p < alpha:
+        decision_err = p_lo >= alpha + 1e-9
     else:
-        return {"supported": False, "note": "Use stat_pvalue detector for general t/F/chi2(df>1)"}
-    diff = abs(p_comp - reported_p)
-    return {
+        decision_err = p_hi < alpha - 1e-9
+    return _RoundingDecisionCheck(
+        consistent_with_rounding=consistent,
+        decision_error_at_0_05=decision_err,
+    )
+
+
+def _recompute_stat(
+    test_type: str,
+    stat_value: float | None = None,
+    df: float = 1,
+    reported_p: float | None = None,
+    *,
+    df2: float | None = None,
+    ci_low: float | None = None,
+    ci_high: float | None = None,
+    k: int | None = None,
+    n: int | None = None,
+    decimals: int | None = None,
+) -> dict[str, Any]:
+    kind = str(test_type or "").strip()
+    kind_low = kind.lower()
+
+    if reported_p is not None:
+        if not math.isfinite(reported_p) or reported_p < 0.0 or reported_p > 1.0:
+            return {
+                "supported": False,
+                "valid": False,
+                "test_type": kind,
+                "error": f"reported_p must be in [0.0, 1.0] (got {reported_p})",
+            }
+
+    if kind_low == "grim":
+        if stat_value is None:
+            return {"supported": False, "valid": False, "test_type": "GRIM", "error": "stat_value (mean) is required"}
+        sample_n = int(n if n is not None else df)
+        if sample_n < 1:
+            return {"supported": False, "valid": False, "test_type": "GRIM", "error": f"n must be >= 1 (got {sample_n})"}
+        dec = int(decimals) if decimals is not None else _infer_decimals(stat_value, default=2)
+        product = stat_value * sample_n
+        k_lo = math.floor(product)
+        k_hi = math.ceil(product)
+        half_ulp = 0.5 * (10.0 ** (-dec)) + 1e-9
+        consistent = any(abs((cand / sample_n) - stat_value) <= half_ulp for cand in (k_lo, k_hi))
+        nearest_k = round(product)
+        nearest_mean = round(nearest_k / sample_n, dec)
+        return {
+            "supported": True,
+            "valid": True,
+            "test_type": "GRIM",
+            "reported_mean": stat_value,
+            "n": sample_n,
+            "decimals": dec,
+            "implied_sum": round(product, 6),
+            "nearest_integer_k": int(nearest_k),
+            "nearest_valid_mean": nearest_mean,
+            "consistent": consistent,
+        }
+
+    if kind_low in ("k_over_n", "k/n", "percent", "percentage"):
+        sample_n = int(n if n is not None else df)
+        if k is None or sample_n < 1 or k < 0 or k > sample_n:
+            return {
+                "supported": False,
+                "valid": False,
+                "test_type": "k_over_n",
+                "error": f"Requires 0 <= k <= n and n >= 1 (got k={k}, n={sample_n})",
+            }
+        rep_pct = stat_value
+        if rep_pct is None or not math.isfinite(rep_pct) or rep_pct < 0.0 or rep_pct > 100.0:
+            return {
+                "supported": False,
+                "valid": False,
+                "test_type": "k_over_n",
+                "error": f"stat_value (reported percentage) must be in [0, 100] (got {rep_pct})",
+            }
+        dec = int(decimals) if decimals is not None else _infer_decimals(rep_pct, default=1)
+        expected_pct = 100.0 * k / sample_n
+        abs_diff = abs(expected_pct - rep_pct)
+        tol = 0.5 * (10.0 ** (-dec)) + 1e-9
+        return {
+            "supported": True,
+            "valid": True,
+            "test_type": "k_over_n",
+            "k": int(k),
+            "n": sample_n,
+            "reported_pct": rep_pct,
+            "recomputed_pct": round(expected_pct, 6),
+            "abs_diff": round(abs_diff, 6),
+            "consistent": abs_diff <= tol,
+        }
+
+    if kind_low in ("or_ci", "hr_ci", "rr_ci", "or/ci"):
+        if stat_value is None or ci_low is None or ci_high is None:
+            return {
+                "supported": False,
+                "valid": False,
+                "test_type": "OR_CI",
+                "error": "stat_value (estimate), ci_low, and ci_high are required",
+            }
+        if stat_value <= 0.0 or ci_low <= 0.0 or ci_high <= 0.0:
+            return {
+                "supported": False,
+                "valid": False,
+                "test_type": "OR_CI",
+                "error": "estimate, ci_low, and ci_high must all be strictly positive",
+            }
+        bracket_ok = ci_low <= stat_value <= ci_high and ci_low < ci_high
+        geo_mid = math.sqrt(ci_low * ci_high)
+        if ci_high > ci_low:
+            hw = 0.5 * (math.log(ci_high) - math.log(ci_low))
+            rel_asym = abs(math.log(stat_value) - 0.5 * (math.log(ci_low) + math.log(ci_high))) / max(hw, 1e-12)
+            se = (math.log(ci_high) - math.log(ci_low)) / (2.0 * 1.959963984540054)
+            z_wald = abs(math.log(stat_value)) / max(se, 1e-12)
+            p_wald = _p_from_z(z_wald)
+        else:
+            rel_asym = float("inf")
+            z_wald = 0.0
+            p_wald = 1.0
+        out_or: dict[str, Any] = {
+            "supported": True,
+            "valid": True,
+            "test_type": "OR_CI",
+            "estimate": stat_value,
+            "ci_low": ci_low,
+            "ci_high": ci_high,
+            "bracket_valid": bracket_ok,
+            "expected_geometric_midpoint": round(geo_mid, 6),
+            "rel_log_asymmetry": round(rel_asym, 6) if math.isfinite(rel_asym) else None,
+            "log_symmetric": bool(bracket_ok and rel_asym <= 0.15),
+            "wald_z": round(z_wald, 6),
+            "recomputed_p": round(p_wald, 6),
+        }
+        if reported_p is not None:
+            out_or["reported_p"] = reported_p
+            out_or["abs_diff"] = round(abs(p_wald - reported_p), 6)
+            check = _rounding_decision_check(reported_p, p_wald, max(0.0, p_wald - 0.005), min(1.0, p_wald + 0.005))
+            out_or["decision_error_at_0_05"] = check.decision_error_at_0_05
+        return out_or
+
+    if stat_value is None or not math.isfinite(stat_value):
+        return {"supported": False, "valid": False, "test_type": kind, "error": "stat_value is required"}
+
+    stat_dec = _infer_decimals(stat_value, default=2)
+    u_stat = 0.5 * (10.0 ** (-min(stat_dec, 4)))
+
+    if kind_low == "z":
+        p_comp = _p_from_z(stat_value)
+        p_lo = _p_from_z(abs(stat_value) + u_stat)
+        p_hi = _p_from_z(max(0.0, abs(stat_value) - u_stat))
+    elif kind_low == "chi2":
+        if stat_value < 0.0:
+            return {
+                "supported": False,
+                "valid": False,
+                "test_type": "chi2",
+                "error": f"chi2 statistic cannot be negative (got {stat_value})",
+            }
+        if df < 1:
+            return {
+                "supported": False,
+                "valid": False,
+                "test_type": "chi2",
+                "error": f"chi2 df must be >= 1 (got {df})",
+            }
+        p_comp = _p_from_chi2(stat_value, float(df))
+        p_lo = _p_from_chi2(stat_value + u_stat, float(df))
+        p_hi = _p_from_chi2(max(0.0, stat_value - u_stat), float(df))
+    elif kind_low == "t":
+        if df < 1:
+            return {
+                "supported": False,
+                "valid": False,
+                "test_type": "t",
+                "error": f"t-test df must be >= 1 (got {df})",
+            }
+        p_comp = _p_from_t(stat_value, float(df))
+        p_lo = _p_from_t(abs(stat_value) + u_stat, float(df))
+        p_hi = _p_from_t(max(0.0, abs(stat_value) - u_stat), float(df))
+    elif kind_low == "f":
+        if stat_value < 0.0:
+            return {
+                "supported": False,
+                "valid": False,
+                "test_type": "F",
+                "error": f"F statistic cannot be negative (got {stat_value})",
+            }
+        if df < 1 or df2 is None or df2 < 1:
+            return {
+                "supported": False,
+                "valid": False,
+                "test_type": "F",
+                "error": f"F-test requires df >= 1 and df2 >= 1 (got df={df}, df2={df2})",
+            }
+        p_comp = _p_from_f(stat_value, float(df), float(df2))
+        p_lo = _p_from_f(stat_value + u_stat, float(df), float(df2))
+        p_hi = _p_from_f(max(0.0, stat_value - u_stat), float(df), float(df2))
+    elif kind_low == "r":
+        if abs(stat_value) > 1.0:
+            return {
+                "supported": False,
+                "valid": False,
+                "test_type": "r",
+                "error": f"Pearson r must be in [-1, 1] (got {stat_value})",
+            }
+        eff_df = float((n - 2) if (n is not None and df == 1) else df)
+        if eff_df < 1:
+            return {
+                "supported": False,
+                "valid": False,
+                "test_type": "r",
+                "error": f"Pearson r requires df >= 1 (or n >= 3); got df={eff_df}",
+            }
+        p_comp = _p_from_r(stat_value, eff_df)
+        p_lo = _p_from_r(min(1.0, abs(stat_value) + u_stat), eff_df)
+        p_hi = _p_from_r(max(0.0, abs(stat_value) - u_stat), eff_df)
+        df = eff_df
+    else:
+        return {"supported": False, "valid": False, "test_type": kind, "error": f"Unsupported test_type: {kind}"}
+
+    res: dict[str, Any] = {
         "supported": True,
-        "test_type": test_type,
+        "valid": True,
+        "test_type": "F" if kind_low == "f" else kind_low,
         "stat_value": stat_value,
         "df": df,
-        "reported_p": reported_p,
         "recomputed_p": round(p_comp, 6),
-        "abs_diff": round(diff, 6),
-        "decision_error_at_0_05": (reported_p < 0.05) != (p_comp < 0.05),
+        "p_interval": [round(p_lo, 6), round(p_hi, 6)],
     }
+    if df2 is not None:
+        res["df2"] = df2
+    if reported_p is not None:
+        check = _rounding_decision_check(reported_p, p_comp, p_lo, p_hi)
+        res["reported_p"] = reported_p
+        res["abs_diff"] = round(abs(p_comp - reported_p), 6)
+        res["consistent_with_rounding"] = check.consistent_with_rounding
+        res["decision_error_at_0_05"] = check.decision_error_at_0_05
+    return res
+
+
+def _cap_tool_payload(payload: dict[str, Any], max_chars: int = 12000) -> str:
+    raw_str = json.dumps(payload, ensure_ascii=False, default=str)
+    if len(raw_str) <= max_chars:
+        return raw_str
+
+    trimmed: dict[str, Any] = dict(payload)
+    orig_counts: dict[str, int] = {}
+    list_keys = [k for k, v in trimmed.items() if isinstance(v, list) and len(v) > 3]
+    for k in list_keys:
+        orig_counts[k] = len(trimmed[k])
+
+    for cap in (20, 10, 5, 2, 1):
+        for k in list_keys:
+            if len(trimmed[k]) > cap:
+                trimmed[k] = trimmed[k][:cap]
+        trimmed["_truncated"] = True
+        if orig_counts:
+            trimmed["_original_counts"] = orig_counts
+        cand = json.dumps(trimmed, ensure_ascii=False, default=str)
+        if len(cand) <= max_chars:
+            return cand
+
+    compact: dict[str, Any] = {"_truncated": True}
+    if orig_counts:
+        compact["_original_counts"] = orig_counts
+    for k, v in trimmed.items():
+        if k.startswith("_"):
+            continue
+        if isinstance(v, str) and len(v) > 400:
+            compact[k] = v[:400] + "…"
+        elif isinstance(v, (int, float, bool)) or v is None:
+            compact[k] = v
+        elif isinstance(v, list):
+            compact[k] = v[:1]
+        elif isinstance(v, dict):
+            compact[k] = {sk: (sv[:200] + "…" if isinstance(sv, str) and len(sv) > 200 else sv) for sk, sv in list(v.items())[:12]}
+    out = json.dumps(compact, ensure_ascii=False, default=str)
+    if len(out) <= max_chars:
+        return out
+    return json.dumps({"_truncated": True, "_original_counts": orig_counts, "summary": out[: max(200, max_chars - 200)]}, ensure_ascii=False)
+
+
+def _extract_search_query(question: str) -> str | None:
+    q = question.strip()
+    m_quoted = re.search(r'["\'«“]([^"\'»”]{2,80})["\'»”]', q)
+    if m_quoted:
+        return m_quoted.group(1).strip()
+    m_for = re.search(
+        r"\b(?:search|find|locate|look\s+up|mentions?\s+of|where\s+is)\s+(?:for\s+)?([A-Za-z0-9_\-./]{3,60})",
+        q,
+        re.IGNORECASE,
+    )
+    if m_for:
+        tok = m_for.group(1).strip(".,;:?!")
+        if tok.lower() not in {"the", "any", "all", "text", "document", "paper", "pdf"}:
+            return tok
+    return None
 
 
 class ForensicAgentService:
@@ -201,6 +659,222 @@ class ForensicAgentService:
                     for fid in (iss.get("finding_ids") or [])[:2]:
                         refs.append(str(fid))
         return list(dict.fromkeys(refs))
+
+    async def _search_document_text(
+        self,
+        doc_hash: str,
+        query: str,
+        *,
+        regex: bool = False,
+        limit: int = 15,
+    ) -> dict[str, Any]:
+        q = str(query or "").strip()
+        if not q:
+            raise ValueError("search_document_text requires a non-empty query")
+        capped_limit = max(1, min(int(limit), 100))
+
+        try:
+            pattern = re.compile(q if regex else re.escape(q), re.IGNORECASE)
+        except re.error as exc:
+            raise ValueError(f"Invalid regex pattern: {exc}") from exc
+
+        tb_path = self.cas.doc_dir(doc_hash) / "text_blocks.json"
+        if tb_path.exists():
+            blocks = json.loads(tb_path.read_text(encoding="utf-8"))
+            matches: list[dict[str, Any]] = []
+            total_hits = 0
+            for blk in blocks:
+                text = str(blk.get("text") or "")
+                page = int(blk.get("page", 0))
+                for m in pattern.finditer(text):
+                    total_hits += 1
+                    if len(matches) < capped_limit:
+                        s = max(0, m.start() - 80)
+                        e = min(len(text), m.end() + 100)
+                        snip = re.sub(r"\s+", " ", text[s:e]).strip()
+                        matches.append(
+                            {
+                                "page": page,
+                                "page_1based": page + 1,
+                                "match": m.group(0),
+                                "snippet": snip,
+                            }
+                        )
+            return {
+                "doc_hash": doc_hash,
+                "query": q,
+                "regex": regex,
+                "match_count": total_hits,
+                "truncated": total_hits > len(matches),
+                "parse_pdf_calls": 0,
+                "matches": matches,
+            }
+
+        out = self.cas.probes_dir / f"search_{doc_hash}_{uuid.uuid4().hex[:6]}.json"
+        try:
+            sub_args = [
+                "search-text",
+                "--doc-hash", doc_hash,
+                "--query", q,
+                "--limit", str(capped_limit),
+                "--cas-root", str(self.cas.root),
+            ]
+            if regex:
+                sub_args.append("--regex")
+            await self.workers._run_oneshot_worker(sub_args, out)
+            return json.loads(out.read_text(encoding="utf-8"))
+        finally:
+            out.unlink(missing_ok=True)
+
+    @staticmethod
+    def _build_offline_plan(req: AgentQueryRequest, res: ScreenResult) -> list[tuple[str, dict[str, Any]]]:
+        plan: list[tuple[str, dict[str, Any]]] = [
+            ("get_document_overview", {"doc_hash": res.doc_hash}),
+        ]
+        if req.issue_id:
+            plan.append(("inspect_issue", {"job_id": req.job_id, "issue_id": req.issue_id}))
+            return plan
+
+        plan.append(("list_issues", {"job_id": req.job_id}))
+        q_lower = req.question.lower()
+
+        routed_kinds: list[str] = []
+        if any(
+            k in q_lower
+            for k in (
+                "stat",
+                "p-value",
+                "pvalue",
+                "grim",
+                "sprite",
+                "carlisle",
+                "consort",
+                "odds ratio",
+                "hazard ratio",
+                "confidence interval",
+                "forest",
+                "clinical",
+                "统计",
+                "p值",
+                "临床",
+            )
+        ):
+            routed_kinds.append("stat_check")
+        if any(
+            k in q_lower
+            for k in (
+                "occlu",
+                "clip",
+                "white box",
+                "vector",
+                "curve",
+                "spectr",
+                "copymove",
+                "copy-move",
+                "sift",
+                "noise",
+                "ela",
+                "ai-generated",
+                "ai figure",
+                "region",
+                "遮挡",
+                "裁剪",
+                "矢量",
+                "曲线",
+                "噪声",
+            )
+        ):
+            routed_kinds.append("image_region")
+        if any(
+            k in q_lower
+            for k in (
+                "image",
+                "blot",
+                "panel",
+                "figure",
+                "duplicate",
+                "ssim",
+                "phash",
+                "图",
+                "重复",
+                "拼接",
+            )
+        ):
+            routed_kinds.append("image_pair")
+        if any(
+            k in q_lower
+            for k in (
+                "table",
+                "excel",
+                "xlsx",
+                "formula",
+                "calcchain",
+                "hidden sheet",
+                "source data",
+                "benford",
+                "outlier",
+                "round bias",
+                "表",
+                "公式",
+                "数据",
+            )
+        ):
+            routed_kinds.append("table_relation")
+        if any(
+            k in q_lower
+            for k in (
+                "cell line",
+                "hela",
+                "iclac",
+                "primer",
+                "sirna",
+                "shrna",
+                "nucleotide",
+                "prompt injection",
+                "hidden text",
+                "white text",
+                "tortured",
+                "reference",
+                "citation",
+                "retract",
+                "email",
+                "compliance",
+                "ethics",
+                "text span",
+                "细胞",
+                "引物",
+                "提示注入",
+                "文本",
+                "文献",
+            )
+        ):
+            routed_kinds.append("text_span")
+        if any(
+            k in q_lower
+            for k in (
+                "metadata",
+                "xmp",
+                "producer",
+                "creator",
+                "timeline",
+                "backdate",
+                "supplementary",
+                "元数据",
+                "时间线",
+                "附件",
+            )
+        ):
+            routed_kinds.append("metadata")
+        if any(k in q_lower for k in ("generic", "other finding", "misc", "其他")):
+            routed_kinds.append("generic")
+
+        for kind in list(dict.fromkeys(routed_kinds))[:3]:
+            plan.append(("list_findings", {"job_id": req.job_id, "kind": kind}))
+
+        search_q = _extract_search_query(req.question)
+        if search_q:
+            plan.append(("search_document_text", {"doc_hash": res.doc_hash, "query": search_q, "limit": 10}))
+        return plan
 
     async def stream_query(self, req: AgentQueryRequest) -> AsyncIterator[str]:
         """Stream a grounded forensic investigation turn as SSE `AgentStreamEvent` JSON lines.
@@ -257,20 +931,7 @@ class ForensicAgentService:
                     ))
                     return
             else:
-                plan: list[tuple[str, dict[str, Any]]] = [
-                    ("get_document_overview", {"doc_hash": res.doc_hash}),
-                ]
-                q_lower = req.question.lower()
-                if req.issue_id:
-                    plan.append(("inspect_issue", {"job_id": req.job_id, "issue_id": req.issue_id}))
-                else:
-                    plan.append(("list_issues", {"job_id": req.job_id}))
-                    if any(k in q_lower for k in ("stat", "p-value", "pvalue", "grim", "统计", "p值")):
-                        plan.append(("list_findings", {"job_id": req.job_id, "kind": "stat_check"}))
-                    elif any(k in q_lower for k in ("image", "blot", "panel", "figure", "图", "重复", "拼接")):
-                        plan.append(("list_findings", {"job_id": req.job_id, "kind": "image_pair"}))
-                    elif any(k in q_lower for k in ("table", "excel", "xlsx", "source data", "表", "数据")):
-                        plan.append(("list_findings", {"job_id": req.job_id, "kind": "table_relation"}))
+                plan = self._build_offline_plan(req, res)
 
                 tool_outputs: list[tuple[str, dict[str, Any]]] = []
                 for idx, (tname, targs) in enumerate(plan, 1):
@@ -342,6 +1003,10 @@ class ForensicAgentService:
                                     f"(×{iss['member_count']}) — {iss['title']}"
                                 )
                             sections.append("\n".join(lines))
+                        if payload.get("detector_errors"):
+                            err_items = list(payload["detector_errors"].items())[:5]
+                            err_lines = ["### Detector Errors"] + [f"- `{d}`: {msg}" for d, msg in err_items]
+                            sections.append("\n".join(err_lines))
                     elif tname == "list_findings":
                         items = payload["findings"][:6]
                         if items:
@@ -352,6 +1017,12 @@ class ForensicAgentService:
                                     f"{m['title']} — {m['evidence_summary'][:180]}"
                                 )
                             sections.append("\n".join(lines))
+                    elif tname == "search_document_text":
+                        hits = payload.get("matches") or []
+                        lines = [f"### Text Search for `{payload['query']}` ({payload['match_count']} match(es))"]
+                        for h in hits[:6]:
+                            lines.append(f"- **Page {h['page_1based']}**: \"{h['snippet']}\"")
+                        sections.append("\n".join(lines))
 
                 sections.append(
                     "_Offline deterministic summary assembled strictly from read-only forensic tools. "
@@ -436,7 +1107,83 @@ class ForensicAgentService:
             {"role": "user", "content": req.question},
         ]
 
+        async def _stream_completion(
+            client: httpx.AsyncClient,
+            *,
+            tool_choice: str,
+        ) -> tuple[dict[int, dict[str, str]], list[str], list[str]]:
+            tool_buf: dict[int, dict[str, str]] = {}
+            round_content: list[str] = []
+            sse_lines: list[str] = []
+            body: dict[str, Any] = {
+                "model": model,
+                "messages": messages,
+                "tools": tools_schema,
+                "tool_choice": tool_choice,
+                "stream": True,
+                "temperature": 0.2,
+            }
+            async with client.stream(
+                "POST",
+                f"{base_url}/chat/completions",
+                headers={"Authorization": f"Bearer {api_key}"},
+                json=body,
+            ) as resp:
+                resp.raise_for_status()
+                async for raw_line in resp.aiter_lines():
+                    if self._is_cancelled(turn_id):
+                        return tool_buf, round_content, sse_lines
+                    if not raw_line.startswith("data:"):
+                        continue
+                    data_str = raw_line[5:].strip()
+                    if not data_str or data_str == "[DONE]":
+                        break
+                    try:
+                        chunk = json.loads(data_str)
+                    except ValueError:
+                        continue
+                    choices = chunk.get("choices") or []
+                    if not choices:
+                        continue
+                    delta = choices[0].get("delta") or {}
+
+                    reasoning = delta.get("reasoning_content") or delta.get("reasoning")
+                    if isinstance(reasoning, str) and reasoning:
+                        thinking_chunks.append(reasoning)
+                        sse_lines.append(_sse(AgentStreamEvent(
+                            event_type="thinking_delta",
+                            turn_id=turn_id,
+                            job_id=req.job_id,
+                            mode="llm_assisted",
+                            delta=reasoning,
+                        )))
+
+                    content = delta.get("content")
+                    if isinstance(content, str) and content:
+                        round_content.append(content)
+                        answer_chunks.append(content)
+                        sse_lines.append(_sse(AgentStreamEvent(
+                            event_type="answer_delta",
+                            turn_id=turn_id,
+                            job_id=req.job_id,
+                            mode="llm_assisted",
+                            delta=content,
+                        )))
+
+                    for tc in delta.get("tool_calls") or []:
+                        tidx = int(tc.get("index", 0))
+                        entry = tool_buf.setdefault(tidx, {"id": "", "name": "", "arguments": ""})
+                        if tc.get("id"):
+                            entry["id"] = str(tc["id"])
+                        fn = tc.get("function") or {}
+                        if fn.get("name"):
+                            entry["name"] += str(fn["name"])
+                        if fn.get("arguments"):
+                            entry["arguments"] += str(fn["arguments"])
+            return tool_buf, round_content, sse_lines
+
         is_local = any(h in base_url for h in ("127.0.0.1", "localhost", "[::1]"))
+        exhausted_tool_rounds = True
         async with httpx.AsyncClient(timeout=90.0, trust_env=not is_local) as client:
             for _round in range(5):
                 if self._is_cancelled(turn_id):
@@ -510,6 +1257,7 @@ class ForensicAgentService:
                                 entry["arguments"] += str(fn["arguments"])
 
                 if not tool_buf:
+                    exhausted_tool_rounds = False
                     return
 
                 assistant_calls = []
@@ -561,7 +1309,7 @@ class ForensicAgentService:
                         tool_results_msgs.append({
                             "role": "tool",
                             "tool_call_id": cid,
-                            "content": json.dumps(payload, ensure_ascii=False, default=str)[:12000],
+                            "content": _cap_tool_payload(payload, max_chars=12000),
                         })
                     except Exception as exc:
                         logger.exception(
@@ -596,6 +1344,11 @@ class ForensicAgentService:
                 })
                 messages.extend(tool_results_msgs)
 
+            if exhausted_tool_rounds and not self._is_cancelled(turn_id):
+                _, _, final_sse = await _stream_completion(client, tool_choice="none")
+                for line in final_sse:
+                    yield line
+
     def list_tools(self) -> list[AgentToolSpec]:
         return list(AGENT_TOOL_SPECS)
 
@@ -617,8 +1370,15 @@ class ForensicAgentService:
             res = self._load_screen_result(str(args["job_id"]))
             sev = args.get("severity")
             issues = [i.model_dump() for i in res.issues if (sev is None or i.severity == sev)]
-            payload = {"verdict": res.verdict, "score": res.score, "issues": issues}
-            summary = f"{len(issues)} issues (verdict={res.verdict}, score={res.score})"
+            det_errs = dict(res.detector_errors or {})
+            payload = {
+                "verdict": res.verdict,
+                "score": res.score,
+                "issues": issues,
+                "detector_errors": det_errs,
+            }
+            err_note = f", {len(det_errs)} detector error(s)" if det_errs else ""
+            summary = f"{len(issues)} issues (verdict={res.verdict}, score={res.score}{err_note})"
         elif name == "inspect_issue":
             res = self._load_screen_result(str(args["job_id"]))
             iid = str(args["issue_id"])
@@ -634,6 +1394,8 @@ class ForensicAgentService:
             det = args.get("detector")
             sev = args.get("severity")
             kind = args.get("kind")
+            offset = max(0, int(args.get("offset", 0)))
+            limit = max(1, min(int(args.get("limit", 50)), 200))
             items = [
                 f.model_dump()
                 for f in res.findings
@@ -641,8 +1403,16 @@ class ForensicAgentService:
                 and (sev is None or f.severity == sev)
                 and (kind is None or f.evidence.kind == kind)
             ]
-            payload = {"count": len(items), "findings": items[:50]}
-            summary = f"{len(items)} matching findings"
+            page_items = items[offset : offset + limit]
+            truncated = (offset + len(page_items)) < len(items)
+            payload = {
+                "count": len(items),
+                "offset": offset,
+                "limit": limit,
+                "truncated": truncated,
+                "findings": page_items,
+            }
+            summary = f"{len(items)} matching findings (showing {len(page_items)} from offset {offset})"
         elif name == "query_table_slice":
             ts = await self.workers.query_table_slice(
                 str(args["doc_hash"]),
@@ -665,11 +1435,25 @@ class ForensicAgentService:
         elif name == "verify_stat_recompute":
             payload = _recompute_stat(
                 str(args["test_type"]),
-                float(args["stat_value"]),
-                int(args.get("df", 1)),
-                float(args["reported_p"]),
+                float(args["stat_value"]) if args.get("stat_value") is not None else None,
+                float(args.get("df", 1)),
+                float(args["reported_p"]) if args.get("reported_p") is not None else None,
+                df2=float(args["df2"]) if args.get("df2") is not None else None,
+                ci_low=float(args["ci_low"]) if args.get("ci_low") is not None else None,
+                ci_high=float(args["ci_high"]) if args.get("ci_high") is not None else None,
+                k=int(args["k"]) if args.get("k") is not None else None,
+                n=int(args["n"]) if args.get("n") is not None else None,
+                decimals=int(args["decimals"]) if args.get("decimals") is not None else None,
             )
-            summary = f"{args['test_type']} recomputed_p={payload.get('recomputed_p')}"
+            summary = f"{args['test_type']} recomputed_p={payload.get('recomputed_p', payload.get('recomputed_pct', payload.get('consistent')))}"
+        elif name == "search_document_text":
+            payload = await self._search_document_text(
+                str(args["doc_hash"]),
+                str(args["query"]),
+                regex=bool(args.get("regex", False)),
+                limit=int(args.get("limit", 15)),
+            )
+            summary = f"search '{payload['query']}': {payload['match_count']} match(es)"
         else:
             raise ValueError(f"Unknown agent tool: {name}")
 

@@ -14,7 +14,7 @@ The desktop host in `apps/desktop` pairs a Tauri v2 Rust shell with a React 19 a
 
 ### Python control plane and isolated workers
 
-The control plane in `apps/backend` runs a FastAPI application named `manusift-server`. It owns SQLite job state in `jobs.db`, artifact storage in `cas/`, and 8 read-only forensic tools for triage and evidence inspection. The control plane forbids imports of `manusift_core`, `cv2`, `scipy`, `skimage`, `pymupdf`, `openpyxl`, `pdfplumber`, `pikepdf`, `torch`, and `easyocr`. It dispatches screening jobs, targeted detector probes, table slices, and PDF page renders to isolated Python worker subprocesses that execute `packages/manusift-core`.
+The control plane in `apps/backend` runs a FastAPI application named `manusift-server`. It owns SQLite job state in `jobs.db`, artifact storage in `cas/`, and 9 read-only forensic tools for triage and evidence inspection (`get_document_overview`, `list_issues`, `inspect_issue`, `list_findings`, `query_table_slice`, `run_targeted_detector`, `render_page_image`, pure-stdlib `verify_stat_recompute`, and `search_document_text`). The control plane forbids imports of `manusift_core`, `cv2`, `scipy`, `skimage`, `pymupdf`, `openpyxl`, `pdfplumber`, `pikepdf`, `torch`, and `easyocr`. It dispatches screening jobs, targeted detector probes, table slices, and PDF page renders to isolated Python worker subprocesses that execute `packages/manusift-core`.
 
 ## Repository layout
 
@@ -22,13 +22,13 @@ The repository has five top-level directories that hold runtime code, generated 
 
 | Path | Role |
 | --- | --- |
-| `packages/manusift-core` | Stateless deterministic forensic library with no FastAPI, UI, or LLM dependencies. It registers 52 built-in detector specifications and runs 44 canonical pipeline detectors split into 28 fast-tier detectors and 16 heavy vision and network detectors. |
-| `apps/backend` | The `manusift-server` control plane, SQLite job store, content-addressed artifact store, isolated worker supervisor, and 8 read-only forensic tools. |
+| `packages/manusift-core` | Stateless deterministic forensic library with no FastAPI, UI, or LLM dependencies. It registers 59 built-in detector specifications and runs 51 canonical pipeline detectors split into 33 fast-tier detectors and 18 heavy vision and network detectors, covering image and panel forensics, PDF structural checks (hidden prompt injection, white-box occlusion, clipped XObjects, vector curve duplication), Excel XML formula forensics, biomedical reagent screening (ICLAC misidentified cell lines and nucleotide sequences), and clinical statistical checks (Carlisle Table 1, GRIM, DEBIT, GRIMMER, statcheck). |
+| `apps/backend` | The `manusift-server` control plane, SQLite job store, content-addressed artifact store, isolated worker supervisor, and 9 read-only forensic tools (including full-text search via `search_document_text` and pure-stdlib `t`/`F`/`chi2`/`r`/`z`/GRIM recomputation via `verify_stat_recompute`). |
 | `apps/desktop` | Tauri v2 desktop host in `src-tauri/` and React workbench frontend in `src/`. |
 | `contracts` | Single-source OpenAPI 3.1 schema at `openapi.json` with 31 schemas across 18 routes, generated Rust structs at `generated/rust/contracts.rs`, and generated TypeScript definitions at `generated/ts/api.d.ts`. |
 | `scripts` | Contract generator `codegen_contracts.py`, Windows desktop launcher `launch_desktop.ps1`, and legacy comparison script `parity_gate.py`. |
 
-Run this command from the repository root to verify the detector and forensic tool counts:
+Run this command from the repository root to verify the detector and forensic tool counts (expected output: `59 51 33 18 9`):
 
 ```powershell
 uv run --no-sync python -c "from manusift_core.engine import FAST_TIER_DETECTORS, HEAVY_VISION_DETECTORS, BUILTIN_PIPELINE_DETECTORS, list_registered_detectors; from manusift_server.agent_primitives import AGENT_TOOL_SPECS; print(len(list_registered_detectors()), len(BUILTIN_PIPELINE_DETECTORS), len(FAST_TIER_DETECTORS), len(HEAVY_VISION_DETECTORS), len(AGENT_TOOL_SPECS))"

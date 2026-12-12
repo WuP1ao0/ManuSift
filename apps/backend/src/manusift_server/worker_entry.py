@@ -42,8 +42,6 @@ from manusift_server.contracts import (
 
 
 class _EventChannel:
-    """Framed JSON-lines progress sender over a dedicated loopback TCP socket."""
-
     def __init__(self, port: int) -> None:
         self._sock: socket.socket | None = None
         if port > 0:
@@ -82,6 +80,43 @@ def _store_blob(cas: CasStore, data: bytes, ext: str, mime: str, w: int | None =
     return ArtifactRef(artifact_id=digest, rel_path=rel, mime_type=mime, width=w, height=h)
 
 
+def _table_display_meta(tbl: Any, *, fallback_source: str = "") -> tuple[str, str]:
+    tid = str(getattr(tbl, "table_id", "") or "")
+    src_path = str(getattr(tbl, "source_path", "") or getattr(tbl, "source_file", "") or "")
+    source_file = Path(src_path).name if src_path else fallback_source
+
+    fig = str(getattr(tbl, "fig_name", "") or "").strip()
+    sheet = str(getattr(tbl, "sheet_name", "") or "").strip()
+    caption = str(getattr(tbl, "caption", "") or getattr(tbl, "title", "") or "").strip()
+    kind = str(getattr(tbl, "source_kind", "") or "").strip()
+
+    if fig and sheet and fig.lower() != sheet.lower():
+        title = f"{sheet} — {fig}"
+    elif fig:
+        title = fig
+    elif sheet:
+        title = sheet
+    elif caption:
+        title = caption
+    elif kind == "pdf_native":
+        page_idx = getattr(tbl, "source_index", None)
+        title = f"Page {int(page_idx) + 1} ({tid})" if isinstance(page_idx, int) else tid
+    else:
+        title = tid
+    return title, source_file
+
+
+def _write_text_blocks_cache(cas: CasStore, doc_hash: str, doc: Any) -> Path:
+    tb_path = cas.doc_dir(doc_hash) / "text_blocks.json"
+    blocks = [
+        {"page": int(getattr(b, "page", 0)), "text": str(getattr(b, "text", "") or "")}
+        for b in (getattr(doc, "text_blocks", []) or [])
+        if str(getattr(b, "text", "") or "").strip()
+    ]
+    _atomic_write_text(tb_path, json.dumps(blocks, ensure_ascii=False))
+    return tb_path
+
+
 def _ingest_or_load_cas(
     cas: CasStore,
     *,
@@ -102,6 +137,9 @@ def _ingest_or_load_cas(
             (int(k.split(":")[0]), int(k.split(":")[1])): v
             for k, v in raw_map.items()
         }
+        tb_path = cas.doc_dir(doc_hash) / "text_blocks.json"
+        if not tb_path.exists():
+            _write_text_blocks_cache(cas, doc_hash, doc)
         return doc, art_map, True, round((time.perf_counter() - t0) * 1000.0, 1)
 
     doc_dir = cas.doc_dir(doc_hash)
@@ -152,11 +190,12 @@ def _ingest_or_load_cas(
         headers = [str(h) for h in (getattr(tbl, "headers", None) or [])]
         rows = getattr(tbl, "rows", None) or []
         col_count = len(headers) if headers else (max((len(r) for r in rows), default=0))
+        tbl_title, tbl_source = _table_display_meta(tbl, fallback_source=pdf_path.name)
         table_summaries.append(
             TableSummary(
                 table_id=tid,
-                title=str(getattr(tbl, "caption", "") or getattr(tbl, "title", "") or tid),
-                source_file=str(getattr(tbl, "source_file", "") or pdf_path.name),
+                title=tbl_title or tid,
+                source_file=tbl_source or pdf_path.name,
                 row_count=len(rows),
                 col_count=col_count,
                 headers=headers[:50],
@@ -181,6 +220,7 @@ def _ingest_or_load_cas(
     _atomic_write_bytes(ir_path, pickle.dumps(doc, protocol=pickle.HIGHEST_PROTOCOL))
     _atomic_write_text(art_idx_path, json.dumps(serializable_art, ensure_ascii=False, indent=2))
     _atomic_write_text(manifest_path, overview.model_dump_json(indent=2))
+    _write_text_blocks_cache(cas, doc_hash, doc)
 
     return doc, art_map, False, round((time.perf_counter() - t0) * 1000.0, 1)
 
@@ -193,7 +233,7 @@ def cmd_screen(args: argparse.Namespace) -> None:
 
     cfg = CoreConfig(
         cache_dir=cas.root / "_net_cache",
-        fingerprint_index_path=None,  # explicit opt-in only; prevents ambient cross-run contamination
+        fingerprint_index_path=None,
         crossref_enabled=False,
         openalex_enabled=False,
         das_resolution_enabled=False,
@@ -248,7 +288,6 @@ def cmd_screen(args: argparse.Namespace) -> None:
                 message=step.reason,
             ))
 
-        # Check pre-run crash injection on first detector if requested before step completes
         if args.inject_crash_detector == "__before_screen__":
             os._exit(137)
 
@@ -275,7 +314,7 @@ def cmd_screen(args: argparse.Namespace) -> None:
             job_id=args.job_id,
             doc_hash=doc_hash,
             status="done",
-            verdict=outcome.verdict,  # type: ignore[arg-type]
+            verdict=outcome.verdict,
             score=outcome.score,
             parse_ms=parse_ms,
             total_ms=round((time.perf_counter() - t_total0) * 1000.0, 1),
@@ -352,11 +391,12 @@ def cmd_table_slice(args: argparse.Namespace) -> None:
     limit = max(1, min(int(args.limit), 500))
     sliced = [[str(c) if c is not None else "" for c in row] for row in all_rows[offset : offset + limit]]
 
+    tbl_title, tbl_source = _table_display_meta(target, fallback_source="")
     resp = TableSliceResponse(
         doc_hash=args.doc_hash,
         table_id=args.table_id,
-        title=str(getattr(target, "caption", "") or getattr(target, "title", "") or args.table_id),
-        source_file=str(getattr(target, "source_file", "") or ""),
+        title=tbl_title or args.table_id,
+        source_file=tbl_source,
         headers=headers,
         rows=sliced,
         total_rows=len(all_rows),
@@ -364,6 +404,57 @@ def cmd_table_slice(args: argparse.Namespace) -> None:
         limit=limit,
     )
     _atomic_write_text(Path(args.result_out), resp.model_dump_json(indent=2))
+
+
+def cmd_search_text(args: argparse.Namespace) -> None:
+    import re
+
+    cas = CasStore(Path(args.cas_root))
+    tb_path = cas.doc_dir(args.doc_hash) / "text_blocks.json"
+    if tb_path.exists():
+        blocks = json.loads(tb_path.read_text(encoding="utf-8"))
+    else:
+        ir_path = cas.ir_path(args.doc_hash)
+        if not ir_path.exists():
+            raise FileNotFoundError(f"Cached ParsedDoc IR missing for doc_hash={args.doc_hash}")
+        doc = pickle.loads(ir_path.read_bytes())
+        _write_text_blocks_cache(cas, args.doc_hash, doc)
+        blocks = json.loads(tb_path.read_text(encoding="utf-8"))
+
+    query = str(args.query or "")
+    use_regex = bool(args.regex)
+    limit = max(1, min(int(args.limit), 100))
+    pattern = re.compile(query if use_regex else re.escape(query), re.IGNORECASE)
+
+    matches: list[dict[str, Any]] = []
+    total_hits = 0
+    for blk in blocks:
+        text = str(blk.get("text") or "")
+        page = int(blk.get("page", 0))
+        for m in pattern.finditer(text):
+            total_hits += 1
+            if len(matches) < limit:
+                s = max(0, m.start() - 80)
+                e = min(len(text), m.end() + 100)
+                snip = re.sub(r"\s+", " ", text[s:e]).strip()
+                matches.append(
+                    {
+                        "page": page,
+                        "page_1based": page + 1,
+                        "match": m.group(0),
+                        "snippet": snip,
+                    }
+                )
+    out = {
+        "doc_hash": args.doc_hash,
+        "query": query,
+        "regex": use_regex,
+        "match_count": total_hits,
+        "truncated": total_hits > len(matches),
+        "parse_pdf_calls": 0,
+        "matches": matches,
+    }
+    _atomic_write_text(Path(args.result_out), json.dumps(out, ensure_ascii=False, indent=2))
 
 
 def cmd_render_page(args: argparse.Namespace) -> None:
@@ -432,6 +523,14 @@ def main() -> None:
     pr.add_argument("--cas-root", required=True)
     pr.add_argument("--result-out", required=True)
 
+    pst = sub.add_parser("search-text")
+    pst.add_argument("--doc-hash", required=True)
+    pst.add_argument("--query", required=True)
+    pst.add_argument("--regex", action="store_true")
+    pst.add_argument("--limit", type=int, default=15)
+    pst.add_argument("--cas-root", required=True)
+    pst.add_argument("--result-out", required=True)
+
     pl = sub.add_parser("list-detectors")
     pl.add_argument("--result-out", required=True)
 
@@ -444,6 +543,8 @@ def main() -> None:
         cmd_table_slice(args)
     elif args.cmd == "render-page":
         cmd_render_page(args)
+    elif args.cmd == "search-text":
+        cmd_search_text(args)
     else:
         cmd_list_detectors(args)
 

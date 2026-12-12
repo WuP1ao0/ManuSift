@@ -94,16 +94,19 @@ def test_full_backend_lifecycle_faults_and_agent(live_server) -> None:
         assert anon.get("/api/v1/jobs").status_code == 401
 
     with httpx.Client(base_url=base, headers=headers, timeout=120.0, trust_env=False) as client:
-        # 2. Agent tool surface is converged to exactly 8 read-only forensic tools
+        # 2. Agent tool surface is converged to exactly 9 read-only forensic tools
         tools = client.get("/api/v1/agent/tools").json()
-        assert len(tools) == 8
+        assert len(tools) == 9
         assert {t["name"] for t in tools} >= {
             "get_document_overview",
             "list_issues",
             "inspect_issue",
+            "list_findings",
             "query_table_slice",
             "run_targeted_detector",
             "render_page_image",
+            "verify_stat_recompute",
+            "search_document_text",
         }
 
         # 3. Full screen with stdout-noise injection

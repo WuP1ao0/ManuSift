@@ -174,13 +174,25 @@ def _load_import_path(path: str) -> ImageForensicsBackend | None:
         return None
 
 
+_BACKEND_CACHE: dict[str, list[ImageForensicsBackend]] = {}
+
+
+def clear_backend_cache() -> None:
+    """Clear the cached backend instances (for tests or dynamic reloads)."""
+    _BACKEND_CACHE.clear()
+
+
 def list_backend_names() -> list[str]:
     """Configured backend names (for CLI / benchmark harness)."""
     return list(_parse_backend_spec())
 
 
 def get_optional_backends() -> list[ImageForensicsBackend]:
-    """Instantiate backends from ``MANUSIFT_IMAGE_BACKEND``."""
+    """Instantiate (and cache) backends keyed by ``MANUSIFT_IMAGE_BACKEND``."""
+    env_key = os.environ.get("MANUSIFT_IMAGE_BACKEND", "").strip()
+    cached = _BACKEND_CACHE.get(env_key)
+    if cached is not None:
+        return list(cached)
     out: list[ImageForensicsBackend] = []
     seen: set[str] = set()
     for spec in _parse_backend_spec():
@@ -192,6 +204,7 @@ def get_optional_backends() -> list[ImageForensicsBackend]:
             continue
         seen.add(name)
         out.append(b)
+    _BACKEND_CACHE[env_key] = list(out)
     return out
 
 

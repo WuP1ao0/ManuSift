@@ -46,6 +46,7 @@ from __future__ import annotations
 import io
 import os
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from PIL import Image
@@ -70,16 +71,19 @@ _CROSS_SIFT_MAX_FINDINGS = int(
 _JPEG_GHOST_QUALITIES = tuple(
     int(x)
     for x in os.environ.get(
-        "MANUSIFT_JPEG_GHOST_QUALITIES", "60,70,75,80,85,90,95"
+        "MANUSIFT_JPEG_GHOST_QUALITIES", "50,55,60,65,70,75,80,85,90,95"
     ).split(",")
     if x.strip().isdigit()
-) or (60, 70, 75, 80, 85, 90, 95)
+) or (50, 55, 60, 65, 70, 75, 80, 85, 90, 95)
 _JPEG_GHOST_MAX_SIDE = int(
     os.environ.get("MANUSIFT_JPEG_GHOST_MAX_SIDE", "512")
 )
 _JPEG_GHOST_GRID = int(os.environ.get("MANUSIFT_JPEG_GHOST_GRID", "8"))
 _JPEG_GHOST_STRENGTH_THR = float(
     os.environ.get("MANUSIFT_JPEG_GHOST_THR", "12.0")
+)
+_JPEG_GHOST_VALLEY_THR = float(
+    os.environ.get("MANUSIFT_JPEG_GHOST_VALLEY_THR", "0.22")
 )
 # Grid aHash is secondary when SIFT is available.
 _GRID_COPYMOVE_SECONDARY = os.environ.get(
@@ -149,8 +153,46 @@ _MIN_FORENSICS_BYTES = int(
 # Copy-move cells below this luminance std are flat backgrounds /
 # multi-panel gutters — ignore for cloning signal.
 _COPY_MOVE_MIN_CELL_STD = float(
-    os.environ.get("MANUSIFT_COPY_MOVE_MIN_CELL_STD", "8.0")
+    os.environ.get("MANUSIFT_COPY_MOVE_MIN_CELL_STD", "18.0")
 )
+_COPY_MOVE_MIN_CELL_ENTROPY = float(
+    os.environ.get("MANUSIFT_COPY_MOVE_MIN_CELL_ENTROPY", "4.2")
+)
+_COPY_MOVE_MIN_GRAD_STD = float(
+    os.environ.get("MANUSIFT_COPY_MOVE_MIN_GRAD_STD", "8.0")
+)
+
+
+def _gray_entropy(gray: np.ndarray) -> float:
+    """Shannon entropy (bits) of an 8-bit grayscale array."""
+    if gray.size == 0:
+        return 0.0
+    hist = np.bincount(gray.ravel().astype(np.uint8, copy=False), minlength=256)
+    probs = hist[hist > 0].astype(np.float64) / float(gray.size)
+    return float(-(probs * np.log2(probs)).sum())
+
+
+def _is_synthetic_chart_or_diagram(gray: np.ndarray) -> bool:
+    """True when a grayscale image looks like a clean vector chart / diagram.
+
+    Charts, bar plots, and line diagrams have mostly flat uniform background/fills
+    with sparse sharp text/axis edges — which cause systematic false positives in
+    ELA, grid aHash copy-move, and gel-seam heuristics.
+    """
+    if gray.ndim != 2 or gray.shape[0] < 16 or gray.shape[1] < 16:
+        return False
+    g = gray.astype(np.int16, copy=False)
+    dx = np.abs(np.diff(g, axis=1))
+    dy = np.abs(np.diff(g, axis=0))
+    flat_frac = float(((dx[:-1, :] <= 2) & (dy[:, :-1] <= 2)).mean())
+    qhist = np.bincount((gray // 8).ravel().astype(np.uint8, copy=False), minlength=32)
+    top4_frac = float(np.sort(qhist)[-4:].sum() / float(gray.size))
+    ent = _gray_entropy(gray)
+    if ent < 2.8:
+        return True
+    if flat_frac >= 0.68 and (top4_frac >= 0.65 or ent < 3.8):
+        return True
+    return False
 
 
 def _image_geometry(img: ExtractedImage) -> tuple[int, int, int]:
@@ -326,6 +368,20 @@ def _ela_check(
     if _is_decorative_or_too_small(img):
         return None
 
+    # Check for synthetic charts / uniform PNG diagrams before ELA:
+    # sharp vector edges on solid fills create massive JPEG ringing when
+    # re-encoded, producing guaranteed FPs on clean bar charts.
+    try:
+        with Image.open(path) as im_chk:
+            if max(im_chk.size) > 512:
+                im_chk = im_chk.copy()
+                im_chk.thumbnail((512, 512))
+            gray_chk = np.asarray(im_chk.convert("L"), dtype=np.uint8)
+        if _is_synthetic_chart_or_diagram(gray_chk):
+            return None
+    except Exception:  # noqa: BLE001
+        pass
+
     std, max_local = _ela_std(path, settings.ela_quality)
     if np.isnan(std):
         return None
@@ -333,32 +389,36 @@ def _ela_check(
     thr = float(settings.ela_std_threshold)
     fmt = _source_format(path)
     # PNG/TIFF never lived as JPEG: re-encoding at q=N invents large
-    # residuals. Require higher absolute error for high severity.
+    # uniform residuals across textured blots/photos. Require strong
+    # localization (max_local >> global_std) and higher absolute error.
     png_like = fmt in {"png", "tif", "tiff", "bmp", "gif", "webp"}
-    high_mult = 4.0 if png_like else 2.5
-    med_mult = 2.5 if png_like else 1.5
+    high_mult = 4.5 if png_like else 2.5
+    med_mult = 3.0 if png_like else 1.5
 
-    # Use max-local-block-std as the trigger. A uniformly-edited
-    # image has both stds low; a spliced image has max_local much
-    # higher than global.
     if max_local < thr:
         return None
+    contrast_ratio = max_local / max(std, 0.5)
+    if png_like and (max_local < thr * 1.8 or contrast_ratio < 2.2):
+        return None
 
-    if max_local >= thr * high_mult:
+    if max_local >= thr * high_mult and contrast_ratio >= 2.5:
         severity = "high"
-    elif max_local >= thr * med_mult:
+    elif max_local >= thr * med_mult and (not png_like or contrast_ratio >= 2.8):
         severity = "medium"
     else:
         severity = "low"
 
     # Even with high residual, pure raster sources are often "format
-    # artefact" not splice — demote one step unless extremely high.
+    # artefact" not splice — cap PNG-only ELA at low unless extremely localized.
     flags: list[str] = []
     if png_like:
         flags.append("png_like_source")
-        if severity == "high" and max_local < thr * 5.0:
+        if severity == "high" and max_local < thr * 5.5:
             severity = "medium"
             flags.append("png_ela_capped")
+        if severity == "medium" and contrast_ratio < 3.2:
+            severity = "low"
+            flags.append("png_ela_low_contrast_capped")
 
     title = "Image has anomalously high JPEG re-encoding error"
     evidence = (
@@ -426,33 +486,57 @@ def _copy_move_pairs(
             w, h = im.size
             if w < 32 or h < 32:
                 return []
+            full_gray = np.asarray(im.convert("L"), dtype=np.uint8)
+            # Clean bar charts / synthetic diagrams produce trivial grid hash collisions.
+            if _is_synthetic_chart_or_diagram(full_gray):
+                return []
             grid = settings.copy_move_grid
             cell_w = w // grid
             cell_h = h // grid
             if cell_w < 8 or cell_h < 8:
                 return []
-            # (r, c, phash, cell_std)
-            hashes: list[tuple[int, int, str, float]] = []
+            # (r, c, phash, cell_std, tiny_vec)
+            hashes: list[tuple[int, int, str, float, np.ndarray]] = []
             for r in range(grid):
                 for c in range(grid):
                     box = (c * cell_w, r * cell_h, (c + 1) * cell_w, (r + 1) * cell_h)
                     cell = im.crop(box)
-                    gray = np.asarray(cell.convert("L"), dtype=np.float32)
-                    cell_std = float(gray.std()) if gray.size else 0.0
-                    # Skip flat gutter / background cells — common
-                    # multi-panel figure false positives.
+                    gray_u8 = np.asarray(cell.convert("L"), dtype=np.uint8)
+                    if gray_u8.size < 64:
+                        continue
+                    gray = gray_u8.astype(np.float32)
+                    cell_std = float(gray.std())
+                    # Require non-trivial local contrast, texture entropy, and
+                    # gradient variance so smooth blot backgrounds / gutters do not FP.
                     if cell_std < _COPY_MOVE_MIN_CELL_STD:
                         continue
-                    hashes.append((r, c, _cell_phash(cell), cell_std))
+                    if _gray_entropy(gray_u8) < _COPY_MOVE_MIN_CELL_ENTROPY:
+                        continue
+                    gx = np.diff(gray, axis=1)
+                    gy = np.diff(gray, axis=0)
+                    grad_std = float(
+                        np.sqrt(0.5 * (float(gx.var()) + float(gy.var())))
+                    )
+                    if grad_std < _COPY_MOVE_MIN_GRAD_STD:
+                        continue
+                    tiny = np.asarray(
+                        cell.convert("L").resize((16, 16)), dtype=np.float32
+                    ).ravel()
+                    tiny_std = float(tiny.std())
+                    if tiny_std < 1e-3:
+                        continue
+                    tiny_norm = (tiny - float(tiny.mean())) / tiny_std
+                    hashes.append((r, c, _cell_phash(cell), cell_std, tiny_norm))
     except Exception as exc:  # noqa: BLE001
         log.warning("copy-move decode failed", extra={"path": str(path), "err": str(exc)})
         return []
 
     matches: list[tuple[int, int, int, int, int]] = []
+    max_hamming = min(int(settings.copy_move_hamming_threshold), 3)
     for i in range(len(hashes)):
         for j in range(i + 1, len(hashes)):
-            r1, c1, h1, _s1 = hashes[i]
-            r2, c2, h2, _s2 = hashes[j]
+            r1, c1, h1, _s1, v1 = hashes[i]
+            r2, c2, h2, _s2, v2 = hashes[j]
             # Only flag *spatially separated* cells — adjacent cells match
             # trivially because they share content. We require either
             # different row or a column gap of >= 2.
@@ -461,8 +545,12 @@ def _copy_move_pairs(
             ai = int(h1, 16)
             bi = int(h2, 16)
             d = bin(ai ^ bi).count("1")
-            if d <= settings.copy_move_hamming_threshold:
-                matches.append((r1, c1, r2, c2, d))
+            if d <= max_hamming:
+                # Verify pixel-level normalized cross-correlation so random
+                # blot backgrounds sharing a coarse 8x8 sign pattern do not FP.
+                corr = float(np.dot(v1, v2) / float(v1.size))
+                if corr >= 0.88:
+                    matches.append((r1, c1, r2, c2, d))
     return matches
 
 
@@ -540,13 +628,17 @@ def _copy_move_check(
             severity = _downgrade_severity(severity, 1)
 
     flags = list(layout_flags)
-    # P0: when SIFT already flagged the same image, grid is corroboration
-    # only — demote so primary SIFT findings dominate the report.
+    # P0: when SIFT is live, grid aHash is strictly a low-severity secondary
+    # corroboration cue so primary SIFT findings dominate without FPs.
     if secondary:
         flags.append("secondary_to_sift")
-    if secondary and sift_already_flagged:
-        severity = _downgrade_severity(severity, 1)
-        flags.append("corroboration_only")
+        if severity == "high":
+            severity = "medium"
+        if sift_already_flagged:
+            severity = "low"
+            flags.append("corroboration_only")
+        elif len(matches) < 5:
+            severity = "low"
 
     title = "Possible copy-move region inside this image"
     if secondary:
@@ -639,6 +731,9 @@ def _sift_copy_move_check(
         "image_path": img.image_path,
         "primary": True,
     }
+    for k in ("bbox_a", "bbox_b", "regions"):
+        if k in analysis.extra:
+            raw[k] = analysis.extra[k]
     return analysis.severity, title, evidence, location, raw
 
 
@@ -647,12 +742,17 @@ def _sift_copy_move_check(
 # ---------------------------------------------------------------------------
 
 def _jpeg_ghost_metrics(path: Path) -> tuple[float, float, dict]:
-    """Return ``(ghost_strength, preferred_q_entropy, detail)``.
+    """Return ``(valley_score, preferred_q_entropy, detail)``.
 
-    Multi-quality re-encode residuals (Farid-style JPEG ghost
-    simplification): for each block, residual varies with quality;
-    spliced / double-compressed regions often show a different
-    preferred quality or larger residual swing than the background.
+    Farid-style JPEG ghost detection:
+    For each block ``(r, c)``, compute the normalized residual curve across
+    candidate JPEG qualities:
+        ``R_norm[q, r, c] = (R[q, r, c] - min_q) / max(max_q - min_q, 1e-6)``
+    Then compare each textured block's curve against the image-median curve
+    ``med_curve[q]``. A region originally saved at lower quality ``q0 < q_max``
+    exhibits a spatially coherent dip (``med_curve[q0] - R_norm[q0, r, c]``
+    significantly positive, or a local minimum at ``q0``) relative to the rest
+    of the image.
     """
     try:
         with Image.open(path) as im_raw:
@@ -670,6 +770,10 @@ def _jpeg_ghost_metrics(path: Path) -> tuple[float, float, dict]:
         )
         return 0.0, 0.0, {"error": str(exc)}
 
+    gray_chk = np.asarray(original.convert("L"), dtype=np.uint8)
+    if _is_synthetic_chart_or_diagram(gray_chk):
+        return 0.0, 0.0, {"skipped": "synthetic_chart"}
+
     arr = np.asarray(original, dtype=np.int16)
     h, w = arr.shape[0], arr.shape[1]
     g = _JPEG_GHOST_GRID
@@ -677,6 +781,13 @@ def _jpeg_ghost_metrics(path: Path) -> tuple[float, float, dict]:
     qualities = list(_JPEG_GHOST_QUALITIES)
     # residuals[q_idx, r, c]
     residuals = np.zeros((len(qualities), g, g), dtype=np.float32)
+    block_std = np.zeros((g, g), dtype=np.float32)
+    for r in range(g):
+        for c in range(g):
+            gb = gray_chk[r * bh : (r + 1) * bh, c * bw : (c + 1) * bw]
+            if gb.size:
+                block_std[r, c] = float(gb.std())
+
     for qi, quality in enumerate(qualities):
         buf = io.BytesIO()
         try:
@@ -695,22 +806,120 @@ def _jpeg_ghost_metrics(path: Path) -> tuple[float, float, dict]:
                 if block.size:
                     residuals[qi, r, c] = float(block.mean())
 
-    # Per-block residual swing across quality
+    # Raw swing (kept for telemetry / backward compatibility)
     swing = residuals.max(axis=0) - residuals.min(axis=0)
     ghost_strength = float(swing.max()) if swing.size else 0.0
-    # Preferred quality index per block
-    pref = residuals.argmin(axis=0)
-    # Normalized entropy of preferred-Q histogram (0..1-ish)
-    hist = np.bincount(pref.ravel(), minlength=len(qualities)).astype(
-        np.float64
-    )
-    hist = hist / max(1.0, hist.sum())
-    nz = hist[hist > 0]
-    entropy = float(-(nz * np.log2(nz)).sum()) if nz.size else 0.0
+
+    # Normalized residual curve per block across qualities:
+    # R_norm = (R_q - min_q) / max(max_q - min_q, 1e-6)
+    r_min = residuals.min(axis=0, keepdims=True)
+    r_max = residuals.max(axis=0, keepdims=True)
+    denom = np.maximum(r_max - r_min, 1e-6)
+    r_norm = (residuals - r_min) / denom
+
+    # Mask out flat / blank blocks (tiny std or tiny residual swing)
+    valid_mask = (block_std >= 6.0) & (swing >= 0.4)
+    n_valid = int(valid_mask.sum())
+    if n_valid < 6 or len(qualities) < 3:
+        return 0.0, 0.0, {
+            "qualities": qualities,
+            "ghost_strength": ghost_strength,
+            "valley_score": 0.0,
+            "preferred_q_entropy": 0.0,
+            "grid": g,
+        }
+
+    # Image-median normalized residual curve over valid textured blocks
+    med_curve = np.median(r_norm[:, valid_mask], axis=1)  # shape (Q,)
+    # Relative dip below median curve: positive where a block has anomalously
+    # low normalized residual at quality q (classic JPEG ghost signature).
+    dip = med_curve[:, None, None] - r_norm  # shape (Q, g, g)
+    dip[:, ~valid_mask] = 0.0
+
+    # Inspect lower qualities q < max(qualities) (exclude highest quality where
+    # all blocks naturally drop to 0) for spatially coherent anomaly clusters.
+    best_cluster_score = 0.0
+    best_q = qualities[0]
+    best_blocks: list[list[int]] = []
+    best_z = 0.0
+    for qi in range(len(qualities) - 1):
+        layer = dip[qi]
+        vals = layer[valid_mask]
+        layer_med = float(np.median(vals))
+        layer_mad = float(np.median(np.abs(vals - layer_med))) * 1.4826
+        layer_scale = max(layer_mad, 0.04)
+        # Candidate ghost blocks: noticeably below median curve AND statistically outlier
+        cand = valid_mask & (layer >= _JPEG_GHOST_VALLEY_THR) & (
+            (layer - layer_med) / layer_scale >= 3.0
+        )
+        if not np.any(cand):
+            continue
+        # Connected-component check (4-neighborhood) for spatial coherence
+        visited = np.zeros((g, g), dtype=bool)
+        for rr in range(g):
+            for cc in range(g):
+                if not cand[rr, cc] or visited[rr, cc]:
+                    continue
+                comp: list[tuple[int, int]] = []
+                stack = [(rr, cc)]
+                visited[rr, cc] = True
+                while stack:
+                    cr, cc2 = stack.pop()
+                    comp.append((cr, cc2))
+                    for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                        nr, nc = cr + dr, cc2 + dc
+                        if (
+                            0 <= nr < g
+                            and 0 <= nc < g
+                            and cand[nr, nc]
+                            and not visited[nr, nc]
+                        ):
+                            visited[nr, nc] = True
+                            stack.append((nr, nc))
+                # Ignore tiny single-block noise unless extraordinarily strong,
+                # and ignore >50% of image (background, not spliced patch).
+                if len(comp) > max(2, n_valid // 2):
+                    continue
+                comp_dips = [float(layer[r0, c0]) for r0, c0 in comp]
+                mean_dip = float(np.mean(comp_dips))
+                max_dip = float(np.max(comp_dips))
+                z_val = (mean_dip - layer_med) / layer_scale
+                if len(comp) >= 2:
+                    score = mean_dip
+                elif max_dip >= _JPEG_GHOST_VALLEY_THR * 1.8 and z_val >= 5.0:
+                    score = max_dip * 0.85
+                else:
+                    continue
+                if score > best_cluster_score:
+                    best_cluster_score = score
+                    best_q = qualities[qi]
+                    best_blocks = [[int(r0), int(c0)] for r0, c0 in comp]
+                    best_z = float(z_val)
+
+    # Also compute preferred-quality entropy using each block's max-dip quality
+    # (excluding the trivial monotonic q_max endpoint).
+    dip_interior = dip[:-1, :, :]
+    pref_idx = np.argmax(dip_interior, axis=0)
+    strong_pref = pref_idx[valid_mask & (dip_interior.max(axis=0) >= 0.08)]
+    if strong_pref.size >= 4:
+        hist = np.bincount(
+            strong_pref.ravel(), minlength=max(1, len(qualities) - 1)
+        ).astype(np.float64)
+        hist = hist / max(1.0, hist.sum())
+        nz = hist[hist > 0]
+        entropy = float(-(nz * np.log2(nz)).sum()) if nz.size else 0.0
+    else:
+        entropy = 0.0
+
     detail = {
         "qualities": qualities,
-        "ghost_strength": ghost_strength,
-        "preferred_q_entropy": entropy,
+        "ghost_strength": round(ghost_strength, 4),
+        "valley_score": round(best_cluster_score, 4),
+        "valley_zscore": round(best_z, 3),
+        "anomaly_quality": int(best_q),
+        "anomaly_blocks": best_blocks[:16],
+        "anomaly_block_count": len(best_blocks),
+        "preferred_q_entropy": round(entropy, 4),
         "max_swing_block": [
             int(x) for x in np.unravel_index(int(swing.argmax()), swing.shape)
         ]
@@ -718,7 +927,7 @@ def _jpeg_ghost_metrics(path: Path) -> tuple[float, float, dict]:
         else [],
         "grid": g,
     }
-    return ghost_strength, entropy, detail
+    return best_cluster_score, entropy, detail
 
 
 def _jpeg_ghost_check(
@@ -736,26 +945,27 @@ def _jpeg_ghost_check(
     if fmt not in {"jpg", "jpeg", "jpe"}:
         return None
 
-    strength, entropy, detail = _jpeg_ghost_metrics(path)
-    thr = _JPEG_GHOST_STRENGTH_THR
-    # Need residual swing OR multimodal preferred-Q
-    if strength < thr and entropy < 1.2:
+    valley_score, entropy, detail = _jpeg_ghost_metrics(path)
+    n_blocks = int(detail.get("anomaly_block_count") or 0)
+    if valley_score < _JPEG_GHOST_VALLEY_THR or n_blocks < 1:
         return None
 
-    if strength >= thr * 2.0 or entropy >= 2.0:
+    if valley_score >= 0.45 and n_blocks >= 2:
         severity = "high"
-    elif strength >= thr * 1.3 or entropy >= 1.5:
+    elif valley_score >= 0.28 and n_blocks >= 2:
         severity = "medium"
     else:
         severity = "low"
 
+    q_anom = detail.get("anomaly_quality")
     title = "JPEG ghost / double-compression residual anomaly"
     evidence = (
-        f"Multi-quality JPEG re-encode residual swing max="
-        f"{strength:.2f} (threshold {thr:.1f}); preferred-quality "
-        f"map entropy={entropy:.2f}. Spatially inconsistent "
-        "compression fingerprints can indicate splicing or "
-        "re-saved composite regions. Confirm visually."
+        f"Normalized multi-quality JPEG ghost detected a spatially coherent "
+        f"residual valley ({n_blocks} block(s)) at Q={q_anom} with normalized "
+        f"dip={valley_score:.2f} (z={detail.get('valley_zscore', 0):.1f}; "
+        f"raw swing={detail.get('ghost_strength', 0):.2f}). Spatially "
+        "inconsistent compression history can indicate a spliced or re-saved "
+        "region. Confirm visually."
     )
     location = f"Page {img.page + 1} / image {img.index}"
     raw = {
@@ -778,15 +988,10 @@ def _vertical_gel_seam_check(
 ) -> tuple[str, str, str, str, dict] | None:
     """Flag a strong vertical discontinuity (common gel-lane splice cue).
 
-    Computes column-wise mean absolute horizontal gradient, finds a
-    thin peak away from left/right margins, and scores prominence
-    vs local baseline.
-
-    Negative-controls hardening (2026-07):
-    * reject pure white/black multi-panel gutters
-    * require left/right intensity or texture asymmetry
-    * require prominence **and** median-ratio gates
-    * severity capped at **medium** (single-image heuristic ≠ high)
+    Uses unsmoothed signed column-step + paired-window discontinuity and
+    background noise-variance ratio so realistic noisy Western blot splices
+    (exposure shifts or noise-floor jumps) are caught without firing on clean
+    blots, bar charts, or multi-panel gutters.
     """
     if not img.image_path:
         return None
@@ -806,108 +1011,206 @@ def _vertical_gel_seam_check(
                 nh = max(32, int(h * scale))
                 gray = gray.resize((nw, nh))
                 w, h = gray.size
-            arr = np.asarray(gray, dtype=np.float32)
+            arr_u8 = np.asarray(gray, dtype=np.uint8)
+            arr = arr_u8.astype(np.float32)
     except Exception:  # noqa: BLE001
         return None
 
-    # Column gradient energy: mean |dI/dx| over rows.
-    dx = np.abs(np.diff(arr, axis=1))
-    col_energy = dx.mean(axis=0)
-    if col_energy.size < 16:
+    # Reject synthetic bar charts / line diagrams (sharp bar edges are not gel splices).
+    if _is_synthetic_chart_or_diagram(arr_u8):
         return None
-    # Light smooth
-    kernel = np.array([0.25, 0.5, 0.25], dtype=np.float32)
-    padded = np.pad(col_energy, (1, 1), mode="edge")
-    smooth = np.convolve(padded, kernel, mode="valid")
-    med = float(np.median(smooth)) + 1e-6
-    # Exclude outer 12% margins (figure borders / page crop edges).
-    margin = max(4, int(0.12 * smooth.size))
-    interior = smooth[margin : smooth.size - margin]
-    if interior.size < 8:
+
+    if w < 32 or h < 24:
         return None
-    peak_idx_rel = int(np.argmax(interior))
-    peak_idx = peak_idx_rel + margin
-    peak = float(smooth[peak_idx])
-    # Local baseline: median of neighborhoods excluding ±2 around peak.
-    left = smooth[max(margin, peak_idx - 12) : max(margin, peak_idx - 2)]
-    right = smooth[
-        min(smooth.size - margin, peak_idx + 3) : min(
-            smooth.size - margin, peak_idx + 13
+
+    margin = max(8, int(0.12 * w))
+    if w - 2 * margin < 16:
+        return None
+
+    # 1. Unsmoothed signed column step: mean_rows(arr[:, x+1] - arr[:, x]).
+    #    Random zero-mean sensor noise cancels by sqrt(h), while a real full-height
+    #    gel splice adds coherently across rows!
+    diff_x = arr[:, 1:] - arr[:, :-1]  # shape (h, w-1)
+    signed_step = np.abs(diff_x.mean(axis=0))  # shape (w-1,)
+    # Also compute median-across-rows step (immune to localized dark blot bands)
+    median_step = np.abs(np.median(diff_x, axis=0))
+
+    # 2. Per-column high-pass vertical noise (robust median of |2nd vertical diff|)
+    #    so noise-only splices (same mean, different sensor noise) stand out.
+    d2y = np.abs(arr[:-2, :] - 2.0 * arr[1:-1, :] + arr[2:, :])
+    col_noise = np.median(d2y, axis=0).astype(np.float32)  # shape (w,)
+
+    # Evaluate interior slice [margin : w - 1 - margin]
+    end_idx = (w - 1) - margin
+    interior_step = signed_step[margin:end_idx]
+    if interior_step.size < 8:
+        return None
+
+    # Candidate A: strongest sharp signed-step column
+    step_med = float(np.median(interior_step))
+    step_mad = float(np.median(np.abs(interior_step - step_med))) * 1.4826
+    step_scale = max(step_mad, 0.35)
+    peak_step_idx = int(np.argmax(interior_step)) + margin
+    peak_step = float(signed_step[peak_step_idx])
+    peak_med_step = float(median_step[peak_step_idx])
+    step_z = (peak_step - step_med) / step_scale
+
+    # Candidate B: strongest noise-variance transition column (paired 8-col window)
+    win = max(6, min(12, w // 24))
+    best_noise_idx = margin
+    best_noise_ratio = 1.0
+    best_noise_z = 0.0
+    noise_steps = np.zeros(w - 1, dtype=np.float32)
+    for x in range(max(margin, win), min(end_idx, w - win)):
+        ln = float(np.median(col_noise[x - win : x]))
+        rn = float(np.median(col_noise[x : x + win]))
+        noise_steps[x] = abs(rn - ln)
+    n_interior = noise_steps[margin:end_idx]
+    if n_interior.size >= 8:
+        n_peak_rel = int(np.argmax(n_interior))
+        best_noise_idx = n_peak_rel + margin
+        ln = float(np.median(col_noise[max(0, best_noise_idx - win) : best_noise_idx]))
+        rn = float(np.median(col_noise[best_noise_idx : min(w, best_noise_idx + win)]))
+        if min(ln, rn) >= 1.2:
+            best_noise_ratio = max(ln, rn) / max(min(ln, rn), 0.5)
+            n_med = float(np.median(n_interior))
+            n_mad = float(np.median(np.abs(n_interior - n_med))) * 1.4826
+            best_noise_z = (float(noise_steps[best_noise_idx]) - n_med) / max(n_mad, 0.25)
+
+    def _is_gutter(col_i: int) -> bool:
+        for dc in range(-_SEAM_GUTTER_NEIGHBOR, _SEAM_GUTTER_NEIGHBOR + 1):
+            c = col_i + dc
+            if 0 <= c < w:
+                col_vals = arr[:, c]
+                m = float(col_vals.mean())
+                if m >= _SEAM_GUTTER_HI or m <= _SEAM_GUTTER_LO:
+                    return True
+                if float(col_vals.std()) < 1.5:
+                    return True
+        return False
+
+    def _window_stats(col_i: int) -> tuple[float, float, float, float]:
+        lo = max(0, col_i - win)
+        hi = min(w, col_i + 1 + win)
+        l_band = arr[:, lo : col_i + 1]
+        r_band = arr[:, col_i + 1 : hi]
+        l_mean = float(l_band.mean())
+        r_mean = float(r_band.mean())
+        l_noise = float(np.median(col_noise[lo : col_i + 1])) + 1e-6
+        r_noise = float(np.median(col_noise[col_i + 1 : hi])) + 1e-6
+        mean_jump = abs(l_mean - r_mean)
+        noise_ratio = max(l_noise, r_noise) / max(min(l_noise, r_noise), 0.5)
+        # Paired-window t-like statistic using row-wise window means
+        row_diff = r_band.mean(axis=1) - l_band.mean(axis=1)
+        pooled_sd = float(row_diff.std()) + 1e-6
+        t_stat = abs(float(row_diff.mean())) / (pooled_sd / float(np.sqrt(max(1, h))))
+        return mean_jump, noise_ratio, t_stat, float(arr[:, col_i].mean())
+
+    # Evaluate Candidate A (sharp intensity step splice)
+    chosen_col: int | None = None
+    cue_mode = ""
+    prominence = 0.0
+    ratio_med = 0.0
+    mean_jump = 0.0
+    noise_ratio = 1.0
+    peak_col_mean = 0.0
+    n_strong = 0
+
+    if not _is_gutter(peak_step_idx):
+        # Local baseline excluding ±2 around peak
+        l_nb = signed_step[max(margin, peak_step_idx - 12) : max(margin, peak_step_idx - 2)]
+        r_nb = signed_step[
+            min(end_idx, peak_step_idx + 3) : min(end_idx, peak_step_idx + 13)
+        ]
+        nb = np.concatenate([l_nb, r_nb]) if (l_nb.size + r_nb.size) > 0 else interior_step
+        base = float(np.median(nb)) + 1e-6
+        prom_a = peak_step / base
+        rmed_a = peak_step / (step_med + 1e-6)
+        # Sharpness: immediate ±2 neighbors must drop sharply (not a smooth blot band!)
+        nb_far = max(
+            float(signed_step[peak_step_idx - 2]) if peak_step_idx >= 2 else 0.0,
+            float(signed_step[peak_step_idx + 2]) if peak_step_idx + 2 < signed_step.size else 0.0,
         )
-    ]
-    neigh = (
-        np.concatenate([left, right])
-        if left.size + right.size > 0
-        else smooth
-    )
-    baseline = float(np.median(neigh)) + 1e-6
-    prominence = peak / baseline
-    ratio_med = peak / med
-    # Both gates required — OR was flooding multi-panel figures.
-    if prominence < _SEAM_PROMINENCE_THR or ratio_med < _SEAM_RATIO_THR:
-        return None
-    # Thin peak: neighbors should drop
-    left_v = float(smooth[peak_idx - 1]) if peak_idx > 0 else peak
-    right_v = (
-        float(smooth[peak_idx + 1]) if peak_idx + 1 < smooth.size else peak
-    )
-    if min(left_v, right_v) > peak * 0.92:
-        return None  # plateau / soft gradient, not a seam
+        sharp = nb_far < peak_step * 0.55
+        # Multi-peak guard (exclude >=3 separated strong peaks like grids/charts)
+        thr_multi = max(peak_step * 0.6, step_med * 4.0)
+        strong_cols = np.where(interior_step >= thr_multi)[0]
+        # Count distinct peak clusters separated by >= 4 px
+        n_clusters = 0
+        last_c = -10
+        for sc in strong_cols:
+            if int(sc) - last_c >= 4:
+                n_clusters += 1
+            last_c = int(sc)
+        mj, nr, t_stat, pcm = _window_stats(peak_step_idx)
+        # Check row consistency: top and bottom halves should agree in sign
+        top_step = float(diff_x[: h // 2, peak_step_idx].mean())
+        bot_step = float(diff_x[h // 2 :, peak_step_idx].mean())
+        full_height_consistent = (top_step * bot_step) > 0 and min(
+            abs(top_step), abs(bot_step)
+        ) >= peak_step * 0.35
+        if (
+            sharp
+            and full_height_consistent
+            and n_clusters <= 2
+            and step_z >= 6.0
+            and prom_a >= 4.0
+            and peak_step >= 6.0
+            and peak_med_step >= 4.0
+            and mj >= 8.0
+            and t_stat >= 6.0
+        ):
+            chosen_col = peak_step_idx
+            cue_mode = "signed_column_step"
+            prominence = prom_a
+            ratio_med = rmed_a
+            mean_jump = mj
+            noise_ratio = nr
+            peak_col_mean = pcm
+            n_strong = n_clusters
 
-    # Map peak from energy domain (w-1) back to image column index.
-    col_i = min(arr.shape[1] - 1, max(0, peak_idx))
-    peak_col_mean = float(arr[:, col_i].mean())
-    # Energy peaks sit on the *edge* of a white/black gutter, so check
-    # a neighborhood — not only the peak column itself.
-    gutter_hit = False
-    for dc in range(-_SEAM_GUTTER_NEIGHBOR, _SEAM_GUTTER_NEIGHBOR + 1):
-        c = col_i + dc
-        if 0 <= c < arr.shape[1]:
-            m = float(arr[:, c].mean())
-            if m >= _SEAM_GUTTER_HI or m <= _SEAM_GUTTER_LO:
-                gutter_hit = True
-                break
-    if gutter_hit:
-        return None  # multi-panel white/black gutter
-
-    # ≥2 similar interior peaks → multi-panel grid, not a single splice.
-    thr_multi = max(peak * 0.55, float(np.median(interior)) * 3.0)
-    n_strong = int(np.sum(interior >= thr_multi))
-    if n_strong >= 3:
-        return None
-
-    # Left/right fields around the seam must differ (true gel splice cue).
-    lo = max(0, col_i - 10)
-    mid_l = max(0, col_i - 1)
-    mid_r = min(arr.shape[1], col_i + 2)
-    hi = min(arr.shape[1], col_i + 11)
-    left_band = arr[:, lo:mid_l] if mid_l > lo else arr[:, lo : lo + 1]
-    right_band = arr[:, mid_r:hi] if hi > mid_r else arr[:, hi - 1 : hi]
-    left_mean = float(left_band.mean())
-    right_mean = float(right_band.mean())
-    left_std = float(left_band.std()) + 1e-6
-    right_std = float(right_band.std()) + 1e-6
-    mean_jump = abs(left_mean - right_mean)
-    noise_ratio = max(left_std, right_std) / min(left_std, right_std)
-    if mean_jump < _SEAM_MEAN_JUMP_MIN and noise_ratio < _SEAM_NOISE_RATIO_MIN:
-        return None
-
-    # Cap at medium: single-image edge peak is a screening note, not
-    # actionable high on its own (negative_controls_v1: 58 high FPs).
-    severity = "medium"
+    # Evaluate Candidate B (background noise-variance splice with matched mean)
     if (
-        prominence < _SEAM_PROMINENCE_THR * 1.25
-        and ratio_med < _SEAM_RATIO_THR * 1.25
+        chosen_col is None
+        and best_noise_ratio >= 1.85
+        and best_noise_z >= 4.5
+        and not _is_gutter(best_noise_idx)
     ):
+        mj, nr, _t_stat, pcm = _window_stats(best_noise_idx)
+        # Verify noise difference is sustained across top & bottom halves (full-height cut)
+        half = d2y.shape[0] // 2
+        ln_top = float(np.median(d2y[:half, max(0, best_noise_idx - win) : best_noise_idx]))
+        rn_top = float(np.median(d2y[:half, best_noise_idx : min(w, best_noise_idx + win)]))
+        ln_bot = float(np.median(d2y[half:, max(0, best_noise_idx - win) : best_noise_idx]))
+        rn_bot = float(np.median(d2y[half:, best_noise_idx : min(w, best_noise_idx + win)]))
+        same_dir = (rn_top - ln_top) * (rn_bot - ln_bot) > 0
+        ratio_top = max(ln_top, rn_top) / max(min(ln_top, rn_top), 0.5)
+        ratio_bot = max(ln_bot, rn_bot) / max(min(ln_bot, rn_bot), 0.5)
+        if same_dir and min(ratio_top, ratio_bot) >= 1.55 and nr >= 1.8:
+            chosen_col = best_noise_idx
+            cue_mode = "noise_variance_step"
+            prominence = best_noise_z
+            ratio_med = nr
+            mean_jump = mj
+            noise_ratio = nr
+            peak_col_mean = pcm
+            n_strong = 1
+
+    if chosen_col is None:
+        return None
+
+    severity = "medium"
+    if cue_mode == "signed_column_step" and prominence < 5.5 and mean_jump < 15.0:
+        severity = "low"
+    elif cue_mode == "noise_variance_step" and noise_ratio < 2.2:
         severity = "low"
 
-    frac = (peak_idx + 0.5) / float(smooth.size)
+    frac = (chosen_col + 0.5) / float(w - 1)
     title = "Possible vertical splice seam (gel/blot heuristic)"
     evidence = (
-        f"Column-wise edge energy peaks at relative x={frac:.2f} with "
-        f"prominence {prominence:.2f}× local baseline "
-        f"(median-normalized {ratio_med:.2f}); left/right mean jump "
-        f"{mean_jump:.1f}, noise ratio {noise_ratio:.2f}. Thin vertical "
+        f"Unsmoothed vertical discontinuity ({cue_mode}) at relative x={frac:.2f} "
+        f"(prominence={prominence:.2f}, left/right mean jump={mean_jump:.1f}, "
+        f"background noise ratio={noise_ratio:.2f}). Sharp full-height vertical "
         f"discontinuities are a common gel-lane splice cue on PubPeer; "
         f"confirm against uncropped original gels."
     )
@@ -915,8 +1218,10 @@ def _vertical_gel_seam_check(
     raw = {
         "kind": "vertical_gel_seam",
         "check": "vertical_gel_seam",
+        "cue_mode": cue_mode,
         "page": img.page,
         "index": img.index,
+        "seam_x": int(chosen_col),
         "prominence": round(prominence, 4),
         "ratio_to_median": round(ratio_med, 4),
         "seam_x_fraction": round(frac, 4),
@@ -935,13 +1240,19 @@ def _vertical_gel_seam_check(
 # ---------------------------------------------------------------------------
 
 def _cross_image_sift_findings(doc: ParsedDoc) -> list[Finding]:
-    """Keypoint match across different extracted images."""
+    """Keypoint match across different extracted images (including hflip)."""
     try:
-        from .sift_copymove import available, match_two_images
+        from .sift_copymove import (
+            _load_cv2,
+            _read_image,
+            available,
+            match_two_arrays,
+        )
     except Exception:  # noqa: BLE001
         return []
     if not available():
         return []
+    cv2 = _load_cv2()
 
     candidates: list[ExtractedImage] = []
     for img in doc.images or []:
@@ -953,10 +1264,11 @@ def _cross_image_sift_findings(doc: ParsedDoc) -> list[Finding]:
         if len(candidates) >= _CROSS_SIFT_MAX_IMAGES:
             break
 
-    # Precompute file sizes and SHA1 hashes once per image to avoid
-    # redundant stat()/hash calls inside the O(n²) pair loop.
+    # Precompute file sizes, SHA1 hashes, and decoded arrays once per image.
     _sizes: dict[str, int] = {}
     _sha1s: dict[str, str | None] = {}
+    _arrays: dict[str, Any] = {}
+    _flipped: dict[str, Any] = {}
     for img in candidates:
         p = Path(img.image_path)
         try:
@@ -964,6 +1276,10 @@ def _cross_image_sift_findings(doc: ParsedDoc) -> list[Finding]:
         except OSError:
             _sizes[img.image_path] = -1
         _sha1s[img.image_path] = _file_sha1(p)
+        arr = _read_image(img.image_path)
+        _arrays[img.image_path] = arr
+        if arr is not None and cv2 is not None:
+            _flipped[img.image_path] = cv2.flip(arr, 1)
 
     findings: list[Finding] = []
     for i in range(len(candidates)):
@@ -978,48 +1294,70 @@ def _cross_image_sift_findings(doc: ParsedDoc) -> list[Finding]:
                 if ha and hb and ha == hb:
                     continue
 
-            result = match_two_images(a.image_path, b.image_path)
+            arr_a = _arrays.get(a.image_path)
+            arr_b = _arrays.get(b.image_path)
+            if arr_a is None or arr_b is None:
+                continue
+
+            transform = "identity"
+            result = match_two_arrays(arr_a, arr_b)
+            id_inliers = result.inlier_count if (result.ok and result.flagged) else 0
+            if id_inliers < 25:
+                arr_b_flip = _flipped.get(b.image_path)
+                if arr_b_flip is not None:
+                    flip_res = match_two_arrays(arr_a, arr_b_flip)
+                    if flip_res.ok and flip_res.flagged and flip_res.inlier_count > id_inliers:
+                        result = flip_res
+                        transform = "hflip"
             if not result.ok or not result.flagged:
                 continue
+
+            t_note = " after horizontal flip" if transform == "hflip" else ""
+            raw_cross: dict[str, Any] = {
+                "kind": "cross_image_sift",
+                "image_a": {
+                    "page": a.page,
+                    "index": a.index,
+                    "image_path": a.image_path,
+                },
+                "image_b": {
+                    "page": b.page,
+                    "index": b.index,
+                    "image_path": b.image_path,
+                },
+                "match_count": result.match_count,
+                "inlier_count": result.inlier_count,
+                "ransac_model": result.ransac_model,
+                "backend": result.backend,
+                "transform": transform,
+            }
+            if "bbox_a" in result.extra:
+                raw_cross["bbox_a"] = result.extra["bbox_a"]
+            if "bbox_b" in result.extra:
+                raw_cross["bbox_b"] = result.extra["bbox_b"]
             findings.append(
                 Finding.make(
                     trace_id=doc.trace_id,
                     detector=ImageForensicsDetector.name,
                     severity=result.severity,
                     title=(
-                        "Cross-image local feature match "
+                        f"Cross-image local feature match{t_note} "
                         f"({result.inlier_count} RANSAC inliers)"
                     ),
                     evidence=(
-                        f"SIFT/ORB matched two different extractions with "
+                        f"SIFT/ORB matched two different extractions{t_note} with "
                         f"{result.match_count} Lowe-filtered matches and "
                         f"{result.inlier_count} RANSAC inliers "
                         f"(model={result.ransac_model or 'none'}, "
-                        f"backend={result.backend}). Consistent with "
-                        "reused panels/regions across figures after "
-                        "scale or mild rotation."
+                        f"backend={result.backend}, transform={transform}). "
+                        "Consistent with reused panels/regions across figures "
+                        "after scale, rotation, or horizontal flip."
                     ),
                     location=(
                         f"Page {a.page + 1} / image {a.index} -> "
                         f"Page {b.page + 1} / image {b.index}"
                     ),
-                    raw={
-                        "kind": "cross_image_sift",
-                        "image_a": {
-                            "page": a.page,
-                            "index": a.index,
-                            "image_path": a.image_path,
-                        },
-                        "image_b": {
-                            "page": b.page,
-                            "index": b.index,
-                            "image_path": b.image_path,
-                        },
-                        "match_count": result.match_count,
-                        "inlier_count": result.inlier_count,
-                        "ransac_model": result.ransac_model,
-                        "backend": result.backend,
-                    },
+                    raw=raw_cross,
                 )
             )
             if len(findings) >= _CROSS_SIFT_MAX_FINDINGS:
@@ -1091,16 +1429,24 @@ def _panel_then_match_findings(doc: ParsedDoc) -> list[Finding]:
                 union = wa * ha + wb * hb - inter
                 if union > 0 and inter / union > 0.4:
                     continue
+                transform = "identity"
                 m = match_two_arrays(crops[i], crops[j])
+                id_inliers = m.inlier_count if (m.ok and m.flagged) else 0
+                if id_inliers < 25:
+                    m_flip = match_two_arrays(crops[i], cv2.flip(crops[j], 1))
+                    if m_flip.ok and m_flip.flagged and m_flip.inlier_count > id_inliers:
+                        m = m_flip
+                        transform = "hflip"
                 if not m.ok or not m.flagged:
                     continue
+                t_note = " (hflip)" if transform == "hflip" else ""
                 findings.append(
                     Finding.make(
                         trace_id=doc.trace_id,
                         detector=ImageForensicsDetector.name,
                         severity=m.severity,
                         title=(
-                            f"Panel-to-panel SIFT match "
+                            f"Panel-to-panel SIFT match{t_note} "
                             f"({m.inlier_count} inliers)"
                         ),
                         evidence=(
@@ -1108,8 +1454,8 @@ def _panel_then_match_findings(doc: ParsedDoc) -> list[Finding]:
                             f"{i + 1} and {j + 1} share "
                             f"{m.inlier_count} RANSAC-confirmed "
                             f"local features (matches={m.match_count}, "
-                            f"backend={m.backend}). Suggests reused "
-                            "panel content inside a multipanel figure."
+                            f"backend={m.backend}, transform={transform}). "
+                            "Suggests reused panel content inside a multipanel figure."
                         ),
                         location=(
                             f"Page {img.page + 1} / image {img.index} "
@@ -1125,6 +1471,7 @@ def _panel_then_match_findings(doc: ParsedDoc) -> list[Finding]:
                             "inlier_count": m.inlier_count,
                             "ransac_model": m.ransac_model,
                             "backend": m.backend,
+                            "transform": transform,
                             "image_path": img.image_path,
                         },
                     )
@@ -1351,13 +1698,74 @@ def _full_image_duplicate_findings(doc: ParsedDoc) -> list[Finding]:
     return findings
 
 
+def _cell_bbox_px(img: ExtractedImage, row: int, col: int) -> list[int]:
+    """Compute [x, y, w, h] pixel bbox for a grid cell in an ExtractedImage."""
+    w, h, _b = _image_geometry(img)
+    cw = max(1, w // _TEXTURE_GRID) if w > 0 else _TEXTURE_CELL_SIDE
+    ch = max(1, h // _TEXTURE_GRID) if h > 0 else _TEXTURE_CELL_SIDE
+    return [int(col * cw), int(row * ch), int(cw), int(ch)]
+
+
 def _texture_overlap_findings(
     doc: ParsedDoc,
 ) -> list[Finding]:
-    """Find exact high-texture cell reuse across different images."""
+    """Find exact, rotated, or near high-texture cell reuse across images.
+
+    Deduplicates findings to emit at most 1 consolidated finding per image pair
+    (per signal kind, suppressing redundant near_texture_overlap when an exact
+    texture_overlap already matched the same pair) with region counts & top
+    bboxes in ``raw``.
+    """
     seen: dict[bytes, tuple[ExtractedImage, int, int, str, dict[int, str], float]] = {}
     near_seen: list[tuple[ExtractedImage, int, int, str, dict[int, str], float]] = []
-    findings: list[Finding] = []
+
+    # Group cell hits by canonical (pair_key, kind)
+    # entry: {"img_a": ExtractedImage, "img_b": ExtractedImage, "regions": list[dict]}
+    grouped: dict[tuple[tuple[int, int], tuple[int, int], str], dict] = {}
+
+    def _record(
+        kind: str,
+        img_a: ExtractedImage,
+        r_a: int,
+        c_a: int,
+        std_a: float,
+        img_b: ExtractedImage,
+        r_b: int,
+        c_b: int,
+        std_b: float,
+        *,
+        distance: int = 0,
+        rotation_degrees: int | None = None,
+    ) -> None:
+        ka = (img_a.page, img_a.index)
+        kb = (img_b.page, img_b.index)
+        if ka <= kb:
+            pair_k = (ka, kb, kind)
+            a_im, b_im = img_a, img_b
+            ra, ca, rb, cb = r_a, c_a, r_b, c_b
+            sa, sb = std_a, std_b
+        else:
+            pair_k = (kb, ka, kind)
+            a_im, b_im = img_b, img_a
+            ra, ca, rb, cb = r_b, c_b, r_a, c_a
+            sa, sb = std_b, std_a
+        bucket = grouped.setdefault(
+            pair_k,
+            {"img_a": a_im, "img_b": b_im, "regions": []},
+        )
+        reg: dict = {
+            "cell_a": [ra, ca],
+            "cell_b": [rb, cb],
+            "bbox_a": _cell_bbox_px(a_im, ra, ca),
+            "bbox_b": _cell_bbox_px(b_im, rb, cb),
+            "hash_distance": int(distance),
+            "std_a": round(float(sa), 2),
+            "std_b": round(float(sb), 2),
+        }
+        if rotation_degrees is not None:
+            reg["rotation_degrees"] = int(rotation_degrees)
+        bucket["regions"].append(reg)
+
     for img in doc.images:
         if _is_decorative_or_too_small(img):
             continue
@@ -1369,56 +1777,18 @@ def _texture_overlap_findings(
                 other, other_row, other_col, _other_hash, _other_rotated_hashes, other_std = prev
                 if (other.page, other.index) == (img.page, img.index):
                     continue
-                # If both images are full-file identical, the cell match is
-                # redundant with full_image_duplicate — keep one high hit.
-                sev = "high"
-                flags: list[str] = []
-                findings.append(
-                    Finding.make(
-                        trace_id=doc.trace_id,
-                        detector=ImageForensicsDetector.name,
-                        severity=sev,
-                        title=(
-                            "Near-identical local image texture reused "
-                            "across images"
-                        ),
-                        evidence=(
-                            "Two different extracted images contain an "
-                            "identical high-variance local texture block. "
-                            "This is consistent with reused gel/band, "
-                            "shadow, or defect texture and warrants manual "
-                            "inspection of the source panels."
-                        ),
-                        location=(
-                            f"Page {other.page + 1} / image {other.index} "
-                            f"cell ({other_row},{other_col}) -> "
-                            f"Page {img.page + 1} / image {img.index} "
-                            f"cell ({row},{col})"
-                        ),
-                        raw={
-                            "kind": "texture_overlap",
-                            "image_a": {
-                                "page": other.page,
-                                "index": other.index,
-                                "image_path": other.image_path,
-                            },
-                            "image_b": {
-                                "page": img.page,
-                                "index": img.index,
-                                "image_path": img.image_path,
-                            },
-                            "cell_a": [other_row, other_col],
-                            "cell_b": [row, col],
-                            "grid": _TEXTURE_GRID,
-                            "cell_side": _TEXTURE_CELL_SIDE,
-                            "std_a": other_std,
-                            "std_b": std,
-                            "flags": flags,
-                        },
-                    )
+                _record(
+                    "texture_overlap",
+                    other,
+                    other_row,
+                    other_col,
+                    other_std,
+                    img,
+                    row,
+                    col,
+                    std,
+                    distance=0,
                 )
-                if len(findings) >= _TEXTURE_MAX_FINDINGS:
-                    return findings
                 continue
             for (
                 other,
@@ -1448,105 +1818,150 @@ def _texture_overlap_findings(
                         None,
                     )
                 if rotation_match is not None:
-                    findings.append(
-                        Finding.make(
-                            trace_id=doc.trace_id,
-                            detector=ImageForensicsDetector.name,
-                            severity="medium",
-                            title=(
-                                "Rotated local image texture reused across images"
-                            ),
-                            evidence=(
-                                "Two different extracted images contain a "
-                                "matching high-variance local texture block "
-                                "after a right-angle rotation. This can match "
-                                "reused gel/band, shadow, or defect texture "
-                                "and warrants manual inspection."
-                            ),
-                            location=(
-                                f"Page {other.page + 1} / image {other.index} "
-                                f"cell ({other_row},{other_col}) -> "
-                                f"Page {img.page + 1} / image {img.index} "
-                                f"cell ({row},{col})"
-                            ),
-                            raw={
-                                "kind": "rotated_texture_overlap",
-                                "image_a": {
-                                    "page": other.page,
-                                    "index": other.index,
-                                    "image_path": other.image_path,
-                                },
-                                "image_b": {
-                                    "page": img.page,
-                                    "index": img.index,
-                                    "image_path": img.image_path,
-                                },
-                                "cell_a": [other_row, other_col],
-                                "cell_b": [row, col],
-                                "grid": _TEXTURE_GRID,
-                                "cell_side": _TEXTURE_CELL_SIDE,
-                                "rotation_degrees": rotation_match,
-                                "std_a": other_std,
-                                "std_b": std,
-                            },
-                        )
+                    _record(
+                        "rotated_texture_overlap",
+                        other,
+                        other_row,
+                        other_col,
+                        other_std,
+                        img,
+                        row,
+                        col,
+                        std,
+                        distance=0,
+                        rotation_degrees=rotation_match,
                     )
-                    if len(findings) >= _TEXTURE_MAX_FINDINGS:
-                        return findings
                     break
                 distance = bin(int(ahash, 16) ^ int(other_hash, 16)).count("1")
                 if distance > _TEXTURE_NEAR_HASH_DISTANCE:
                     continue
-                findings.append(
-                    Finding.make(
-                        trace_id=doc.trace_id,
-                        detector=ImageForensicsDetector.name,
-                        severity="medium",
-                        title=(
-                            "Similar local image texture reused across images"
-                        ),
-                        evidence=(
-                            "Two different extracted images contain highly "
-                            "similar high-variance local texture. This can "
-                            "match reused gel/band, shadow, or defect texture "
-                            "after brightness or compression changes and "
-                            "warrants manual inspection."
-                        ),
-                        location=(
-                            f"Page {other.page + 1} / image {other.index} "
-                            f"cell ({other_row},{other_col}) -> "
-                            f"Page {img.page + 1} / image {img.index} "
-                            f"cell ({row},{col})"
-                        ),
-                        raw={
-                            "kind": "near_texture_overlap",
-                            "image_a": {
-                                "page": other.page,
-                                "index": other.index,
-                                "image_path": other.image_path,
-                            },
-                            "image_b": {
-                                "page": img.page,
-                                "index": img.index,
-                                "image_path": img.image_path,
-                            },
-                            "cell_a": [other_row, other_col],
-                            "cell_b": [row, col],
-                            "grid": _TEXTURE_GRID,
-                            "cell_side": _TEXTURE_CELL_SIDE,
-                            "hash_distance": distance,
-                            "std_a": other_std,
-                            "std_b": std,
-                        },
-                    )
+                _record(
+                    "near_texture_overlap",
+                    other,
+                    other_row,
+                    other_col,
+                    other_std,
+                    img,
+                    row,
+                    col,
+                    std,
+                    distance=distance,
                 )
-                if len(findings) >= _TEXTURE_MAX_FINDINGS:
-                    return findings
                 break
-            # ponytail: keep a flat list of prior high-texture cells; upgrade
-            # path is bucketing by hash prefix if large image sets make this
-            # O(n^2) comparison too slow.
             near_seen.append((img, row, col, ahash, rotated_hashes, std))
+
+    # Build at most 1 consolidated finding per (image_pair, kind), skipping
+    # near_texture_overlap when exact texture_overlap already covers that pair.
+    exact_pairs = {
+        (ka, kb) for (ka, kb, kind) in grouped if kind == "texture_overlap"
+    }
+    findings: list[Finding] = []
+    kind_order = {
+        "texture_overlap": 0,
+        "rotated_texture_overlap": 1,
+        "near_texture_overlap": 2,
+    }
+    sorted_keys = sorted(
+        grouped.keys(), key=lambda k: (kind_order.get(k[2], 9), k[0], k[1])
+    )
+    for pair_k in sorted_keys:
+        ka, kb, kind = pair_k
+        if kind == "near_texture_overlap" and (ka, kb) in exact_pairs:
+            continue
+        bucket = grouped[pair_k]
+        a_im: ExtractedImage = bucket["img_a"]
+        b_im: ExtractedImage = bucket["img_b"]
+        regions: list[dict] = sorted(
+            bucket["regions"],
+            key=lambda r: (r["hash_distance"], -(r["std_a"] + r["std_b"])),
+        )
+        best = regions[0]
+        n_reg = len(regions)
+        top_regions = regions[:8]
+
+        if kind == "texture_overlap":
+            sev = "high"
+            title = (
+                f"Near-identical local image texture reused across images "
+                f"({n_reg} region{'s' if n_reg != 1 else ''})"
+            )
+            evidence = (
+                f"Two different extracted images share {n_reg} identical "
+                "high-variance local texture block(s). Consistent with reused "
+                "gel/band, shadow, or defect texture and warrants manual "
+                "inspection of the source panels."
+            )
+        elif kind == "rotated_texture_overlap":
+            sev = "medium"
+            rot_deg = best.get("rotation_degrees")
+            title = (
+                f"Rotated local image texture reused across images "
+                f"({n_reg} region{'s' if n_reg != 1 else ''}, {rot_deg}°)"
+            )
+            evidence = (
+                f"Two different extracted images share {n_reg} matching "
+                f"high-variance local texture block(s) after a right-angle "
+                f"rotation ({rot_deg}°). Warrants manual inspection."
+            )
+        else:
+            sev = "medium"
+            title = (
+                f"Similar local image texture reused across images "
+                f"({n_reg} region{'s' if n_reg != 1 else ''})"
+            )
+            evidence = (
+                f"Two different extracted images share {n_reg} highly similar "
+                f"high-variance local texture region(s) (best hash distance "
+                f"{best['hash_distance']}). Warrants manual inspection."
+            )
+
+        raw_tex: dict = {
+            "kind": kind,
+            "image_a": {
+                "page": a_im.page,
+                "index": a_im.index,
+                "image_path": a_im.image_path,
+            },
+            "image_b": {
+                "page": b_im.page,
+                "index": b_im.index,
+                "image_path": b_im.image_path,
+            },
+            "cell_a": best["cell_a"],
+            "cell_b": best["cell_b"],
+            "bbox_a": best["bbox_a"],
+            "bbox_b": best["bbox_b"],
+            "grid": _TEXTURE_GRID,
+            "cell_side": _TEXTURE_CELL_SIDE,
+            "region_count": n_reg,
+            "top_regions": top_regions,
+            "hash_distance": best["hash_distance"],
+            "std_a": best["std_a"],
+            "std_b": best["std_b"],
+            "flags": [],
+        }
+        if "rotation_degrees" in best:
+            raw_tex["rotation_degrees"] = best["rotation_degrees"]
+
+        findings.append(
+            Finding.make(
+                trace_id=doc.trace_id,
+                detector=ImageForensicsDetector.name,
+                severity=sev,
+                title=title,
+                evidence=evidence,
+                location=(
+                    f"Page {a_im.page + 1} / image {a_im.index} "
+                    f"cell ({best['cell_a'][0]},{best['cell_a'][1]}) -> "
+                    f"Page {b_im.page + 1} / image {b_im.index} "
+                    f"cell ({best['cell_b'][0]},{best['cell_b'][1]})"
+                    + (f" (+{n_reg - 1} more)" if n_reg > 1 else "")
+                ),
+                raw=raw_tex,
+            )
+        )
+        if len(findings) >= _TEXTURE_MAX_FINDINGS:
+            break
     return findings
 
 class ImageForensicsDetector:

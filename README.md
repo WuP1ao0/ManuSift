@@ -1,195 +1,147 @@
-# ManuSift
+# ManuSift v2
 
-<p align="center">
-  <img src="docs/assets/manusift.png" alt="ManuSift" width="920" />
-</p>
+ManuSift v2 is a local desktop workbench that screens academic manuscripts for figure, table, statistical, citation, and metadata anomalies. You supply a PDF manuscript and optional companion files in XLSX, XLS, CSV, or PDF format. The screening pipeline runs deterministically on your machine with no external API keys. It calibrates and clusters findings into prioritized issues, and it writes visual and tabular evidence to a local content-addressed store.
 
-<p align="center">
-  <strong>学术论文诚信筛查 agent · 离线检测内核 · 基于 pi SDK 的独立 TUI</strong><br/>
-  <a href="README.en.md">English</a>
-</p>
+Screening outputs flag signals for human expert review. They are not automated proof of research misconduct.
 
-<p align="center">
-  <a href="https://github.com/WuP1ao0/ManuSift/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/WuP1ao0/ManuSift/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-blue.svg"></a>
-  <a href="https://www.python.org/downloads/"><img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-blue.svg"></a>
-  <a href="CHANGELOG.md"><img alt="Status" src="https://img.shields.io/badge/status-beta-yellow.svg"></a>
-  <a href="docs/pi-agent.md"><img alt="pi agent" src="https://img.shields.io/badge/pi-agent-purple.svg"></a>
-</p>
+## Architecture
 
-## 概述
+ManuSift v2 splits the workbench into two runtimes that communicate over localhost HTTP and Server-Sent Events.
 
-ManuSift 对论文 PDF 及其 Source Data 表格执行诚信筛查：52 个检测器覆盖图像复用、
-表格伪造指纹、统计不一致、扭曲措辞、引用异常等方向，输出带证据定位的
-findings / issues / HTML 报告。
+### Desktop host
 
-两个产品面：
+The desktop host in `apps/desktop` pairs a Tauri v2 Rust shell with a React 19 and TypeScript 5.7 interface built with Vite 6. At startup, `apps/desktop/src-tauri/src/sidecar.rs` spawns the Python control plane on an ephemeral loopback port and generates a per-session bearer token. On Windows, the desktop host attaches the Python process tree to a Win32 Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`. When you close the window, Windows terminates all descendant worker processes.
 
-| 入口 | 说明 |
-|------|------|
-| **交互 agent** | `manusift` 启动独立 TUI；对话式筛查，`/screen <pdf>` 触发全管线 |
-| **批处理 CLI** | `manusift screen paper.pdf --no-llm`；完全离线、无需 API key，适合脚本与批量 |
+### Python control plane and isolated workers
 
-架构：交互层基于 [pi](https://github.com/earendil-works/pi) SDK 构建独立 agent
-（非 fork），检测内核为 Python；两者经 JSON-lines stdio 桥
-（`manusift toolserver`）对接，agent 侧可调用全部 **~82 个领域工具**。
+The control plane in `apps/backend` runs a FastAPI application named `manusift-server`. It owns SQLite job state in `jobs.db`, artifact storage in `cas/`, and 8 read-only forensic tools for triage and evidence inspection. The control plane forbids imports of `manusift_core`, `cv2`, `scipy`, `skimage`, `pymupdf`, `openpyxl`, `pdfplumber`, `pikepdf`, `torch`, and `easyocr`. It dispatches screening jobs, targeted detector probes, table slices, and PDF page renders to isolated Python worker subprocesses that execute `packages/manusift-core`.
 
-> ManuSift 输出的是筛查信号（screening signals），不构成学术不端认定。
+## Repository layout
 
----
+The repository has five top-level directories that hold runtime code, generated contracts, and developer scripts.
 
-## 安装与使用
+| Path | Role |
+| --- | --- |
+| `packages/manusift-core` | Stateless deterministic forensic library with no FastAPI, UI, or LLM dependencies. It registers 52 built-in detector specifications and runs 44 canonical pipeline detectors split into 28 fast-tier detectors and 16 heavy vision and network detectors. |
+| `apps/backend` | The `manusift-server` control plane, SQLite job store, content-addressed artifact store, isolated worker supervisor, and 8 read-only forensic tools. |
+| `apps/desktop` | Tauri v2 desktop host in `src-tauri/` and React workbench frontend in `src/`. |
+| `contracts` | Single-source OpenAPI 3.1 schema at `openapi.json` with 31 schemas across 18 routes, generated Rust structs at `generated/rust/contracts.rs`, and generated TypeScript definitions at `generated/ts/api.d.ts`. |
+| `scripts` | Contract generator `codegen_contracts.py`, Windows desktop launcher `launch_desktop.ps1`, and legacy comparison script `parity_gate.py`. |
 
-要求 Python ≥ 3.10（推荐 3.11）；Windows / Linux / macOS。
+Run this command from the repository root to verify the detector and forensic tool counts:
 
-```bash
-git clone https://github.com/WuP1ao0/ManuSift.git
-cd ManuSift
-
-python -m venv .venv
-# Windows:      .venv\Scripts\activate
-# Linux/macOS:  source .venv/bin/activate
-pip install -e .
-
-python scripts/install_smoke.py    # 安装自检
-
-# 离线批处理（无需 key）
-manusift screen evals/fixtures/clean_academic.pdf --no-llm --suites fast --workspace ./my_jobs
+```powershell
+uv run --no-sync python -c "from manusift_core.engine import FAST_TIER_DETECTORS, HEAVY_VISION_DETECTORS, BUILTIN_PIPELINE_DETECTORS, list_registered_detectors; from manusift_server.agent_primitives import AGENT_TOOL_SPECS; print(len(list_registered_detectors()), len(BUILTIN_PIPELINE_DETECTORS), len(FAST_TIER_DETECTORS), len(HEAVY_VISION_DETECTORS), len(AGENT_TOOL_SPECS))"
 ```
 
-### 产物布局
+## Prerequisites
 
-```text
-<workspace>/<trace_id>/
-├── inputs/       # 原始 PDF 与伴随数据
-├── steps/        # 逐检测器检查点
-└── output/
-    ├── findings.json            # 校准后 findings
-    ├── issues.json              # 聚合后的复核条目
-    ├── report.html              # HTML 总结
-    └── investigation_pairs.*    # 主调查视图
+Install these tools before you set up the workspace:
+
+- Python 3.12 and `uv`. Package manifests require Python 3.11 or newer, and the workspace lockfile and lint configuration target Python 3.12.
+- Node.js 22 and `pnpm`.
+- Rust toolchain with `rustc` and `cargo` for Rust edition 2021.
+- Platform build tools for Tauri v2. On Windows, install Microsoft Edge WebView2 and the Visual Studio C++ Build Tools.
+
+## Install dependencies
+
+Run these two steps from the repository root to create the Python virtual environment and install desktop packages.
+
+1. Sync all Python workspace members with development and network extras:
+
+```powershell
+uv sync --all-packages --extra dev --extra network
 ```
 
-建议显式指定 `--workspace`；缺省时产物位于 `data/jobs/<trace_id>/`。
+Pass `--all-packages` because the `dev` and `network` extras live in `packages/manusift-core/pyproject.toml` and `apps/backend/pyproject.toml` rather than the root `pyproject.toml`.
 
-### 可选依赖
+2. Install the desktop frontend dependencies:
 
-```bash
-pip install -e ".[dev]"   # pytest + ruff
-pip install -e ".[ocr]"   # EasyOCR + torch（约 2GB）：图内表格 OCR 类检测器
+```powershell
+cd apps/desktop
+pnpm install
 ```
 
-批处理 LLM 润色：复制 `.env.example` → `.env`，配置
-`MANUSIFT_OPENAI_API_KEY` 或 `MANUSIFT_ANTHROPIC_API_KEY` 后省略 `--no-llm`。
-无 key 时管线仍完整执行，`llm_report.*` 为空壳。报告默认中文，`--lang en`
-切换英文。
+## Run the desktop workbench
 
----
+Choose one of the commands below to launch ManuSift v2 locally.
 
-## 检测能力
+From `apps/desktop`, start Tauri in development mode:
 
-| 方向 | 检测项 |
-|------|--------|
-| **图像取证** | 多哈希复用（pHash/aHash/dHash）、SIFT copy-move、翻转/旋转匹配、凝胶接缝、panel + SSIM、页面栅格、噪声/ELA、AI 生成图探针 |
-| **表格与统计** | Benford、重复/近重复行、跨表复制、固定差/固定比、小数尾偏置、GRIM/GRIMMER、DEBIT、statcheck 式 t/F/χ²/z/r 与 p 值复算 |
-| **图文交叉** | 柱状图几何提取与正文数值比对、森林图 CI 规则 |
-| **文本与元数据** | 扭曲措辞（5,802 条词典）、论文工厂信号、PDF 元数据、参考文献重复/冲突 |
-| **外部核验**（选配） | Crossref / OpenAlex 撤稿查询 / 数据可用性链接核验（带缓存，支持 CI 离线回放） |
-| **分诊** | 校准 + issue 聚合，high/medium/low 分级，严格控制误报 |
-
-计数口径：注册检测器 **52**，离线管线运行 **44**（其余 8 个由 agent 按需调用）；
-agent 工具面 **~82** = 检测器工具 + ingest / 报告 / 任务管理等辅助工具。
-可通过 `manusift toolserver --list-tools` 查验。
-
----
-
-## 架构
-
-```text
-manusift  (独立 TUI，pi SDK，agent/bin/manusift-agent.mjs)
-   │  定制系统提示词；默认只读工具面（--dev 开放 bash/edit/write）
-   ▼
-.pi/extensions/manusift/          桥扩展：/screen、调用去重护栏、~82 工具注册
-   ▼
-python -m manusift.toolserver     JSON-lines stdio 桥
-   ▼
-Python 检测内核：ingest → 44 检测器并行 → 校准/聚合 → 报告
+```powershell
+pnpm run tauri:dev
 ```
 
-批处理 `manusift screen` 直接调用检测内核，不经过 agent 层。
+This command runs `apps/desktop/scripts/run-tauri.mjs`, which adds `~/.cargo/bin` to `PATH` and starts or reuses Vite on `http://127.0.0.1:1420`. Tauri then opens the workbench window and launches the Python control plane sidecar.
 
-其它入口：`manusift-workspace`（本地任务浏览器）、
-`python -m uvicorn manusift.web.app:app`（仅回环地址的本地 HTTP API）。
+On Windows PowerShell from the repository root, you can start development mode with the launcher script:
 
-### 扩展检测器
-
-```python
-# manusift/detectors/my_detector.py
-from .base import DetectorResult
-from ..contracts import ParsedDoc
-
-class MyDetector:
-    """一句话描述（同时用于 agent 工具列表）。"""
-    name = "my_detector"
-
-    def run(self, doc: ParsedDoc) -> DetectorResult:
-        return DetectorResult(detector=self.name, ok=True, findings=[], duration_ms=1)
+```powershell
+.\scripts\launch_desktop.ps1
 ```
 
-在 `manusift/detectors/__init__.py` 注册，或通过 entry_points 以第三方插件
-形式发布；注册后自动进入 agent 工具面。
+To build and launch the standalone Windows release executable at `apps\desktop\src-tauri\target\release\manusift-desktop.exe`, pass `-Mode release`:
 
----
-
-## 配置
-
-统一前缀 `MANUSIFT_`，完整清单见 `manusift/config.py`。
-
-| 变量 | 默认 | 说明 |
-|------|------|------|
-| `MANUSIFT_WORKSPACE_DIR` | `./data/jobs` | 任务根目录（等价 `--workspace`） |
-| `MANUSIFT_DETECTOR_WORKERS` | `4` | 检测器并行度（`1` = 串行） |
-| `MANUSIFT_REPORT_LANGUAGE` | `zh` | 报告语言 `zh` / `en` |
-| `MANUSIFT_OPENAI_API_KEY` 等 | 未设 | 批处理 LLM 润色（可选） |
-| `MANUSIFT_PYTHON` | 自动探测 `.venv` | agent 桥使用的 Python 解释器 |
-| `MANUSIFT_PI` | 未设 | 强制以裸 pi 方式启动（跳过独立 agent） |
-
----
-
-## 文档
-
-| 文档 | 内容 |
-|------|------|
-| [`docs/pi-agent.md`](docs/pi-agent.md) | agent 安装、/screen、排障 |
-| [`docs/DETECTOR_LAYERS.md`](docs/DETECTOR_LAYERS.md) | 检测器三层归属（管线/注册表/排除） |
-| [`docs/REPORT_PATH.md`](docs/REPORT_PATH.md) | 报告主链路（investigation_pairs） |
-| [`docs/pubpeer_100_fraud_methods.md`](docs/pubpeer_100_fraud_methods.md) | PubPeer 100 类手法与检测对照 |
-| [`docs/SECURITY.md`](docs/SECURITY.md) | 安全说明 |
-
----
-
-## 开发
-
-```bash
-pip install -e ".[dev]"
-python -m pytest -q
-python -m ruff check manusift tests
-
-python scripts/ci_benchmark_gate.py --skip-run   # 基准门禁（校验已存产物）
+```powershell
+.\scripts\launch_desktop.ps1 -Mode release
 ```
 
-基准位于 `benchmarks/`：真实撤稿案 core recall 保持 1.0，负对照 high 误报为 0。
-修改检测器前请阅读 `docs/DETECTOR_LAYERS.md`，改动后运行门禁回归。
+You can also develop the React frontend in a browser without Tauri. First, start the control plane from the repository root:
 
----
+```powershell
+uv run --no-sync manusift-server --host 127.0.0.1 --port 18765
+```
 
-## 许可与社区
+Next, run `pnpm run dev` inside `apps/desktop`.
 
-MIT（[LICENSE](LICENSE)）· [CONTRIBUTING](CONTRIBUTING.md) ·
-[CODE_OF_CONDUCT](CODE_OF_CONDUCT.md) · [SECURITY](SECURITY.md) ·
-[CHANGELOG](CHANGELOG.md) · [CITATION](CITATION.cff)
+## Configure optional LLM synthesis
 
-## 免责声明
+By default, agent triage runs deterministically offline from calibrated screening signals and requires no API key. If you want LLM narrative synthesis when a query enables `use_llm`, set these environment variables before you start ManuSift v2:
 
-ManuSift 为筛查辅助工具，输出供人工复核的信号，不构成对学术不端的法律或
-制度性认定，不能替代编辑、机构与领域专家的审查。
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `MANUSIFT_LLM_API_KEY` | Unset | API key for an OpenAI-compatible chat completions endpoint. The control plane falls back to `OPENAI_API_KEY` when this variable is unset. |
+| `MANUSIFT_LLM_BASE_URL` | `https://api.openai.com/v1` | Base URL for the chat completions endpoint. |
+| `MANUSIFT_LLM_MODEL` | `gpt-4o-mini` | Model identifier sent to the chat completions endpoint. |
+
+The desktop host and control plane also accept these optional runtime environment variables:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `MANUSIFT_PYTHON` | `.venv` Python executable | Explicit Python executable path that the desktop host launches. |
+| `MANUSIFT_V2_WORKSPACE` | `.manusift_cas` in the repository root | Directory that stores `cas/` artifacts and `jobs.db`. |
+| `MANUSIFT_CONTROL_PORT` | `18765` | Loopback port for standalone `manusift-server` runs. |
+| `MANUSIFT_AUTH_TOKEN` | Unset in standalone mode | Bearer token checked on API requests. The desktop host generates a random token per session. |
+| `MANUSIFT_MAX_WORKERS` | `2` | Maximum number of concurrent isolated worker processes. |
+
+## Run verification checks
+
+Run these checks after you change Python, Rust, TypeScript, or FastAPI schema code.
+
+1. Run the Python test suite from the repository root with `.venv` active:
+
+```powershell
+pytest -v
+```
+
+Without an active virtual environment, run `uv run --no-sync pytest -v`. `packages/manusift-core/tests/test_core_kernel.py` generates its own synthetic PDF and Excel fixtures. `apps/backend/tests/test_control_plane.py` expects local sample PDFs under the gitignored `spikes/` and `legacy/` folders.
+
+2. Run the Rust sidecar lifecycle tests from `apps/desktop/src-tauri`:
+
+```powershell
+cargo test
+```
+
+3. Typecheck and build the desktop frontend from `apps/desktop`:
+
+```powershell
+pnpm run check && pnpm run build
+```
+
+4. Regenerate the OpenAPI schema, Rust structs, and TypeScript definitions from the repository root whenever FastAPI models or routes change:
+
+```powershell
+python scripts/codegen_contracts.py --sync-desktop
+```
+
+Without an active virtual environment, run `uv run --no-sync python scripts/codegen_contracts.py --sync-desktop`.

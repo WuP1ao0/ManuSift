@@ -1,92 +1,40 @@
+# Python / uv
 .venv/
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
+*.egg-info/
 .pytest_cache/
 .ruff_cache/
-.mypy_cache/
-build/
 dist/
-*.egg-info/
-.eggs/
-*.log
-*_pid.json
-regression_pid.json
-_test*.py
-_check*.py
-_walk*.py
-_inspect*.py
-_tmp*
-_dis.txt
-_walk_out.txt
-_decompile.log
-_out_snip.txt
-_restored.py
-data/
-.codegraph/
-external_repos/
-.env
-superpowers/
-.superpowers/
-*.svg
-*.pdf
-*.png
-*.jpg
-*.jpeg
-*.gif
-*.bmp
-*.tiff
-*.zip
-*.tar
-*.gz
-*.mp4
-*.webp
+build/
 
-# Ship tiny offline-screen fixtures with the public tree so a bare clone
-# can `manusift screen evals/fixtures/clean_academic.pdf --no-llm` without
-# regenerating media. Override the global *.pdf rule above.
-!evals/fixtures/
-!evals/fixtures/*.pdf
-
-# Public README splash / branding assets (override global *.png above).
-!docs/assets/
-!docs/assets/**
-docs/s41565-025-02082-0/
-docs/superpowers/
-docs/audits/
-manusift_benchmarks/
-case005.txt
-check_env.py
-diag_env.py
-diag_ocr.py
-ChatApp_*.svg
-real_eval_fraud_cases_v2/cases/
-real_eval_fraud_cases_v3/
-real_eval_fraud_cases/cases/*/paper.pdf
-real_eval_fraud_cases/cases/*/manusift_run/*.pdf
-real_eval_fraud_cases/cases/*/evidence_report/figures/*.png
-real_eval_fraud_cases/cases/*/evidence_report/figures/*.jpg
-real_eval_fraud_cases/cases/**/paper.pdf
-real_eval_fraud_cases/cases/**/evidence_report/figures/
-real_eval_fraud_cases/cases/**/manusift_run/
-
-# P5.2 CI gate corpus package (uploaded to GitHub Release manually)
-benchmark-data.tar.gz
-
-# Local agent config (per-machine)
-.manusift/
-
-# Benchmark run artifacts (generated)
-manusift_run/
-
-# Dev-local files kept out of the public repo (2026-07-18)
-HANDOFF.md
-ROADMAP.md
-.codegraphignore
-benchmarks/
-real_eval_fraud_cases*/
-docs/AGENT_RUNTIME_MIGRATION.md
-
-# pi agent (node)
+# Node / Tauri / Rust
 node_modules/
-pi-0.82.1/
+target/
+*.tsbuildinfo
+apps/desktop/src-tauri/gen/
+
+# Local runtime workspaces & CAS caches
+data/
+.manusift_cas/
+*.db*
+
+# Phase 1 reference clone & experiments (remove once v2 ships)
+legacy/
+spikes/
+
+# ManuSift v2 pilot benchmark: ignore large downloaded binaries, keep
+# scripts / manifests / gold truth / seals / markdown reports trackable.
+benchmarks/pilot_50/data/
+benchmarks/pilot_50/**/*.pdf
+benchmarks/pilot_50/**/*.xlsx
+benchmarks/pilot_50/**/*.xls
+benchmarks/pilot_50/**/*.zip
+benchmarks/pilot_50/**/*.tar.gz
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.env
+.env.*
+*.log

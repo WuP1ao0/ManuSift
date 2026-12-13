@@ -1,0 +1,138 @@
+{
+  "shard": "s4_multimodal_stats_text_cs",
+  "cohort": "multimodal_non_excel",
+  "pass": true,
+  "checks": [
+    {
+      "check": "count_positives_18",
+      "pass": true,
+      "detail": "got 18"
+    },
+    {
+      "check": "count_negatives_18",
+      "pass": true,
+      "detail": "got 18"
+    },
+    {
+      "check": "count_pairs_18",
+      "pass": true,
+      "detail": "got 18"
+    },
+    {
+      "check": "pair_id_1to1",
+      "pass": true,
+      "detail": "pos=18 neg=18 pairs=18"
+    },
+    {
+      "check": "pair_doi_match",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "non_excel_all36",
+      "pass": true,
+      "detail": "records=36"
+    },
+    {
+      "check": "cohort_all",
+      "pass": true,
+      "detail": "Counter({'multimodal_non_excel': 36})"
+    },
+    {
+      "check": "doi_unique_no_dup",
+      "pass": true,
+      "detail": "unique=36"
+    },
+    {
+      "check": "sha_unique_no_dup",
+      "pass": true,
+      "detail": "unique=36"
+    },
+    {
+      "check": "no_excluded_doi",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "no_excluded_sha",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "no_excluded_orcid",
+      "pass": true,
+      "detail": "hits=0"
+    },
+    {
+      "check": "no_excluded_oa_author",
+      "pass": true,
+      "detail": "hits=0"
+    },
+    {
+      "check": "no_pos_neg_author_overlap_global",
+      "pass": true,
+      "detail": "orcid_overlap=0 aid_overlap=0"
+    },
+    {
+      "check": "modality_targets",
+      "pass": true,
+      "detail": "{'stats_inconsistency': 8, 'citation_metadata': 4, 'text_papermill': 6}"
+    },
+    {
+      "check": "domain_mins",
+      "pass": true,
+      "detail": "{'cs_ai_eng': 4, 'clinical_epi': 7, 'psych_econ_social': 5, 'biomedical_life': 2}"
+    },
+    {
+      "check": "journal_cap_35pct",
+      "pass": true,
+      "detail": "max=5 {'Cureus': 4, 'PLoS ONE': 5, 'PLoS Medicine': 1, 'Frontiers in Psychiatry': 1, 'Biology': 1, 'Energies': 1, 'PLoS Genetics': 1, 'World Electric Vehicle Journal': 2, 'Frontiers in Oncology': 1, 'Journal of Clinical Medicine': 1}"
+    },
+    {
+      "check": "pdfs_exist_sha_clean_sanitized_titled_36",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "no_orphan_files",
+      "pass": true,
+      "detail": "pos 18v18 neg 18v18"
+    },
+    {
+      "check": "no_tmp_dir",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "counts": {
+    "positives": 18,
+    "negatives": 18,
+    "pairs": 18
+  },
+  "modality_achieved": {
+    "stats_inconsistency": 8,
+    "citation_metadata": 4,
+    "text_papermill": 6
+  },
+  "domain_achieved": {
+    "cs_ai_eng": 4,
+    "clinical_epi": 7,
+    "psych_econ_social": 5,
+    "biomedical_life": 2
+  },
+  "journal_achieved": {
+    "Cureus": 4,
+    "PLoS ONE": 5,
+    "PLoS Medicine": 1,
+    "Frontiers in Psychiatry": 1,
+    "Biology": 1,
+    "Energies": 1,
+    "PLoS Genetics": 1,
+    "World Electric Vehicle Journal": 2,
+    "Frontiers in Oncology": 1,
+    "Journal of Clinical Medicine": 1
+  },
+  "match_tiers": {
+    "1": 18
+  }
+}

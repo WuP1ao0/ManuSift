@@ -1,0 +1,519 @@
+{
+  "tag": "after_cal_v2",
+  "n_papers": 25,
+  "wall_s": 80.5,
+  "detector_errors": 0,
+  "high_fp_papers": 0,
+  "high_fp_rate": 0.0,
+  "verdicts": {
+    "suspect": 6,
+    "clean": 19
+  },
+  "mean_ms": 5738.3,
+  "median_ms": 1644.3,
+  "high_fp_by_detector": {},
+  "high_fp_by_subcheck": {},
+  "high_fp_details": [],
+  "results": [
+    {
+      "doi": "10.1007/s00429-020-02184-6",
+      "split": "dev",
+      "domain": "biomedical_life",
+      "companion_files": [
+        "d1fa69ddc168__429_2020_2184_MOESM1_ESM.xlsx"
+      ],
+      "table_count": 35,
+      "verdict": "suspect",
+      "score": 0.5136,
+      "duration_ms": 1881.8,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "data_availability_concern": 1,
+        "stat_pvalue": 2,
+        "table_relationships": 12,
+        "table_highlight_focus": 7,
+        "source_data_consistency": 1,
+        "image_sift_copymove": 1
+      }
+    },
+    {
+      "doi": "10.1038/ncomms14049",
+      "split": "dev",
+      "domain": "chem_materials",
+      "companion_files": [
+        "5b4524bc6c98__41467_2017_BFncomms14049_MOESM829_ESM.xlsx",
+        "5b4524bc6c98__41467_2017_BFncomms14049_MOESM830_ESM.xlsx",
+        "5b4524bc6c98__41467_2017_BFncomms14049_MOESM831_ESM.xlsx"
+      ],
+      "table_count": 45,
+      "verdict": "clean",
+      "score": 0.3325,
+      "duration_ms": 16792.7,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "table_relationships": 3,
+        "table_benford": 7,
+        "image_dup": 8
+      }
+    },
+    {
+      "doi": "10.1038/s41419-020-2230-9",
+      "split": "dev",
+      "domain": "clinical_epi",
+      "companion_files": [
+        "68e609410056__41419_2020_2230_MOESM6_ESM.xlsx",
+        "68e609410056__41419_2020_2230_MOESM7_ESM.xlsx"
+      ],
+      "table_count": 36,
+      "verdict": "suspect",
+      "score": 0.5682,
+      "duration_ms": 972.6,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "table_relationships": 4,
+        "table_highlight_focus": 2,
+        "source_data_consistency": 9,
+        "image_forensics": 1,
+        "image_sift_copymove": 1
+      }
+    },
+    {
+      "doi": "10.1038/s41467-019-09234-6",
+      "split": "calib",
+      "domain": "biomedical_life",
+      "companion_files": [
+        "75734e3d651e__41467_2019_9234_MOESM3_ESM.xlsx",
+        "75734e3d651e__41467_2019_9234_MOESM4_ESM.xlsx",
+        "75734e3d651e__41467_2019_9234_MOESM5_ESM.xlsx"
+      ],
+      "table_count": 13,
+      "verdict": "suspect",
+      "score": 0.5286,
+      "duration_ms": 2049.5,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "bio_misidentified_cell_lines": 1,
+        "table_relationships": 15,
+        "table_benford": 3,
+        "table_highlight_focus": 4,
+        "source_data_consistency": 1
+      }
+    },
+    {
+      "doi": "10.1038/s41467-019-13993-7",
+      "split": "calib",
+      "domain": "biomedical_life",
+      "companion_files": [
+        "e426cd9a855f__41467_2019_13993_MOESM3_ESM.xlsx"
+      ],
+      "table_count": 28,
+      "verdict": "clean",
+      "score": 0.4039,
+      "duration_ms": 1158.7,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "table_relationships": 2,
+        "source_data_consistency": 4,
+        "image_forensics": 1,
+        "image_dup": 1
+      }
+    },
+    {
+      "doi": "10.1038/s41467-020-14998-3",
+      "split": "dev",
+      "domain": "biomedical_life",
+      "companion_files": [
+        "754ea8460136__41467_2020_14998_MOESM3_ESM.xlsx"
+      ],
+      "table_count": 17,
+      "verdict": "clean",
+      "score": 0.4622,
+      "duration_ms": 18908.2,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "table_relationships": 393,
+        "table_benford": 9,
+        "table_file_metadata": 1,
+        "source_data_consistency": 1,
+        "image_dup": 6
+      }
+    },
+    {
+      "doi": "10.1038/s41467-020-15562-9",
+      "split": "dev",
+      "domain": "biomedical_life",
+      "companion_files": [
+        "d01ebbf7453e__41467_2020_15562_MOESM3_ESM.xlsx"
+      ],
+      "table_count": 30,
+      "verdict": "suspect",
+      "score": 0.5659,
+      "duration_ms": 1523.5,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "table_relationships": 6,
+        "table_highlight_focus": 3,
+        "source_data_consistency": 9
+      }
+    },
+    {
+      "doi": "10.1038/s41467-021-21246-9",
+      "split": "dev",
+      "domain": "biomedical_life",
+      "companion_files": [
+        "1b99b529a914__41467_2021_21246_MOESM4_ESM.xlsx",
+        "1b99b529a914__41467_2021_21246_MOESM5_ESM.xlsx"
+      ],
+      "table_count": 15,
+      "verdict": "clean",
+      "score": 0.3155,
+      "duration_ms": 1912.8,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "table_relationships": 55,
+        "source_data_consistency": 1,
+        "image_forensics": 2,
+        "image_sift_copymove": 3
+      }
+    },
+    {
+      "doi": "10.1038/s41467-024-44824-z",
+      "split": "dev",
+      "domain": "biomedical_life",
+      "companion_files": [
+        "86299053d966__41467_2024_44824_MOESM4_ESM.xlsx"
+      ],
+      "table_count": 22,
+      "verdict": "clean",
+      "score": 0.5508,
+      "duration_ms": 35101.4,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "table_relationships": 8,
+        "table_benford": 9,
+        "image_dup": 7,
+        "image_forensics": 7
+      }
+    },
+    {
+      "doi": "10.1038/s41586-023-05893-0",
+      "split": "dev",
+      "domain": "chem_materials",
+      "companion_files": [
+        "3c18b272a66b__41586_2023_5893_MOESM3_ESM.xlsx",
+        "3c18b272a66b__41586_2023_5893_MOESM4_ESM.xlsx",
+        "3c18b272a66b__41586_2023_5893_MOESM5_ESM.xlsx"
+      ],
+      "table_count": 15,
+      "verdict": "clean",
+      "score": 0.4238,
+      "duration_ms": 7483.0,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "table_relationships": 6,
+        "image_forensics": 6,
+        "image_dup": 4
+      }
+    },
+    {
+      "doi": "10.1038/s41586-023-06083-8",
+      "split": "dev",
+      "domain": "biomedical_life",
+      "companion_files": [
+        "7b2564563d44__41586_2023_6083_MOESM4_ESM.csv"
+      ],
+      "table_count": 9,
+      "verdict": "clean",
+      "score": 0.2603,
+      "duration_ms": 2193.1,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "table_relationships": 1,
+        "table_benford": 1,
+        "source_data_consistency": 1,
+        "image_dup": 1
+      }
+    },
+    {
+      "doi": "10.1038/s41586-023-06291-2",
+      "split": "calib",
+      "domain": "chem_materials",
+      "companion_files": [
+        "7eff302ea78d__41586_2023_6291_MOESM6_ESM.xlsx"
+      ],
+      "table_count": 45,
+      "verdict": "clean",
+      "score": 0.0198,
+      "duration_ms": 1417.1,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {}
+    },
+    {
+      "doi": "10.1038/s41598-021-84787-5",
+      "split": "dev",
+      "domain": "chem_materials",
+      "companion_files": [
+        "f789225c1132__41598_2021_84787_MOESM1_ESM.xlsx"
+      ],
+      "table_count": 39,
+      "verdict": "suspect",
+      "score": 0.6561,
+      "duration_ms": 8369.1,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "table_relationships": 18,
+        "table_benford": 24,
+        "source_data_consistency": 1,
+        "image_forensics": 6,
+        "panel_duplicate": 10
+      }
+    },
+    {
+      "doi": "10.1038/s41598-022-18773-w",
+      "split": "dev",
+      "domain": "cs_ai_eng",
+      "companion_files": [
+        "5cbe44658027__41598_2022_18773_MOESM1_ESM.xlsx"
+      ],
+      "table_count": 26,
+      "verdict": "suspect",
+      "score": 0.5396,
+      "duration_ms": 6119.8,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "table_relationships": 46,
+        "table_benford": 10,
+        "table_highlight_focus": 10
+      }
+    },
+    {
+      "doi": "10.1038/s41598-023-41032-5",
+      "split": "dev",
+      "domain": "chem_materials",
+      "companion_files": [
+        "07b0c8200b7c__41598_2023_41032_MOESM3_ESM.xlsx"
+      ],
+      "table_count": 12,
+      "verdict": "clean",
+      "score": 0.1892,
+      "duration_ms": 1644.3,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "table_relationships": 124,
+        "source_data_consistency": 1
+      }
+    },
+    {
+      "doi": "10.1038/s43587-021-00082-y",
+      "split": "dev",
+      "domain": "clinical_epi",
+      "companion_files": [
+        "9c1b21378aa7__43587_2021_82_MOESM10_ESM.xlsx",
+        "9c1b21378aa7__43587_2021_82_MOESM12_ESM.xlsx",
+        "9c1b21378aa7__43587_2021_82_MOESM13_ESM.xlsx"
+      ],
+      "table_count": 24,
+      "verdict": "clean",
+      "score": 0.3406,
+      "duration_ms": 27474.1,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "table_relationships": 86,
+        "table_benford": 12,
+        "image_sift_copymove": 1
+      }
+    },
+    {
+      "doi": "10.1186/s12866-017-1027-1",
+      "split": "dev",
+      "domain": "clinical_epi",
+      "companion_files": [
+        "d7db32a1edb1__12866_2017_1027_MOESM1_ESM.xlsx"
+      ],
+      "table_count": 9,
+      "verdict": "clean",
+      "score": 0.2134,
+      "duration_ms": 331.7,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "table_relationships": 2,
+        "table_highlight_focus": 2
+      }
+    },
+    {
+      "doi": "10.1186/s12866-021-02094-5",
+      "split": "dev",
+      "domain": "biomedical_life",
+      "companion_files": [
+        "f7a91631754c__12866_2021_2094_MOESM10_ESM.xlsx",
+        "f7a91631754c__12866_2021_2094_MOESM11_ESM.xlsx",
+        "f7a91631754c__12866_2021_2094_MOESM12_ESM.xlsx"
+      ],
+      "table_count": 29,
+      "verdict": "clean",
+      "score": 0.5741,
+      "duration_ms": 775.1,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "table_relationships": 46,
+        "table_benford": 12,
+        "table_highlight_focus": 2,
+        "source_data_consistency": 1
+      }
+    },
+    {
+      "doi": "10.1186/s12885-022-09484-6",
+      "split": "dev",
+      "domain": "clinical_epi",
+      "companion_files": [
+        "cc062427d100__12885_2022_9484_MOESM2_ESM.xlsx"
+      ],
+      "table_count": 5,
+      "verdict": "clean",
+      "score": 0.3133,
+      "duration_ms": 503.7,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "table_relationships": 1,
+        "table_benford": 1,
+        "table_highlight_focus": 1,
+        "figure_grim": 2
+      }
+    },
+    {
+      "doi": "10.1186/s12888-023-05081-4",
+      "split": "dev",
+      "domain": "psych_econ_social",
+      "companion_files": [
+        "84b6429fb1ef__12888_2023_5081_MOESM1_ESM.xls",
+        "84b6429fb1ef__12888_2023_5081_MOESM2_ESM.xls",
+        "84b6429fb1ef__12888_2023_5081_MOESM3_ESM.xls"
+      ],
+      "table_count": 7,
+      "verdict": "clean",
+      "score": 0.1379,
+      "duration_ms": 450.0,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "data_availability_concern": 2,
+        "forest_plot": 1
+      }
+    },
+    {
+      "doi": "10.1186/s12905-019-0748-8",
+      "split": "dev",
+      "domain": "psych_econ_social",
+      "companion_files": [
+        "c61a984130ea__12905_2019_748_MOESM1_ESM.xlsx"
+      ],
+      "table_count": 22,
+      "verdict": "clean",
+      "score": 0.4805,
+      "duration_ms": 667.7,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "table_highlight_focus": 2,
+        "source_data_consistency": 1,
+        "figure_grim": 6
+      }
+    },
+    {
+      "doi": "10.1186/s12935-019-0858-2",
+      "split": "dev",
+      "domain": "biomedical_life",
+      "companion_files": [
+        "6c0d543620d4__12935_2019_858_MOESM3_ESM.xlsx",
+        "6c0d543620d4__12935_2019_858_MOESM6_ESM.xlsx",
+        "6c0d543620d4__12935_2019_858_MOESM7_ESM.xlsx"
+      ],
+      "table_count": 12,
+      "verdict": "clean",
+      "score": 0.0392,
+      "duration_ms": 956.1,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "table_relationships": 3
+      }
+    },
+    {
+      "doi": "10.1186/s13024-021-00427-6",
+      "split": "dev",
+      "domain": "clinical_epi",
+      "companion_files": [
+        "68f87a042905__13024_2021_427_MOESM11_ESM.xlsx",
+        "68f87a042905__13024_2021_427_MOESM13_ESM.xlsx",
+        "68f87a042905__13024_2021_427_MOESM3_ESM.xlsx"
+      ],
+      "table_count": 13,
+      "verdict": "clean",
+      "score": 0.4644,
+      "duration_ms": 3366.3,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "table_relationships": 10,
+        "table_benford": 3,
+        "source_data_consistency": 1,
+        "image_forensics": 2,
+        "image_sift_copymove": 2,
+        "panel_duplicate": 4
+      }
+    },
+    {
+      "doi": "10.1186/s13046-018-1002-1",
+      "split": "dev",
+      "domain": "biomedical_life",
+      "companion_files": [
+        "4f4f71e63aca__13046_2018_1002_MOESM1_ESM.xlsx"
+      ],
+      "table_count": 17,
+      "verdict": "clean",
+      "score": 0.0,
+      "duration_ms": 882.9,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "image_forensics": 1
+      }
+    },
+    {
+      "doi": "10.1186/s40478-018-0508-2",
+      "split": "calib",
+      "domain": "clinical_epi",
+      "companion_files": [
+        "35db009fb8ea__40478_2018_508_MOESM3_ESM.xlsx"
+      ],
+      "table_count": 12,
+      "verdict": "clean",
+      "score": 0.1561,
+      "duration_ms": 523.4,
+      "detector_errors": {},
+      "high_findings": [],
+      "medium_counts": {
+        "source_data_consistency": 1
+      }
+    }
+  ]
+}

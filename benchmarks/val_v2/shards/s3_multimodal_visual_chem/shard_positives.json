@@ -1,0 +1,1972 @@
+[
+  {
+    "doi": "10.1371/journal.pgen.1003791",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_01",
+    "domain": "clinical_epi",
+    "modality": "image_tamper",
+    "title": "RNAi-Dependent and Independent Control of LINE1 Accumulation and Mobility in Mouse Embryonic Stem Cells",
+    "pool_title": "RNAi-Dependent and Independent Control of LINE1 Accumulation and Mobility in Mouse Embryonic Stem Cells",
+    "journal": "PLoS Genetics",
+    "journal_source_id": "https://openalex.org/S103870658",
+    "publisher": "Public Library of Science",
+    "year": 2013,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/3820764",
+    "primary_topic": "Chromosomal and Genetic Variations",
+    "primary_topic_id": "https://openalex.org/T10434",
+    "authors": [
+      {
+        "id": "a5042524541",
+        "orcid": "0000-0002-0857-4506",
+        "display_name": "Constance Ciaudo"
+      },
+      {
+        "id": "a5008776600",
+        "orcid": "0000-0001-7353-8299",
+        "display_name": "Florence Jay"
+      },
+      {
+        "id": "a5052026543",
+        "orcid": "0000-0002-2870-8321",
+        "display_name": "Ikuhiro Okamoto"
+      },
+      {
+        "id": "a5056745960",
+        "orcid": "",
+        "display_name": "Chongjian Chen"
+      },
+      {
+        "id": "a5013048014",
+        "orcid": "0000-0002-1869-5192",
+        "display_name": "Alexis Sarazin"
+      },
+      {
+        "id": "a5047327833",
+        "orcid": "0000-0003-1678-7410",
+        "display_name": "Nicolas Servant"
+      },
+      {
+        "id": "a5062067186",
+        "orcid": "0000-0003-2724-2002",
+        "display_name": "Emmanuel Barillot"
+      },
+      {
+        "id": "a5018287271",
+        "orcid": "0000-0001-8052-7117",
+        "display_name": "Édith Heard"
+      },
+      {
+        "id": "a5024114341",
+        "orcid": "0000-0001-6982-9544",
+        "display_name": "Olivier Voinnet"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_record_id": "1950",
+    "rw_notice_doi": "10.1371/journal.pgen.1005519",
+    "rw_reasons": [
+      "Error in Image",
+      "Error in Methods",
+      "Investigation by Journal/Publisher"
+    ],
+    "rw_subject": "(BLS) Biology - Cancer;(BLS) Biology - Molecular;(BLS) Genetics;",
+    "rw_urls": "http://retractionwatch.com/2015/09/08/5th-retraction-for-voinnet-follows-correction-eoc-to-plos-genetics-paper/;http://retractionwatch.com/2015/07/02/corrections-propagate-for-distinguished-plant-biologist-olivier-voinnet/;http://retractionwatch.com/page/2/?s=olivier+voinnet",
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\pos_pdfs\\clinical_epi__image_tamper__5408e41777a4.pdf",
+    "pdf_sha256": "74e311953c4ea77ee537e44fb25a0f57b39491bba4c7d1aeb40f153b9a5641ae",
+    "raw_sha256": "74e311953c4ea77ee537e44fb25a0f57b39491bba4c7d1aeb40f153b9a5641ae",
+    "page_count": 12,
+    "embedded_images": 110,
+    "bytes": 1090241,
+    "avg_chars_per_page": 5577.333333333333,
+    "red_stamp_max_ratio": 0.00023,
+    "metadata": {
+      "format": "PDF 1.5",
+      "title": "pgen.1003791 1..12",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "3B2 Total Publishing System 7.51n/W",
+      "producer": "Acrobat Distiller 9.0.0 (Windows)",
+      "creationDate": "D:20131029090544+08'00'",
+      "modDate": "D:20131030070324+08'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "plos_printable",
+    "source_url": "https://journals.plos.org/plosgenetics/article/file?id=10.1371/journal.pgen.1003791&type=printable"
+  },
+  {
+    "doi": "10.3390/cancers13112780",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_02",
+    "domain": "chem_materials",
+    "modality": "image_tamper",
+    "title": "RETRACTED: Anti-Cancer Activities of Thyrointegrin αvβ3 Antagonist Mono- and Bis-Triazole Tetraiodothyroacetic Acid Conjugated via Polyethylene Glycols in Glioblastoma",
+    "pool_title": "Anti-Cancer Activities of Thyrointegrin αvβ3 Antagonist Mono- and Bis-Triazole Tetraiodothyroacetic Acid Conjugated via Polyethylene Glycols in Glioblastoma",
+    "journal": "Cancers",
+    "journal_source_id": "https://openalex.org/S168415115",
+    "publisher": "Multidisciplinary Digital Publishing Institute",
+    "year": 2021,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/8199894",
+    "primary_topic": "Cell Adhesion Molecules Research",
+    "primary_topic_id": "https://openalex.org/T10831",
+    "authors": [
+      {
+        "id": "a5018990882",
+        "orcid": "0000-0002-1844-7041",
+        "display_name": "Kavitha Godugu"
+      },
+      {
+        "id": "a5028496363",
+        "orcid": "0000-0003-1829-3086",
+        "display_name": "Mehdi Rajabi"
+      },
+      {
+        "id": "a5032045966",
+        "orcid": "0000-0002-9294-015x",
+        "display_name": "Shaker A. Mousa"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_record_id": "53721",
+    "rw_notice_doi": "10.3390/cancers16101880",
+    "rw_reasons": [
+      "Falsification/Fabrication of Image",
+      "Investigation by Company/Institution",
+      "Misconduct - Official Investigation(s) and/or Finding(s)",
+      "Objections by Author(s)",
+      "Upgrade/Update of Prior Notice(s)"
+    ],
+    "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Cancer;(BLS) Biology - Cellular;(BLS) Toxicology;",
+    "rw_urls": "",
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\pos_pdfs\\chem_materials__image_tamper__eb48a2f33969.pdf",
+    "pdf_sha256": "d39adc1c05b8cdbf883ab414ae1ce55df75ec64ab179cfb98618a5dd0386162f",
+    "raw_sha256": "965226d49ed1103e8c0e6286816e8017344daf87b36b8b0e14de300452e20d0e",
+    "page_count": 14,
+    "embedded_images": 24,
+    "bytes": 3987870,
+    "avg_chars_per_page": 2944.8571428571427,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.7",
+      "title": "Anti-Cancer Activities of Thyrointegrin v3 Antagonist Mono- and Bis-Triazole Tetraiodothyroacetic Acid Conjugated via Polyethylene Glycols in Glioblastoma",
+      "author": "Kavitha Godugu, Mehdi Rajabi and Shaker A. Mousa",
+      "subject": "Integrin v3 receptors are overexpressed in different tumors and their associated neovascularization and hence, represent a potential cancer target. We previously synthesized a high affinity thyrointegrin v3, P4000-bi-TAT (tetrac derivative), with potent anticancer properties. However, the long polydisperse PEG conjugate showed large scaleup and analytical/bioanalytical issues. Hence, in the present study, we synthesized a mono versus bi-triazole tetrac with discrete monodisperse PEG, which provided improvement in scaleup and bioanalysis. In the present study, we compared binding affinity and anticancer activates with a smaller PEG size (P1600-bi-TAT, Compound 2) and the removal of one TAT molecule (P1600-m-TAT, Compound 3) versus P4000-bi-TAT, Compound 1. The results of the selectivity and affinity of TATs showed greater affinity to integrin v3. The xenograft weights and tumor cell viabilities were decreased by >90% at all doses compared to the control (ON Treatment, *** p < 0.001) in cells treated with Compounds 1, 2, and 3 in U87-Luc-treated mice. The in vivo luminescent signals of U87-luc cells reflect the proliferation and distribution of tumor cells in the animals and the maximum intensity corresponding to the maximum tumor cells that the animals could tolerate. We found that the three thyrointegrin v3 antagonists exhibited optimal therapeutic efficacy against U87 or primary glioblastoma cells. Biological studies showed that decreasing the PEG linker size (1600 vs. 4000) or having mono-TAT or bi-TAT had no significant impact on their v3 binding affinity, anti-angiogenesis, or overall anti-cancer efficacy.",
+      "keywords": "anticancer; glioblastoma; anti-angiogenesis; thyrointegrin v3; PEG; triazole tetrac; P-bi-TAT; P-m-TAT; tetrac",
+      "creator": "LaTeX with hyperref",
+      "producer": "pdfTeX-1.40.21",
+      "creationDate": "D:20240515170316+08'00",
+      "modDate": "D:20240515111325+02'00",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": true,
+    "acquisition_method": "lossless_strip",
+    "sub_source": "openalex_oa_url_strip_v3",
+    "source_url": "https://www.mdpi.com/2072-6694/13/11/2780/pdf?version=1667218246"
+  },
+  {
+    "doi": "10.3389/fncel.2017.00258",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_03",
+    "domain": "chem_materials",
+    "modality": "image_tamper",
+    "title": "RETRACTED: DA Negatively Regulates IGF-I Actions Implicated in Cognitive Function via Interaction of PSD95 and nNOS in Minimal Hepatic Encephalopathy",
+    "pool_title": "DA Negatively Regulates IGF-I Actions Implicated in Cognitive Function via Interaction of PSD95 and nNOS in Minimal Hepatic Encephalopathy",
+    "journal": "Frontiers in Cellular Neuroscience",
+    "journal_source_id": "https://openalex.org/S36653316",
+    "publisher": "Frontiers Media",
+    "year": 2017,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/5592740",
+    "primary_topic": "Growth Hormone and Insulin-like Growth Factors",
+    "primary_topic_id": "https://openalex.org/T10748",
+    "authors": [
+      {
+        "id": "a5010257214",
+        "orcid": "0000-0003-1658-2319",
+        "display_name": "Saidan Ding"
+      },
+      {
+        "id": "a5057010589",
+        "orcid": "0009-0000-5535-5325",
+        "display_name": "Weishan Zhuge"
+      },
+      {
+        "id": "a5005533212",
+        "orcid": "0000-0002-5944-7603",
+        "display_name": "Xuebao Wang"
+      },
+      {
+        "id": "a5018069696",
+        "orcid": "0000-0001-9416-1195",
+        "display_name": "Jianjing Yang"
+      },
+      {
+        "id": "a5064173488",
+        "orcid": "0000-0002-5718-8257",
+        "display_name": "Yuanshao Lin"
+      },
+      {
+        "id": "a5016604263",
+        "orcid": "0000-0001-8069-4396",
+        "display_name": "Chengde Wang"
+      },
+      {
+        "id": "a5026056831",
+        "orcid": "0000-0002-0112-7578",
+        "display_name": "Jiangnan Hu"
+      },
+      {
+        "id": "a5063141445",
+        "orcid": "0000-0003-1431-4556",
+        "display_name": "Qichuan Zhuge"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_record_id": "19240",
+    "rw_notice_doi": "10.3389/fncel.2018.00349",
+    "rw_reasons": [
+      "Author Unresponsive",
+      "Investigation by Journal/Publisher",
+      "Manipulation of Images"
+    ],
+    "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Cellular;",
+    "rw_urls": "",
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\pos_pdfs\\chem_materials__image_tamper__89dd0813b321.pdf",
+    "pdf_sha256": "84b10f83681cb06957322998ad74d0d6d9cbdc794872902e2bdea7d17cdd2691",
+    "raw_sha256": "da02f4ee087257dc8e882245ebb4c3851a8c2848ff509b41cad403b5a33b46f3",
+    "page_count": 15,
+    "embedded_images": 11,
+    "bytes": 4494641,
+    "avg_chars_per_page": 4049.266666666667,
+    "red_stamp_max_ratio": 0.00257,
+    "metadata": {
+      "format": "PDF 1.6",
+      "title": "DA Negatively Regulates IGF-I Actions Implicated in Cognitive Function via Interaction of PSD95 and nNOS in Minimal Hepatic Encephalopathy",
+      "author": "Qichuan Zhuge",
+      "subject": "Insulin-like growth factor I (IGF-I) has been positively correlated with cognitive ability.",
+      "keywords": "minimal hepatic encephalopathy, dopamine, insulin-like growth factor I, ERK1/2/RSK pathway, PSD95–nNOS interaction",
+      "creator": "LaTeX with hyperref package",
+      "producer": "pdfTeX-1.40.12",
+      "creationDate": "D:20170905170421+05'30",
+      "modDate": "D:20250415161006+05'30",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": true,
+    "acquisition_method": "lossless_strip",
+    "sub_source": "openalex_oa_url_strip_v3",
+    "source_url": "https://www.frontiersin.org/articles/10.3389/fncel.2017.00258/pdf"
+  },
+  {
+    "doi": "10.3390/su16031135",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_04",
+    "domain": "psych_econ_social",
+    "modality": "image_tamper",
+    "title": "RETRACTED: A Comprehensive Framework for Evaluating Bridge Resilience: Safety, Social, Environmental, and Economic Perspectives",
+    "pool_title": "A Comprehensive Framework for Evaluating Bridge Resilience: Safety, Social, Environmental, and Economic Perspectives",
+    "journal": "Sustainability",
+    "journal_source_id": "https://openalex.org/S10134376",
+    "publisher": "Multidisciplinary Digital Publishing Institute",
+    "year": 2024,
+    "pmcid": "",
+    "primary_topic": "Infrastructure Resilience and Vulnerability Analysis",
+    "primary_topic_id": "https://openalex.org/T11807",
+    "authors": [
+      {
+        "id": "a5100601303",
+        "orcid": "0000-0002-7274-4979",
+        "display_name": "Yanjie Liu"
+      },
+      {
+        "id": "a5030167129",
+        "orcid": "0000-0003-1135-4501",
+        "display_name": "Xiang Cheng"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_record_id": "66197",
+    "rw_notice_doi": "10.3390/su17125369",
+    "rw_reasons": [
+      "Error in Image",
+      "Euphemisms for Plagiarism",
+      "Investigation by Journal/Publisher",
+      "Plagiarism of/in Article",
+      "Taken from Dissertation/Thesis"
+    ],
+    "rw_subject": "(B/T) Business - Economics;(ENV) Environmental Sciences;(HSC) Public Health and Safety;(PHY) Engineering - Structural;(SOC) Sociology;",
+    "rw_urls": "",
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\pos_pdfs\\psych_econ_social__image_tamper__90de9936d400.pdf",
+    "pdf_sha256": "8fc71b206fea10c1fb39285387aecd97cfbce82a53b97ee513e004dda08f96c7",
+    "raw_sha256": "47cad981c1a603a2f9df45baf5a81af7c257d2e946b14455e04864223fdc2753",
+    "page_count": 22,
+    "embedded_images": 49,
+    "bytes": 10236078,
+    "avg_chars_per_page": 2719.181818181818,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.7",
+      "title": "A Comprehensive Framework for Evaluating Bridge Resilience: Safety, Social, Environmental, and Economic Perspectives",
+      "author": "Yanjie Liu and Cheng Xiang",
+      "subject": "Bridges are critical components of transportation systems and are susceptible to various natural and man-made disasters throughout their lifecycle. With the rapid development of the transportation industry, the frequency of vehicle-induced disasters has been steadily increasing. These incidents not only result in structural damage to bridges but also have the potential to cause traffic interruptions, weaken social service functions, and impose significant economic losses. In recent years, research on resilience has become a new focus in civil engineering disaster prevention and mitigation. This study proposes a concept of generalized bridge resilience and presents an evaluation framework for cable-stayed bridges under disasters. The framework includes a resilience evaluation indicator system from multiple dimensions, including safety, society, environment, and economy, which facilitates the dynamic and comprehensive control of bridge resilience throughout its entire lifecycle with the ultimate goals of enhancing structural safety and economic efficiency while promoting the development of environmentally friendly structural ecosystems. Furthermore, considering the influence of recovery speed, the study evaluates various repair strategies through resilience assessment, revealing the applicable environments and conditions for different repair strategies. This methodology offers significant implications for enhancing the safety, efficiency, and environmental sustainability of infrastructure systems, providing valuable guidance for future research in this field.",
+      "keywords": "resilience; evaluation framework; disaster; functionality",
+      "creator": "LaTeX with hyperref",
+      "producer": "pdfTeX-1.40.25",
+      "creationDate": "D:20250611161833+08'00",
+      "modDate": "D:20250611102508+02'00",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": true,
+    "acquisition_method": "lossless_strip",
+    "sub_source": "openalex_oa_url_strip_v3",
+    "source_url": "https://www.mdpi.com/2071-1050/16/3/1135/pdf?version=1706534733"
+  },
+  {
+    "doi": "10.3390/nano6040072",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_05",
+    "domain": "cs_ai_eng",
+    "modality": "image_tamper",
+    "title": "RETRACTED: Structural and Magnetic Response in Bimetallic Core/Shell Magnetic Nanoparticles",
+    "pool_title": "Structural and Magnetic Response in Bimetallic Core/Shell Magnetic Nanoparticles",
+    "journal": "Nanomaterials",
+    "journal_source_id": "https://openalex.org/S2764646681",
+    "publisher": "Multidisciplinary Digital Publishing Institute",
+    "year": 2016,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/5302569",
+    "primary_topic": "Magnetic Properties and Synthesis of Ferrites",
+    "primary_topic_id": "https://openalex.org/T10922",
+    "authors": [
+      {
+        "id": "a5071351770",
+        "orcid": "",
+        "display_name": "Adeela Nairan"
+      },
+      {
+        "id": "a5049135577",
+        "orcid": "0000-0003-1899-5563",
+        "display_name": "Usman Khan"
+      },
+      {
+        "id": "a5049495377",
+        "orcid": "0000-0001-7393-8065",
+        "display_name": "Munawar Iqbal"
+      },
+      {
+        "id": "a5038945323",
+        "orcid": "0000-0002-0337-8848",
+        "display_name": "Maaz Khan"
+      },
+      {
+        "id": "a5059493028",
+        "orcid": "0000-0001-8264-4624",
+        "display_name": "K. Javed"
+      },
+      {
+        "id": "a5053208255",
+        "orcid": "0000-0003-4720-1996",
+        "display_name": "Saira Riaz"
+      },
+      {
+        "id": "a5039771033",
+        "orcid": "0000-0002-7814-7577",
+        "display_name": "Shahzad Naseem"
+      },
+      {
+        "id": "a5028170495",
+        "orcid": "0000-0001-8053-793x",
+        "display_name": "Xiufeng Han"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_record_id": "8081",
+    "rw_notice_doi": "10.3390/nano7040073",
+    "rw_reasons": [
+      "Manipulation of Images",
+      "Objections by Third Party",
+      "Unreliable Results and/or Conclusions"
+    ],
+    "rw_subject": "(PHY) Chemistry;(PHY) Materials Science;(PHY) Nanotechnology;",
+    "rw_urls": "",
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\pos_pdfs\\cs_ai_eng__image_tamper__f63efcc5e38a.pdf",
+    "pdf_sha256": "0a0eccf32b1cad822f8ea74e0fa7651febc3b05444f3dc17e4bd7f3afcba6e5f",
+    "raw_sha256": "286312a876dee243cd7f0185d3c1a5c0a851209f5c3198ca6bb4b468c0086464",
+    "page_count": 10,
+    "embedded_images": 13,
+    "bytes": 1506034,
+    "avg_chars_per_page": 3095.3,
+    "red_stamp_max_ratio": 0.00269,
+    "metadata": {
+      "format": "PDF 1.7",
+      "title": "",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "pdftk 2.02 - www.pdftk.com",
+      "producer": "itext-paulo-155 (itextpdf.sf.net-lowagie.com)",
+      "creationDate": "D:20170329105556+02'00",
+      "modDate": "D:20240607222918+02'00",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": true,
+    "acquisition_method": "lossless_strip",
+    "sub_source": "openalex_oa_url_strip_v3",
+    "source_url": "https://www.mdpi.com/2079-4991/6/4/72/pdf?version=1490787521"
+  },
+  {
+    "doi": "10.3390/nu8080507",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_06",
+    "domain": "clinical_epi",
+    "modality": "image_tamper",
+    "title": "RETRACTED: Post-Intake of S-Ethyl Cysteine and S-Methyl Cysteine Improved LPS-Induced Acute Lung Injury in Mice",
+    "pool_title": "Post-Intake of S-Ethyl Cysteine and S-Methyl Cysteine Improved LPS-Induced Acute Lung Injury in Mice",
+    "journal": "Nutrients",
+    "journal_source_id": "https://openalex.org/S110785341",
+    "publisher": "Multidisciplinary Digital Publishing Institute",
+    "year": 2016,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/4997420",
+    "primary_topic": "Respiratory Support and Mechanisms",
+    "primary_topic_id": "https://openalex.org/T10322",
+    "authors": [
+      {
+        "id": "a5113882174",
+        "orcid": "0000-0002-7294-7055",
+        "display_name": "Te‐Chun Hsia"
+      },
+      {
+        "id": "a5103106664",
+        "orcid": "0000-0003-0935-3833",
+        "display_name": "Mei-Chin Yin"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_record_id": "8094",
+    "rw_notice_doi": "10.3390/nu9060528",
+    "rw_reasons": [
+      "Manipulation of Images"
+    ],
+    "rw_subject": "(HSC) Medicine - Internal;(HSC) Medicine - Pulmonology;(HSC) Medicine - Rehabilitation/Therapy;",
+    "rw_urls": "",
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\pos_pdfs\\clinical_epi__image_tamper__0e5d2d83e6a5.pdf",
+    "pdf_sha256": "5638801c0b0c2e0da8c729928a053622e4e60c6fd4c3bffc32ce501834199d2d",
+    "raw_sha256": "d7d976d31d7f5aa612596889095aa7c2b0bed9533360908f7236565c709de510",
+    "page_count": 12,
+    "embedded_images": 20,
+    "bytes": 1309849,
+    "avg_chars_per_page": 2698.25,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.7",
+      "title": "",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "pdftk 2.02 - www.pdftk.com",
+      "producer": "itext-paulo-155 (itextpdf.sf.net-lowagie.com)",
+      "creationDate": "D:20170523145513+02'00",
+      "modDate": "D:20240607215335+02'00",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": true,
+    "acquisition_method": "lossless_strip",
+    "sub_source": "openalex_oa_url_strip_v3",
+    "source_url": "https://www.mdpi.com/2072-6643/8/8/507/pdf?version=1495544525"
+  },
+  {
+    "doi": "10.3389/fonc.2020.01529",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_07",
+    "domain": "clinical_epi",
+    "modality": "image_tamper",
+    "title": "RETRACTED: CRISPR/Cas9-Mediated OC-2 Editing Inhibits the Tumor Growth and Angiogenesis of Ovarian Cancer",
+    "pool_title": "CRISPR/Cas9-Mediated OC-2 Editing Inhibits the Tumor Growth and Angiogenesis of Ovarian Cancer",
+    "journal": "Frontiers in Oncology",
+    "journal_source_id": "https://openalex.org/S2596394214",
+    "publisher": "Frontiers Media",
+    "year": 2020,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/7492522",
+    "primary_topic": "Ovarian cancer diagnosis and treatment",
+    "primary_topic_id": "https://openalex.org/T10550",
+    "authors": [
+      {
+        "id": "a5048654776",
+        "orcid": "0000-0002-2483-8671",
+        "display_name": "Tongyi Lu"
+      },
+      {
+        "id": "a5100778327",
+        "orcid": "0009-0006-2542-6843",
+        "display_name": "Ligang Zhang"
+      },
+      {
+        "id": "a5102752096",
+        "orcid": "0000-0002-0231-9061",
+        "display_name": "Wenhui Zhu"
+      },
+      {
+        "id": "a5101692974",
+        "orcid": "0000-0002-7248-6893",
+        "display_name": "Yinmei Zhang"
+      },
+      {
+        "id": "a5100600631",
+        "orcid": "0000-0001-6449-1548",
+        "display_name": "Simin Zhang"
+      },
+      {
+        "id": "a5025299127",
+        "orcid": "",
+        "display_name": "Binhua Wu"
+      },
+      {
+        "id": "a5051821074",
+        "orcid": "0000-0002-3199-8243",
+        "display_name": "Ning Deng"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_record_id": "29033",
+    "rw_notice_doi": "10.3389/fonc.2021.694036",
+    "rw_reasons": [
+      "Investigation by Journal/Publisher",
+      "Investigation by Third Party",
+      "Manipulation of Images"
+    ],
+    "rw_subject": "(BLS) Biology - Cancer;(BLS) Biology - Cellular;(BLS) Genetics;(HSC) Medicine - Obstetrics/Gynecology;(HSC) Medicine - Oncology;",
+    "rw_urls": "",
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\pos_pdfs\\clinical_epi__image_tamper__01a32229e9d2.pdf",
+    "pdf_sha256": "641aea4d35ae51833e1b0750e506db7c368cb011ef5e7e5cd8841f807f31103e",
+    "raw_sha256": "bcdf0e2138dd29838686c5b72d3d8213dd1fdda12cf67e8643035832309bcd41",
+    "page_count": 11,
+    "embedded_images": 8,
+    "bytes": 4696815,
+    "avg_chars_per_page": 3736.909090909091,
+    "red_stamp_max_ratio": 0.00361,
+    "metadata": {
+      "format": "PDF 1.6",
+      "title": "CRISPR/Cas9-Mediated OC-2 Editing Inhibits the Tumor Growth and Angiogenesis of Ovarian Cancer",
+      "author": "Ning Deng",
+      "subject": "Ovarian cancer is the leading cancer-related cause of death in women worldwide.",
+      "keywords": "ovarian cancer; OC-2; CRISPR/Cas9; apoptosis; tumor angiogenesis",
+      "creator": "LaTeX with hyperref package + hypdvips",
+      "producer": "dvips + MiKTeX GPL Ghostscript  9.0",
+      "creationDate": "D:20240319112135+05'30",
+      "modDate": "D:20240319164917+05'30",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": true,
+    "acquisition_method": "lossless_strip",
+    "sub_source": "openalex_oa_url_strip_v3",
+    "source_url": "https://www.frontiersin.org/articles/10.3389/fonc.2020.01529/pdf"
+  },
+  {
+    "doi": "10.3389/fpls.2012.00149",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_08",
+    "domain": "clinical_epi",
+    "modality": "image_tamper",
+    "title": "RETRACTED: Influence of ATP-Binding Cassette Transporters in Root Exudation of Phytoalexins, Signals, and in Disease Resistance",
+    "pool_title": "Influence of ATP-Binding Cassette Transporters in Root Exudation of Phytoalexins, Signals, and in Disease Resistance.",
+    "journal": "Frontiers in Plant Science",
+    "journal_source_id": "https://openalex.org/S2493613807",
+    "publisher": "Frontiers Media",
+    "year": 2012,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/3389762",
+    "primary_topic": "Plant-Microbe Interactions and Immunity",
+    "primary_topic_id": "https://openalex.org/T10076",
+    "authors": [
+      {
+        "id": "a5081341674",
+        "orcid": "0009-0007-1200-9597",
+        "display_name": "Dayakar V. Badri"
+      },
+      {
+        "id": "a5054148326",
+        "orcid": "0000-0003-1021-8719",
+        "display_name": "Jacqueline M. Chaparro"
+      },
+      {
+        "id": "a5074567305",
+        "orcid": "0000-0001-7729-7197",
+        "display_name": "Daniel K. Manter"
+      },
+      {
+        "id": "a5022657841",
+        "orcid": "0000-0001-8943-7089",
+        "display_name": "Enrico Martinoia"
+      },
+      {
+        "id": "a5036984771",
+        "orcid": "0000-0001-6046-4948",
+        "display_name": "Jorge M. Vivanco"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_record_id": "4845",
+    "rw_notice_doi": "10.3389/fpls.2013.00424",
+    "rw_reasons": [
+      "Manipulation of Images"
+    ],
+    "rw_subject": "(BLS) Biology - Cellular;(HSC) Medicine - Immunology;",
+    "rw_urls": "http://retractionwatch.com/2013/10/30/image-manipulation-leads-to-fifth-retraction-for-plant-research-group/",
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\pos_pdfs\\clinical_epi__image_tamper__b8134690c493.pdf",
+    "pdf_sha256": "288cc77c15a27debba75d47d1aecc73f7ae7808d2a92f3bf5eb1aa4f115338d5",
+    "raw_sha256": "3d796f8a999f4d29fe53f07a49eb940521ed7466b0803666763c5731238752dd",
+    "page_count": 17,
+    "embedded_images": 13,
+    "bytes": 10288731,
+    "avg_chars_per_page": 3610.176470588235,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.6",
+      "title": "Influence of ATP-binding cassette transporters in root exudation of phytoalexins, signals, and in disease resistance",
+      "author": "Jorge M. Vivanco",
+      "subject": "The roots of plants secrete compounds as a way to exchange information with organisms living in the soil.",
+      "keywords": "ABC transporters, phytoalexin, root exudates, disease resistance, salicylic acid, defense proteins",
+      "creator": "LaTeX with hyperref package",
+      "producer": "pdfTeX-1.40.12",
+      "creationDate": "D:20120630100252+05'30",
+      "modDate": "D:20250415165341+05'30",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": true,
+    "acquisition_method": "lossless_strip",
+    "sub_source": "openalex_oa_url_strip_v3",
+    "source_url": "https://www.frontiersin.org/articles/10.3389/fpls.2012.00149/pdf"
+  },
+  {
+    "doi": "10.3389/fonc.2020.577280",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_09",
+    "domain": "cs_ai_eng",
+    "modality": "image_tamper",
+    "title": "RETRACTED: Chitosan-Coated Titanium Dioxide-Embedded Paclitaxel Nanoparticles Enhance Anti-Tumor Efficacy Against Osteosarcoma",
+    "pool_title": "Chitosan-Coated Titanium Dioxide-Embedded Paclitaxel Nanoparticles Enhance Anti-Tumor Efficacy Against Osteosarcoma",
+    "journal": "Frontiers in Oncology",
+    "journal_source_id": "https://openalex.org/S2596394214",
+    "publisher": "Frontiers Media",
+    "year": 2020,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/7509149",
+    "primary_topic": "Nanoparticle-Based Drug Delivery",
+    "primary_topic_id": "https://openalex.org/T10063",
+    "authors": [
+      {
+        "id": "a5101098846",
+        "orcid": "0000-0001-7248-5770",
+        "display_name": "Yang Qu"
+      },
+      {
+        "id": "a5110538430",
+        "orcid": "",
+        "display_name": "Mingyang Kang"
+      },
+      {
+        "id": "a5015291810",
+        "orcid": "0000-0001-6285-1175",
+        "display_name": "Xueliang Cheng"
+      },
+      {
+        "id": "a5008358099",
+        "orcid": "0000-0003-0574-9742",
+        "display_name": "Jianwu Zhao"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_record_id": "29740",
+    "rw_notice_doi": "10.3389/fonc.2021.712966",
+    "rw_reasons": [
+      "Investigation by Journal/Publisher",
+      "Manipulation of Images"
+    ],
+    "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Cancer;(BLS) Biology - Cellular;(HSC) Medicine - Drug Design;(PHY) Nanotechnology;",
+    "rw_urls": "",
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\pos_pdfs\\cs_ai_eng__image_tamper__1e705704abe5.pdf",
+    "pdf_sha256": "0fb650403abfcb101b6a275188e5e52ca6a08210eec21c1bef9c7bf58adc0662",
+    "raw_sha256": "5b107b17d2da6002e8838084f7487a4c4c44f8cf2fe31971109ac3a7b9cbe831",
+    "page_count": 13,
+    "embedded_images": 8,
+    "bytes": 3059472,
+    "avg_chars_per_page": 3981.0,
+    "red_stamp_max_ratio": 0.00015,
+    "metadata": {
+      "format": "PDF 1.5",
+      "title": "Chitosan-Coated Titanium Dioxide-Embedded Paclitaxel Nanoparticles Enhance Anti-Tumor Efficacy Against Osteosarcoma",
+      "author": "Jianwu Zhao",
+      "subject": "Objective: Titanium dioxide nanoparticles (TiO2) nanoparticles have been widely explored in the prevention of cancer risk.",
+      "keywords": "osteosarcoma, titanium dioxide nanoparticles, chitosan, antioxidant, anti-inflammatory, anti-tumor, survival rate",
+      "creator": "LaTeX with hyperref package",
+      "producer": "pdfTeX-1.40.18",
+      "creationDate": "D:20240318154653+05'30",
+      "modDate": "D:20240323115332+05'30",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": true,
+    "acquisition_method": "lossless_strip",
+    "sub_source": "openalex_oa_url_strip_v3",
+    "source_url": "https://www.frontiersin.org/articles/10.3389/fonc.2020.577280/pdf"
+  },
+  {
+    "doi": "10.3390/jpm12030390",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_10",
+    "domain": "cs_ai_eng",
+    "modality": "image_reuse",
+    "title": "RETRACTED: Long-Lasting Exendin-4-Loaded PLGA Nanoparticles Ameliorate Cerebral Ischemia/Reperfusion Damage in Diabetic Rats",
+    "pool_title": "Long-Lasting Exendin-4-Loaded PLGA Nanoparticles Ameliorate Cerebral Ischemia/Reperfusion Damage in Diabetic Rats",
+    "journal": "Journal of Personalized Medicine",
+    "journal_source_id": "https://openalex.org/S2736780684",
+    "publisher": "Multidisciplinary Digital Publishing Institute",
+    "year": 2022,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/8951777",
+    "primary_topic": "Nanoparticle-Based Drug Delivery",
+    "primary_topic_id": "https://openalex.org/T10063",
+    "authors": [
+      {
+        "id": "a5108282322",
+        "orcid": "",
+        "display_name": "Cheng-Hsun Chung"
+      },
+      {
+        "id": "a5035247872",
+        "orcid": "0000-0002-1817-6106",
+        "display_name": "Shiu‐Dong Chung"
+      },
+      {
+        "id": "a5103038452",
+        "orcid": "0000-0003-1624-2154",
+        "display_name": "Yu‐Hsuan Cheng"
+      },
+      {
+        "id": "a5106479137",
+        "orcid": "0000-0001-8485-6401",
+        "display_name": "Chun‐Pai Yang"
+      },
+      {
+        "id": "a5050025135",
+        "orcid": "0000-0001-7580-7069",
+        "display_name": "Chiang‐Ting Chien"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_record_id": "62945",
+    "rw_notice_doi": "10.3390/jpm15010011",
+    "rw_reasons": [
+      "Concerns/Issues about Image",
+      "Concerns/Issues about Article",
+      "Duplication of/in Article",
+      "Investigation by Journal/Publisher",
+      "Investigation by Third Party",
+      "Unreliable Results and/or Conclusions"
+    ],
+    "rw_subject": "(BLS) Biochemistry;(HSC) Medicine - Neurology;(PHY) Nanotechnology;",
+    "rw_urls": "",
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\pos_pdfs\\cs_ai_eng__image_reuse__506e1c26d78c.pdf",
+    "pdf_sha256": "6b9491160c03638736f3ecf287887b63f3287a06da7b9ac58c64874c9c8640c7",
+    "raw_sha256": "6b9491160c03638736f3ecf287887b63f3287a06da7b9ac58c64874c9c8640c7",
+    "page_count": 28,
+    "embedded_images": 11,
+    "bytes": 6521956,
+    "avg_chars_per_page": 2133.9285714285716,
+    "red_stamp_max_ratio": 0.00282,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "Chromium",
+      "producer": "Skia/PDF m92",
+      "creationDate": "D:20211224102921+00'00'",
+      "modDate": "D:20211224102921+00'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "preprint_repo",
+    "source_url": "https://www.researchsquare.com/article/rs-929309/latest.pdf"
+  },
+  {
+    "doi": "10.3389/fonc.2021.622263",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_11",
+    "domain": "chem_materials",
+    "modality": "image_reuse",
+    "title": "RETRACTED: Overexpressed Tumor Suppressor Exosomal miR-15a-5p in Cancer Cells Inhibits PD1 Expression in CD8+T Cells and Suppresses the Hepatocellular Carcinoma Progression",
+    "pool_title": "Overexpressed Tumor Suppressor Exosomal miR-15a-5p in Cancer Cells Inhibits PD1 Expression in CD8+T Cells and Suppresses the Hepatocellular Carcinoma Progression",
+    "journal": "Frontiers in Oncology",
+    "journal_source_id": "https://openalex.org/S2596394214",
+    "publisher": "Frontiers Media",
+    "year": 2021,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/8018596",
+    "primary_topic": "MicroRNA in disease regulation",
+    "primary_topic_id": "https://openalex.org/T10062",
+    "authors": [
+      {
+        "id": "a5100412608",
+        "orcid": "0000-0002-8078-4401",
+        "display_name": "Hongyu Zhang"
+      },
+      {
+        "id": "a5047229730",
+        "orcid": "0000-0002-3229-1426",
+        "display_name": "Hongxia Liang"
+      },
+      {
+        "id": "a5113572359",
+        "orcid": "",
+        "display_name": "Shuhuan Wu"
+      },
+      {
+        "id": "a5084043200",
+        "orcid": "",
+        "display_name": "He-qing Jiang"
+      },
+      {
+        "id": "a5100422769",
+        "orcid": "0000-0001-7603-7166",
+        "display_name": "Qin Wang"
+      },
+      {
+        "id": "a5072901925",
+        "orcid": "0000-0001-6788-1904",
+        "display_name": "Zu‐Jiang Yu"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_record_id": "70717",
+    "rw_notice_doi": "10.3389/fonc.2024.1388383",
+    "rw_reasons": [
+      "Concerns/Issues about Image",
+      "Euphemisms for Plagiarism",
+      "Plagiarism of Image"
+    ],
+    "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Cancer;(BLS) Biology - Cellular;(BLS) Genetics;",
+    "rw_urls": "",
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\pos_pdfs\\chem_materials__image_reuse__6d0fba101f1b.pdf",
+    "pdf_sha256": "fe4c7a4e7d0c6f5f4e4309cc6440c02429bff945ed56d364b3e11949d4559a15",
+    "raw_sha256": "939eed066b36c5c2e432933f9e00a845f7e302ab4f358215006c78414ee6a122",
+    "page_count": 9,
+    "embedded_images": 6,
+    "bytes": 4153739,
+    "avg_chars_per_page": 3720.6666666666665,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "Overexpressed Tumor Suppressor Exosomal miR-15a-5p in Cancer Cells Inhibits PD1 Expression in CD8+T Cells and Suppresses the Hepatocellular Carcinoma Progression",
+      "author": "Hong-Yu Zhang; Hong-Xia Liang; Shu-Huan Wu; He-Qing Jiang; Qin Wang; Zu-Jiang Yu",
+      "subject": "Zhang HY, Liang HX, Wu SH, Jiang HQ, Wang Q and Yu ZJ (2021) Overexpressed Tumor Suppressor Exosomal miR-15a-5p in Cancer Cells Inhibits PD1 Expression in CD8+T Cells and Suppresses the Hepatocellular Carcinoma Progression. Front. Oncol. 11:622263",
+      "keywords": "Hepatocellular carcinoma, exosome, miR-15a-5p, PD1, T cells",
+      "creator": "",
+      "producer": "",
+      "creationDate": "D:20240325144655+08'00",
+      "modDate": "D:20240325144655+08'00",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": true,
+    "acquisition_method": "lossless_strip",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://www.frontiersin.org/articles/10.3389/fonc.2021.622263/pdf"
+  },
+  {
+    "doi": "10.1007/s00210-023-02431-7",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_12",
+    "domain": "chem_materials",
+    "modality": "image_reuse",
+    "title": "RETRACTED ARTICLE: Efficient chemosensitizing and antimetastatic combinations of a naturally occurring trans-ferulic acid with different chemotherapies on an in vitro hepatocellular carcinoma model",
+    "pool_title": "Efficient chemosensitizing and antimetastatic combinations of a naturally occurring trans-ferulic acid with different chemotherapies on an in vitro hepatocellular carcinoma model",
+    "journal": "Naunyn-Schmiedeberg s Archives of Pharmacology",
+    "journal_source_id": "https://openalex.org/S159534381",
+    "publisher": "Springer Science+Business Media",
+    "year": 2023,
+    "pmcid": "",
+    "primary_topic": "Hepatocellular Carcinoma Treatment and Prognosis",
+    "primary_topic_id": "https://openalex.org/T10073",
+    "authors": [
+      {
+        "id": "a5045625402",
+        "orcid": "0000-0002-7932-2672",
+        "display_name": "Nabil Mohie Abdel‐Hamid"
+      },
+      {
+        "id": "a5041353572",
+        "orcid": "",
+        "display_name": "Nadia A. ElNakeeb"
+      },
+      {
+        "id": "a5033161750",
+        "orcid": "0000-0002-4572-2061",
+        "display_name": "Fardous F. El‐Senduny"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_record_id": "48239",
+    "rw_notice_doi": "10.1007/s00210-023-02774-1",
+    "rw_reasons": [
+      "Concerns/Issues about Image",
+      "Original Data and/or Images not Provided and/or not Available",
+      "Unreliable Data"
+    ],
+    "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Cancer;(BLS) Biology - Cellular;",
+    "rw_urls": "",
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\pos_pdfs\\chem_materials__image_reuse__cda826fd883c.pdf",
+    "pdf_sha256": "02a61a2ff8316553929e0148daa7e11c7e55687edfbe50216f5cac16602a1894",
+    "raw_sha256": "02a61a2ff8316553929e0148daa7e11c7e55687edfbe50216f5cac16602a1894",
+    "page_count": 16,
+    "embedded_images": 5,
+    "bytes": 2021940,
+    "avg_chars_per_page": 2226.1875,
+    "red_stamp_max_ratio": 0.00282,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "Chromium",
+      "producer": "Skia/PDF m92",
+      "creationDate": "D:20220606182634+00'00'",
+      "modDate": "D:20220606182634+00'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "preprint_repo",
+    "source_url": "https://www.researchsquare.com/article/rs-1694236/latest.pdf"
+  },
+  {
+    "doi": "10.1007/s00289-023-04801-w",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_13",
+    "domain": "chem_materials",
+    "modality": "image_reuse",
+    "title": "RETRACTED ARTICLE: Development of bovine elastin/tannic acid bioactive conjugate: physicochemical, morphological, and wound healing properties",
+    "pool_title": "Development of bovine elastin/tannic acid bioactive conjugate: physicochemical, morphological, and wound healing properties",
+    "journal": "Polymer Bulletin",
+    "journal_source_id": "https://openalex.org/S111277402",
+    "publisher": "Springer Science+Business Media",
+    "year": 2023,
+    "pmcid": "",
+    "primary_topic": "Wound Healing and Treatments",
+    "primary_topic_id": "https://openalex.org/T10771",
+    "authors": [
+      {
+        "id": "a5101764845",
+        "orcid": "0000-0002-8152-0096",
+        "display_name": "Azza M. Abdel‐Aty"
+      },
+      {
+        "id": "a5077854617",
+        "orcid": "0000-0002-7824-4094",
+        "display_name": "Amal Z. Barakat"
+      },
+      {
+        "id": "a5044647522",
+        "orcid": "0000-0002-2944-1518",
+        "display_name": "Heidi Mohamed Abdel-Mageed"
+      },
+      {
+        "id": "a5057810526",
+        "orcid": "0000-0003-2978-9466",
+        "display_name": "Saleh Ahmed Mohamed"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_record_id": "71715",
+    "rw_notice_doi": "10.1007/s00289-025-06219-y",
+    "rw_reasons": [
+      "Concerns/Issues about Image",
+      "Duplication of/in Image",
+      "Euphemisms for Duplication",
+      "Objections by Author(s)",
+      "Unreliable Data"
+    ],
+    "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Cellular;",
+    "rw_urls": "",
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\pos_pdfs\\chem_materials__image_reuse__ef1648e151de.pdf",
+    "pdf_sha256": "24c385b5b8a3eef7b496e7ba4d65676d0266074f94be016b4b93848fb51b610c",
+    "raw_sha256": "4b64d78e313601750fc6de1e7933a52b9ef030d0d802310e239d0f7425d1a231",
+    "page_count": 21,
+    "embedded_images": 3,
+    "bytes": 1567578,
+    "avg_chars_per_page": 2284.0476190476193,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "Development of bovine elastin/tannic acid bioactive conjugate: physicochemical, morphological, and wound healing properties",
+      "author": "Azza M. Abdel-Aty ; Amal Z. Barakat ; Heidi M. Abdel-Mageed ; Saleh A. Mohamed ",
+      "subject": "Polymer Bulletin, https://doi.org/10.1007/s00289-023-04801-w",
+      "keywords": "Elastin; Tannic acid; Conjugates; Wound healing; Histological assessment",
+      "creator": "Springer",
+      "producer": "Acrobat Distiller 10.1.8 (Windows); modified using iText® 5.5.13.4 ©2000-2024 iText Group NV (SPRINGER SBM; licensed version)",
+      "creationDate": "D:20230421201529+05'30",
+      "modDate": "D:20251201165138+01'00",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": true,
+    "acquisition_method": "lossless_strip",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://link.springer.com/content/pdf/10.1007/s00289-023-04801-w.pdf"
+  },
+  {
+    "doi": "10.1007/s00280-021-04380-5",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_14",
+    "domain": "chem_materials",
+    "modality": "image_reuse",
+    "title": "RETRACTED ARTICLE: Anlotinib combined with temozolomide suppresses glioblastoma growth via mediation of JAK2/STAT3 signaling pathway",
+    "pool_title": "Anlotinib combined with temozolomide suppresses glioblastoma growth via mediation of JAK2/STAT3 signaling pathway",
+    "journal": "Cancer Chemotherapy and Pharmacology",
+    "journal_source_id": "https://openalex.org/S117498271",
+    "publisher": "Springer Science+Business Media",
+    "year": 2022,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/8807469",
+    "primary_topic": "Glioma Diagnosis and Treatment",
+    "primary_topic_id": "https://openalex.org/T10129",
+    "authors": [
+      {
+        "id": "a5045066181",
+        "orcid": "0000-0002-5215-2458",
+        "display_name": "Peng Xu"
+      },
+      {
+        "id": "a5109536222",
+        "orcid": "0000-0002-5215-2458",
+        "display_name": "Handong Wang"
+      },
+      {
+        "id": "a5027387813",
+        "orcid": "0000-0001-9925-0752",
+        "display_name": "Hao Pan"
+      },
+      {
+        "id": "a5080535251",
+        "orcid": "0000-0002-1678-7413",
+        "display_name": "Jiakai Chen"
+      },
+      {
+        "id": "a5103039143",
+        "orcid": "0000-0002-8445-7408",
+        "display_name": "Chulei Deng"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_record_id": "71580",
+    "rw_notice_doi": "10.1007/s00280-026-04874-0",
+    "rw_reasons": [
+      "Concerns/Issues about Image",
+      "Duplication of/in Image",
+      "Euphemisms for Duplication",
+      "Investigation by Journal/Publisher",
+      "Lack of IRB/IACUC Approval and/or Compliance",
+      "Unreliable Results and/or Conclusions"
+    ],
+    "rw_subject": "(BLS) Biology - Molecular;(HSC) Medicine - Neurology;(HSC) Medicine - Oncology;(HSC) Medicine - Pharmacology;",
+    "rw_urls": "",
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\pos_pdfs\\chem_materials__image_reuse__614c07ecbbbb.pdf",
+    "pdf_sha256": "766e874b1631746a58880137087434ad3b1125d1187b307a6c757cb9450538f7",
+    "raw_sha256": "a3a289abdfcb0cb3e49333277427da02731b29cf011d36ef1ec9c2f11ec5326a",
+    "page_count": 14,
+    "embedded_images": 6,
+    "bytes": 11010314,
+    "avg_chars_per_page": 3593.785714285714,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.6",
+      "title": "Anlotinib combined with temozolomide suppresses glioblastoma growth via mediation of JAK2/STAT3 signaling pathway",
+      "author": "Peng Xu ; Handong Wang ; Hao Pan ; Jiakai Chen ; Chulei Deng ",
+      "subject": "Cancer Chemotherapy and Pharmacology, https://doi.org/10.1007/s00280-021-04380-5",
+      "keywords": "Anlotinib,Glioblastoma,JAK2/STAT3/VEGFA signaling pathway,Proliferation,Migration,Invasion",
+      "creator": "Springer",
+      "producer": "Acrobat Distiller 10.1.8 (Windows); modified using iText® 5.5.13.4 ©2000-2024 iText Group NV (SPRINGER SBM; licensed version)",
+      "creationDate": "D:20220107004616+05'30",
+      "modDate": "D:20260313131535+01'00",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": true,
+    "acquisition_method": "lossless_strip",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://link.springer.com/content/pdf/10.1007/s00280-021-04380-5.pdf"
+  },
+  {
+    "doi": "10.1007/s00394-022-02945-5",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_15",
+    "domain": "chem_materials",
+    "modality": "image_reuse",
+    "title": "RETRACTED ARTICLE: The impact of vitamin A supplementation on thyroid function and insulin sensitivity: implication of deiodinases and phosphoenolpyruvate carboxykinase in male Wistar rats",
+    "pool_title": "The impact of vitamin A supplementation on thyroid function and insulin sensitivity: implication of deiodinases and phosphoenolpyruvate carboxykinase in male Wistar rats",
+    "journal": "European Journal of Nutrition",
+    "journal_source_id": "https://openalex.org/S4210183135",
+    "publisher": "Springer Science+Business Media",
+    "year": 2022,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/9596568",
+    "primary_topic": "Thyroid Disorders and Treatments",
+    "primary_topic_id": "https://openalex.org/T10293",
+    "authors": [
+      {
+        "id": "a5034111532",
+        "orcid": "0000-0002-7846-9883",
+        "display_name": "Samar R. Saleh"
+      },
+      {
+        "id": "",
+        "orcid": "",
+        "display_name": "Rania Zaki"
+      },
+      {
+        "id": "a5101248925",
+        "orcid": "",
+        "display_name": "Radwa Hassan"
+      },
+      {
+        "id": "a5112901797",
+        "orcid": "",
+        "display_name": "Mohamed A. Elkersh"
+      },
+      {
+        "id": "a5101696794",
+        "orcid": "",
+        "display_name": "Mohamed M. El-Sayed"
+      },
+      {
+        "id": "a5069563297",
+        "orcid": "",
+        "display_name": "Alshimaa A. Abd Elmoneam"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_record_id": "56254",
+    "rw_notice_doi": "10.1007/s00394-024-03483-y",
+    "rw_reasons": [
+      "Concerns/Issues about Image",
+      "Duplication of/in Image",
+      "Investigation by Journal/Publisher",
+      "Investigation by Third Party",
+      "Unreliable Results and/or Conclusions"
+    ],
+    "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Cellular;(BLS) Toxicology;",
+    "rw_urls": "",
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\pos_pdfs\\chem_materials__image_reuse__b687ddbb2c06.pdf",
+    "pdf_sha256": "4588d52c22e711ca86367afcf0c6362eb9040c9f47586720a5321a119be40efb",
+    "raw_sha256": "a5c8b2397c68e4d11dfc0e3b3239c269072912b863b10e33e5574425df6f0cda",
+    "page_count": 15,
+    "embedded_images": 10,
+    "bytes": 2892914,
+    "avg_chars_per_page": 3413.4666666666667,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "The impact of vitamin A supplementation on thyroid function and insulin sensitivity: implication of deiodinases and phosphoenolpyruvate carboxykinase in male Wistar rats",
+      "author": "Samar R. Saleh ; Rania Zaki ; Radwa Hassan ; Mohamed A. El-Kersh ; Mohamed M. El-Sayed ; Alshimaa A. Abd Elmoneam ",
+      "subject": "European Journal of Nutrition, https://doi.org/10.1007/s00394-022-02945-5",
+      "keywords": "Oxidative stress; Deiodinases; RBP4; HOMA IR; HOMA β; PEPCK",
+      "creator": "Springer",
+      "producer": "Acrobat Distiller 10.1.8 (Windows); modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+      "creationDate": "D:20220708155904+05'30",
+      "modDate": "D:20240826112751+02'00",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": true,
+    "acquisition_method": "lossless_strip",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://link.springer.com/content/pdf/10.1007/s00394-022-02945-5.pdf"
+  },
+  {
+    "doi": "10.1007/s10753-022-01663-8",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_16",
+    "domain": "chem_materials",
+    "modality": "image_reuse",
+    "title": "RETRACTED ARTICLE: Anti-inflammatory Effects of Novel P2X4 Receptor Antagonists, NC-2600 and NP-1815-PX, in a Murine Model of Colitis",
+    "pool_title": "Anti-inflammatory Effects of Novel P2X4 Receptor Antagonists, NC-2600 and NP-1815-PX, in a Murine Model of Colitis",
+    "journal": "Inflammation",
+    "journal_source_id": "https://openalex.org/S127393932",
+    "publisher": "Springer Science+Business Media",
+    "year": 2022,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/9197920",
+    "primary_topic": "Adenosine and Purinergic Signaling",
+    "primary_topic_id": "https://openalex.org/T11193",
+    "authors": [
+      {
+        "id": "a5035777809",
+        "orcid": "0000-0002-3303-0674",
+        "display_name": "Vanessa D’Antongiovanni"
+      },
+      {
+        "id": "a5076742551",
+        "orcid": "0000-0003-2644-5430",
+        "display_name": "Carolina Pellegrini"
+      },
+      {
+        "id": "a5087674626",
+        "orcid": "0000-0001-6576-5053",
+        "display_name": "Laura Benvenuti"
+      },
+      {
+        "id": "a5048310750",
+        "orcid": "0000-0002-0812-3959",
+        "display_name": "Matteo Fornai"
+      },
+      {
+        "id": "a5011789415",
+        "orcid": "0009-0002-7083-4214",
+        "display_name": "Clelia Di Salvo"
+      },
+      {
+        "id": "a5076928891",
+        "orcid": "0000-0002-7025-6111",
+        "display_name": "Gianfranco Natale"
+      },
+      {
+        "id": "a5045284704",
+        "orcid": "0000-0003-3150-1863",
+        "display_name": "Larisa Ryskalin"
+      },
+      {
+        "id": "a5076294545",
+        "orcid": "0000-0001-8653-1790",
+        "display_name": "Lorenzo Bertani"
+      },
+      {
+        "id": "a5091595453",
+        "orcid": "0000-0002-3459-2660",
+        "display_name": "Elena Lucarini"
+      },
+      {
+        "id": "a5049261961",
+        "orcid": "0000-0001-8374-4432",
+        "display_name": "Lorenzo Di Cesare Mannelli"
+      },
+      {
+        "id": "a5017358008",
+        "orcid": "0000-0001-9856-8144",
+        "display_name": "Carla Ghelardini"
+      },
+      {
+        "id": "a5101895971",
+        "orcid": "0000-0002-9282-6322",
+        "display_name": "Zoltán H. Németh"
+      },
+      {
+        "id": "a5048760718",
+        "orcid": "",
+        "display_name": "György Haskó"
+      },
+      {
+        "id": "a5049744281",
+        "orcid": "0000-0003-1241-617x",
+        "display_name": "Luca Antonioli"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_record_id": "56748",
+    "rw_notice_doi": "10.1007/s10753-024-02143-x",
+    "rw_reasons": [
+      "Concerns/Issues about Image",
+      "Concerns/Issues about Animal Welfare",
+      "Unreliable Data"
+    ],
+    "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Cellular;(BLS) Biology - Molecular;(BLS) Genetics;",
+    "rw_urls": "",
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\pos_pdfs\\chem_materials__image_reuse__c493fa05aa9a.pdf",
+    "pdf_sha256": "db5411bad3e46478ba405299fc4813300361efe2e07fb01d8fc56424cad37a8c",
+    "raw_sha256": "db5411bad3e46478ba405299fc4813300361efe2e07fb01d8fc56424cad37a8c",
+    "page_count": 28,
+    "embedded_images": 7,
+    "bytes": 1756921,
+    "avg_chars_per_page": 2055.3214285714284,
+    "red_stamp_max_ratio": 0.00282,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "Chromium",
+      "producer": "Skia/PDF m92",
+      "creationDate": "D:20220326025034+00'00'",
+      "modDate": "D:20220326025034+00'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "preprint_repo",
+    "source_url": "https://www.researchsquare.com/article/rs-1195241/latest.pdf"
+  },
+  {
+    "doi": "10.1007/s11356-022-18861-4",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_17",
+    "domain": "chem_materials",
+    "modality": "image_reuse",
+    "title": "RETRACTED ARTICLE: The assessment of the protective impact of spidroin extract against UV-A radiation damage by using earthworms (Aporrectodea caliginosa) as a robust human skin model via macroscopic and histological observations",
+    "pool_title": "The assessment of the protective impact of spidroin extract against UV-A radiation damage by using earthworms (Aporrectodea caliginosa) as a robust human skin model via macroscopic and histological observations",
+    "journal": "Environmental Science and Pollution Research",
+    "journal_source_id": "https://openalex.org/S87561820",
+    "publisher": "Springer Science+Business Media",
+    "year": 2022,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/9200702",
+    "primary_topic": "Skin Protection and Aging",
+    "primary_topic_id": "https://openalex.org/T11013",
+    "authors": [
+      {
+        "id": "a5055343038",
+        "orcid": "0000-0001-7260-7598",
+        "display_name": "Fatma El‐Zahraa A. Abd El‐Aziz"
+      },
+      {
+        "id": "a5022148888",
+        "orcid": "",
+        "display_name": "May S. Ismail"
+      },
+      {
+        "id": "a5110733513",
+        "orcid": "0000-0002-6022-0772",
+        "display_name": "Ahmad El Askary"
+      },
+      {
+        "id": "a5021738220",
+        "orcid": "0000-0001-5060-0790",
+        "display_name": "Attalla Farag El-kott"
+      },
+      {
+        "id": "a5101972982",
+        "orcid": "0000-0001-6889-0247",
+        "display_name": "Ahmed A. Tantawy"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_record_id": "54168",
+    "rw_notice_doi": "10.1007/s11356-024-33994-4",
+    "rw_reasons": [
+      "Concerns/Issues about Image",
+      "Duplication of/in Image",
+      "Euphemisms for Duplication",
+      "Euphemisms for Plagiarism",
+      "Objections by Author(s)",
+      "Original Data and/or Images not Provided and/or not Available",
+      "Plagiarism of Image",
+      "Unreliable Data"
+    ],
+    "rw_subject": "(BLS) Biology - Cellular;(BLS) Toxicology;",
+    "rw_urls": "",
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\pos_pdfs\\chem_materials__image_reuse__570e659e495e.pdf",
+    "pdf_sha256": "e836538943ddd2857e035b019fdef37acab7a2942e85d2619ab6b74bb928da62",
+    "raw_sha256": "4466a9e1923b0d209b274126dc3f839dfa479bd696402ee83ddb94bf2c5a5af1",
+    "page_count": 11,
+    "embedded_images": 7,
+    "bytes": 2107216,
+    "avg_chars_per_page": 3910.818181818182,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "The assessment of the protective impact of spidroin extract against UV-A radiation damage by using earthworms (",
+      "author": " Fatma El-Zahraa A. Abd El-Aziz;  May S. Ismail;  Ahmad El Askary;  Attalla F. El-kott;  Ahmed A. Tantawy",
+      "subject": "Environmental Science and Pollution Research, https://doi.org/10.1007/s11356-022-18861-4",
+      "keywords": "UV-A radiation,Earthworm,Spidroin extract",
+      "creator": "Adobe InDesign 15.0 (Windows)",
+      "producer": "Acrobat Distiller 9.0.0 (Windows); modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+      "creationDate": "D:20220608191319+08'00",
+      "modDate": "D:20240617155828+02'00",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": true,
+    "acquisition_method": "lossless_strip",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://link.springer.com/content/pdf/10.1007/s11356-022-18861-4.pdf"
+  },
+  {
+    "doi": "10.1007/s12011-022-03286-4",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_18",
+    "domain": "chem_materials",
+    "modality": "image_reuse",
+    "title": "RETRACTED ARTICLE: Candesartan Protects Against Cadmium-Induced Hepatorenal Syndrome by Affecting Nrf2, NF-κB, Bax/Bcl-2/Cyt-C, and Ang II/Ang 1–7 Signals",
+    "pool_title": "Candesartan Protects Against Cadmium-Induced Hepatorenal Syndrome by Affecting Nrf2, NF-κB, Bax/Bcl-2/Cyt-C, and Ang II/Ang 1-7 Signals",
+    "journal": "Biological Trace Element Research",
+    "journal_source_id": "https://openalex.org/S45954700",
+    "publisher": "Springer Science+Business Media",
+    "year": 2022,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/9931870",
+    "primary_topic": "Heavy Metal Exposure and Toxicity",
+    "primary_topic_id": "https://openalex.org/T10790",
+    "authors": [
+      {
+        "id": "a5110876351",
+        "orcid": "",
+        "display_name": "Esam Omar Kamel"
+      },
+      {
+        "id": "a5075552976",
+        "orcid": "0000-0002-6249-9367",
+        "display_name": "Wail M. Gad-Elrab"
+      },
+      {
+        "id": "a5101775524",
+        "orcid": "0000-0002-3025-1500",
+        "display_name": "Mohammed Ahmed"
+      },
+      {
+        "id": "a5011792535",
+        "orcid": "0000-0002-7391-0529",
+        "display_name": "Zuhair M. Mohammedsaleh"
+      },
+      {
+        "id": "a5010080772",
+        "orcid": "0000-0003-4865-2342",
+        "display_name": "Emad H. M. Hassanein"
+      },
+      {
+        "id": "a5073827914",
+        "orcid": "0000-0001-8341-7458",
+        "display_name": "Fares E.M. Ali"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_record_id": "55794",
+    "rw_notice_doi": "10.1007/s12011-024-04347-6",
+    "rw_reasons": [
+      "Concerns/Issues about Image",
+      "Duplication of/in Image",
+      "Euphemisms for Duplication",
+      "Objections by Author(s)",
+      "Unreliable Results and/or Conclusions"
+    ],
+    "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Cellular;(BLS) Toxicology;",
+    "rw_urls": "",
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\pos_pdfs\\chem_materials__image_reuse__0bce7acafe58.pdf",
+    "pdf_sha256": "538f9350f0703adc1ed15996ae217d36bd40c955d5d5801b5f7ef9f31650da05",
+    "raw_sha256": "edc37aeb6a2767993986bd1e3c1baeba166266092246c30ac0ae68f79a90a17a",
+    "page_count": 18,
+    "embedded_images": 14,
+    "bytes": 5852126,
+    "avg_chars_per_page": 3602.0555555555557,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "Candesartan Protects Against Cadmium-Induced Hepatorenal Syndrome by Affecting Nrf2, NF-κB, Bax/Bcl-2/Cyt-C, and Ang II/Ang 1–7 Signals",
+      "author": " Esam O. Kamel;  Wail M. Gad-Elrab;  Mohammed A. Ahmed;  Zuhair M. Mohammedsaleh;  Emad H. M. Hassanein;  Fares E. M. Ali",
+      "subject": "Biological Trace Element Research, https://doi.org/10.1007/s12011-022-03286-4",
+      "keywords": "Candesartan;Cadmium;Nrf2;NF-κB;Bax/Bcl-2/Cyt-C;Ang II/Ang 1–7",
+      "creator": "Adobe InDesign 15.0 (Windows)",
+      "producer": "Acrobat Distiller 9.0.0 (Windows); modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+      "creationDate": "D:20230210195040+08'00",
+      "modDate": "D:20240814054147+02'00",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": true,
+    "acquisition_method": "lossless_strip",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://link.springer.com/content/pdf/10.1007/s12011-022-03286-4.pdf"
+  },
+  {
+    "doi": "10.1007/s11255-021-02836-4",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_19",
+    "domain": "chem_materials",
+    "modality": "image_reuse",
+    "title": "RETRACTED ARTICLE: microRNA-29b prevents renal fibrosis by attenuating renal tubular epithelial cell–mesenchymal transition through targeting the PI3K/AKT pathway",
+    "pool_title": "microRNA-29b prevents renal fibrosis by attenuating renal tubular epithelial cell-mesenchymal transition through targeting the PI3K/AKT pathway",
+    "journal": "International Urology and Nephrology",
+    "journal_source_id": "https://openalex.org/S3830747",
+    "publisher": "Springer Science+Business Media",
+    "year": 2021,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/8380229",
+    "primary_topic": "Chronic Kidney Disease and Diabetes",
+    "primary_topic_id": "https://openalex.org/T10408",
+    "authors": [
+      {
+        "id": "a5100681729",
+        "orcid": "0000-0001-5287-6002",
+        "display_name": "Shuang Hu"
+      },
+      {
+        "id": "a5078939982",
+        "orcid": "0000-0002-7323-2860",
+        "display_name": "Hongtao Hu"
+      },
+      {
+        "id": "",
+        "orcid": "",
+        "display_name": "Rui Wang"
+      },
+      {
+        "id": "a5061368213",
+        "orcid": "0000-0002-7680-5441",
+        "display_name": "Hong He"
+      },
+      {
+        "id": "a5054839185",
+        "orcid": "0000-0002-5504-0822",
+        "display_name": "Hua Shui"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_record_id": "66121",
+    "rw_notice_doi": "10.1007/s11255-025-04664-2",
+    "rw_reasons": [
+      "Concerns/Issues about Image",
+      "Original Data and/or Images not Provided and/or not Available"
+    ],
+    "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Cellular;(BLS) Genetics;",
+    "rw_urls": "",
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\pos_pdfs\\chem_materials__image_reuse__3e5862ad4025.pdf",
+    "pdf_sha256": "f0a474327bc8902817f47283db2e802a2ad8e24a6bd1b9730813ead2f4db1dad",
+    "raw_sha256": "2677cbb1992d999c7f6733dec68d35b55adb24c10da4521cb0caea9dc7750c4e",
+    "page_count": 10,
+    "embedded_images": 6,
+    "bytes": 2418899,
+    "avg_chars_per_page": 3605.3,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.6",
+      "title": "microRNA-29b prevents renal fibrosis by attenuating renal tubular epithelial cell–mesenchymal transition through targeting the PI3K/AKT pathway",
+      "author": "Shuang Hu ; Hongtao Hu ; Rui Wang ; Hong He ; Hua Shui ",
+      "subject": "International Urology and Nephrology, https://doi.org/10.1007/s11255-021-02836-4",
+      "keywords": "Unilateral ureteral obstruction,Angiotensin-II,NRK-52E cells,MicroRNA-29b,Phosphatidylinositol 3-kinase/protein kinase B,Epithelial–mesenchymal transition",
+      "creator": "Springer",
+      "producer": "Acrobat Distiller 10.1.8 (Windows); modified using iText® 5.5.13.4 ©2000-2024 iText Group NV (SPRINGER SBM; licensed version)",
+      "creationDate": "D:20210319173752+05'30",
+      "modDate": "D:20250710081556+02'00",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": true,
+    "acquisition_method": "lossless_strip",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://link.springer.com/content/pdf/10.1007/s11255-021-02836-4.pdf"
+  },
+  {
+    "doi": "10.1007/s13402-021-00651-8",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_20",
+    "domain": "chem_materials",
+    "modality": "image_reuse",
+    "title": "RETRACTED ARTICLE: IFIT1 modulates the proliferation, migration and invasion of pancreatic cancer cells via Wnt/β-catenin signaling",
+    "pool_title": "IFIT1 modulates the proliferation, migration and invasion of pancreatic cancer cells via Wnt/β-catenin signaling",
+    "journal": "Cellular Oncology",
+    "journal_source_id": "https://openalex.org/S4210230201",
+    "publisher": "Springer Nature",
+    "year": 2021,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/8648688",
+    "primary_topic": "Pancreatic and Hepatic Oncology Research",
+    "primary_topic_id": "https://openalex.org/T10231",
+    "authors": [
+      {
+        "id": "a5101432511",
+        "orcid": "0000-0001-7496-9277",
+        "display_name": "Tianhao Li"
+      },
+      {
+        "id": "a5035660592",
+        "orcid": "",
+        "display_name": "Bangbo Zhao"
+      },
+      {
+        "id": "a5062907814",
+        "orcid": "0000-0002-0632-2807",
+        "display_name": "Cheng‐Feng Qin"
+      },
+      {
+        "id": "a5019831715",
+        "orcid": "0000-0003-1898-7897",
+        "display_name": "Yuanyang Wang"
+      },
+      {
+        "id": "a5011680294",
+        "orcid": "0009-0007-7101-2702",
+        "display_name": "Zeru Li"
+      },
+      {
+        "id": "a5103035839",
+        "orcid": "0000-0002-1631-4712",
+        "display_name": "Hongtao Cao"
+      },
+      {
+        "id": "a5101873697",
+        "orcid": "0000-0001-8382-9719",
+        "display_name": "Xiaoying Yang"
+      },
+      {
+        "id": "a5058288595",
+        "orcid": "0000-0001-6041-8458",
+        "display_name": "Xingtong Zhou"
+      },
+      {
+        "id": "a5100667347",
+        "orcid": "0000-0002-6659-9680",
+        "display_name": "Weibin Wang"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_record_id": "48693",
+    "rw_notice_doi": "10.1007/s13402-023-00897-4",
+    "rw_reasons": [
+      "Concerns/Issues about Image",
+      "Duplication of/in Image",
+      "Error in Image",
+      "Euphemisms for Duplication",
+      "Investigation by Journal/Publisher"
+    ],
+    "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Cancer;(BLS) Biology - Cellular;",
+    "rw_urls": "",
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\pos_pdfs\\chem_materials__image_reuse__881ba50a6c38.pdf",
+    "pdf_sha256": "b93e47899fbeaa7ef35631bd48978a393ec0aafdddca6e7ce626601c34771a5a",
+    "raw_sha256": "decce334f3de948b6115097e65e9aa098cd26be3b7de8465e1eb69f44a59981e",
+    "page_count": 13,
+    "embedded_images": 7,
+    "bytes": 6112798,
+    "avg_chars_per_page": 3382.923076923077,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "IFIT1 modulates the proliferation, migration and invasion of pancreatic cancer cells via Wnt/β-catenin signaling",
+      "author": " Tian-Hao Li;  Bang-Bo Zhao;  Cheng Qin;  Yuan-Yang Wang;  Ze-Ru Li;  Hong-Tao Cao;  Xiao-Ying Yang;  Xing-Tong Zhou;  Wei-Bin Wang",
+      "subject": "Cellular Oncology, https://doi.org/10.1007/s13402-021-00651-8",
+      "keywords": "Pancreatic cancer,Interferon-induced protein with tetratricopeptide repeats 1,IFIT1,Wnt/β-catenin signaling",
+      "creator": "Adobe InDesign 15.0 (Windows)",
+      "producer": "Acrobat Distiller 9.0.0 (Windows); modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+      "creationDate": "D:20211125101439+08'00",
+      "modDate": "D:20231026131240+02'00",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": true,
+    "acquisition_method": "lossless_strip",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://link.springer.com/content/pdf/10.1007/s13402-021-00651-8.pdf"
+  },
+  {
+    "doi": "10.1371/journal.pone.0094213",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_21",
+    "domain": "chem_materials",
+    "modality": "table_source_data",
+    "title": "Histone Deacetylase Inhibitors Sensitize Lung Cancer Cells to Hyperthermia: Involvement of Ku70/SirT-1 in Thermo-Protection",
+    "pool_title": "Histone Deacetylase Inhibitors Sensitize Lung Cancer Cells to Hyperthermia: Involvement of Ku70/SirT-1 in Thermo-Protection",
+    "journal": "PLoS ONE",
+    "journal_source_id": "https://openalex.org/S202381698",
+    "publisher": "Public Library of Science",
+    "year": 2014,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/3984116",
+    "primary_topic": "Histone Deacetylase Inhibitors Research",
+    "primary_topic_id": "https://openalex.org/T11736",
+    "authors": [
+      {
+        "id": "a5000601430",
+        "orcid": "0000-0003-3345-4642",
+        "display_name": "Mohamed Kamel Hassan"
+      },
+      {
+        "id": "a5036752654",
+        "orcid": "0000-0002-4189-6187",
+        "display_name": "Hidemichi Watari"
+      },
+      {
+        "id": "a5039319084",
+        "orcid": "0000-0002-1119-9815",
+        "display_name": "Alaa-Eldin Salah-Eldin"
+      },
+      {
+        "id": "a5059129599",
+        "orcid": "0000-0001-5776-1837",
+        "display_name": "Ahmed Sultan"
+      },
+      {
+        "id": "a5113631292",
+        "orcid": "",
+        "display_name": "Zainab Mohamed"
+      },
+      {
+        "id": "a5001740625",
+        "orcid": "0000-0002-5760-9357",
+        "display_name": "Yoichiro Fujioka"
+      },
+      {
+        "id": "a5054105033",
+        "orcid": "0000-0003-2461-8289",
+        "display_name": "Yusuke Ohba"
+      },
+      {
+        "id": "a5009010132",
+        "orcid": "0000-0002-0653-8325",
+        "display_name": "Noriaki Sakuragi"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_record_id": "23977",
+    "rw_notice_doi": "10.1371/journal.pone.0237589",
+    "rw_reasons": [
+      "Concerns/Issues about Data",
+      "Concerns/Issues about Image",
+      "Concerns/Issues about Results and/or Conclusions",
+      "Duplication of/in Image",
+      "Original Data and/or Images not Provided and/or not Available"
+    ],
+    "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Cancer;(BLS) Biology - Cellular;(HSC) Medicine - Oncology;(HSC) Medicine - Pulmonology;",
+    "rw_urls": "",
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\pos_pdfs\\chem_materials__table_source_data__836645eda3c6.pdf",
+    "pdf_sha256": "c2b1ef0ba7a5fd8abfc27c4faa78312107afbd66d66c369e129abb2dc9ede5ac",
+    "raw_sha256": "c2b1ef0ba7a5fd8abfc27c4faa78312107afbd66d66c369e129abb2dc9ede5ac",
+    "page_count": 13,
+    "embedded_images": 10,
+    "bytes": 2809506,
+    "avg_chars_per_page": 4347.846153846154,
+    "red_stamp_max_ratio": 0.00044,
+    "metadata": {
+      "format": "PDF 1.5",
+      "title": "pone.0094213 1..12",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "3B2 Total Publishing System 7.51n/W",
+      "producer": "Acrobat Distiller 9.0.0 (Windows); modified using iText 5.0.3 (c) 1T3XT BVBA",
+      "creationDate": "D:20140404073047+08'00'",
+      "modDate": "D:20140408052848-07'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "preprint_repo",
+    "source_url": "https://eprints.lib.hokudai.ac.jp/repo/huscap/all/56672/PLoS One_9(4)_e94213.pdf"
+  },
+  {
+    "doi": "10.1371/journal.pone.0102536",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_22",
+    "domain": "chem_materials",
+    "modality": "table_source_data",
+    "title": "Catestatin Increases the Expression of Anti-Apoptotic and Pro-Angiogenetic Factors in the Post-Ischemic Hypertrophied Heart of SHR",
+    "pool_title": "Catestatin Increases the Expression of Anti-Apoptotic and Pro-Angiogenetic Factors in the Post-Ischemic Hypertrophied Heart of SHR",
+    "journal": "PLoS ONE",
+    "journal_source_id": "https://openalex.org/S202381698",
+    "publisher": "Public Library of Science",
+    "year": 2014,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/4123866",
+    "primary_topic": "Cardiac Ischemia and Reperfusion",
+    "primary_topic_id": "https://openalex.org/T11057",
+    "authors": [
+      {
+        "id": "a5101445942",
+        "orcid": "0000-0002-9696-0449",
+        "display_name": "Claudia Renata Rezende Penna"
+      },
+      {
+        "id": "a5022738331",
+        "orcid": "0000-0002-0035-746x",
+        "display_name": "Teresa Pasqua"
+      },
+      {
+        "id": "a5025061710",
+        "orcid": "0000-0002-5543-8531",
+        "display_name": "Daniela Amelio"
+      },
+      {
+        "id": "a5109422016",
+        "orcid": "0000-0001-9343-9183",
+        "display_name": "Maria-Giulia Perrelli"
+      },
+      {
+        "id": "a5024542459",
+        "orcid": "",
+        "display_name": "Carmelina Angotti"
+      },
+      {
+        "id": "a5042861270",
+        "orcid": "",
+        "display_name": "Francesca DI TULLIO"
+      },
+      {
+        "id": "a5013416209",
+        "orcid": "0000-0002-8300-9873",
+        "display_name": "Sushil K. Mahata"
+      },
+      {
+        "id": "a5088751376",
+        "orcid": "0000-0003-1232-8014",
+        "display_name": "Bruno Tota"
+      },
+      {
+        "id": "a5045025514",
+        "orcid": "0000-0002-4386-1383",
+        "display_name": "Pasquale Pagliaro"
+      },
+      {
+        "id": "a5070371317",
+        "orcid": "0000-0002-2091-928x",
+        "display_name": "Maria Carmela Cerra"
+      },
+      {
+        "id": "a5088969006",
+        "orcid": "0000-0001-7797-7862",
+        "display_name": "Tommaso Angelone"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_record_id": "25416",
+    "rw_notice_doi": "10.1371/journal.pone.0246900",
+    "rw_reasons": [
+      "Concerns/Issues about Data",
+      "Duplication of/in Image",
+      "Error in Image"
+    ],
+    "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Cellular;(HSC) Medicine - Cardiology;",
+    "rw_urls": "",
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\pos_pdfs\\chem_materials__table_source_data__ed31bfe96a2c.pdf",
+    "pdf_sha256": "c07fe2b187dd3746ba6550105f6ec1c9c7ef5fd9ac579baf70e68bd0adaddb29",
+    "raw_sha256": "c07fe2b187dd3746ba6550105f6ec1c9c7ef5fd9ac579baf70e68bd0adaddb29",
+    "page_count": 11,
+    "embedded_images": 8,
+    "bytes": 2328286,
+    "avg_chars_per_page": 5012.272727272727,
+    "red_stamp_max_ratio": 0.00094,
+    "metadata": {
+      "format": "PDF 1.5",
+      "title": "gar_pone.0102536 1..11",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "3B2 Total Publishing System 7.51n/W",
+      "producer": "Acrobat Distiller 5.0 (Windows); modified using iText 5.0.3 (c) 1T3XT BVBA",
+      "creationDate": "D:20140721103921Z",
+      "modDate": "D:20140724070309-07'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "oa_repo_pdf",
+    "source_url": "https://iris.unito.it/bitstream/2318/151571/1/2014_PlosOne_.PDF"
+  }
+]

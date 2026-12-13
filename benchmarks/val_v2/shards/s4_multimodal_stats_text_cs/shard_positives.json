@@ -1,0 +1,1561 @@
+[
+  {
+    "pair_id": "S4_P001",
+    "doi": "10.7759/cureus.36796",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s4_multimodal_stats_text_cs",
+    "domain": "cs_ai_eng",
+    "modality": "stats_inconsistency",
+    "title": "Assessing the Knowledge and Perceptions of Medical Students After Using Kahoot! in Pharmacology Practical Sessions at King Abdulaziz University, Jeddah",
+    "journal": "Cureus",
+    "journal_source_id": "https://openalex.org/S2738950867",
+    "primary_topic_id": "https://openalex.org/T10731",
+    "primary_topic": "Educational Games and Gamification",
+    "publisher": "Springer - Nature Publishing Group",
+    "year": 2023,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/10066622",
+    "authors": [
+      {
+        "id": "a5121816980",
+        "orcid": "",
+        "display_name": "Lana Shawwa"
+      },
+      {
+        "id": "a5165881906",
+        "orcid": "",
+        "display_name": "Fatemah Kamel"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_reasons": [
+      "Concerns/Issues about Methods",
+      "Concerns/Issues about Results and/or Conclusions",
+      "Objections by Author(s)"
+    ],
+    "rw_notice_doi": "10.7759/cureus.r214",
+    "rw_record_id": "71701",
+    "oa_is_retracted": true,
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s4_multimodal_stats_text_cs\\pos_pdfs\\0b33524b17cd.pdf",
+    "pdf_sha256": "ea12a883e1eab7ac69cffd3496bf3648fad07501a370be1ad20ea5cc22ad316e",
+    "raw_sha256": "ea12a883e1eab7ac69cffd3496bf3648fad07501a370be1ad20ea5cc22ad316e",
+    "page_count": 16,
+    "embedded_images": 2,
+    "bytes": 405787,
+    "avg_chars_per_page": 2100.25,
+    "red_stamp_max_ratio": 0.00282,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "Chromium",
+      "producer": "Skia/PDF m92",
+      "creationDate": "D:20220316064425+00'00'",
+      "modDate": "D:20220316064425+00'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "preprint_repo",
+    "source_url": "https://www.researchsquare.com/article/rs-956795/latest.pdf"
+  },
+  {
+    "pair_id": "S4_P002",
+    "doi": "10.7759/cureus.52054",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s4_multimodal_stats_text_cs",
+    "domain": "clinical_epi",
+    "modality": "stats_inconsistency",
+    "title": "Insulin Pump Therapy vs Multiple Daily Insulin Injections for Glycemic Control in Children With Type 1 Diabetes: A Systematic Review and Meta-Analysis",
+    "journal": "Cureus",
+    "journal_source_id": "https://openalex.org/S2738950867",
+    "primary_topic_id": "https://openalex.org/T10560",
+    "primary_topic": "Diabetes Management and Research",
+    "publisher": "Cureus (Part of Springer Nature as of December 2022)",
+    "year": 2024,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/10855014",
+    "authors": [
+      {
+        "id": "a5078665705",
+        "orcid": "0000-0003-2237-9536",
+        "display_name": "Ernesto Calderón Martinez"
+      },
+      {
+        "id": "a5025676379",
+        "orcid": "0009-0007-1478-5338",
+        "display_name": "Jaqueline Livier Castillo"
+      },
+      {
+        "id": "a5102933494",
+        "orcid": "0009-0002-9497-676x",
+        "display_name": "Stephin Zachariah Saji"
+      },
+      {
+        "id": "a5102829915",
+        "orcid": "0000-0002-9748-3488",
+        "display_name": "Daniel Stein"
+      },
+      {
+        "id": "a5114066728",
+        "orcid": "",
+        "display_name": "Tayyaba J Khan"
+      },
+      {
+        "id": "a5088143766",
+        "orcid": "",
+        "display_name": "Rosa F Guardado Williams"
+      },
+      {
+        "id": "a5109672897",
+        "orcid": "",
+        "display_name": "Irma D Munguía"
+      },
+      {
+        "id": "a5080940436",
+        "orcid": "0000-0003-4884-1792",
+        "display_name": "Victor Sebastian Arruarana"
+      },
+      {
+        "id": "a5010036385",
+        "orcid": "0000-0003-4795-4621",
+        "display_name": "Karen Velasquez"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_reasons": [
+      "Error in Analyses",
+      "Error in Methods",
+      "Error in Results and/or Conclusions"
+    ],
+    "rw_notice_doi": "10.7759/cureus.r154",
+    "rw_record_id": "61449",
+    "oa_is_retracted": true,
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s4_multimodal_stats_text_cs\\pos_pdfs\\21be4650647c.pdf",
+    "pdf_sha256": "5808a3c1591833e0e8743c4b2c98b2eafc033ff8a97da2bb4a93f87436003c9f",
+    "raw_sha256": "5808a3c1591833e0e8743c4b2c98b2eafc033ff8a97da2bb4a93f87436003c9f",
+    "page_count": 15,
+    "embedded_images": 21,
+    "bytes": 1303840,
+    "avg_chars_per_page": 2828.6666666666665,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "wkhtmltopdf 0.12.4",
+      "producer": "Qt 4.8.7",
+      "creationDate": "D:20240209153413Z",
+      "modDate": "",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://assets.cureus.com/uploads/review_article/pdf/221502/20240209-12744-109jn56.pdf"
+  },
+  {
+    "pair_id": "S4_P003",
+    "doi": "10.1371/journal.pone.0230828",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s4_multimodal_stats_text_cs",
+    "domain": "psych_econ_social",
+    "modality": "citation_metadata",
+    "title": "Case–control study to develop and validate a questionnaire for the secondary prevention of endometriosis",
+    "journal": "PLoS ONE",
+    "journal_source_id": "https://openalex.org/S202381698",
+    "primary_topic_id": "https://openalex.org/T10935",
+    "primary_topic": "Endometriosis Research and Treatment",
+    "publisher": "PLoS",
+    "year": 2020,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/7105104",
+    "authors": [
+      {
+        "id": "a5056963397",
+        "orcid": "0000-0002-8031-1102",
+        "display_name": "Giuseppe Ricci"
+      },
+      {
+        "id": "a5040341058",
+        "orcid": "0000-0001-6761-6633",
+        "display_name": "Elena Castelpietra"
+      },
+      {
+        "id": "a5083863497",
+        "orcid": "0000-0003-2157-8330",
+        "display_name": "Federico Romano"
+      },
+      {
+        "id": "a5030808224",
+        "orcid": "0000-0002-8845-1206",
+        "display_name": "Giovanni Di Lorenzo"
+      },
+      {
+        "id": "a5057167754",
+        "orcid": "0000-0002-7836-4934",
+        "display_name": "Gabriella Zito"
+      },
+      {
+        "id": "a5026345640",
+        "orcid": "0000-0001-5710-3914",
+        "display_name": "Luca Ronfani"
+      },
+      {
+        "id": "a5091403708",
+        "orcid": "0000-0003-2257-2053",
+        "display_name": "Stefania Biffi"
+      },
+      {
+        "id": "a5059344737",
+        "orcid": "0000-0001-7774-548x",
+        "display_name": "Lorenzo Monasta"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_reasons": [
+      "Compromised Peer Review",
+      "Objections by Author(s)"
+    ],
+    "rw_notice_doi": "10.1371/journal.pone.0348638",
+    "rw_record_id": "72966",
+    "oa_is_retracted": true,
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s4_multimodal_stats_text_cs\\pos_pdfs\\f1ad7ed75178.pdf",
+    "pdf_sha256": "fd37fa2d1b3eda04ba2431f52c41bf84ab8a73e5d8dd4bd9ed7c2012c25d7224",
+    "raw_sha256": "fd37fa2d1b3eda04ba2431f52c41bf84ab8a73e5d8dd4bd9ed7c2012c25d7224",
+    "page_count": 14,
+    "embedded_images": 1,
+    "bytes": 533696,
+    "avg_chars_per_page": 3650.8571428571427,
+    "red_stamp_max_ratio": 0.00056,
+    "metadata": {
+      "format": "PDF 1.6",
+      "title": "Case–control study to develop and validate a questionnaire for the secondary prevention of endometriosis",
+      "author": "Giuseppe Ricci, Elena Castelpietra, Federico Romano, Giovanni Di Lorenzo, Gabriella Zito, Luca Ronfani, Stefania Biffi, Lorenzo Monasta",
+      "subject": "",
+      "keywords": "",
+      "creator": "Arbortext Advanced Print Publisher 11.0.3521/W Unicode-x64",
+      "producer": "PDFlib+PDI 9.0.6 (C++/Win64)",
+      "creationDate": "D:20200326202957+05'30'",
+      "modDate": "D:20200326202957+05'30'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "oa_repo_pdf",
+    "source_url": "https://arts.units.it/bitstream/11368/2976827/1/Case%e2%80%93control%20study%20to%20develop%20and%20validate%20a%20questionnaire%20for%20the%20secondary%20prevention%20of%20endometriosis.pdf"
+  },
+  {
+    "pair_id": "S4_P004",
+    "doi": "10.1371/journal.pmed.1001214",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s4_multimodal_stats_text_cs",
+    "domain": "clinical_epi",
+    "modality": "stats_inconsistency",
+    "title": "Does Development Assistance for Health Really Displace Government Health Spending? Reassessing the Evidence",
+    "journal": "PLoS Medicine",
+    "journal_source_id": "https://openalex.org/S197939330",
+    "primary_topic_id": "https://openalex.org/T11168",
+    "primary_topic": "International Development and Aid",
+    "publisher": "PLoS",
+    "year": 2012,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/3348162",
+    "authors": [
+      {
+        "id": "a5015814541",
+        "orcid": "",
+        "display_name": "Rajaie Batniji"
+      },
+      {
+        "id": "a5067872651",
+        "orcid": "0000-0002-8364-4711",
+        "display_name": "Eran Bendavid"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_reasons": [
+      "Error in Methods",
+      "Error in Results and/or Conclusions",
+      "Unreliable Results and/or Conclusions"
+    ],
+    "rw_notice_doi": "10.1371/annotation/4c5252d3-2fd5-4ff2-b3d9-ed197690f877",
+    "rw_record_id": "1953",
+    "oa_is_retracted": true,
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s4_multimodal_stats_text_cs\\pos_pdfs\\46ed2d6eaa3c.pdf",
+    "pdf_sha256": "cf652e9fb547a50332f7f627bab96b2227604cd8a09cd6557d4ba1ed8066ff09",
+    "raw_sha256": "cf652e9fb547a50332f7f627bab96b2227604cd8a09cd6557d4ba1ed8066ff09",
+    "page_count": 7,
+    "embedded_images": 7,
+    "bytes": 110644,
+    "avg_chars_per_page": 3686.0,
+    "red_stamp_max_ratio": 0.00127,
+    "metadata": {
+      "format": "PDF 1.5",
+      "title": "pmed.1001214 1..7",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "3B2 Total Publishing System 7.51n/W",
+      "producer": "Acrobat Distiller 9.0.0 (Windows)",
+      "creationDate": "D:20120501113024+08'00'",
+      "modDate": "D:20120503090043+08'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "plos_printable",
+    "source_url": "https://journals.plos.org/plosmedicine/article/file?id=10.1371/journal.pmed.1001214&type=printable"
+  },
+  {
+    "pair_id": "S4_P005",
+    "doi": "10.3389/fpsyt.2024.1292432",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s4_multimodal_stats_text_cs",
+    "domain": "psych_econ_social",
+    "modality": "citation_metadata",
+    "title": "Commentary: Schema therapy for Dissociative Identity Disorder: a case report",
+    "journal": "Frontiers in Psychiatry",
+    "journal_source_id": "https://openalex.org/S92766711",
+    "primary_topic_id": "https://openalex.org/T11334",
+    "primary_topic": "Psychosomatic Disorders and Their Treatments",
+    "publisher": "Frontiers",
+    "year": 2024,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/10932977",
+    "authors": [
+      {
+        "id": "a5109049604",
+        "orcid": "",
+        "display_name": "N.C. Bakker"
+      },
+      {
+        "id": "a5058881887",
+        "orcid": "0000-0003-3495-7081",
+        "display_name": "Eline M. Vissia"
+      },
+      {
+        "id": "a5094020402",
+        "orcid": "",
+        "display_name": "Maaike van den Dungen"
+      },
+      {
+        "id": "a5094020403",
+        "orcid": "",
+        "display_name": "Christel Kraaij"
+      },
+      {
+        "id": "a5094020404",
+        "orcid": "",
+        "display_name": "Desiree Tijdink"
+      },
+      {
+        "id": "a5012817504",
+        "orcid": "0000-0003-2167-4154",
+        "display_name": "Suzette Boon"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_reasons": [
+      "Conflict of Interest",
+      "Investigation by Journal/Publisher"
+    ],
+    "rw_notice_doi": "10.3389/fpsyt.2024.1473694",
+    "rw_record_id": "55905",
+    "oa_is_retracted": true,
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s4_multimodal_stats_text_cs\\pos_pdfs\\ee09a4b9faa5.pdf",
+    "pdf_sha256": "8654977314b9d8bfd94721de1c5ac7a1b32405c65d065311edcc1c472969644b",
+    "raw_sha256": "14701155962c60781542659fe5e67080272cc85bb79ca184ea99af72e1e9695d",
+    "page_count": 3,
+    "embedded_images": 1,
+    "bytes": 383159,
+    "avg_chars_per_page": 3522.0,
+    "red_stamp_max_ratio": 5e-05,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "Commentary: Schema therapy for Dissociative Identity Disorder: a case report",
+      "author": "Nanouk Bakker; Eline M. Vissia; Maaike van den Dungen; Christel Kraaij; Desiree Tijdink; Suzette Boon",
+      "subject": "Bakker N, Vissia EM, van den Dungen M, Kraaij C, Tijdink D and Boon S (2024) Commentary: Schema therapy for Dissociative Identity Disorder: a case report. Front. Psychiatry 15:1292432",
+      "keywords": "dissociative identity disorder (DID), trauma, schematherapy, phase oriented trauma treatment, dissociation",
+      "creator": "",
+      "producer": "",
+      "creationDate": "D:20240802164507+08'00",
+      "modDate": "D:20240802165814+08'00",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": true,
+    "acquisition_method": "lossless_strip",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://www.frontiersin.org/journals/psychiatry/articles/10.3389/fpsyt.2024.1292432/pdf"
+  },
+  {
+    "pair_id": "S4_P006",
+    "doi": "10.3390/biology11111606",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s4_multimodal_stats_text_cs",
+    "domain": "psych_econ_social",
+    "modality": "citation_metadata",
+    "title": "Cross-Generational Impact of Epigenetic Male Influence on Physical Activity in Rat",
+    "journal": "Biology",
+    "journal_source_id": "https://openalex.org/S153489431",
+    "primary_topic_id": "https://openalex.org/T10174",
+    "primary_topic": "Animal Behavior and Reproduction",
+    "publisher": "MDPI",
+    "year": 2022,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/9687399",
+    "authors": [
+      {
+        "id": "a5037827819",
+        "orcid": "0000-0002-9485-3439",
+        "display_name": "S. K. Sudakov"
+      },
+      {
+        "id": "a5064340539",
+        "orcid": "0000-0003-2345-8578",
+        "display_name": "Natalia G. Bogdanova"
+      },
+      {
+        "id": "a5011284366",
+        "orcid": "0000-0002-7470-1120",
+        "display_name": "Galina A. Nazarova"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_reasons": [
+      "Cites Retracted Work",
+      "Concerns/Issues about Data",
+      "Error in Text",
+      "Investigation by Journal/Publisher",
+      "Objections by Author(s)"
+    ],
+    "rw_notice_doi": "10.3390/biology14081085",
+    "rw_record_id": "68110",
+    "oa_is_retracted": true,
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s4_multimodal_stats_text_cs\\pos_pdfs\\a2162a00636f.pdf",
+    "pdf_sha256": "461810812cc99a6705e26ac193c9b30f11cc2926688d430f428474bb99e55f29",
+    "raw_sha256": "461810812cc99a6705e26ac193c9b30f11cc2926688d430f428474bb99e55f29",
+    "page_count": 23,
+    "embedded_images": 8,
+    "bytes": 923669,
+    "avg_chars_per_page": 1880.304347826087,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "CROSS-GENERATIONAL IMPACT OF EPIGENETIC MALE INFLUENCE ON PHYSICAL ACTIVITY IN RAT",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "",
+      "producer": "PyPDF2",
+      "creationDate": "D:20261213000024-08'00'",
+      "modDate": "D:20261213000024-08'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "preprint_repo",
+    "source_url": "https://www.biorxiv.org/content/biorxiv/early/2022/03/21/2022.03.21.485094.full.pdf"
+  },
+  {
+    "pair_id": "S4_P007",
+    "doi": "10.3390/en16052337",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s4_multimodal_stats_text_cs",
+    "domain": "cs_ai_eng",
+    "modality": "text_papermill",
+    "title": "Investigation and Evaluation of the Hybrid System of Energy Storage for Renewable Energies",
+    "journal": "Energies",
+    "journal_source_id": "https://openalex.org/S198098182",
+    "primary_topic_id": "https://openalex.org/T10568",
+    "primary_topic": "Thermodynamic and Exergetic Analyses of Power and Cooling Systems",
+    "publisher": "MDPI",
+    "year": 2023,
+    "pmcid": null,
+    "authors": [
+      {
+        "id": "a5017188506",
+        "orcid": "0000-0001-7102-7006",
+        "display_name": "Abeer Abdullah Al Anazi"
+      },
+      {
+        "id": "a5059124403",
+        "orcid": "0000-0001-7793-1258",
+        "display_name": "Luis Andrés Barboza Arenas"
+      },
+      {
+        "id": "a5027322302",
+        "orcid": "0000-0002-1319-1171",
+        "display_name": "Rosario Mireya Romero‐Parra"
+      },
+      {
+        "id": "a5030619762",
+        "orcid": "0000-0001-5989-4422",
+        "display_name": "Ramaswamy Sivaraman"
+      },
+      {
+        "id": "a5080718817",
+        "orcid": "0000-0003-4390-5099",
+        "display_name": "Maytham Talib Qasim"
+      },
+      {
+        "id": "a5061478765",
+        "orcid": "0009-0008-3467-2514",
+        "display_name": "Sara Hakem Al-Khafaji"
+      },
+      {
+        "id": "a5026943923",
+        "orcid": "0000-0002-9234-4331",
+        "display_name": "M. Abdulfadhil Gatea"
+      },
+      {
+        "id": "a5059845315",
+        "orcid": "0000-0003-2190-1185",
+        "display_name": "Reza Alayi"
+      },
+      {
+        "id": "a5039923441",
+        "orcid": "0000-0003-4867-1826",
+        "display_name": "Waqas Farooq"
+      },
+      {
+        "id": "a5052139542",
+        "orcid": "0000-0002-0983-2562",
+        "display_name": "Michał Jasiński"
+      },
+      {
+        "id": "a5078103272",
+        "orcid": "0000-0002-2388-3710",
+        "display_name": "Zbigniew M. Leonowicz"
+      },
+      {
+        "id": "a5061839299",
+        "orcid": "0000-0001-6160-0649",
+        "display_name": "Filip Novak"
+      },
+      {
+        "id": "a5030895613",
+        "orcid": "0000-0003-1125-3305",
+        "display_name": "Radomír Goňo"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_reasons": [
+      "Euphemisms for Plagiarism",
+      "Investigation by Journal/Publisher",
+      "Objections by Author(s)",
+      "Plagiarism of/in Article"
+    ],
+    "rw_notice_doi": "10.3390/en17143542",
+    "rw_record_id": "55399",
+    "oa_is_retracted": true,
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s4_multimodal_stats_text_cs\\pos_pdfs\\48d2d2d22be4.pdf",
+    "pdf_sha256": "9c6eb6a9f0e47df62cf625b4b8dd743de79cdba41eeb00ba9f9251a2679e900a",
+    "raw_sha256": "9c6eb6a9f0e47df62cf625b4b8dd743de79cdba41eeb00ba9f9251a2679e900a",
+    "page_count": 22,
+    "embedded_images": 10,
+    "bytes": 5502835,
+    "avg_chars_per_page": 2677.590909090909,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.7",
+      "title": "Investigation and Evaluation of the Hybrid System of Energy Storage for Renewable Energies",
+      "author": "Abeer Abdullah Al Anazi, Luis Andres Barboza-Arenas, Rosario Mireya Romero-Parra, Ramaswamy Sivaraman, Maytham T. Qasim, Sara Hakem Al-Khafaji, Maher Abdulfadhil Gatea, Reza Alayi, Waqas Farooq, Michał Jasiński, Zbigniew Leonowicz, Filip Novak and Radomir Gono",
+      "subject": "The system presented in this paper can change the energy storage landscape by having the advantages of a compressed air storage system and pump storage, as well as minimizing the disadvantages of these two systems. One of the advantages of this system compared to similar systems is the lack of combustion of natural gas. Correspondingly, for construction, it does not require specific specifications for the executive site, and control of the energy and heat of the system (due to the use of water as an operational fluid) is easier than similar systems. In addition, this system is very scalable and can be designed in low capacities to high capacities, energy analysis of this research to identify the basic and effective parameters of the system and determine the limitations and relationships between them. The amount of energy saved in the current research system compared to previous research is significant, and 92% efficiency can be achieved. The energy analysis of this research determined the effect of the parameters on each other and their limitations so that the path of its feasibility design was paved.",
+      "keywords": "storage tank; energy efficacy; energy analysis; renewable energy; pumped hydroelectric",
+      "creator": "LaTeX with hyperref",
+      "producer": "pdfTeX-1.40.21",
+      "creationDate": "D:20230302093926+08'00'",
+      "modDate": "D:20230302024541+01'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "oa_repo_pdf",
+    "source_url": "https://dspace.vsb.cz/bitstream/10084/151817/1/1996-1073-2023v16i5an2337.pdf"
+  },
+  {
+    "pair_id": "S4_P008",
+    "doi": "10.7759/cureus.83743",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s4_multimodal_stats_text_cs",
+    "domain": "clinical_epi",
+    "modality": "stats_inconsistency",
+    "title": "Applicability of Moorrees, Fanning, and Hunt Method for Age Estimation in Gandhinagar, India: An Orthopantomogram (OPG)-Based Retrospective Study",
+    "journal": "Cureus",
+    "journal_source_id": "https://openalex.org/S2738950867",
+    "primary_topic_id": "https://openalex.org/T10992",
+    "primary_topic": "Forensic Anthropology and Bioarchaeology Studies",
+    "publisher": "Cureus (Part of Springer Nature as of December 2022)",
+    "year": 2025,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/12121929",
+    "authors": [
+      {
+        "id": "a5009877614",
+        "orcid": "0000-0001-8383-1931",
+        "display_name": "Megha Sheth Patel"
+      },
+      {
+        "id": "a5111607435",
+        "orcid": "0000-0002-9441-302x",
+        "display_name": "Foram Patel"
+      },
+      {
+        "id": "",
+        "orcid": "",
+        "display_name": "Shubham S Srivastav"
+      },
+      {
+        "id": "a5013392014",
+        "orcid": "",
+        "display_name": "Disha Makwani"
+      },
+      {
+        "id": "a5102251184",
+        "orcid": "0000-0002-4359-8992",
+        "display_name": "Chhaya Patel"
+      },
+      {
+        "id": "a5113326276",
+        "orcid": "0009-0000-2913-0077",
+        "display_name": "Miral Mehta"
+      },
+      {
+        "id": "a5077664028",
+        "orcid": "",
+        "display_name": "Chandni J Adalja"
+      },
+      {
+        "id": "",
+        "orcid": "",
+        "display_name": "Khushi Rathod"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_reasons": [
+      "Concerns/Issues about Results and/or Conclusions",
+      "Copyright Claims",
+      "Lack of Approval from Third Party",
+      "Objections by Author(s)"
+    ],
+    "rw_notice_doi": "10.7759/cureus.r183",
+    "rw_record_id": "66236",
+    "oa_is_retracted": true,
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s4_multimodal_stats_text_cs\\pos_pdfs\\b4253c4f5617.pdf",
+    "pdf_sha256": "15d64383acc350b538a0a9f7e316e51af50fe7357c302f8c79913fdde676cca9",
+    "raw_sha256": "15d64383acc350b538a0a9f7e316e51af50fe7357c302f8c79913fdde676cca9",
+    "page_count": 18,
+    "embedded_images": 45,
+    "bytes": 4603744,
+    "avg_chars_per_page": 2164.9444444444443,
+    "red_stamp_max_ratio": 0.0001,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "wkhtmltopdf 0.12.4",
+      "producer": "Qt 4.8.7",
+      "creationDate": "D:20250508180851Z",
+      "modDate": "",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://assets.cureus.com/uploads/original_article/pdf/352252/20250508-286063-31zr0i.pdf"
+  },
+  {
+    "pair_id": "S4_P009",
+    "doi": "10.1371/journal.pone.0051549",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s4_multimodal_stats_text_cs",
+    "domain": "clinical_epi",
+    "modality": "stats_inconsistency",
+    "title": "Epithelial Mesenchymal Transition Is Required for Acquisition of Anoikis Resistance and Metastatic Potential in Adenoid Cystic Carcinoma",
+    "journal": "PLoS ONE",
+    "journal_source_id": "https://openalex.org/S202381698",
+    "primary_topic_id": "https://openalex.org/T10336",
+    "primary_topic": "Cancer Cells and Metastasis",
+    "publisher": "PLoS",
+    "year": 2012,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/3522696",
+    "authors": [
+      {
+        "id": "a5019018755",
+        "orcid": "0000-0002-9593-5567",
+        "display_name": "Jun Jia"
+      },
+      {
+        "id": "a5100441775",
+        "orcid": "0000-0003-2867-259x",
+        "display_name": "Wei Zhang"
+      },
+      {
+        "id": "a5101723747",
+        "orcid": "0009-0006-2040-1188",
+        "display_name": "Jianying Liu"
+      },
+      {
+        "id": "a5100389302",
+        "orcid": "0000-0002-9989-2381",
+        "display_name": "Gang Chen"
+      },
+      {
+        "id": "a5100387609",
+        "orcid": "0000-0002-7669-9386",
+        "display_name": "Hui Liu"
+      },
+      {
+        "id": "a5022018116",
+        "orcid": "0000-0002-3114-0263",
+        "display_name": "Haoyan Zhong"
+      },
+      {
+        "id": "a5025168747",
+        "orcid": "0000-0002-2103-5494",
+        "display_name": "Bing Liu"
+      },
+      {
+        "id": "",
+        "orcid": "",
+        "display_name": "Yu Cai"
+      },
+      {
+        "id": "a5100758142",
+        "orcid": "0000-0003-0965-3027",
+        "display_name": "Jiali Zhang"
+      },
+      {
+        "id": "a5045780588",
+        "orcid": "0000-0001-6245-6853",
+        "display_name": "Yi‐Fang Zhao"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_reasons": [
+      "Error in Cell Lines/Tissues",
+      "Unreliable Results and/or Conclusions",
+      "Removed"
+    ],
+    "rw_notice_doi": "10.1371/journal.pone.0108117",
+    "rw_record_id": "2126",
+    "oa_is_retracted": true,
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s4_multimodal_stats_text_cs\\pos_pdfs\\1337332d3a48.pdf",
+    "pdf_sha256": "53e16860bc0d161782c2c3c49c3ac4c248cd5f32131d45a328bcd7228a590cae",
+    "raw_sha256": "53e16860bc0d161782c2c3c49c3ac4c248cd5f32131d45a328bcd7228a590cae",
+    "page_count": 14,
+    "embedded_images": 8,
+    "bytes": 1300342,
+    "avg_chars_per_page": 4376.857142857143,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.5",
+      "title": "pone.0051549 1..14",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "3B2 Total Publishing System 7.51n/W",
+      "producer": "Acrobat Distiller 9.0.0 (Windows)",
+      "creationDate": "D:20121126090032+08'00'",
+      "modDate": "D:20121029103352+08'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "plos_printable",
+    "source_url": "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0051549&type=printable"
+  },
+  {
+    "pair_id": "S4_P010",
+    "doi": "10.1371/journal.pone.0260653",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s4_multimodal_stats_text_cs",
+    "domain": "psych_econ_social",
+    "modality": "citation_metadata",
+    "title": "The impact of factors on information sharing: An application of meta-analysis",
+    "journal": "PLoS ONE",
+    "journal_source_id": "https://openalex.org/S202381698",
+    "primary_topic_id": "https://openalex.org/T10164",
+    "primary_topic": "Quality and Supply Management",
+    "publisher": "PLoS",
+    "year": 2021,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/8694565",
+    "authors": [
+      {
+        "id": "a5045184755",
+        "orcid": "0000-0003-4045-0981",
+        "display_name": "Thi Diem Chau Le"
+      },
+      {
+        "id": "a5001769718",
+        "orcid": "0000-0001-8282-5986",
+        "display_name": "Miklós Pakurár"
+      },
+      {
+        "id": "a5032641299",
+        "orcid": "",
+        "display_name": "István András Kun"
+      },
+      {
+        "id": "a5073646553",
+        "orcid": "0000-0003-2247-1711",
+        "display_name": "Judit Oláh"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_reasons": [
+      "Concerns/Issues about Authorship/Affiliation",
+      "Concerns/Issues about Peer Review",
+      "Objections by Author(s)",
+      "Unreliable Results and/or Conclusions",
+      "Upgrade/Update of Prior Notice(s)"
+    ],
+    "rw_notice_doi": "10.1371/journal.pone.0333751",
+    "rw_record_id": "67472",
+    "oa_is_retracted": true,
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s4_multimodal_stats_text_cs\\pos_pdfs\\e458ffc3a6a6.pdf",
+    "pdf_sha256": "d0898048539a43d5fb3fcfb9d670124eea59afafb558631622c5329f0eaf4652",
+    "raw_sha256": "d0898048539a43d5fb3fcfb9d670124eea59afafb558631622c5329f0eaf4652",
+    "page_count": 24,
+    "embedded_images": 3,
+    "bytes": 1254946,
+    "avg_chars_per_page": 3524.5833333333335,
+    "red_stamp_max_ratio": 0.00056,
+    "metadata": {
+      "format": "PDF 1.6",
+      "title": "The impact of factors on information sharing: An application of meta-analysis",
+      "author": "Chau Thi Diem Le, Miklós Pakurár, István András Kun, Judit Oláh",
+      "subject": "",
+      "keywords": "",
+      "creator": "Arbortext Advanced Print Publisher 11.0.3521/W Unicode-x64",
+      "producer": "PDFlib+PDI 9.0.6 (C++/Win64)",
+      "creationDate": "D:20211216174120+05'30'",
+      "modDate": "D:20211223080203+01'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "oa_repo_pdf",
+    "source_url": "https://dea.lib.unideb.hu/bitstreams/567aaa65-4ef3-441d-acfc-a67bcc1c77aa/download"
+  },
+  {
+    "pair_id": "S4_P011",
+    "doi": "10.1371/journal.pgen.1004792",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s4_multimodal_stats_text_cs",
+    "domain": "biomedical_life",
+    "modality": "stats_inconsistency",
+    "title": "24-Hour Rhythms of DNA Methylation and Their Relation with Rhythms of RNA Expression in the Human Dorsolateral Prefrontal Cortex",
+    "journal": "PLoS Genetics",
+    "journal_source_id": "https://openalex.org/S103870658",
+    "primary_topic_id": "https://openalex.org/T10342",
+    "primary_topic": "Circadian rhythm and melatonin",
+    "publisher": "PLoS",
+    "year": 2014,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/4222754",
+    "authors": [
+      {
+        "id": "a5001422220",
+        "orcid": "0000-0003-2179-1553",
+        "display_name": "Andrew S. P. Lim"
+      },
+      {
+        "id": "a5022181877",
+        "orcid": "0000-0002-3999-2145",
+        "display_name": "Gyan Prakash Srivastava"
+      },
+      {
+        "id": "a5101937767",
+        "orcid": "0000-0002-0237-8758",
+        "display_name": "Lei Yu"
+      },
+      {
+        "id": "a5014697619",
+        "orcid": "0000-0001-6293-806x",
+        "display_name": "Lori Beth Chibnik"
+      },
+      {
+        "id": "a5073421716",
+        "orcid": "0000-0002-3679-6579",
+        "display_name": "Jishu Xu"
+      },
+      {
+        "id": "a5020237298",
+        "orcid": "0000-0002-6426-2742",
+        "display_name": "Aron S. Buchman"
+      },
+      {
+        "id": "a5022605809",
+        "orcid": "0000-0002-9482-1752",
+        "display_name": "Julie A. Schneider"
+      },
+      {
+        "id": "a5050251978",
+        "orcid": "0000-0001-8760-0938",
+        "display_name": "Amanda Myers"
+      },
+      {
+        "id": "a5014075642",
+        "orcid": "0000-0003-3689-554x",
+        "display_name": "David Alan Bennett"
+      },
+      {
+        "id": "a5049324919",
+        "orcid": "0000-0002-8057-2505",
+        "display_name": "Philip L. De Jager"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_reasons": [
+      "Error in Analyses",
+      "Error in Data",
+      "Error in Methods",
+      "Error in Results and/or Conclusions",
+      "Upgrade/Update of Prior Notice(s)"
+    ],
+    "rw_notice_doi": "10.1371/journal.pgen.1009895",
+    "rw_record_id": "33717",
+    "oa_is_retracted": true,
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s4_multimodal_stats_text_cs\\pos_pdfs\\0c28963c869d.pdf",
+    "pdf_sha256": "53b634388e2be8bb24570e567a38aed183bca9a58f963c4c4c7084d0b88d305f",
+    "raw_sha256": "53b634388e2be8bb24570e567a38aed183bca9a58f963c4c4c7084d0b88d305f",
+    "page_count": 14,
+    "embedded_images": 8,
+    "bytes": 1751236,
+    "avg_chars_per_page": 4965.642857142857,
+    "red_stamp_max_ratio": 0.00195,
+    "metadata": {
+      "format": "PDF 1.5",
+      "title": "pgen.1004792 1..14",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "3B2 Total Publishing System 7.51n/W",
+      "producer": "Acrobat Distiller 9.0.0 (Windows); modified using iText 5.0.3 (c) 1T3XT BVBA",
+      "creationDate": "D:20141017110618+08'00'",
+      "modDate": "D:20141104160031+05'30'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "plos_printable",
+    "source_url": "https://journals.plos.org/plosgenetics/article/file?id=10.1371/journal.pgen.1004792&type=printable"
+  },
+  {
+    "pair_id": "S4_P012",
+    "doi": "10.7759/cureus.4639",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s4_multimodal_stats_text_cs",
+    "domain": "psych_econ_social",
+    "modality": "text_papermill",
+    "title": "Team-based Learning and the Analytical Skills of Medical Students as a Consequence of Increased Problem Difficulty",
+    "journal": "Cureus",
+    "journal_source_id": "https://openalex.org/S2738950867",
+    "primary_topic_id": "https://openalex.org/T11299",
+    "primary_topic": "Problem and Project Based Learning",
+    "publisher": "Cureus (Part of Springer Nature as of December 2022)",
+    "year": 2019,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/6623988",
+    "authors": [
+      {
+        "id": "a5103875959",
+        "orcid": "",
+        "display_name": "Mustafa Nadeem Malik"
+      },
+      {
+        "id": "a5049225871",
+        "orcid": "0009-0005-4614-926x",
+        "display_name": "Muhammad Abdullah Yousaf"
+      },
+      {
+        "id": "a5101051648",
+        "orcid": "",
+        "display_name": "Rida Riaz"
+      },
+      {
+        "id": "a5073550776",
+        "orcid": "0000-0002-3324-5691",
+        "display_name": "Ahmed Ibrahim"
+      },
+      {
+        "id": "a5067590152",
+        "orcid": "",
+        "display_name": "Muhammad Abu Zar"
+      },
+      {
+        "id": "a5108749786",
+        "orcid": "",
+        "display_name": "Shehroz Aslam"
+      },
+      {
+        "id": "a5087891224",
+        "orcid": "0000-0002-7817-8779",
+        "display_name": "Hafiz Muhammad Fazeel"
+      },
+      {
+        "id": "a5009003215",
+        "orcid": "",
+        "display_name": "Ceren Durer"
+      },
+      {
+        "id": "a5061055639",
+        "orcid": "0009-0008-5105-4689",
+        "display_name": "Seren Durer"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_reasons": [
+      "Plagiarism of/in Article"
+    ],
+    "rw_notice_doi": "10.7759/cureus.r16",
+    "rw_record_id": "21021",
+    "oa_is_retracted": true,
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s4_multimodal_stats_text_cs\\pos_pdfs\\d8b8cc18c987.pdf",
+    "pdf_sha256": "e655200cb280e5133bb4ce117d53e793d9cf04aadbf7e5cd1731ab73008d9343",
+    "raw_sha256": "e655200cb280e5133bb4ce117d53e793d9cf04aadbf7e5cd1731ab73008d9343",
+    "page_count": 9,
+    "embedded_images": 9,
+    "bytes": 116596,
+    "avg_chars_per_page": 2686.222222222222,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "wkhtmltopdf 0.12.2.4",
+      "producer": "Qt 4.8.7",
+      "creationDate": "D:20190711185511Z",
+      "modDate": "",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://assets.cureus.com/uploads/original_article/pdf/19753/1562871311-20190711-4603-100ftmr.pdf"
+  },
+  {
+    "pair_id": "S4_P013",
+    "doi": "10.3390/wevj7020287",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s4_multimodal_stats_text_cs",
+    "domain": "cs_ai_eng",
+    "modality": "text_papermill",
+    "title": "Cooperative Control Algorithm for Friction and Regenerative Braking Systems Considering Temperature Characteristics",
+    "journal": "World Electric Vehicle Journal",
+    "journal_source_id": "https://openalex.org/S2913398011",
+    "primary_topic_id": "https://openalex.org/T10808",
+    "primary_topic": "Electric and Hybrid Vehicle Technologies",
+    "publisher": "MDPI",
+    "year": 2015,
+    "pmcid": null,
+    "authors": [
+      {
+        "id": "a5101523364",
+        "orcid": "0000-0002-5988-1944",
+        "display_name": "Minho Kwon"
+      },
+      {
+        "id": "a5062186042",
+        "orcid": "0000-0002-5823-1106",
+        "display_name": "Jinhyun Park"
+      },
+      {
+        "id": "a5057969500",
+        "orcid": "",
+        "display_name": "GiSung Gwak"
+      },
+      {
+        "id": "a5013891182",
+        "orcid": "",
+        "display_name": "Jeewook Huh"
+      },
+      {
+        "id": "a5078050910",
+        "orcid": "0000-0003-3665-2564",
+        "display_name": "Sung‐Ho Hwang"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_reasons": [
+      "Duplication of/in Article",
+      "Euphemisms for Duplication"
+    ],
+    "rw_notice_doi": "10.3390/wevj12020068",
+    "rw_record_id": "44047",
+    "oa_is_retracted": true,
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s4_multimodal_stats_text_cs\\pos_pdfs\\971f40ac80a1.pdf",
+    "pdf_sha256": "ad5c09742789c22bc7b01adc403c344f092734f07a01524b1483a3f21face79f",
+    "raw_sha256": "ca60e5fa4652afacaf797cc3d1375475789bed424b008269a38ef8f203509831",
+    "page_count": 12,
+    "embedded_images": 257,
+    "bytes": 1364636,
+    "avg_chars_per_page": 3087.5833333333335,
+    "red_stamp_max_ratio": 0.00044,
+    "metadata": {
+      "format": "PDF 1.7",
+      "title": "",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "",
+      "producer": "iText® 7.1.1 ©2000-2018 iText Group NV (AGPL-version)",
+      "creationDate": "D:20180518093702+02'00",
+      "modDate": "D:20210427112603+02'00",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": true,
+    "acquisition_method": "lossless_strip",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://www.mdpi.com/2032-6653/7/2/287/pdf?version=1619515563"
+  },
+  {
+    "pair_id": "S4_P014",
+    "doi": "10.3389/fonc.2023.1253873",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s4_multimodal_stats_text_cs",
+    "domain": "clinical_epi",
+    "modality": "text_papermill",
+    "title": "Dual-phenotype hepatocellular carcinoma: correlation of MRI features with other primary hepatocellular carcinoma and differential diagnosis",
+    "journal": "Frontiers in Oncology",
+    "journal_source_id": "https://openalex.org/S2596394214",
+    "primary_topic_id": "https://openalex.org/T10073",
+    "primary_topic": "Hepatocellular Carcinoma Treatment and Prognosis",
+    "publisher": "Frontiers",
+    "year": 2024,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/10808764",
+    "authors": [
+      {
+        "id": "a5100741571",
+        "orcid": "0000-0002-3936-4376",
+        "display_name": "Liqing Zhang"
+      },
+      {
+        "id": "",
+        "orcid": "",
+        "display_name": "Jing Chen"
+      },
+      {
+        "id": "a5044776074",
+        "orcid": "",
+        "display_name": "Xufeng Lai"
+      },
+      {
+        "id": "a5100408526",
+        "orcid": "0000-0001-6767-3275",
+        "display_name": "Xiaoqian Zhang"
+      },
+      {
+        "id": "a5031205173",
+        "orcid": "0000-0002-1343-8752",
+        "display_name": "Jianfeng Xu"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_reasons": [
+      "Duplication of/in Article",
+      "Investigation by Journal/Publisher",
+      "Investigation by Third Party"
+    ],
+    "rw_notice_doi": "10.3389/fonc.2024.1502292",
+    "rw_record_id": "58272",
+    "oa_is_retracted": true,
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s4_multimodal_stats_text_cs\\pos_pdfs\\ac84ea974b43.pdf",
+    "pdf_sha256": "49e980b9db22db443cda372725274a34748686b32c82b912b9e54f59c99d378a",
+    "raw_sha256": "6334278343bb906d5d476cbc4db07705a22383b6a504fa6c1363d7137e50497d",
+    "page_count": 10,
+    "embedded_images": 4,
+    "bytes": 1654437,
+    "avg_chars_per_page": 3998.7,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "Dual-phenotype hepatocellular carcinoma: correlation of MRI features with other primary hepatocellular carcinoma and differential diagnosis",
+      "author": "Liqing Zhang; Jing Chen; Xufeng Lai; Xiaoqian Zhang; Jianfeng Xu",
+      "subject": "Zhang L, Chen J, Lai X, Zhang X and Xu J (2023) Dual-phenotype hepatocellular carcinoma: correlation of MRI features with other primary hepatocellular carcinoma and differential diagnosis. Front. Oncol. 13:1253873. doi: 10.3389/fonc.2023.1253873",
+      "keywords": "hepatocellular carcinoma; dual-phenotype hepatocellular carcinoma; intrahepatic cholangiocarcinoma; magnetic resonance imaging; diagnosis",
+      "creator": "",
+      "producer": "",
+      "creationDate": "D:20241015165621+08'00",
+      "modDate": "D:20241016085728+08'00",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": true,
+    "acquisition_method": "lossless_strip",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://www.frontiersin.org/articles/10.3389/fonc.2023.1253873/pdf?isPublishedV2=False"
+  },
+  {
+    "pair_id": "S4_P015",
+    "doi": "10.3390/wevj7040489",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s4_multimodal_stats_text_cs",
+    "domain": "cs_ai_eng",
+    "modality": "text_papermill",
+    "title": "Coupling local renewable energy production with electric vehicle charging: a survey of the French case",
+    "journal": "World Electric Vehicle Journal",
+    "journal_source_id": "https://openalex.org/S2913398011",
+    "primary_topic_id": "https://openalex.org/T10768",
+    "primary_topic": "Electric Vehicles and Infrastructure",
+    "publisher": "MDPI",
+    "year": 2015,
+    "pmcid": null,
+    "authors": [
+      {
+        "id": "a5031405980",
+        "orcid": "0000-0001-8972-5216",
+        "display_name": "Paul Codani"
+      },
+      {
+        "id": "a5098236166",
+        "orcid": "",
+        "display_name": "P-L. Portz"
+      },
+      {
+        "id": "",
+        "orcid": "",
+        "display_name": "P Claverie"
+      },
+      {
+        "id": "a5068483026",
+        "orcid": "0000-0002-6382-9313",
+        "display_name": "Yannick Pérez"
+      },
+      {
+        "id": "a5007879785",
+        "orcid": "0000-0002-1463-5969",
+        "display_name": "Marc Petit"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_reasons": [
+      "Duplication of/in Article",
+      "Euphemisms for Duplication"
+    ],
+    "rw_notice_doi": "10.3390/wevj12010049",
+    "rw_record_id": "44067",
+    "oa_is_retracted": true,
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s4_multimodal_stats_text_cs\\pos_pdfs\\f75e2f9d87f9.pdf",
+    "pdf_sha256": "fa7f4ede8372448d9cf4e9cdd5afce8e24a62eb84964c9fb166d84f78a6decac",
+    "raw_sha256": "1b26068fc971cfc25d087d24deb83d2ba05ad3b2459f5e3f855924ed3f4dcb0b",
+    "page_count": 11,
+    "embedded_images": 43,
+    "bytes": 600551,
+    "avg_chars_per_page": 3107.2727272727275,
+    "red_stamp_max_ratio": 0.00478,
+    "metadata": {
+      "format": "PDF 1.7",
+      "title": "",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "",
+      "producer": "iText® 7.1.1 ©2000-2018 iText Group NV (AGPL-version)",
+      "creationDate": "D:20180518060738+02'00",
+      "modDate": "D:20210323092337+01'00",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": true,
+    "acquisition_method": "lossless_strip",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://www.mdpi.com/2032-6653/7/4/489/pdf?version=1616487817"
+  },
+  {
+    "pair_id": "S4_P016",
+    "doi": "10.1371/journal.pone.0032853",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s4_multimodal_stats_text_cs",
+    "domain": "clinical_epi",
+    "modality": "stats_inconsistency",
+    "title": "Identification of XMRV Infection-Associated microRNAs in Four Cell Types in Culture",
+    "journal": "PLoS ONE",
+    "journal_source_id": "https://openalex.org/S202381698",
+    "primary_topic_id": "https://openalex.org/T10062",
+    "primary_topic": "MicroRNA in disease regulation",
+    "publisher": "PLoS",
+    "year": 2012,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/3306368",
+    "authors": [
+      {
+        "id": "a5019849713",
+        "orcid": "",
+        "display_name": "Ketha V. K. Mohan"
+      },
+      {
+        "id": "a5023088502",
+        "orcid": "0000-0003-2658-1264",
+        "display_name": "Krishnakumar Devadas"
+      },
+      {
+        "id": "a5081660921",
+        "orcid": "",
+        "display_name": "Shilpakala Sainath Rao"
+      },
+      {
+        "id": "a5075080552",
+        "orcid": "0000-0002-2951-7885",
+        "display_name": "Indira K. Hewlett"
+      },
+      {
+        "id": "a5000791035",
+        "orcid": "0000-0001-7393-2157",
+        "display_name": "Chintamani D. Atreya"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_reasons": [
+      "Concerns/Issues about Results and/or Conclusions",
+      "Error in Analyses",
+      "Unreliable Results and/or Conclusions",
+      "Removed"
+    ],
+    "rw_notice_doi": "10.1371/annotation/f9aef9a9-5488-4492-8b8c-1cdded2e3d79",
+    "rw_record_id": "1939",
+    "oa_is_retracted": true,
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s4_multimodal_stats_text_cs\\pos_pdfs\\13b85c300cc5.pdf",
+    "pdf_sha256": "04f4cf98455b7688a6acd1faea79de3f4e7baf7508223f483d1c257022adb866",
+    "raw_sha256": "04f4cf98455b7688a6acd1faea79de3f4e7baf7508223f483d1c257022adb866",
+    "page_count": 9,
+    "embedded_images": 15,
+    "bytes": 940877,
+    "avg_chars_per_page": 4601.666666666667,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.3",
+      "title": "pone.0032853 1..9",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "3B2 Total Publishing System 7.51n/W",
+      "producer": "Acrobat Distiller 9.0.0 (Windows)",
+      "creationDate": "D:20120309150840+08'00'",
+      "modDate": "D:20120312083152+08'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "plos_printable",
+    "source_url": "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0032853&type=printable"
+  },
+  {
+    "pair_id": "S4_P017",
+    "doi": "10.1371/journal.pone.0035453",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s4_multimodal_stats_text_cs",
+    "domain": "biomedical_life",
+    "modality": "stats_inconsistency",
+    "title": "A β-Lactamase Based Reporter System for ESX Dependent Protein Translocation in Mycobacteria",
+    "journal": "PLoS ONE",
+    "journal_source_id": "https://openalex.org/S202381698",
+    "primary_topic_id": "https://openalex.org/T10038",
+    "primary_topic": "Tuberculosis Research and Epidemiology",
+    "publisher": "PLoS",
+    "year": 2012,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/3329429",
+    "authors": [
+      {
+        "id": "a5090851753",
+        "orcid": "",
+        "display_name": "Tobias Rosenberger"
+      },
+      {
+        "id": "a5073575091",
+        "orcid": "",
+        "display_name": "Juliane K. Brülle"
+      },
+      {
+        "id": "a5046802702",
+        "orcid": "0000-0003-1581-0682",
+        "display_name": "Peter Sander"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_reasons": [
+      "Error in Materials",
+      "Error in Methods",
+      "Unreliable Results and/or Conclusions"
+    ],
+    "rw_notice_doi": "10.1371/annotation/f03f7456-0e04-4c4b-a606-51f262900e8d",
+    "rw_record_id": "1970",
+    "oa_is_retracted": true,
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s4_multimodal_stats_text_cs\\pos_pdfs\\69b8d5833d9d.pdf",
+    "pdf_sha256": "9a1a1f96462b128ecea3110caca38806e9b4bc3e19b272a1df4456503b52818c",
+    "raw_sha256": "9a1a1f96462b128ecea3110caca38806e9b4bc3e19b272a1df4456503b52818c",
+    "page_count": 9,
+    "embedded_images": 14,
+    "bytes": 408287,
+    "avg_chars_per_page": 5325.777777777777,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.5",
+      "title": "pone.0035453 1..9",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "3B2 Total Publishing System 7.51n/W",
+      "producer": "Acrobat Distiller 9.0.0 (Windows)",
+      "creationDate": "D:20120418091720+08'00'",
+      "modDate": "D:20120418164935+08'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "plos_printable",
+    "source_url": "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0035453&type=printable"
+  },
+  {
+    "pair_id": "S4_P018",
+    "doi": "10.3390/jcm5100085",
+    "label": "positive",
+    "cohort": "multimodal_non_excel",
+    "shard": "s4_multimodal_stats_text_cs",
+    "domain": "clinical_epi",
+    "modality": "text_papermill",
+    "title": "Platypnea–Orthodeoxia Syndrome: Multiple Pathophysiological Interpretations of a Clinical Picture Primarily Consisting of Orthostatic Dyspnea",
+    "journal": "Journal of Clinical Medicine",
+    "journal_source_id": "https://openalex.org/S2737969411",
+    "primary_topic_id": "https://openalex.org/T11950",
+    "primary_topic": "Cardiovascular Syncope and Autonomic Disorders",
+    "publisher": "MDPI",
+    "year": 2016,
+    "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/5086587",
+    "authors": [
+      {
+        "id": "a5075261780",
+        "orcid": "0000-0002-3137-2814",
+        "display_name": "Renato De Vecchis"
+      },
+      {
+        "id": "a5018123913",
+        "orcid": "",
+        "display_name": "Cesare Baldi"
+      },
+      {
+        "id": "a5080247650",
+        "orcid": "",
+        "display_name": "Carmelina Ariano"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "rw_reasons": [
+      "Duplication of/in Article"
+    ],
+    "rw_notice_doi": "10.3390/jcm10040883",
+    "rw_record_id": "26394",
+    "oa_is_retracted": true,
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s4_multimodal_stats_text_cs\\pos_pdfs\\6394b552ce84.pdf",
+    "pdf_sha256": "34c456f9d27c5af638d241147c914c68ff64486af5d4e871334cd6fba511ad8f",
+    "raw_sha256": "0fb4c7db507d301286509ebeaca2ae7d0bbc3534244db539b9c438a02eacdc5c",
+    "page_count": 8,
+    "embedded_images": 7,
+    "bytes": 1083220,
+    "avg_chars_per_page": 3052.5,
+    "red_stamp_max_ratio": 0.01387,
+    "metadata": {
+      "format": "PDF 1.7",
+      "title": "Platypnea–Orthodeoxia Syndrome: Multiple Pathophysiological Interpretations of a Clinical Picture Primarily Consisting of Orthostatic Dyspnea",
+      "author": "Renato De Vecchis, Cesare Baldi and Carmelina Ariano",
+      "subject": "Platypnea–orthodexia syndrome (POS) is often a challenging diagnostic problem. It is characterized by dyspnea that is accentuated by standing or sitting positions due to a marked fall in blood oxygen saturation, and instead is improved by assuming the lying position. In the present brief review, the authors address the pathophysiology of POS, and outline its clinical symptoms as well as the main modalities of diagnostic evaluation and possible therapeutic options. Moreover, some problems concerning much-debated issues and persistent uncertainties about the pathophysiology of POS are presented along with the description of the diagnostic and therapeutic resources currently available for this syndrome.",
+      "keywords": "platypnea; intracardiac shunts; ventilation/perfusion mismatch; pulmonary arteriovenous shunts",
+      "creator": "LaTeX with hyperref",
+      "producer": "pdfTeX-1.40.25",
+      "creationDate": "D:20240604144858+08'00",
+      "modDate": "D:20240604085521+02'00",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": true,
+    "acquisition_method": "lossless_strip",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://www.mdpi.com/2077-0383/5/10/85/pdf?version=1613992425"
+  }
+]

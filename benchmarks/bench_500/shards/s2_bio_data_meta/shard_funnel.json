@@ -1,0 +1,91 @@
+{
+  "shard": "s2_bio_data_meta",
+  "target_pos": 67,
+  "achieved_pos": 67,
+  "achieved_neg": 67,
+  "achieved_by_modality": {
+    "citation_metadata": 17,
+    "stats_inconsistency": 25,
+    "table_source_data": 25
+  },
+  "achieved_by_method": {
+    "pilot_50_seed": 4,
+    "lossless_watermark_strip": 39,
+    "open_api": 24
+  },
+  "watermark_stripped_count": 39,
+  "with_companions_count": 32,
+  "top_journals": [
+    [
+      "Nature Communications",
+      6
+    ],
+    [
+      "PLoS ONE",
+      6
+    ],
+    [
+      "Scientific Reports",
+      4
+    ],
+    [
+      "Stem Cell Research & Therapy",
+      4
+    ],
+    [
+      "Journal of Experimental & Clinical Cancer Research",
+      4
+    ],
+    [
+      "Cancer Cell International",
+      3
+    ],
+    [
+      "BMC Cancer",
+      2
+    ],
+    [
+      "Frontiers in Oncology",
+      2
+    ],
+    [
+      "Cell Death and Disease",
+      2
+    ],
+    [
+      "Discover Animals",
+      1
+    ],
+    [
+      "Nature",
+      1
+    ],
+    [
+      "Evolution",
+      1
+    ]
+  ],
+  "funnel": {
+    "seeded_pos": 4,
+    "seeded_neg": 4,
+    "pos_candidates_scanned": 360,
+    "not_oa": 65,
+    "pos_download_attempted": 295,
+    "pos_failed": 219,
+    "pos_clean_lossless_watermark_strip": 39,
+    "pos_clean_open_api": 24,
+    "neg_paired_tier1": 62,
+    "neg_paired_tier2": 1
+  },
+  "companions_by_modality": {
+    "stats_inconsistency": 11,
+    "table_source_data": 13,
+    "citation_metadata": 8
+  },
+  "companion_files_total": 94,
+  "companion_files_table_source_data": 27,
+  "notices_with_doi": 67,
+  "notices_with_text": 67,
+  "notices_with_pubpeer": 36,
+  "notices_short_lt600": 6
+}

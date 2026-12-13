@@ -1,0 +1,323 @@
+{
+  "n": 25,
+  "records": [
+    {
+      "doi": "10.1007/s00429-020-02184-6",
+      "split": "dev",
+      "domain": "biomedical_life",
+      "journal": "Brain Structure and Function",
+      "year": 2021,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\shards\\s1_bio_visual_text\\neg_pdfs\\NEG__biomedical_life__d1fa69ddc168.pdf",
+      "pdf_sha256": "7b1c4b8f87a7931703bc62ed6642be56d92ae202e6806662f3f601a4b0fb52b8",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\d1fa69ddc168__429_2020_2184_MOESM1_ESM.xlsx"
+      ]
+    },
+    {
+      "doi": "10.1038/ncomms14049",
+      "split": "dev",
+      "domain": "chem_materials",
+      "journal": "Nature Communications",
+      "year": 2017,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\shards\\s4_chem_materials\\neg_pdfs\\NEG__chem_materials__5b4524bc6c98.pdf",
+      "pdf_sha256": "ee5dc4152b365befe8277dd92ccdafad1e3872c9948005a1f4edeef6673b875b",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\5b4524bc6c98__41467_2017_BFncomms14049_MOESM829_ESM.xlsx",
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\5b4524bc6c98__41467_2017_BFncomms14049_MOESM830_ESM.xlsx",
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\5b4524bc6c98__41467_2017_BFncomms14049_MOESM831_ESM.xlsx"
+      ]
+    },
+    {
+      "doi": "10.1038/s41419-020-2230-9",
+      "split": "dev",
+      "domain": "clinical_epi",
+      "journal": "Cell Death and Disease",
+      "year": 2020,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\data\\repaired_neg_pdfs\\NEG__clinical_epi__68e609410056.pdf",
+      "pdf_sha256": "022c674627ddbda329c0f27086939944919fdcd9346eefa17d0531fb0b119c1f",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\68e609410056__41419_2020_2230_MOESM6_ESM.xlsx",
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\68e609410056__41419_2020_2230_MOESM7_ESM.xlsx"
+      ]
+    },
+    {
+      "doi": "10.1038/s41467-019-09234-6",
+      "split": "calib",
+      "domain": "biomedical_life",
+      "journal": "Nature Communications",
+      "year": 2019,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\shards\\s2_bio_data_meta\\neg_pdfs\\NEG__biomedical_life__75734e3d651e.pdf",
+      "pdf_sha256": "18a91dd8f78d73c48f53400b76ed7cdc50e4f334007c97d3c8e4bf0be2f7bc12",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\75734e3d651e__41467_2019_9234_MOESM3_ESM.xlsx",
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\75734e3d651e__41467_2019_9234_MOESM4_ESM.xlsx",
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\75734e3d651e__41467_2019_9234_MOESM5_ESM.xlsx"
+      ]
+    },
+    {
+      "doi": "10.1038/s41467-019-13993-7",
+      "split": "calib",
+      "domain": "biomedical_life",
+      "journal": "Nature Communications",
+      "year": 2020,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\shards\\s2_bio_data_meta\\neg_pdfs\\NEG__biomedical_life__e426cd9a855f.pdf",
+      "pdf_sha256": "bd97f7ab4b93d58cfd3aa975c316980c7c1811f4908590efa26dd47d2c18b327",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\e426cd9a855f__41467_2019_13993_MOESM3_ESM.xlsx"
+      ]
+    },
+    {
+      "doi": "10.1038/s41467-020-14998-3",
+      "split": "dev",
+      "domain": "biomedical_life",
+      "journal": "Nature Communications",
+      "year": 2020,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\shards\\s2_bio_data_meta\\neg_pdfs\\NEG__biomedical_life__754ea8460136.pdf",
+      "pdf_sha256": "e19ce422c03e1fbd1e0cda5207e3f81620f693766a48085b26ac591c427a3d57",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\754ea8460136__41467_2020_14998_MOESM3_ESM.xlsx"
+      ]
+    },
+    {
+      "doi": "10.1038/s41467-020-15562-9",
+      "split": "dev",
+      "domain": "biomedical_life",
+      "journal": "Nature Communications",
+      "year": 2020,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\shards\\s2_bio_data_meta\\neg_pdfs\\NEG__biomedical_life__d01ebbf7453e.pdf",
+      "pdf_sha256": "97b45b82f8d32c95b66e5f5cb09d2f07967abc2339692e1808c8f34b71c0ae13",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\d01ebbf7453e__41467_2020_15562_MOESM3_ESM.xlsx"
+      ]
+    },
+    {
+      "doi": "10.1038/s41467-021-21246-9",
+      "split": "dev",
+      "domain": "biomedical_life",
+      "journal": "Nature Communications",
+      "year": 2021,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\shards\\s2_bio_data_meta\\neg_pdfs\\NEG__biomedical_life__1b99b529a914.pdf",
+      "pdf_sha256": "5139b43a9f5e0b4d619ff2d9fd13d79789fbacf52fff221e95a7a92f0a3b8523",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\1b99b529a914__41467_2021_21246_MOESM4_ESM.xlsx",
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\1b99b529a914__41467_2021_21246_MOESM5_ESM.xlsx"
+      ]
+    },
+    {
+      "doi": "10.1038/s41467-024-44824-z",
+      "split": "dev",
+      "domain": "biomedical_life",
+      "journal": "Nature Communications",
+      "year": 2024,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\shards\\s2_bio_data_meta\\neg_pdfs\\NEG__biomedical_life__86299053d966.pdf",
+      "pdf_sha256": "e6682b7314c1adebd029cb8cf7b173464aff99aaa45941e743e5439e537d4010",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\86299053d966__41467_2024_44824_MOESM4_ESM.xlsx"
+      ]
+    },
+    {
+      "doi": "10.1038/s41586-023-05893-0",
+      "split": "dev",
+      "domain": "chem_materials",
+      "journal": "Nature",
+      "year": 2023,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\shards\\s4_chem_materials\\neg_pdfs\\NEG__chem_materials__3c18b272a66b.pdf",
+      "pdf_sha256": "8a6830dd87dec7618cd2c944b516624c4478d590745f5924b19b90059e4d415e",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\3c18b272a66b__41586_2023_5893_MOESM3_ESM.xlsx",
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\3c18b272a66b__41586_2023_5893_MOESM4_ESM.xlsx",
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\3c18b272a66b__41586_2023_5893_MOESM5_ESM.xlsx"
+      ]
+    },
+    {
+      "doi": "10.1038/s41586-023-06083-8",
+      "split": "dev",
+      "domain": "biomedical_life",
+      "journal": "Nature",
+      "year": 2023,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\shards\\s2_bio_data_meta\\neg_pdfs\\NEG__biomedical_life__7b2564563d44.pdf",
+      "pdf_sha256": "b451eda826837cf7defdf36d65f3285bad290cb8c9def279512a44c19bc2373f",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\7b2564563d44__41586_2023_6083_MOESM4_ESM.csv"
+      ]
+    },
+    {
+      "doi": "10.1038/s41586-023-06291-2",
+      "split": "calib",
+      "domain": "chem_materials",
+      "journal": "Nature",
+      "year": 2023,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\shards\\s4_chem_materials\\neg_pdfs\\NEG__chem_materials__7eff302ea78d.pdf",
+      "pdf_sha256": "e83a6fecf5820a49b2b1c716f4c1839a7301300a6e27aa53c3cb7212b7db9f4e",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\7eff302ea78d__41586_2023_6291_MOESM6_ESM.xlsx"
+      ]
+    },
+    {
+      "doi": "10.1038/s41598-021-84787-5",
+      "split": "dev",
+      "domain": "chem_materials",
+      "journal": "Scientific Reports",
+      "year": 2021,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\shards\\s4_chem_materials\\neg_pdfs\\NEG__chem_materials__f789225c1132.pdf",
+      "pdf_sha256": "dc057ab61adddf95a4cad7ab89aacc55febc7e6675dd4e249c29e6728384c137",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\f789225c1132__41598_2021_84787_MOESM1_ESM.xlsx"
+      ]
+    },
+    {
+      "doi": "10.1038/s41598-022-18773-w",
+      "split": "dev",
+      "domain": "cs_ai_eng",
+      "journal": "Scientific Reports",
+      "year": 2022,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\data\\repaired_neg_pdfs\\NEG__cs_ai_eng__5cbe44658027.pdf",
+      "pdf_sha256": "0641823385af40f21596f3565b7b3a9e26be5dd6a04893fe43e14561701f7d98",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\5cbe44658027__41598_2022_18773_MOESM1_ESM.xlsx"
+      ]
+    },
+    {
+      "doi": "10.1038/s41598-023-41032-5",
+      "split": "dev",
+      "domain": "chem_materials",
+      "journal": "Scientific Reports",
+      "year": 2023,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\shards\\s4_chem_materials\\neg_pdfs\\NEG__chem_materials__07b0c8200b7c.pdf",
+      "pdf_sha256": "2a911abde0ab94ad322871af9c259cefe25254324815507157071da1e5e66b83",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\07b0c8200b7c__41598_2023_41032_MOESM3_ESM.xlsx"
+      ]
+    },
+    {
+      "doi": "10.1038/s43587-021-00082-y",
+      "split": "dev",
+      "domain": "clinical_epi",
+      "journal": "Nature Aging",
+      "year": 2021,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\shards\\s3_clinical_epi\\neg_pdfs\\NEG__clinical_epi__9c1b21378aa7.pdf",
+      "pdf_sha256": "19d2c6a09504ed412cfd0e01cdbd5c9d55ad28a56f034dc9806cdbe8ae4679d5",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\9c1b21378aa7__43587_2021_82_MOESM10_ESM.xlsx",
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\9c1b21378aa7__43587_2021_82_MOESM12_ESM.xlsx",
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\9c1b21378aa7__43587_2021_82_MOESM13_ESM.xlsx"
+      ]
+    },
+    {
+      "doi": "10.1186/s12866-017-1027-1",
+      "split": "dev",
+      "domain": "clinical_epi",
+      "journal": "BMC Microbiology",
+      "year": 2017,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\shards\\s3_clinical_epi\\neg_pdfs\\NEG__clinical_epi__d7db32a1edb1.pdf",
+      "pdf_sha256": "bac4ab39f59b5a29309759cbf4ecb31e514faeb73f190cf177669dade2211d8f",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\d7db32a1edb1__12866_2017_1027_MOESM1_ESM.xlsx"
+      ]
+    },
+    {
+      "doi": "10.1186/s12866-021-02094-5",
+      "split": "dev",
+      "domain": "biomedical_life",
+      "journal": "BMC Microbiology",
+      "year": 2021,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\shards\\s1_bio_visual_text\\neg_pdfs\\NEG__biomedical_life__f7a91631754c.pdf",
+      "pdf_sha256": "c6a4c68335f7d7b6eebcc4792d77bb120f5bbbebd9235de34c4b6a44733f4c8a",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\f7a91631754c__12866_2021_2094_MOESM10_ESM.xlsx",
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\f7a91631754c__12866_2021_2094_MOESM11_ESM.xlsx",
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\f7a91631754c__12866_2021_2094_MOESM12_ESM.xlsx"
+      ]
+    },
+    {
+      "doi": "10.1186/s12885-022-09484-6",
+      "split": "dev",
+      "domain": "clinical_epi",
+      "journal": "BMC Cancer",
+      "year": 2022,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\data\\repaired_neg_pdfs\\NEG__clinical_epi__cc062427d100.pdf",
+      "pdf_sha256": "3c75c0d0882e54344586a8a8fca7b69bda3d1bcb1d2d80ae6dbe66c7f9b6755e",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\cc062427d100__12885_2022_9484_MOESM2_ESM.xlsx"
+      ]
+    },
+    {
+      "doi": "10.1186/s12888-023-05081-4",
+      "split": "dev",
+      "domain": "psych_econ_social",
+      "journal": "BMC Psychiatry",
+      "year": 2023,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\shards\\s5_psych_econ_social\\neg_pdfs\\NEG__psych_econ_social__84b6429fb1ef.pdf",
+      "pdf_sha256": "8ba896814bdfed6f261ff53816c147b3ead014c6f8db162c4da8da7eb1546ada",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\84b6429fb1ef__12888_2023_5081_MOESM1_ESM.xls",
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\84b6429fb1ef__12888_2023_5081_MOESM2_ESM.xls",
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\84b6429fb1ef__12888_2023_5081_MOESM3_ESM.xls"
+      ]
+    },
+    {
+      "doi": "10.1186/s12905-019-0748-8",
+      "split": "dev",
+      "domain": "psych_econ_social",
+      "journal": "BMC Women s Health",
+      "year": 2019,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\shards\\s5_psych_econ_social\\neg_pdfs\\NEG__psych_econ_social__c61a984130ea.pdf",
+      "pdf_sha256": "ae00d50492eb743806d4567efebb0aa6794e003a003a01c4b12d3214c397188c",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\c61a984130ea__12905_2019_748_MOESM1_ESM.xlsx"
+      ]
+    },
+    {
+      "doi": "10.1186/s12935-019-0858-2",
+      "split": "dev",
+      "domain": "biomedical_life",
+      "journal": "Cancer Cell International",
+      "year": 2019,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\data\\repaired_neg_pdfs\\NEG__biomedical_life__6c0d543620d4.pdf",
+      "pdf_sha256": "2093db01a97a70f8a75e704cf2bf82d9610b33ffbd1bff006151c5c9f50a4290",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\6c0d543620d4__12935_2019_858_MOESM3_ESM.xlsx",
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\6c0d543620d4__12935_2019_858_MOESM6_ESM.xlsx",
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\6c0d543620d4__12935_2019_858_MOESM7_ESM.xlsx"
+      ]
+    },
+    {
+      "doi": "10.1186/s13024-021-00427-6",
+      "split": "dev",
+      "domain": "clinical_epi",
+      "journal": "Molecular Neurodegeneration",
+      "year": 2021,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\shards\\s3_clinical_epi\\neg_pdfs\\NEG__clinical_epi__68f87a042905.pdf",
+      "pdf_sha256": "a94e8382447d4aaadd4ebde84401355773b5d951878ea296f439263e6bf750e2",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\68f87a042905__13024_2021_427_MOESM11_ESM.xlsx",
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\68f87a042905__13024_2021_427_MOESM13_ESM.xlsx",
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\68f87a042905__13024_2021_427_MOESM3_ESM.xlsx"
+      ]
+    },
+    {
+      "doi": "10.1186/s13046-018-1002-1",
+      "split": "dev",
+      "domain": "biomedical_life",
+      "journal": "Journal of Experimental & Clinical Cancer Research",
+      "year": 2018,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\shards\\s1_bio_visual_text\\neg_pdfs\\NEG__biomedical_life__4f4f71e63aca.pdf",
+      "pdf_sha256": "3271e33be835c9e59df004fbe8c177582394941813ba16581c228324f7b91d34",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\4f4f71e63aca__13046_2018_1002_MOESM1_ESM.xlsx"
+      ]
+    },
+    {
+      "doi": "10.1186/s40478-018-0508-2",
+      "split": "calib",
+      "domain": "clinical_epi",
+      "journal": "Acta Neuropathologica Communications",
+      "year": 2018,
+      "pdf_path": "D:\\ManuSift\\benchmarks\\bench_500\\shards\\s3_clinical_epi\\neg_pdfs\\NEG__clinical_epi__35db009fb8ea.pdf",
+      "pdf_sha256": "034e0f8d33b082ac13fea301d8cf36b204121106893a83cb4ddcc0bbb3597c35",
+      "companion_files": [
+        "D:\\ManuSift\\benchmarks\\bench_500\\companion_neg_stress\\companions\\35db009fb8ea__40478_2018_508_MOESM3_ESM.xlsx"
+      ]
+    }
+  ]
+}

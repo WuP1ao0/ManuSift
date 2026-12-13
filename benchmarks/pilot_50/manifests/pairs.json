@@ -1,0 +1,4196 @@
+{
+  "pairs": [
+    {
+      "pair_id": 0,
+      "positive_doi": "10.1371/journal.pone.0347213",
+      "negative_doi": "10.1371/journal.pone.0312951",
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "positive_year": 2026,
+      "negative_year": 2025,
+      "positive_pages": 12,
+      "negative_pages": 25,
+      "page_log_ratio": 0.734,
+      "domain": "biomedical_life",
+      "modality": "citation_metadata",
+      "candidates_tried": 3
+    },
+    {
+      "pair_id": 1,
+      "positive_doi": "10.1038/s41586-025-09727-z",
+      "negative_doi": "10.1038/s41586-025-08744-2",
+      "journal": "Nature",
+      "journal_source_id": "https://openalex.org/S137773608",
+      "positive_year": 2025,
+      "negative_year": 2025,
+      "positive_pages": 42,
+      "negative_pages": 40,
+      "page_log_ratio": 0.049,
+      "domain": "biomedical_life",
+      "modality": "image_reuse",
+      "candidates_tried": 3
+    },
+    {
+      "pair_id": 2,
+      "positive_doi": "10.1186/s13195-021-00769-9",
+      "negative_doi": "10.1186/s13195-022-01124-2",
+      "journal": "Alzheimer s Research & Therapy",
+      "journal_source_id": "https://openalex.org/S140755874",
+      "positive_year": 2021,
+      "negative_year": 2022,
+      "positive_pages": 30,
+      "negative_pages": 17,
+      "page_log_ratio": 0.568,
+      "domain": "biomedical_life",
+      "modality": "image_tamper",
+      "candidates_tried": 3
+    },
+    {
+      "pair_id": 3,
+      "positive_doi": "10.1038/s41586-023-06013-8",
+      "negative_doi": null,
+      "journal": "Nature",
+      "journal_source_id": "https://openalex.org/S137773608",
+      "positive_year": 2023,
+      "negative_year": 2024,
+      "positive_pages": 24,
+      "negative_pages": 24,
+      "page_log_ratio": 0.0,
+      "domain": "biomedical_life",
+      "modality": "stats_inconsistency",
+      "candidates_tried": 1,
+      "note": "negative_doi_deduped_to_better_pair",
+      "deduped_negative_doi": "10.1038/s41586-024-07487-w"
+    },
+    {
+      "pair_id": 4,
+      "positive_doi": "10.1371/journal.pone.0320849",
+      "negative_doi": "10.1371/journal.pone.0294350",
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "positive_year": 2025,
+      "negative_year": 2024,
+      "positive_pages": 22,
+      "negative_pages": 21,
+      "page_log_ratio": 0.047,
+      "domain": "biomedical_life",
+      "modality": "table_source_data",
+      "candidates_tried": 2
+    },
+    {
+      "pair_id": 5,
+      "positive_doi": "10.1371/journal.pone.0319384",
+      "negative_doi": null,
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "positive_year": 2025,
+      "negative_year": 2024,
+      "positive_pages": 20,
+      "negative_pages": 21,
+      "page_log_ratio": 0.049,
+      "domain": "biomedical_life",
+      "modality": "text_papermill",
+      "candidates_tried": 2,
+      "note": "negative_doi_deduped_to_better_pair",
+      "deduped_negative_doi": "10.1371/journal.pone.0294350"
+    },
+    {
+      "pair_id": 6,
+      "positive_doi": "10.1007/s40313-026-01268-8",
+      "negative_doi": "10.1007/s40313-025-01245-7",
+      "journal": "Journal of Control Automation and Electrical Systems",
+      "journal_source_id": "https://openalex.org/S2765010181",
+      "positive_year": 2026,
+      "negative_year": 2026,
+      "positive_pages": 13,
+      "negative_pages": 14,
+      "page_log_ratio": 0.074,
+      "domain": "chem_materials",
+      "modality": "citation_metadata",
+      "candidates_tried": 2
+    },
+    {
+      "pair_id": 7,
+      "positive_doi": "10.1371/journal.pone.0313166",
+      "negative_doi": "10.1371/journal.pone.0297508",
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "positive_year": 2025,
+      "negative_year": 2024,
+      "positive_pages": 14,
+      "negative_pages": 23,
+      "page_log_ratio": 0.496,
+      "domain": "chem_materials",
+      "modality": "image_reuse",
+      "candidates_tried": 3,
+      "note": "negative_doi_deduped_to_better_pair",
+      "deduped_negative_doi": "10.1371/journal.pone.0294350"
+    },
+    {
+      "pair_id": 8,
+      "positive_doi": "10.1016/j.chemgeo.2021.120532",
+      "negative_doi": "10.1016/j.chemgeo.2021.120624",
+      "journal": "Chemical Geology",
+      "journal_source_id": "https://openalex.org/S141585851",
+      "positive_year": 2021,
+      "negative_year": 2021,
+      "positive_pages": 55,
+      "negative_pages": 30,
+      "page_log_ratio": 0.606,
+      "domain": "chem_materials",
+      "modality": "image_tamper",
+      "candidates_tried": 3
+    },
+    {
+      "pair_id": 9,
+      "positive_doi": "10.1038/s41586-025-09047-2",
+      "negative_doi": "10.1038/s41586-024-07487-w",
+      "journal": "Nature",
+      "journal_source_id": "https://openalex.org/S137773608",
+      "positive_year": 2025,
+      "negative_year": 2024,
+      "positive_pages": 23,
+      "negative_pages": 24,
+      "page_log_ratio": 0.043,
+      "domain": "chem_materials",
+      "modality": "stats_inconsistency",
+      "candidates_tried": 1
+    },
+    {
+      "pair_id": 10,
+      "positive_doi": "10.1155/2023/7723164",
+      "negative_doi": "10.1155/2022/8951961",
+      "journal": "Security and Communication Networks",
+      "journal_source_id": "https://openalex.org/S120683614",
+      "positive_year": 2023,
+      "negative_year": 2022,
+      "positive_pages": 15,
+      "negative_pages": 46,
+      "page_log_ratio": 1.121,
+      "domain": "chem_materials",
+      "modality": "table_source_data",
+      "candidates_tried": 3
+    },
+    {
+      "pair_id": 11,
+      "positive_doi": "10.1016/j.heliyon.2024.e36377",
+      "negative_doi": null,
+      "journal": "Heliyon",
+      "journal_source_id": "https://openalex.org/S2898612692",
+      "positive_year": 2024,
+      "negative_year": null,
+      "positive_pages": 21,
+      "negative_pages": null,
+      "page_log_ratio": null,
+      "domain": "clinical_epi",
+      "modality": "image_reuse",
+      "candidates_tried": 3,
+      "note": "no clean same-journal negative found (fast pass)"
+    },
+    {
+      "pair_id": 12,
+      "positive_doi": "10.1002/hep.31497",
+      "negative_doi": "10.1002/hep.31829",
+      "journal": "Hepatology",
+      "journal_source_id": "https://openalex.org/S156174673",
+      "positive_year": 2021,
+      "negative_year": 2021,
+      "positive_pages": 21,
+      "negative_pages": 17,
+      "domain": "clinical_epi",
+      "modality": "image_tamper",
+      "candidates_tried": {
+        "tier1": 7,
+        "tier2": 0,
+        "tier3": 0
+      },
+      "match_tier": "tier1_same_journal",
+      "source": "ws4_merge"
+    },
+    {
+      "pair_id": 13,
+      "positive_doi": "10.1186/s12885-023-10712-w",
+      "negative_doi": "10.1186/s12885-023-11325-z",
+      "journal": "BMC Cancer",
+      "journal_source_id": "https://openalex.org/S192926780",
+      "positive_year": 2023,
+      "negative_year": 2023,
+      "positive_pages": 22,
+      "negative_pages": 5,
+      "page_log_ratio": 1.482,
+      "domain": "clinical_epi",
+      "modality": "stats_inconsistency",
+      "candidates_tried": 3
+    },
+    {
+      "pair_id": 14,
+      "positive_doi": "10.1016/j.appet.2022.106312",
+      "negative_doi": "10.1016/j.appet.2021.105122",
+      "journal": "Appetite",
+      "journal_source_id": "https://openalex.org/S126804734",
+      "positive_year": 2022,
+      "negative_year": 2021,
+      "positive_pages": 8,
+      "negative_pages": 31,
+      "domain": "clinical_epi",
+      "modality": "table_source_data",
+      "candidates_tried": {
+        "tier1": 8,
+        "tier2": 0,
+        "tier3": 0
+      },
+      "match_tier": "tier1_same_journal",
+      "source": "ws4_merge"
+    },
+    {
+      "pair_id": 15,
+      "positive_doi": "10.1016/j.joms.2026.01.017",
+      "negative_doi": null,
+      "journal": "Journal of Oral and Maxillofacial Surgery",
+      "journal_source_id": "https://openalex.org/S2672396",
+      "positive_year": 2026,
+      "negative_year": null,
+      "positive_pages": 14,
+      "negative_pages": null,
+      "page_log_ratio": null,
+      "domain": "clinical_epi",
+      "modality": "text_papermill",
+      "candidates_tried": 3,
+      "note": "no clean same-journal negative found (fast pass)"
+    },
+    {
+      "pair_id": 16,
+      "positive_doi": "10.1016/j.oceaneng.2025.123045",
+      "negative_doi": "10.1016/j.oceaneng.2024.120244",
+      "journal": "Ocean Engineering",
+      "journal_source_id": "https://openalex.org/S76910236",
+      "positive_year": 2025,
+      "negative_year": 2025,
+      "positive_pages": 22,
+      "negative_pages": 19,
+      "page_log_ratio": 0.147,
+      "domain": "cs_ai_eng",
+      "modality": "citation_metadata",
+      "candidates_tried": 1
+    },
+    {
+      "pair_id": 17,
+      "positive_doi": "10.1038/s41598-025-00873-y",
+      "negative_doi": "10.1038/s41598-024-56706-x",
+      "journal": "Scientific Reports",
+      "journal_source_id": "https://openalex.org/S196734849",
+      "positive_year": 2025,
+      "negative_year": 2024,
+      "positive_pages": 16,
+      "negative_pages": 14,
+      "page_log_ratio": 0.134,
+      "domain": "cs_ai_eng",
+      "modality": "table_source_data",
+      "candidates_tried": 1
+    },
+    {
+      "pair_id": 18,
+      "positive_doi": "10.1016/j.nexres.2025.101303",
+      "negative_doi": "10.1016/j.nexres.2026.101513",
+      "journal": "Next research.",
+      "journal_source_id": "https://openalex.org/S4404663819",
+      "positive_year": 2026,
+      "negative_year": 2026,
+      "positive_pages": 26,
+      "negative_pages": 34,
+      "page_log_ratio": 0.268,
+      "domain": "psych_econ_social",
+      "modality": "citation_metadata",
+      "candidates_tried": 1
+    },
+    {
+      "pair_id": 19,
+      "positive_doi": "10.1111/rode.12304",
+      "negative_doi": null,
+      "journal": "Review of Development Economics",
+      "journal_source_id": "https://openalex.org/S95496512",
+      "positive_year": 2017,
+      "negative_year": null,
+      "positive_pages": 15,
+      "negative_pages": null,
+      "page_log_ratio": null,
+      "domain": "psych_econ_social",
+      "modality": "image_tamper",
+      "candidates_tried": 3,
+      "note": "no clean same-journal negative found (fast pass)"
+    },
+    {
+      "pair_id": 20,
+      "positive_doi": "10.1016/j.future.2018.08.035",
+      "negative_doi": "10.1016/j.future.2019.12.019",
+      "journal": "Future Generation Computer Systems",
+      "journal_source_id": "https://openalex.org/S186357190",
+      "positive_year": 2018,
+      "negative_year": 2019,
+      "positive_pages": 14,
+      "negative_pages": 19,
+      "page_log_ratio": 0.305,
+      "domain": "psych_econ_social",
+      "modality": "stats_inconsistency",
+      "candidates_tried": 3
+    },
+    {
+      "pair_id": 21,
+      "positive_doi": "10.1038/s41598-025-22171-3",
+      "negative_doi": "10.1038/s41598-025-97652-6",
+      "journal": "Scientific Reports",
+      "journal_source_id": "https://openalex.org/S196734849",
+      "positive_year": 2025,
+      "negative_year": 2025,
+      "positive_pages": 10,
+      "negative_pages": 10,
+      "page_log_ratio": 0.0,
+      "domain": "psych_econ_social",
+      "modality": "table_source_data",
+      "candidates_tried": 2,
+      "note": "negative_doi_deduped_to_better_pair",
+      "deduped_negative_doi": "10.1038/s41598-024-56706-x"
+    },
+    {
+      "pair_id": 22,
+      "positive_doi": "10.1007/s44338-025-00086-7",
+      "negative_doi": "10.1007/s44338-024-00045-8",
+      "journal": "Discover Animals",
+      "journal_source_id": "https://openalex.org/S5407042865",
+      "positive_year": 2025,
+      "negative_year": 2025,
+      "positive_pages": 19,
+      "negative_pages": 18,
+      "page_log_ratio": 0.054,
+      "domain": "biomedical_life",
+      "modality": "citation_metadata",
+      "candidates_tried": 2
+    },
+    {
+      "pair_id": 23,
+      "positive_doi": "10.1371/journal.pone.0319898",
+      "negative_doi": null,
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "positive_year": 2025,
+      "negative_year": 2024,
+      "positive_pages": 19,
+      "negative_pages": 21,
+      "page_log_ratio": 0.1,
+      "domain": "biomedical_life",
+      "modality": "image_reuse",
+      "candidates_tried": 2,
+      "note": "negative_doi_deduped_to_better_pair",
+      "deduped_negative_doi": "10.1371/journal.pone.0294350"
+    },
+    {
+      "pair_id": 24,
+      "positive_doi": "10.1007/s00429-021-02310-y",
+      "negative_doi": "10.1007/s00429-020-02074-x",
+      "journal": "Brain Structure and Function",
+      "journal_source_id": "https://openalex.org/S172319488",
+      "positive_year": 2021,
+      "negative_year": 2020,
+      "positive_pages": 19,
+      "negative_pages": 14,
+      "page_log_ratio": 0.305,
+      "domain": "biomedical_life",
+      "modality": "image_tamper",
+      "candidates_tried": 1
+    },
+    {
+      "pair_id": 25,
+      "positive_doi": "10.1093/evolut/qpad023",
+      "negative_doi": null,
+      "journal": "Evolution",
+      "journal_source_id": "https://openalex.org/S87560609",
+      "positive_year": 2023,
+      "negative_year": null,
+      "positive_pages": 35,
+      "negative_pages": null,
+      "page_log_ratio": null,
+      "domain": "biomedical_life",
+      "modality": "stats_inconsistency",
+      "candidates_tried": 3,
+      "note": "no clean same-journal negative found (fast pass)"
+    },
+    {
+      "pair_id": 26,
+      "positive_doi": "10.1371/journal.pone.0328913",
+      "negative_doi": null,
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "positive_year": 2025,
+      "negative_year": 2024,
+      "positive_pages": 23,
+      "negative_pages": 21,
+      "page_log_ratio": 0.091,
+      "domain": "biomedical_life",
+      "modality": "table_source_data",
+      "candidates_tried": 2,
+      "note": "negative_doi_deduped_to_better_pair",
+      "deduped_negative_doi": "10.1371/journal.pone.0294350"
+    },
+    {
+      "pair_id": 27,
+      "positive_doi": "10.1007/s43832-024-00183-w",
+      "negative_doi": "10.1007/s43832-025-00193-2",
+      "journal": "Discover Water",
+      "journal_source_id": "https://openalex.org/S4210231803",
+      "positive_year": 2025,
+      "negative_year": 2025,
+      "positive_pages": 27,
+      "negative_pages": 27,
+      "page_log_ratio": 0.0,
+      "domain": "chem_materials",
+      "modality": "citation_metadata",
+      "candidates_tried": 1
+    },
+    {
+      "pair_id": 28,
+      "positive_doi": "10.1038/nature23468",
+      "negative_doi": "10.1038/nature19057",
+      "journal": "Nature",
+      "journal_source_id": "https://openalex.org/S137773608",
+      "positive_year": 2017,
+      "negative_year": 2016,
+      "positive_pages": 35,
+      "negative_pages": 59,
+      "page_log_ratio": 0.522,
+      "domain": "chem_materials",
+      "modality": "image_tamper",
+      "candidates_tried": 3
+    },
+    {
+      "pair_id": 29,
+      "positive_doi": "10.1063/5.0180076",
+      "negative_doi": "10.1063/5.0095189",
+      "journal": "Journal of Mathematical Physics",
+      "journal_source_id": "https://openalex.org/S158241587",
+      "positive_year": 2024,
+      "negative_year": 2023,
+      "positive_pages": 31,
+      "negative_pages": 56,
+      "page_log_ratio": 0.591,
+      "domain": "chem_materials",
+      "modality": "stats_inconsistency",
+      "candidates_tried": 3
+    },
+    {
+      "pair_id": 30,
+      "positive_doi": "10.1007/s10337-024-04357-5",
+      "negative_doi": "10.1007/s10337-025-04406-7",
+      "journal": "Chromatographia",
+      "journal_source_id": "https://openalex.org/S6712347",
+      "positive_year": 2024,
+      "negative_year": 2025,
+      "positive_pages": 35,
+      "negative_pages": 7,
+      "page_log_ratio": 1.609,
+      "domain": "chem_materials",
+      "modality": "table_source_data",
+      "candidates_tried": 3
+    },
+    {
+      "pair_id": 31,
+      "positive_doi": "10.1038/s41598-025-95865-3",
+      "negative_doi": "10.1038/s41598-023-50600-8",
+      "journal": "Scientific Reports",
+      "journal_source_id": "https://openalex.org/S196734849",
+      "positive_year": 2025,
+      "negative_year": 2024,
+      "positive_pages": 21,
+      "negative_pages": 27,
+      "page_log_ratio": 0.251,
+      "domain": "clinical_epi",
+      "modality": "image_reuse",
+      "candidates_tried": 3
+    },
+    {
+      "pair_id": 32,
+      "positive_doi": "10.1126/scitranslmed.abc6894",
+      "negative_doi": "10.1126/scitranslmed.abb5883",
+      "journal": "Science Translational Medicine",
+      "journal_source_id": "https://openalex.org/S24207032",
+      "positive_year": 2021,
+      "negative_year": 2020,
+      "positive_pages": 33,
+      "negative_pages": 34,
+      "page_log_ratio": 0.03,
+      "domain": "clinical_epi",
+      "modality": "image_tamper",
+      "candidates_tried": 1
+    },
+    {
+      "pair_id": 33,
+      "positive_doi": "10.1186/s12889-023-16615-6",
+      "negative_doi": "10.1186/s12889-021-12274-7",
+      "journal": "BMC Public Health",
+      "journal_source_id": "https://openalex.org/S200437886",
+      "positive_year": 2023,
+      "negative_year": 2022,
+      "positive_pages": 14,
+      "negative_pages": 20,
+      "page_log_ratio": 0.357,
+      "domain": "clinical_epi",
+      "modality": "stats_inconsistency",
+      "candidates_tried": 3
+    },
+    {
+      "pair_id": 34,
+      "positive_doi": "10.1038/s41746-025-02328-0",
+      "negative_doi": "10.1038/s41746-025-01670-7",
+      "journal": "npj Digital Medicine",
+      "journal_source_id": "https://openalex.org/S4210195431",
+      "positive_year": 2026,
+      "negative_year": 2025,
+      "positive_pages": 22,
+      "negative_pages": 33,
+      "page_log_ratio": 0.405,
+      "domain": "cs_ai_eng",
+      "modality": "citation_metadata",
+      "candidates_tried": 3
+    },
+    {
+      "pair_id": 35,
+      "positive_doi": "10.1371/journal.pone.0316823",
+      "negative_doi": null,
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "positive_year": 2025,
+      "negative_year": 2024,
+      "positive_pages": 20,
+      "negative_pages": 21,
+      "page_log_ratio": 0.049,
+      "domain": "psych_econ_social",
+      "modality": "citation_metadata",
+      "candidates_tried": 2,
+      "note": "negative_doi_deduped_to_better_pair",
+      "deduped_negative_doi": "10.1371/journal.pone.0294350"
+    },
+    {
+      "pair_id": 36,
+      "positive_doi": "10.1126/science.adq1814",
+      "negative_doi": "10.1126/science.adi2336",
+      "journal": "Science",
+      "journal_source_id": "https://openalex.org/S3880285",
+      "positive_year": 2024,
+      "negative_year": 2023,
+      "positive_pages": 78,
+      "negative_pages": 102,
+      "page_log_ratio": 0.268,
+      "domain": "psych_econ_social",
+      "modality": "stats_inconsistency",
+      "candidates_tried": 1
+    },
+    {
+      "pair_id": 37,
+      "positive_doi": "10.1186/s40359-023-01398-7",
+      "negative_doi": "10.1186/s40359-024-01979-0",
+      "journal": "BMC Psychology",
+      "journal_source_id": "https://openalex.org/S2764871139",
+      "positive_year": 2023,
+      "negative_year": 2024,
+      "positive_pages": 21,
+      "negative_pages": 16,
+      "page_log_ratio": 0.272,
+      "domain": "psych_econ_social",
+      "modality": "table_source_data",
+      "candidates_tried": 1
+    },
+    {
+      "pair_id": 38,
+      "positive_doi": "10.1007/s12668-024-01714-4",
+      "negative_doi": "10.1007/s12668-023-01098-x",
+      "journal": "BioNanoScience",
+      "journal_source_id": "https://openalex.org/S4210168380",
+      "positive_year": 2024,
+      "negative_year": 2023,
+      "positive_pages": 31,
+      "negative_pages": 31,
+      "page_log_ratio": 0.0,
+      "domain": "biomedical_life",
+      "modality": "image_reuse",
+      "candidates_tried": 2
+    },
+    {
+      "pair_id": 39,
+      "positive_doi": "10.1093/jeb/voae027",
+      "negative_doi": "10.1093/jeb/voaf023",
+      "journal": "Journal of Evolutionary Biology",
+      "journal_source_id": "https://openalex.org/S138169916",
+      "positive_year": 2024,
+      "negative_year": 2025,
+      "positive_pages": 23,
+      "negative_pages": 19,
+      "page_log_ratio": 0.191,
+      "domain": "biomedical_life",
+      "modality": "stats_inconsistency",
+      "candidates_tried": 3
+    },
+    {
+      "pair_id": 40,
+      "positive_doi": "10.1103/physrevd.108.l031703",
+      "negative_doi": null,
+      "journal": "Physical review. D/Physical review. D.",
+      "journal_source_id": "https://openalex.org/S4210238307",
+      "positive_year": 2023,
+      "negative_year": null,
+      "positive_pages": 7,
+      "negative_pages": null,
+      "page_log_ratio": null,
+      "domain": "chem_materials",
+      "modality": "stats_inconsistency",
+      "candidates_tried": 3,
+      "note": "no clean same-journal negative found (fast pass)"
+    },
+    {
+      "pair_id": 41,
+      "positive_doi": "10.1007/s12011-023-03667-3",
+      "negative_doi": "10.1007/s12011-023-03558-7",
+      "journal": "Biological Trace Element Research",
+      "journal_source_id": "https://openalex.org/S45954700",
+      "positive_year": 2023,
+      "negative_year": 2023,
+      "positive_pages": 24,
+      "negative_pages": 15,
+      "page_log_ratio": 0.47,
+      "domain": "clinical_epi",
+      "modality": "image_reuse",
+      "candidates_tried": 3
+    },
+    {
+      "pair_id": 42,
+      "positive_doi": "10.1371/journal.pone.0326744",
+      "negative_doi": "10.1371/journal.pone.0307270",
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "positive_year": 2025,
+      "negative_year": 2024,
+      "positive_pages": 33,
+      "negative_pages": 24,
+      "page_log_ratio": 0.318,
+      "domain": "cs_ai_eng",
+      "modality": "citation_metadata",
+      "candidates_tried": 3
+    },
+    {
+      "pair_id": 43,
+      "positive_doi": "10.1371/journal.pone.0319773",
+      "negative_doi": null,
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "positive_year": 2025,
+      "negative_year": 2024,
+      "positive_pages": 23,
+      "negative_pages": 21,
+      "page_log_ratio": 0.091,
+      "domain": "psych_econ_social",
+      "modality": "citation_metadata",
+      "candidates_tried": 2,
+      "note": "negative_doi_deduped_to_better_pair",
+      "deduped_negative_doi": "10.1371/journal.pone.0294350"
+    },
+    {
+      "pair_id": 44,
+      "positive_doi": "10.1038/s41586-019-1043-4",
+      "negative_doi": "10.1038/s41586-020-2012-7",
+      "journal": "Nature",
+      "journal_source_id": "https://openalex.org/S137773608",
+      "positive_year": 2019,
+      "negative_year": 2020,
+      "positive_pages": 17,
+      "negative_pages": 18,
+      "page_log_ratio": 0.057,
+      "domain": "psych_econ_social",
+      "modality": "stats_inconsistency",
+      "candidates_tried": 1
+    },
+    {
+      "pair_id": 45,
+      "positive_doi": "10.1371/journal.pone.0294582",
+      "negative_doi": "10.1371/journal.pone.0279720",
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "positive_year": 2023,
+      "negative_year": 2023,
+      "positive_pages": 18,
+      "negative_pages": 17,
+      "page_log_ratio": 0.057,
+      "domain": "psych_econ_social",
+      "modality": "table_source_data",
+      "candidates_tried": 2
+    },
+    {
+      "pair_id": 46,
+      "positive_doi": "10.1364/ol.387877",
+      "negative_doi": "10.1364/ol.392843",
+      "journal": "Optics Letters",
+      "journal_source_id": "https://openalex.org/S134390580",
+      "positive_year": 2020,
+      "negative_year": 2020,
+      "positive_pages": 4,
+      "negative_pages": 5,
+      "page_log_ratio": 0.223,
+      "domain": "chem_materials",
+      "modality": "stats_inconsistency",
+      "candidates_tried": 1
+    },
+    {
+      "pair_id": 47,
+      "positive_doi": "10.1371/journal.pone.0327249",
+      "negative_doi": null,
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "positive_year": 2025,
+      "negative_year": 2024,
+      "positive_pages": 22,
+      "negative_pages": 21,
+      "page_log_ratio": 0.047,
+      "domain": "cs_ai_eng",
+      "modality": "citation_metadata",
+      "candidates_tried": 2,
+      "note": "negative_doi_deduped_to_better_pair",
+      "deduped_negative_doi": "10.1371/journal.pone.0294350"
+    },
+    {
+      "pair_id": 48,
+      "positive_doi": "10.1371/journal.pone.0335722",
+      "negative_doi": null,
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "positive_year": 2025,
+      "negative_year": 2024,
+      "positive_pages": 23,
+      "negative_pages": 21,
+      "page_log_ratio": 0.091,
+      "domain": "psych_econ_social",
+      "modality": "citation_metadata",
+      "candidates_tried": 2,
+      "note": "negative_doi_deduped_to_better_pair",
+      "deduped_negative_doi": "10.1371/journal.pone.0294350"
+    },
+    {
+      "pair_id": 49,
+      "positive_doi": "10.1128/aem.00609-23",
+      "negative_doi": "10.1128/aem.00226-22",
+      "journal": "Applied and Environmental Microbiology",
+      "journal_source_id": "https://openalex.org/S158228368",
+      "positive_year": 2023,
+      "negative_year": 2022,
+      "positive_pages": 26,
+      "negative_pages": 37,
+      "page_log_ratio": 0.353,
+      "domain": "chem_materials",
+      "modality": "stats_inconsistency",
+      "candidates_tried": 3
+    },
+    {
+      "pair_id": 50,
+      "positive_doi": "10.1007/s44187-025-00304-x",
+      "negative_doi": "10.1007/s44187-025-00461-z",
+      "journal": "Discover Food",
+      "journal_source_id": "https://openalex.org/S4210181059",
+      "positive_year": 2025,
+      "negative_year": 2025,
+      "positive_pages": 7,
+      "negative_pages": 22,
+      "page_log_ratio": 1.145,
+      "domain": "psych_econ_social",
+      "modality": "citation_metadata",
+      "candidates_tried": 3
+    },
+    {
+      "pair_id": 51,
+      "positive_doi": "10.1063/5.0086638",
+      "negative_doi": "10.1063/5.0145415",
+      "journal": "Physics of Fluids",
+      "journal_source_id": "https://openalex.org/S22862804",
+      "positive_year": 2022,
+      "negative_year": 2023,
+      "positive_pages": 19,
+      "negative_pages": 36,
+      "page_log_ratio": 0.639,
+      "domain": "chem_materials",
+      "modality": "stats_inconsistency",
+      "candidates_tried": 3
+    }
+  ],
+  "negative_audits": {
+    "10.1371/journal.pone.0312951": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__2acf43015064.pdf",
+      "exists": true,
+      "bytes": 806427,
+      "page_count": 25,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "The impact of recognition, fairness, and leadership on employee outcomes: A large-scale multi-group analysis",
+        "author": "Hyeon Jo, Donghyuk Shin",
+        "subject": "",
+        "keywords": "",
+        "creator": "PTC Arbortext Layout Developer 12.1.6180/W-x64",
+        "producer": "PDFlib+PDI 9.3.1p2 (C++/Win64)",
+        "creationDate": "D:20250104140323+05'30'",
+        "modDate": "D:20250104140323+05'30'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 94460,
+      "avg_chars_per_page": 3778.4,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "8eb223ab53f7a3a62640d02b6ac75493666a39cdda8b3fc3f27256250b8fcc5b",
+      "pikepdf_pages": 25,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1371/journal.pone.0312951",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__2acf43015064.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__2acf43015064.pdf",
+      "domain": "biomedical_life",
+      "title": "The impact of recognition, fairness, and leadership on employee outcomes: A large-scale multi-group analysis",
+      "journal": "PLoS ONE",
+      "year": 2025,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5064288829",
+          "orcid": "https://orcid.org/0000-0001-7442-4736",
+          "name": "Hyeon Jo"
+        },
+        {
+          "id": "https://openalex.org/A5021750122",
+          "orcid": "https://orcid.org/0009-0006-8642-3769",
+          "name": "Donghyuk Shin"
+        }
+      ],
+      "institutions": [],
+      "companion_files": []
+    },
+    "10.1038/s41586-025-08744-2": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__a4e229e2f926.pdf",
+      "exists": true,
+      "bytes": 2874717,
+      "page_count": 40,
+      "metadata": {
+        "format": "PDF 1.5",
+        "title": "",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "LaTeX with hyperref",
+        "producer": "pdfTeX-1.40.25",
+        "creationDate": "D:20240418011440Z",
+        "modDate": "D:20240418011440Z",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 84581,
+      "avg_chars_per_page": 2114.525,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "d0385798e8bada8e81b915c1743be81d9ce8776f12ed937e09351995e099ce37",
+      "pikepdf_pages": 40,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1038/s41586-025-08744-2",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__a4e229e2f926.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__a4e229e2f926.pdf",
+      "domain": "biomedical_life",
+      "title": "Mastering diverse control tasks through world models",
+      "journal": "Nature",
+      "year": 2025,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5026532071",
+          "orcid": "https://orcid.org/0000-0002-9534-7271",
+          "name": "Danijar Hafner"
+        },
+        {
+          "id": "https://openalex.org/A5086188713",
+          "orcid": null,
+          "name": "Jurgis Pašukonis"
+        },
+        {
+          "id": "https://openalex.org/A5012276327",
+          "orcid": "https://orcid.org/0009-0000-9062-4180",
+          "name": "Jimmy Lei Ba"
+        },
+        {
+          "id": "https://openalex.org/A5066294254",
+          "orcid": "https://orcid.org/0000-0001-8918-486X",
+          "name": "Timothy Lillicrap"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I185261750"
+      ],
+      "companion_files": []
+    },
+    "10.1186/s13195-022-01124-2": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__b748bce7cfb1.pdf",
+      "exists": true,
+      "bytes": 2417848,
+      "page_count": 17,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Lecanemab in patients with early Alzheimer’s disease: detailed results on biomarker, cognitive, and clinical effects from the randomized and open-label extension of the phase 2 proof-of-concept study",
+        "author": " Eric McDade",
+        "subject": "Alzheimer's Research & Therapy, https://doi.org/10.1186/s13195-022-01124-2",
+        "keywords": "",
+        "creator": "Adobe InDesign 15.1 (Windows)",
+        "producer": "Adobe PDF Library 15.0; modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+        "creationDate": "D:20221217114753Z",
+        "modDate": "D:20221221074444+01'00'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 55498,
+      "avg_chars_per_page": 3264.5882352941176,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "6fb38cd31c111be2da9c695cbb533a6b21da3c28227e6ca42efd6c4ee2afe983",
+      "pikepdf_pages": 17,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1186/s13195-022-01124-2",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__b748bce7cfb1.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__b748bce7cfb1.pdf",
+      "domain": "biomedical_life",
+      "title": "Lecanemab in patients with early Alzheimer’s disease: detailed results on biomarker, cognitive, and clinical effects from the randomized and open-label extension of the phase 2 proof-of-concept study",
+      "journal": "Alzheimer s Research & Therapy",
+      "year": 2022,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5068373508",
+          "orcid": "https://orcid.org/0000-0002-6764-3866",
+          "name": "Eric McDade"
+        },
+        {
+          "id": "https://openalex.org/A5060487287",
+          "orcid": "https://orcid.org/0000-0001-8944-4158",
+          "name": "Jeffrey L. Cummings"
+        },
+        {
+          "id": "https://openalex.org/A5031104672",
+          "orcid": "https://orcid.org/0000-0002-7290-7168",
+          "name": "Shobha Dhadda"
+        },
+        {
+          "id": "https://openalex.org/A5075884817",
+          "orcid": null,
+          "name": "Chad J. Swanson"
+        },
+        {
+          "id": "https://openalex.org/A5064852158",
+          "orcid": null,
+          "name": "Larisa Reyderman"
+        },
+        {
+          "id": "https://openalex.org/A5002568639",
+          "orcid": null,
+          "name": "Michio Kanekiyo"
+        },
+        {
+          "id": "https://openalex.org/A5102801485",
+          "orcid": "https://orcid.org/0000-0002-3775-4629",
+          "name": "Akihiko Koyama"
+        },
+        {
+          "id": "https://openalex.org/A5109159919",
+          "orcid": "https://orcid.org/0000-0002-0246-2511",
+          "name": "Michael C. Irizarry"
+        },
+        {
+          "id": "https://openalex.org/A5109576366",
+          "orcid": null,
+          "name": "Lynn Darden Kramer"
+        },
+        {
+          "id": "https://openalex.org/A5022462599",
+          "orcid": "https://orcid.org/0000-0002-7729-1702",
+          "name": "Randall John Bateman"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I133999245",
+        "https://openalex.org/I204465549",
+        "https://openalex.org/I4210151718"
+      ],
+      "companion_files": []
+    },
+    "10.1371/journal.pone.0294350": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__7c93f0fe11fc.pdf",
+      "exists": true,
+      "bytes": 777498,
+      "page_count": 21,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "The impact of digital educational games on student’s motivation for learning: The mediating effect of learning engagement and the moderating effect of the digital environment",
+        "author": "Youling Li, Di Chen, Xinxia Deng",
+        "subject": "",
+        "keywords": "",
+        "creator": "PTC Arbortext Layout Developer 12.1.6180/W-x64",
+        "producer": "PDFlib+PDI 9.3.1p2 (C++/Win64)",
+        "creationDate": "D:20240104143326+05'30'",
+        "modDate": "D:20240104143326+05'30'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 78974,
+      "avg_chars_per_page": 3760.6666666666665,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "0b285c45b230e1a309f274a8ebed7314a78511b6ace63f02b044de011383b7fe",
+      "pikepdf_pages": 21,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1371/journal.pone.0294350",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__7c93f0fe11fc.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__7c93f0fe11fc.pdf",
+      "domain": "biomedical_life",
+      "title": "The impact of digital educational games on student’s motivation for learning: The mediating effect of learning engagement and the moderating effect of the digital environment",
+      "journal": "PLoS ONE",
+      "year": 2024,
+      "authors": [
+        {
+          "id": null,
+          "orcid": null,
+          "name": "Youling Li"
+        },
+        {
+          "id": "https://openalex.org/A5111284463",
+          "orcid": "https://orcid.org/0009-0008-0312-964X",
+          "name": "Di Chen"
+        },
+        {
+          "id": "https://openalex.org/A5093703119",
+          "orcid": "https://orcid.org/0009-0007-2011-4493",
+          "name": "Xinxia Deng"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I4210093727",
+        "https://openalex.org/I4210164009",
+        "https://openalex.org/I4403928342"
+      ],
+      "companion_files": []
+    },
+    "10.1007/s40313-025-01245-7": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__3c3ea8231f16.pdf",
+      "exists": true,
+      "bytes": 2390215,
+      "page_count": 14,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Power Quality Assessment and Harmonic Mitigation at the Point of Common Coupling of Industrial Load",
+        "author": "Emenike Ugwuagbo ",
+        "subject": "Journal of Control, Automation and Electrical Systems, https://doi.org/10.1007/s40313-025-01245-7",
+        "keywords": "Harmonic filter; Filter impedance; Multi-objective artificial bee colony; Point of common coupling; Probability distribution function; Power quality",
+        "creator": "Springer",
+        "producer": "Acrobat Distiller 10.1.8 (Windows)",
+        "creationDate": "D:20260117084558+05'30'",
+        "modDate": "D:20260302231656+05'30'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 54936,
+      "avg_chars_per_page": 3924.0,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "3db6417a9a67877ae73fdb1d27914c6ca9d2b6f05bb6b1cf5fd3e88882230664",
+      "pikepdf_pages": 14,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1007/s40313-025-01245-7",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__3c3ea8231f16.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__3c3ea8231f16.pdf",
+      "domain": "chem_materials",
+      "title": "Power Quality Assessment and Harmonic Mitigation at the Point of Common Coupling of Industrial Load",
+      "journal": "Journal of Control Automation and Electrical Systems",
+      "year": 2026,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5045020486",
+          "orcid": "https://orcid.org/0000-0003-3875-3481",
+          "name": "Emenike Ugwuagbo"
+        },
+        {
+          "id": "https://openalex.org/A5077465843",
+          "orcid": "https://orcid.org/0000-0002-3016-1695",
+          "name": "Biplob Rakshit Ray"
+        },
+        {
+          "id": "https://openalex.org/A5070896513",
+          "orcid": "https://orcid.org/0000-0002-1295-1319",
+          "name": "Adeola Balogun"
+        },
+        {
+          "id": "https://openalex.org/A5014791161",
+          "orcid": null,
+          "name": "Frank Okafor"
+        },
+        {
+          "id": "https://openalex.org/A5025382062",
+          "orcid": "https://orcid.org/0000-0003-0982-0921",
+          "name": "Jung-Hoon Sul"
+        },
+        {
+          "id": "https://openalex.org/A5123283379",
+          "orcid": null,
+          "name": "Nurun Nabi"
+        },
+        {
+          "id": "https://openalex.org/A5060932873",
+          "orcid": "https://orcid.org/0000-0001-5343-2198",
+          "name": "Ujjwal Datta"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I197610006",
+        "https://openalex.org/I74899385"
+      ],
+      "companion_files": []
+    },
+    "10.1016/j.chemgeo.2021.120624": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__687fe296396a.pdf",
+      "exists": true,
+      "bytes": 2466613,
+      "page_count": 30,
+      "metadata": {
+        "format": "PDF 1.7",
+        "title": "",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "",
+        "producer": "iLovePDF",
+        "creationDate": "",
+        "modDate": "D:20210806150112Z",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 61985,
+      "avg_chars_per_page": 2066.1666666666665,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "298887554730bc104c6ad80d35a61db794081db7502263f6bf5a2bc392decd49",
+      "pikepdf_pages": 30,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1016/j.chemgeo.2021.120624",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__687fe296396a.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__687fe296396a.pdf",
+      "domain": "chem_materials",
+      "title": "A strontium isoscape of Italy for provenance studies",
+      "journal": "Chemical Geology",
+      "year": 2021,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5015681543",
+          "orcid": "https://orcid.org/0000-0002-5642-2216",
+          "name": "Federico Lugli"
+        },
+        {
+          "id": "https://openalex.org/A5056920772",
+          "orcid": "https://orcid.org/0000-0001-8457-0147",
+          "name": "Anna Cipriani"
+        },
+        {
+          "id": "https://openalex.org/A5019005276",
+          "orcid": "https://orcid.org/0000-0001-6562-1041",
+          "name": "Luigi Bruno"
+        },
+        {
+          "id": "https://openalex.org/A5061156064",
+          "orcid": "https://orcid.org/0000-0002-3547-851X",
+          "name": "Francesco Ronchetti"
+        },
+        {
+          "id": "https://openalex.org/A5026362622",
+          "orcid": "https://orcid.org/0000-0001-7911-194X",
+          "name": "Claudio Cavazzuti"
+        },
+        {
+          "id": "https://openalex.org/A5024472507",
+          "orcid": "https://orcid.org/0000-0003-4305-6920",
+          "name": "Stefano Benazzi"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I122346577",
+        "https://openalex.org/I152304114",
+        "https://openalex.org/I190082696",
+        "https://openalex.org/I78577930",
+        "https://openalex.org/I9360294"
+      ],
+      "companion_files": []
+    },
+    "10.1038/s41586-024-07487-w": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__2865a70eff15.pdf",
+      "exists": true,
+      "bytes": 8602339,
+      "page_count": 24,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Accurate structure prediction of biomolecular interactions with AlphaFold 3",
+        "author": "Josh Abramson",
+        "subject": "Nature, doi:10.1038/s41586-024-07487-w",
+        "keywords": "",
+        "creator": "Springer",
+        "producer": "",
+        "creationDate": "D:20241116104703+05'30'",
+        "modDate": "D:20241116104822+05'30'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 79080,
+      "avg_chars_per_page": 3295.0,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "aba3109f2892454c9512570001598a069aaf422adb5aa0f3879414cb29a258fb",
+      "pikepdf_pages": 24,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1038/s41586-024-07487-w",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__2865a70eff15.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__2865a70eff15.pdf",
+      "domain": "chem_materials",
+      "title": "Accurate structure prediction of biomolecular interactions with AlphaFold 3",
+      "journal": "Nature",
+      "year": 2024,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5033390440",
+          "orcid": "https://orcid.org/0009-0000-3496-6952",
+          "name": "Josh Abramson"
+        },
+        {
+          "id": "https://openalex.org/A5088186812",
+          "orcid": "https://orcid.org/0000-0001-9928-3407",
+          "name": "Jonas Adler"
+        },
+        {
+          "id": "https://openalex.org/A5096909573",
+          "orcid": null,
+          "name": "Jack Dunger"
+        },
+        {
+          "id": null,
+          "orcid": "https://orcid.org/0000-0003-4675-8469",
+          "name": "Richard Evans"
+        },
+        {
+          "id": "https://openalex.org/A5101569668",
+          "orcid": "https://orcid.org/0000-0002-3227-1505",
+          "name": "Tim Green"
+        },
+        {
+          "id": "https://openalex.org/A5062883663",
+          "orcid": "https://orcid.org/0000-0002-4233-9040",
+          "name": "Alexander Pritzel"
+        },
+        {
+          "id": "https://openalex.org/A5045981348",
+          "orcid": "https://orcid.org/0000-0002-4266-1515",
+          "name": "Olaf Ronneberger"
+        },
+        {
+          "id": "https://openalex.org/A5064562558",
+          "orcid": "https://orcid.org/0000-0003-4314-0778",
+          "name": "Lindsay Willmore"
+        },
+        {
+          "id": "https://openalex.org/A5079907259",
+          "orcid": "https://orcid.org/0000-0003-4956-5304",
+          "name": "Andrew J. Ballard"
+        },
+        {
+          "id": "https://openalex.org/A5096909571",
+          "orcid": "https://orcid.org/0009-0003-3908-0722",
+          "name": "Joshua Bambrick"
+        },
+        {
+          "id": "https://openalex.org/A5039464631",
+          "orcid": "https://orcid.org/0000-0002-0000-6627",
+          "name": "Sebastian W. Bodenstein"
+        },
+        {
+          "id": null,
+          "orcid": null,
+          "name": "David A. Evans"
+        },
+        {
+          "id": "https://openalex.org/A5041961903",
+          "orcid": "https://orcid.org/0000-0002-5264-9165",
+          "name": "Chia-Chun Hung"
+        },
+        {
+          "id": "https://openalex.org/A5001619292",
+          "orcid": "https://orcid.org/0000-0001-8734-417X",
+          "name": "Michael O’Neill"
+        },
+        {
+          "id": "https://openalex.org/A5009240058",
+          "orcid": "https://orcid.org/0000-0002-1605-7197",
+          "name": "David Reiman"
+        },
+        {
+          "id": "https://openalex.org/A5079389977",
+          "orcid": "https://orcid.org/0000-0002-8594-1074",
+          "name": "Kathryn Tunyasuvunakool"
+        },
+        {
+          "id": "https://openalex.org/A5003064960",
+          "orcid": "https://orcid.org/0000-0003-2429-9812",
+          "name": "Zachary Wu"
+        },
+        {
+          "id": "https://openalex.org/A5092898020",
+          "orcid": null,
+          "name": "Akvilė Žemgulytė"
+        },
+        {
+          "id": "https://openalex.org/A5089725552",
+          "orcid": "https://orcid.org/0000-0003-3045-9309",
+          "name": "Eirini Arvaniti"
+        },
+        {
+          "id": null,
+          "orcid": "https://orcid.org/0000-0003-1840-054X",
+          "name": "Charles Beattie"
+        },
+        {
+          "id": "https://openalex.org/A5061083764",
+          "orcid": "https://orcid.org/0000-0001-8578-3216",
+          "name": "Ottavia Bertolli"
+        },
+        {
+          "id": "https://openalex.org/A5027154958",
+          "orcid": null,
+          "name": "Alex Bridgland"
+        },
+        {
+          "id": null,
+          "orcid": "https://orcid.org/0000-0002-5227-0622",
+          "name": "Alexey Cherepanov"
+        },
+        {
+          "id": "https://openalex.org/A5081802485",
+          "orcid": "https://orcid.org/0000-0003-1913-0318",
+          "name": "Miles Congreve"
+        },
+        {
+          "id": "https://openalex.org/A5062912204",
+          "orcid": "https://orcid.org/0000-0002-2669-9513",
+          "name": "Alexander I. Cowen-Rivers"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I20089843",
+        "https://openalex.org/I4210090411",
+        "https://openalex.org/I97018004"
+      ],
+      "companion_files": []
+    },
+    "10.1155/2022/8951961": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__9292a7ed429b.pdf",
+      "exists": true,
+      "bytes": 1189134,
+      "page_count": 46,
+      "metadata": {
+        "format": "PDF 1.5",
+        "title": "",
+        "author": "GOVARDHANAN YAADAV",
+        "subject": "",
+        "keywords": "",
+        "creator": "Microsoft® Word 2016",
+        "producer": "Microsoft® Word 2016",
+        "creationDate": "D:20221024145639-04'00'",
+        "modDate": "D:20221024145639-04'00'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 236095,
+      "avg_chars_per_page": 5132.5,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "ba17fde5bbce1bdfe7bf41b5e1f11b7a071795fb3e851747a4e0a5c09fd9aa9d",
+      "pikepdf_pages": 46,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1155/2022/8951961",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__9292a7ed429b.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__9292a7ed429b.pdf",
+      "domain": "chem_materials",
+      "title": "Machine and Deep Learning for IoT Security and Privacy: Applications, Challenges, and Future Directions",
+      "journal": "Security and Communication Networks",
+      "year": 2022,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5082675058",
+          "orcid": "https://orcid.org/0000-0001-8849-4313",
+          "name": "Subrato Bharati"
+        },
+        {
+          "id": "https://openalex.org/A5024216819",
+          "orcid": "https://orcid.org/0000-0002-7564-4738",
+          "name": "Prajoy Podder"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I183697816"
+      ],
+      "companion_files": []
+    },
+    "10.1186/s12885-023-11325-z": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__0b1b3a6910f6.pdf",
+      "exists": true,
+      "bytes": 883273,
+      "page_count": 5,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "Adobe InDesign 18.3 (Windows)",
+        "producer": "Adobe PDF Library 17.0; modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+        "creationDate": "D:20230825113423+02'00'",
+        "modDate": "D:20231119153932+01'00'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 20957,
+      "avg_chars_per_page": 4191.4,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "904e4bf44704a13dc8761430ce3325201eaf73f62201a9653b9d3cf80f5fe019",
+      "pikepdf_pages": 5,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1186/s12885-023-11325-z",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__0b1b3a6910f6.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__0b1b3a6910f6.pdf",
+      "domain": "clinical_epi",
+      "title": "Kappa statistic considerations in evaluating inter-rater reliability between two raters: which, when and context matters",
+      "journal": "BMC Cancer",
+      "year": 2023,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5060872376",
+          "orcid": "https://orcid.org/0000-0001-6471-2769",
+          "name": "Ming Li"
+        },
+        {
+          "id": "https://openalex.org/A5101559905",
+          "orcid": "https://orcid.org/0009-0001-7060-6070",
+          "name": "Qian Gao"
+        },
+        {
+          "id": "https://openalex.org/A5018481163",
+          "orcid": "https://orcid.org/0000-0003-4868-8142",
+          "name": "Tianfei Yu"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I111971639"
+      ],
+      "companion_files": []
+    },
+    "10.1016/j.oceaneng.2024.120244": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__15f15b04f31f.pdf",
+      "exists": true,
+      "bytes": 3442114,
+      "page_count": 19,
+      "metadata": {
+        "format": "PDF 1.5",
+        "title": "Multiple Ships Cooperative Navigation and Collision Avoidance using Multi-agent Reinforcement Learning with Communication",
+        "author": "Yufei WangⰠ﻿Yang ZhaoⰠ",
+        "subject": "Complex STM Content",
+        "keywords": "",
+        "creator": "LaTeX3; cas-sc.cls; hyperref.sty",
+        "producer": "pdfTeX;",
+        "creationDate": "D:20241030000031Z",
+        "modDate": "D:20241030000031Z",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 78744,
+      "avg_chars_per_page": 4144.421052631579,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "4af573f3c3934b6aafdca7233d1296788e5dedcdc8e162434ce42d60a37ef661",
+      "pikepdf_pages": 19,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1016/j.oceaneng.2024.120244",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__15f15b04f31f.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__15f15b04f31f.pdf",
+      "domain": "cs_ai_eng",
+      "title": "Multiple ships cooperative navigation and collision avoidance using multi-agent reinforcement learning with communication",
+      "journal": "Ocean Engineering",
+      "year": 2025,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5100374840",
+          "orcid": "https://orcid.org/0000-0003-3016-6389",
+          "name": "Yufei Wang"
+        },
+        {
+          "id": "https://openalex.org/A5024764459",
+          "orcid": "https://orcid.org/0009-0001-3680-0240",
+          "name": "Yang Zhao"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I165932596",
+        "https://openalex.org/I172675005"
+      ],
+      "companion_files": []
+    },
+    "10.1038/s41598-024-56706-x": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__a8fe2409517f.pdf",
+      "exists": true,
+      "bytes": 1487138,
+      "page_count": 14,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Evaluation metrics and statistical tests for machine learning",
+        "author": "Oona Rainio ",
+        "subject": "Scientific Reports, https://doi.org/10.1038/s41598-024-56706-x",
+        "keywords": "Evaluation metrics; Machine learning; Medical images; Statistical testing",
+        "creator": "Springer",
+        "producer": "Acrobat Distiller 10.1.8 (Windows); modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+        "creationDate": "D:20240704144658+05'30'",
+        "modDate": "D:20240708171149+02'00'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 65790,
+      "avg_chars_per_page": 4699.285714285715,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "7a08f990e60ecaf015857b6466fd5d8f858f2fb9f445cbd155582f52e60139fa",
+      "pikepdf_pages": 14,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1038/s41598-024-56706-x",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__a8fe2409517f.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__a8fe2409517f.pdf",
+      "domain": "cs_ai_eng",
+      "title": "Evaluation metrics and statistical tests for machine learning",
+      "journal": "Scientific Reports",
+      "year": 2024,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5032454142",
+          "orcid": "https://orcid.org/0000-0002-7775-7656",
+          "name": "Oona Rainio"
+        },
+        {
+          "id": "https://openalex.org/A5057164456",
+          "orcid": "https://orcid.org/0000-0001-9401-0725",
+          "name": "Jarmo Teuho"
+        },
+        {
+          "id": "https://openalex.org/A5063909760",
+          "orcid": "https://orcid.org/0000-0002-0982-8360",
+          "name": "Riku Klén"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I155660961",
+        "https://openalex.org/I2801970007",
+        "https://openalex.org/I4210105428"
+      ],
+      "companion_files": []
+    },
+    "10.1016/j.nexres.2026.101513": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__deef0cf83651.pdf",
+      "exists": true,
+      "bytes": 10503704,
+      "page_count": 34,
+      "metadata": {
+        "format": "PDF 1.5",
+        "title": "Review of deep learning models for crypto price prediction: implementation and evaluation",
+        "author": "Jingyang Wu; Xinyi Zhang; Fangyixuan Huang ; Haochen Zhou; Rohtiash Chandra; ",
+        "subject": "",
+        "keywords": "",
+        "creator": "LaTeX with hyperref",
+        "producer": "pdfTeX-1.40.25",
+        "creationDate": "D:20240604005154Z",
+        "modDate": "D:20240604005154Z",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 125822,
+      "avg_chars_per_page": 3700.6470588235293,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "a0d1a21e16119c0860094bd45871f82487129c3e35021cf7a521aadb7609581c",
+      "pikepdf_pages": 34,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1016/j.nexres.2026.101513",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__deef0cf83651.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__deef0cf83651.pdf",
+      "domain": "psych_econ_social",
+      "title": "Review of deep learning models for crypto price prediction: Implementation and evaluation",
+      "journal": "Next research.",
+      "year": 2026,
+      "authors": [
+        {
+          "id": null,
+          "orcid": "https://orcid.org/0009-0006-8913-1542",
+          "name": "Jingyang Wu"
+        },
+        {
+          "id": "https://openalex.org/A5133599260",
+          "orcid": "https://orcid.org/0009-0000-3795-6805",
+          "name": "Xinyi Zhang"
+        },
+        {
+          "id": "https://openalex.org/A5162030990",
+          "orcid": "https://orcid.org/0009-0006-4150-3802",
+          "name": "Fangyixuan Huang"
+        },
+        {
+          "id": null,
+          "orcid": null,
+          "name": "Haochen Zhou"
+        },
+        {
+          "id": "https://openalex.org/A5102674033",
+          "orcid": null,
+          "name": "Rohtiash Chandra"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I31746571"
+      ],
+      "companion_files": []
+    },
+    "10.1016/j.future.2019.12.019": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__b72bcf7f5b60.pdf",
+      "exists": true,
+      "bytes": 1533581,
+      "page_count": 19,
+      "metadata": {
+        "format": "PDF 1.5",
+        "title": "",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "LaTeX with hyperref package",
+        "producer": "pdfTeX-1.40.17",
+        "creationDate": "D:20191224014241Z",
+        "modDate": "D:20191224014241Z",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 102372,
+      "avg_chars_per_page": 5388.0,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "73891b8bc02ba9e597fa0e8c9502e3364cda8561efc67d06ff4044bcbddfcc26",
+      "pikepdf_pages": 19,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1016/j.future.2019.12.019",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__b72bcf7f5b60.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__b72bcf7f5b60.pdf",
+      "domain": "psych_econ_social",
+      "title": "An overview on smart contracts: Challenges, advances and platforms",
+      "journal": "Future Generation Computer Systems",
+      "year": 2019,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5000582109",
+          "orcid": "https://orcid.org/0000-0001-7872-7718",
+          "name": "Zibin Zheng"
+        },
+        {
+          "id": "https://openalex.org/A5101844572",
+          "orcid": "https://orcid.org/0000-0003-1003-7459",
+          "name": "Shaoan Xie"
+        },
+        {
+          "id": "https://openalex.org/A5072659343",
+          "orcid": "https://orcid.org/0000-0001-6165-4196",
+          "name": "Hong‐Ning Dai"
+        },
+        {
+          "id": "https://openalex.org/A5047833763",
+          "orcid": "https://orcid.org/0000-0003-3455-1241",
+          "name": "Weili Chen"
+        },
+        {
+          "id": "https://openalex.org/A5101601497",
+          "orcid": "https://orcid.org/0000-0001-8234-3186",
+          "name": "Xiangping Chen"
+        },
+        {
+          "id": "https://openalex.org/A5082041657",
+          "orcid": "https://orcid.org/0000-0003-4067-8230",
+          "name": "Jian Weng"
+        },
+        {
+          "id": "https://openalex.org/A5031927335",
+          "orcid": "https://orcid.org/0000-0002-6946-2591",
+          "name": "Muhammad Ali Imran"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I111950717",
+        "https://openalex.org/I157773358",
+        "https://openalex.org/I159948400",
+        "https://openalex.org/I28022161"
+      ],
+      "companion_files": []
+    },
+    "10.1007/s44338-024-00045-8": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__8b531f4e4879.pdf",
+      "exists": true,
+      "bytes": 878584,
+      "page_count": 18,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Black soldier fly (Hermetia illucens) larvae improve growth performance and flesh quality of African catfish (Clarias gariepinus)",
+        "author": "Mube K. Hervé ",
+        "subject": "Discover Animals, https://doi.org/10.1007/s44338-024-00045-8",
+        "keywords": "Aquaculture sustainability; Black soldier fly larvae meal; Alternative protein sources; Fishmeal replacement; African catfish",
+        "creator": "Springer",
+        "producer": "Acrobat Distiller 10.1.8 (Windows); modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+        "creationDate": "D:20250110093754+05'30'",
+        "modDate": "D:20250219193348+01'00'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 76709,
+      "avg_chars_per_page": 4261.611111111111,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "54cf7e9b1c3d42ea4b51b9e9df3831efb6c71df666d5007cad74fa64f6497b45",
+      "pikepdf_pages": 18,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1007/s44338-024-00045-8",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__8b531f4e4879.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__8b531f4e4879.pdf",
+      "domain": "biomedical_life",
+      "title": "Black soldier fly (Hermetia illucens) larvae improve growth performance and flesh quality of African catfish (Clarias gariepinus)",
+      "journal": "Discover Animals",
+      "year": 2025,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5047861437",
+          "orcid": "https://orcid.org/0000-0003-3264-8998",
+          "name": "Hervé Mube Kuietche"
+        },
+        {
+          "id": "https://openalex.org/A5114283417",
+          "orcid": null,
+          "name": "Mekeu D. Calice"
+        },
+        {
+          "id": "https://openalex.org/A5039716956",
+          "orcid": "https://orcid.org/0000-0003-2324-2611",
+          "name": "Daniel Dzepe"
+        },
+        {
+          "id": "https://openalex.org/A5053257723",
+          "orcid": "https://orcid.org/0000-0002-0780-9131",
+          "name": "Rousseau Djouaka"
+        },
+        {
+          "id": "https://openalex.org/A5050312084",
+          "orcid": "https://orcid.org/0000-0001-7489-3233",
+          "name": "Shaphan Y. Chia"
+        },
+        {
+          "id": "https://openalex.org/A5091280612",
+          "orcid": null,
+          "name": "Thomas Ewoukem Efole"
+        },
+        {
+          "id": "https://openalex.org/A5049932012",
+          "orcid": "https://orcid.org/0000-0002-2403-8076",
+          "name": "Sali Atanga Ndindeng"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I168685008",
+        "https://openalex.org/I178331978",
+        "https://openalex.org/I4210111914",
+        "https://openalex.org/I4210122440",
+        "https://openalex.org/I4210142681",
+        "https://openalex.org/I64180646",
+        "https://openalex.org/I90060838"
+      ],
+      "companion_files": []
+    },
+    "10.1007/s00429-020-02074-x": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__61f9cfd21b2a.pdf",
+      "exists": true,
+      "bytes": 1650420,
+      "page_count": 14,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "The effect of intrinsic and extrinsic motivation on memory formation: insight from behavioral and imaging study",
+        "author": "Hongxia Duan ",
+        "subject": "Brain Structure and Function, https://doi.org/10.1007/s00429-020-02074-x",
+        "keywords": "Curiosity,fMRI,Motivation,Reward",
+        "creator": "Springer",
+        "producer": "Acrobat Distiller 10.1.8 (Windows)",
+        "creationDate": "D:20200428215608+05'30'",
+        "modDate": "D:20200603180115+05'30'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 61626,
+      "avg_chars_per_page": 4401.857142857143,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "0d28553d6de9054977a713eef61d9f0c9563f4cc6f15910c5c922d77c0e9c362",
+      "pikepdf_pages": 14,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1007/s00429-020-02074-x",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__61f9cfd21b2a.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__61f9cfd21b2a.pdf",
+      "domain": "biomedical_life",
+      "title": "The effect of intrinsic and extrinsic motivation on memory formation: insight from behavioral and imaging study",
+      "journal": "Brain Structure and Function",
+      "year": 2020,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5034757160",
+          "orcid": "https://orcid.org/0000-0001-5096-763X",
+          "name": "Hongxia Duan"
+        },
+        {
+          "id": "https://openalex.org/A5064429146",
+          "orcid": "https://orcid.org/0000-0002-5522-0604",
+          "name": "Guillén Fernández"
+        },
+        {
+          "id": "https://openalex.org/A5077428280",
+          "orcid": "https://orcid.org/0000-0002-2031-8759",
+          "name": "Eelco V. van Dongen"
+        },
+        {
+          "id": "https://openalex.org/A5002412087",
+          "orcid": "https://orcid.org/0000-0002-1954-2753",
+          "name": "Nils Kohn"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I180726961",
+        "https://openalex.org/I2802934949",
+        "https://openalex.org/I4405261313"
+      ],
+      "companion_files": []
+    },
+    "10.1007/s43832-025-00193-2": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__d9396ba0ca44.pdf",
+      "exists": true,
+      "bytes": 1301333,
+      "page_count": 27,
+      "metadata": {
+        "format": "PDF 1.7",
+        "title": "",
+        "author": "hp",
+        "subject": "",
+        "keywords": "",
+        "creator": "Microsoft® Word for Microsoft 365",
+        "producer": "Microsoft® Word for Microsoft 365",
+        "creationDate": "D:20250813165322-04'00'",
+        "modDate": "D:20250813165322-04'00'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 92988,
+      "avg_chars_per_page": 3444.0,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "f0e4367ba31b7a3e52a759896f3371af9515a0110bdc3416f4d7c1532341675e",
+      "pikepdf_pages": 27,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1007/s43832-025-00193-2",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__d9396ba0ca44.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__d9396ba0ca44.pdf",
+      "domain": "chem_materials",
+      "title": "A review of flood risk assessment frameworks and the development of hierarchical structures for risk components",
+      "journal": "Discover Water",
+      "year": 2025,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5114367844",
+          "orcid": null,
+          "name": "Nazgol Tabasi"
+        },
+        {
+          "id": "https://openalex.org/A5063449714",
+          "orcid": "https://orcid.org/0000-0002-0249-8522",
+          "name": "Mohammad Fereshtehpour"
+        },
+        {
+          "id": "https://openalex.org/A5022889760",
+          "orcid": "https://orcid.org/0000-0001-5435-6748",
+          "name": "Bardia Roghani"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I125749732",
+        "https://openalex.org/I192455969",
+        "https://openalex.org/I54108979",
+        "https://openalex.org/I86958956"
+      ],
+      "companion_files": []
+    },
+    "10.1038/nature19057": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__8ea1ad600e0d.pdf",
+      "exists": true,
+      "bytes": 1556744,
+      "page_count": 59,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Analysis of protein-coding genetic variation in 60,706 humans",
+        "author": "Monkol Lek",
+        "subject": "",
+        "keywords": "",
+        "creator": "Word",
+        "producer": "Mac OS X 10.10.5 Quartz PDFContext",
+        "creationDate": "D:20160510140315Z",
+        "modDate": "D:20261212014241-08'00'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 109231,
+      "avg_chars_per_page": 1851.3728813559321,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "21fe57b07ea433cda1b41ca1dcd48f0fdb8e7a75c22de2a01f9d181f453dd532",
+      "pikepdf_pages": 59,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1038/nature19057",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__8ea1ad600e0d.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__8ea1ad600e0d.pdf",
+      "domain": "chem_materials",
+      "title": "Analysis of protein-coding genetic variation in 60,706 humans",
+      "journal": "Nature",
+      "year": 2016,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5021736013",
+          "orcid": "https://orcid.org/0000-0003-1227-6293",
+          "name": "Monkol Lek"
+        },
+        {
+          "id": "https://openalex.org/A5106691485",
+          "orcid": "https://orcid.org/0000-0003-2878-4671",
+          "name": "Konrad J. Karczewski"
+        },
+        {
+          "id": "https://openalex.org/A5033344556",
+          "orcid": "https://orcid.org/0000-0003-2206-1608",
+          "name": "Eric Vallabh Minikel"
+        },
+        {
+          "id": "https://openalex.org/A5036423566",
+          "orcid": "https://orcid.org/0000-0002-1704-3352",
+          "name": "Kaitlin E. Samocha"
+        },
+        {
+          "id": "https://openalex.org/A5029475781",
+          "orcid": "https://orcid.org/0000-0001-9615-2372",
+          "name": "Eric Banks"
+        },
+        {
+          "id": "https://openalex.org/A5072458763",
+          "orcid": null,
+          "name": "Timothy Fennell"
+        },
+        {
+          "id": "https://openalex.org/A5090410236",
+          "orcid": "https://orcid.org/0000-0001-6418-9592",
+          "name": "Anne O’Donnell‐Luria"
+        },
+        {
+          "id": "https://openalex.org/A5019656474",
+          "orcid": "https://orcid.org/0000-0002-6110-5880",
+          "name": "James S. Ware"
+        },
+        {
+          "id": "https://openalex.org/A5107861365",
+          "orcid": null,
+          "name": "Andrew J. Hill"
+        },
+        {
+          "id": "https://openalex.org/A5021127068",
+          "orcid": "https://orcid.org/0000-0001-6346-1646",
+          "name": "Beryl B. Cummings"
+        },
+        {
+          "id": "https://openalex.org/A5018051251",
+          "orcid": "https://orcid.org/0000-0002-5404-8398",
+          "name": "Taru Tukiainen"
+        },
+        {
+          "id": "https://openalex.org/A5103725974",
+          "orcid": null,
+          "name": "Daniel P. Birnbaum"
+        },
+        {
+          "id": "https://openalex.org/A5078632163",
+          "orcid": "https://orcid.org/0000-0003-1252-6192",
+          "name": "Jack A. Kosmicki"
+        },
+        {
+          "id": "https://openalex.org/A5024497692",
+          "orcid": "https://orcid.org/0000-0003-1131-661X",
+          "name": "Laramie E. Duncan"
+        },
+        {
+          "id": "https://openalex.org/A5000415188",
+          "orcid": "https://orcid.org/0000-0003-3224-2955",
+          "name": "Karol Estrada"
+        },
+        {
+          "id": "https://openalex.org/A5005099088",
+          "orcid": "https://orcid.org/0000-0002-9711-0753",
+          "name": "Fengmei Zhao"
+        },
+        {
+          "id": "https://openalex.org/A5005779176",
+          "orcid": "https://orcid.org/0000-0001-8880-4764",
+          "name": "James Zou"
+        },
+        {
+          "id": "https://openalex.org/A5012866328",
+          "orcid": null,
+          "name": "Emma Pierce‐Hoffman"
+        },
+        {
+          "id": "https://openalex.org/A5031514900",
+          "orcid": "https://orcid.org/0000-0002-9250-9159",
+          "name": "Joanne Berghout"
+        },
+        {
+          "id": "https://openalex.org/A5042443600",
+          "orcid": "https://orcid.org/0000-0002-8943-8484",
+          "name": "D.N. Cooper"
+        },
+        {
+          "id": "https://openalex.org/A5067382528",
+          "orcid": "https://orcid.org/0000-0002-9421-8048",
+          "name": "Nicole A. Deflaux"
+        },
+        {
+          "id": "https://openalex.org/A5104831885",
+          "orcid": "https://orcid.org/0000-0001-9928-045X",
+          "name": "Mark A. DePristo"
+        },
+        {
+          "id": "https://openalex.org/A5075343690",
+          "orcid": "https://orcid.org/0000-0002-3144-3627",
+          "name": "Ron Do"
+        },
+        {
+          "id": "https://openalex.org/A5011512882",
+          "orcid": "https://orcid.org/0000-0002-3618-795X",
+          "name": "Jason A. Flannick"
+        },
+        {
+          "id": "https://openalex.org/A5051946088",
+          "orcid": "https://orcid.org/0000-0003-3749-4342",
+          "name": "Menachem Fromer"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I107606265",
+        "https://openalex.org/I114027177",
+        "https://openalex.org/I1282927834",
+        "https://openalex.org/I1288882113",
+        "https://openalex.org/I1291425158",
+        "https://openalex.org/I129604602",
+        "https://openalex.org/I1336263701",
+        "https://openalex.org/I133731052",
+        "https://openalex.org/I136199984",
+        "https://openalex.org/I138006243",
+        "https://openalex.org/I175532246",
+        "https://openalex.org/I201448701",
+        "https://openalex.org/I20388574",
+        "https://openalex.org/I241749",
+        "https://openalex.org/I27837315",
+        "https://openalex.org/I2802194831",
+        "https://openalex.org/I2802384191",
+        "https://openalex.org/I28166907",
+        "https://openalex.org/I29606459",
+        "https://openalex.org/I36258959",
+        "https://openalex.org/I40120149",
+        "https://openalex.org/I4210087915",
+        "https://openalex.org/I4210088942",
+        "https://openalex.org/I4210092991",
+        "https://openalex.org/I4210096640",
+        "https://openalex.org/I4210097900",
+        "https://openalex.org/I4210110970",
+        "https://openalex.org/I4210111309",
+        "https://openalex.org/I4210115256",
+        "https://openalex.org/I4210129944",
+        "https://openalex.org/I4210133586",
+        "https://openalex.org/I4210135416",
+        "https://openalex.org/I4210136145",
+        "https://openalex.org/I4210147381",
+        "https://openalex.org/I4210156109",
+        "https://openalex.org/I4210156882",
+        "https://openalex.org/I4210161592",
+        "https://openalex.org/I4392738323",
+        "https://openalex.org/I4401200298",
+        "https://openalex.org/I4405281400",
+        "https://openalex.org/I47508984",
+        "https://openalex.org/I61970326",
+        "https://openalex.org/I79510175",
+        "https://openalex.org/I79576946",
+        "https://openalex.org/I848706",
+        "https://openalex.org/I98704320"
+      ],
+      "companion_files": []
+    },
+    "10.1063/5.0095189": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__311ac398a757.pdf",
+      "exists": true,
+      "bytes": 6178604,
+      "page_count": 56,
+      "metadata": {
+        "format": "PDF 1.5",
+        "title": "",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "LaTeX with hyperref",
+        "producer": "pdfTeX-1.40.21",
+        "creationDate": "D:20220330005807Z",
+        "modDate": "D:20220330005807Z",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 159322,
+      "avg_chars_per_page": 2845.035714285714,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "8c67e90163fa73c346b6327a60dc015f18484a7cf1597ae93e9dd9e59880471f",
+      "pikepdf_pages": 56,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1063/5.0095189",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__311ac398a757.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__311ac398a757.pdf",
+      "domain": "chem_materials",
+      "title": "Higher cup products on hypercubic lattices: Application to lattice models of topological phases",
+      "journal": "Journal of Mathematical Physics",
+      "year": 2023,
+      "authors": [
+        {
+          "id": null,
+          "orcid": "https://orcid.org/0000-0002-8810-9355",
+          "name": "Yu-An Chen"
+        },
+        {
+          "id": "https://openalex.org/A5090012369",
+          "orcid": "https://orcid.org/0000-0002-1360-4773",
+          "name": "Sri Tata"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I20231570",
+        "https://openalex.org/I32971472"
+      ],
+      "companion_files": []
+    },
+    "10.1007/s10337-025-04406-7": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__19ede99033dc.pdf",
+      "exists": true,
+      "bytes": 966357,
+      "page_count": 7,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "The Role of Artificial Intelligence and Machine Learning in Polymer Characterization: Emerging Trends and Perspectives",
+        "author": "Rick S. van den Hurk",
+        "subject": "Chromatographia, https://doi.org/10.1007/s10337-025-04406-7",
+        "keywords": "Polymer characterization; Machine learning; Artificial intelligence",
+        "creator": "Springer",
+        "producer": "Acrobat Distiller 10.1.8 (Windows)",
+        "creationDate": "D:20250404085716+05'30'",
+        "modDate": "D:20250524174638+05'30'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 38427,
+      "avg_chars_per_page": 5489.571428571428,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "46bf515b56401e238428957f4a38c94abb34609c765a0c14c23ab828eaf8cc46",
+      "pikepdf_pages": 7,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1007/s10337-025-04406-7",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__19ede99033dc.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__19ede99033dc.pdf",
+      "domain": "chem_materials",
+      "title": "The Role of Artificial Intelligence and Machine Learning in Polymer Characterization: Emerging Trends and Perspectives",
+      "journal": "Chromatographia",
+      "year": 2025,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5040171298",
+          "orcid": "https://orcid.org/0000-0002-1334-0480",
+          "name": "Rick S. van den Hurk"
+        },
+        {
+          "id": "https://openalex.org/A5089528529",
+          "orcid": "https://orcid.org/0000-0002-4558-3778",
+          "name": "Bob W.J. Pirok"
+        },
+        {
+          "id": "https://openalex.org/A5003795992",
+          "orcid": "https://orcid.org/0000-0002-0728-6385",
+          "name": "Tijmen S. Bos"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I887064364"
+      ],
+      "companion_files": []
+    },
+    "10.1038/s41598-023-50600-8": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__252ef0d8dc6d.pdf",
+      "exists": true,
+      "bytes": 3819189,
+      "page_count": 27,
+      "metadata": {
+        "format": "PDF 1.7",
+        "title": "62009798",
+        "author": "Habiba Abdelhalim",
+        "subject": "",
+        "keywords": "",
+        "creator": "Appligent AppendPDF Pro 5.5",
+        "producer": "Microsoft® Word for Microsoft 365",
+        "creationDate": "D:20230908103621-07'00'",
+        "modDate": "D:20261212014336-08'00'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 62023,
+      "avg_chars_per_page": 2297.1481481481483,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "4e010e88cef13235e82cbb0860a8e63c16994e9c563c8e1342b928e5662fb2ea",
+      "pikepdf_pages": 27,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1038/s41598-023-50600-8",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__252ef0d8dc6d.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__252ef0d8dc6d.pdf",
+      "domain": "clinical_epi",
+      "title": "Discovering biomarkers associated and predicting cardiovascular disease with high accuracy using a novel nexus of machine learning techniques for precision medicine",
+      "journal": "Scientific Reports",
+      "year": 2024,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5004582604",
+          "orcid": "https://orcid.org/0000-0002-7839-6864",
+          "name": "William DeGroat"
+        },
+        {
+          "id": "https://openalex.org/A5013180571",
+          "orcid": "https://orcid.org/0009-0000-4477-353X",
+          "name": "Habiba Abdelhalim"
+        },
+        {
+          "id": null,
+          "orcid": null,
+          "name": "Kush Patel"
+        },
+        {
+          "id": "https://openalex.org/A5021869833",
+          "orcid": "https://orcid.org/0000-0003-1158-3259",
+          "name": "Dinesh Mendhe"
+        },
+        {
+          "id": "https://openalex.org/A5032158569",
+          "orcid": "https://orcid.org/0000-0001-9278-6204",
+          "name": "Saman Zeeshan"
+        },
+        {
+          "id": "https://openalex.org/A5062451681",
+          "orcid": "https://orcid.org/0000-0002-7065-1699",
+          "name": "Zeeshan Ahmed"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I102322142",
+        "https://openalex.org/I4390039302",
+        "https://openalex.org/I4390039325"
+      ],
+      "companion_files": []
+    },
+    "10.1126/scitranslmed.abb5883": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__2090656cd357.pdf",
+      "exists": true,
+      "bytes": 1492592,
+      "page_count": 34,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "An orally bioavailable broad-spectrum antiviral inhibits SARS-CoV-2 and multiple endemic, epidemic and bat coronavirus",
+        "author": "sheahan",
+        "subject": "",
+        "keywords": "",
+        "creator": "Word",
+        "producer": "macOS Version 10.15.3 (Build 19D76) Quartz PDFContext",
+        "creationDate": "D:20200305041733Z",
+        "modDate": "D:20261212014105-08'00'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 92409,
+      "avg_chars_per_page": 2717.9117647058824,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "b7fac062dd2aa5d52a9e324edfa304f9920aa932c9c452cfb153460be8d2b13d",
+      "pikepdf_pages": 34,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1126/scitranslmed.abb5883",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__2090656cd357.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__2090656cd357.pdf",
+      "domain": "clinical_epi",
+      "title": "An orally bioavailable broad-spectrum antiviral inhibits SARS-CoV-2 in human airway epithelial cell cultures and multiple coronaviruses in mice",
+      "journal": "Science Translational Medicine",
+      "year": 2020,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5001891655",
+          "orcid": "https://orcid.org/0000-0001-9181-2183",
+          "name": "Timothy Patrick Sheahan"
+        },
+        {
+          "id": "https://openalex.org/A5064602090",
+          "orcid": "https://orcid.org/0000-0003-0178-4225",
+          "name": "Amy María Sims"
+        },
+        {
+          "id": "https://openalex.org/A5081889727",
+          "orcid": "https://orcid.org/0000-0002-8353-386X",
+          "name": "Shuntai Zhou"
+        },
+        {
+          "id": "https://openalex.org/A5028054915",
+          "orcid": "https://orcid.org/0000-0002-3143-6515",
+          "name": "Rachel L. Graham"
+        },
+        {
+          "id": "https://openalex.org/A5005833714",
+          "orcid": "https://orcid.org/0000-0001-7910-626X",
+          "name": "Andrea J. P. Pruijssers"
+        },
+        {
+          "id": "https://openalex.org/A5103900498",
+          "orcid": null,
+          "name": "Maria L. Agostini"
+        },
+        {
+          "id": "https://openalex.org/A5052239466",
+          "orcid": "https://orcid.org/0000-0002-4989-5381",
+          "name": "Sarah R. Leist"
+        },
+        {
+          "id": "https://openalex.org/A5113264782",
+          "orcid": "https://orcid.org/0000-0002-4760-4923",
+          "name": "Alexandra Schäfer"
+        },
+        {
+          "id": "https://openalex.org/A5068803211",
+          "orcid": "https://orcid.org/0000-0002-8942-1551",
+          "name": "Kenneth H. Dinnon"
+        },
+        {
+          "id": "https://openalex.org/A5058157547",
+          "orcid": "https://orcid.org/0000-0003-4386-6958",
+          "name": "Laura J. Stevens"
+        },
+        {
+          "id": "https://openalex.org/A5088431604",
+          "orcid": "https://orcid.org/0000-0002-7382-7864",
+          "name": "James D. Chappell"
+        },
+        {
+          "id": "https://openalex.org/A5061726892",
+          "orcid": "https://orcid.org/0000-0001-9935-1713",
+          "name": "Xiaotao Lu"
+        },
+        {
+          "id": "https://openalex.org/A5039333390",
+          "orcid": "https://orcid.org/0000-0001-5765-3406",
+          "name": "Tia M. Hughes"
+        },
+        {
+          "id": "https://openalex.org/A5086328555",
+          "orcid": "https://orcid.org/0000-0001-6919-2256",
+          "name": "Amelia S. George"
+        },
+        {
+          "id": "https://openalex.org/A5034908591",
+          "orcid": "https://orcid.org/0000-0003-3968-1862",
+          "name": "Collin S Hill"
+        },
+        {
+          "id": "https://openalex.org/A5062608685",
+          "orcid": "https://orcid.org/0000-0001-8012-5302",
+          "name": "Stephanie A. Montgomery"
+        },
+        {
+          "id": "https://openalex.org/A5109284870",
+          "orcid": null,
+          "name": "Ariane J. Brown"
+        },
+        {
+          "id": "https://openalex.org/A5069104328",
+          "orcid": "https://orcid.org/0000-0001-9138-7578",
+          "name": "Gregory R. Bluemling"
+        },
+        {
+          "id": "https://openalex.org/A5082055954",
+          "orcid": "https://orcid.org/0000-0001-5132-2833",
+          "name": "Michael G. Natchus"
+        },
+        {
+          "id": "https://openalex.org/A5072439510",
+          "orcid": "https://orcid.org/0009-0008-6477-7886",
+          "name": "Manohar Saindane"
+        },
+        {
+          "id": "https://openalex.org/A5071558688",
+          "orcid": "https://orcid.org/0000-0002-3966-9540",
+          "name": "Alexander A. Kolykhalov"
+        },
+        {
+          "id": "https://openalex.org/A5031547878",
+          "orcid": "https://orcid.org/0000-0002-9803-8095",
+          "name": "George R. Painter"
+        },
+        {
+          "id": "https://openalex.org/A5037099923",
+          "orcid": "https://orcid.org/0000-0003-3271-4174",
+          "name": "Jennifer L. Harcourt"
+        },
+        {
+          "id": "https://openalex.org/A5045559166",
+          "orcid": "https://orcid.org/0000-0001-9726-8940",
+          "name": "Azaibi Tamin"
+        },
+        {
+          "id": "https://openalex.org/A5022396107",
+          "orcid": "https://orcid.org/0000-0003-3523-3616",
+          "name": "Natalie J. Thornburg"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I114027177",
+        "https://openalex.org/I1289490764",
+        "https://openalex.org/I150468666",
+        "https://openalex.org/I4390039329",
+        "https://openalex.org/I901861585"
+      ],
+      "companion_files": []
+    },
+    "10.1186/s12889-021-12274-7": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__c5aa4a7065c9.pdf",
+      "exists": true,
+      "bytes": 1330614,
+      "page_count": 20,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Household solid waste management practices and perceptions among residents in the East Coast of Malaysia",
+        "author": " Widad Fadhullah",
+        "subject": "BMC Public Health, https://doi.org/10.1186/s12889-021-12274-7",
+        "keywords": "Households’ Practices and Perception;Waste Segregation and Separation;Principal Component Analysis;Public Health;Solid Waste",
+        "creator": "Adobe InDesign 15.0 (Windows)",
+        "producer": "Adobe PDF Library 15.0; modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+        "creationDate": "D:20211207023820Z",
+        "modDate": "D:20220103111842+01'00'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 84294,
+      "avg_chars_per_page": 4214.7,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "aeb0c10f02cae25840aba96913aad81dad0fb380f01544539280b879c9d249ab",
+      "pikepdf_pages": 20,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1186/s12889-021-12274-7",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__c5aa4a7065c9.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__c5aa4a7065c9.pdf",
+      "domain": "clinical_epi",
+      "title": "Household solid waste management practices and perceptions among residents in the East Coast of Malaysia",
+      "journal": "BMC Public Health",
+      "year": 2022,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5044224335",
+          "orcid": "https://orcid.org/0000-0003-4652-0661",
+          "name": "Widad Fadhullah"
+        },
+        {
+          "id": "https://openalex.org/A5031217078",
+          "orcid": null,
+          "name": "Nor Iffah Najwa Imran"
+        },
+        {
+          "id": "https://openalex.org/A5067497960",
+          "orcid": "https://orcid.org/0000-0001-7446-886X",
+          "name": "Sharifah Norkhadijah Syed Ismail"
+        },
+        {
+          "id": "https://openalex.org/A5038960258",
+          "orcid": "https://orcid.org/0000-0001-7331-7402",
+          "name": "Mohd Hafiidz Jaafar"
+        },
+        {
+          "id": "https://openalex.org/A5019709495",
+          "orcid": "https://orcid.org/0000-0003-2550-0354",
+          "name": "Hasmah Abdullah"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I130343225",
+        "https://openalex.org/I139322472"
+      ],
+      "companion_files": []
+    },
+    "10.1038/s41746-025-01670-7": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__43a2a2838797.pdf",
+      "exists": true,
+      "bytes": 2057965,
+      "page_count": 33,
+      "metadata": {
+        "format": "PDF 1.7",
+        "title": "A Framework to Assess Clinical Safety and Hallucination Rates of LLMs for Medical Text Summarisation",
+        "author": "Ellie Asgari",
+        "subject": "",
+        "keywords": "",
+        "creator": "Microsoft Word",
+        "producer": "",
+        "creationDate": "D:20250315192822Z",
+        "modDate": "D:20261212004807-08'00'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 78454,
+      "avg_chars_per_page": 2377.3939393939395,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "08df144a6df98528d158283a0483326020b41fc892c4eb982f6b635e5794e177",
+      "pikepdf_pages": 33,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1038/s41746-025-01670-7",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__43a2a2838797.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__43a2a2838797.pdf",
+      "domain": "cs_ai_eng",
+      "title": "A framework to assess clinical safety and hallucination rates of LLMs for medical text summarisation",
+      "journal": "npj Digital Medicine",
+      "year": 2025,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5040599352",
+          "orcid": "https://orcid.org/0000-0002-5692-0784",
+          "name": "Elham Asgari"
+        },
+        {
+          "id": "https://openalex.org/A5023808275",
+          "orcid": "https://orcid.org/0000-0001-5685-971X",
+          "name": "Nina Montaña-Brown"
+        },
+        {
+          "id": "https://openalex.org/A5055765010",
+          "orcid": "https://orcid.org/0000-0002-5396-1855",
+          "name": "Magda Dubois"
+        },
+        {
+          "id": "https://openalex.org/A5079420099",
+          "orcid": null,
+          "name": "Saleh Khalil"
+        },
+        {
+          "id": "https://openalex.org/A5093539167",
+          "orcid": "https://orcid.org/0009-0004-2322-1356",
+          "name": "Jasmine Balloch"
+        },
+        {
+          "id": "https://openalex.org/A5024160492",
+          "orcid": "https://orcid.org/0000-0002-9428-2146",
+          "name": "Joshua Au Yeung"
+        },
+        {
+          "id": "https://openalex.org/A5071158374",
+          "orcid": "https://orcid.org/0000-0002-3179-7249",
+          "name": "Dominic Pimenta"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I200166805"
+      ],
+      "companion_files": []
+    },
+    "10.1126/science.adi2336": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__12b7c8b8877c.pdf",
+      "exists": true,
+      "bytes": 39978933,
+      "page_count": 102,
+      "metadata": {
+        "format": "PDF 1.5",
+        "title": "",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "LaTeX with hyperref",
+        "producer": "pdfTeX-1.40.25",
+        "creationDate": "D:20230807002333Z",
+        "modDate": "D:20230807002333Z",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 219379,
+      "avg_chars_per_page": 2150.774509803922,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "71ce5f63fb0b67955d38df35b766d9cd4ef27b4cd6188c7cbe4f9307b0e758c3",
+      "pikepdf_pages": 102,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1126/science.adi2336",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__12b7c8b8877c.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__12b7c8b8877c.pdf",
+      "domain": "psych_econ_social",
+      "title": "Learning skillful medium-range global weather forecasting",
+      "journal": "Science",
+      "year": 2023,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5026796871",
+          "orcid": "https://orcid.org/0000-0003-4222-5358",
+          "name": "Rémi Lam"
+        },
+        {
+          "id": "https://openalex.org/A5089078828",
+          "orcid": "https://orcid.org/0000-0001-5055-5790",
+          "name": "Álvaro Sánchez‐González"
+        },
+        {
+          "id": "https://openalex.org/A5011651740",
+          "orcid": "https://orcid.org/0000-0002-8730-1927",
+          "name": "Matthew Willson"
+        },
+        {
+          "id": "https://openalex.org/A5037628479",
+          "orcid": "https://orcid.org/0000-0001-5961-5817",
+          "name": "Peter Wirnsberger"
+        },
+        {
+          "id": "https://openalex.org/A5088815712",
+          "orcid": "https://orcid.org/0009-0002-7058-4657",
+          "name": "Meire Fortunato"
+        },
+        {
+          "id": "https://openalex.org/A5044201500",
+          "orcid": "https://orcid.org/0009-0000-3059-0062",
+          "name": "Ferran Alet"
+        },
+        {
+          "id": "https://openalex.org/A5026262869",
+          "orcid": "https://orcid.org/0000-0002-7481-7633",
+          "name": "Suman V. Ravuri"
+        },
+        {
+          "id": "https://openalex.org/A5027028182",
+          "orcid": "https://orcid.org/0000-0002-9693-7986",
+          "name": "Timo Ewalds"
+        },
+        {
+          "id": "https://openalex.org/A5020267902",
+          "orcid": "https://orcid.org/0009-0002-2102-6982",
+          "name": "Zach Eaton-Rosen"
+        },
+        {
+          "id": "https://openalex.org/A5102025770",
+          "orcid": "https://orcid.org/0000-0003-2956-2616",
+          "name": "Weihua Hu"
+        },
+        {
+          "id": "https://openalex.org/A5013908652",
+          "orcid": "https://orcid.org/0000-0003-2944-5639",
+          "name": "Alexander Merose"
+        },
+        {
+          "id": "https://openalex.org/A5070161680",
+          "orcid": "https://orcid.org/0000-0002-5207-0380",
+          "name": "Stephan Hoyer"
+        },
+        {
+          "id": null,
+          "orcid": null,
+          "name": "George Holland"
+        },
+        {
+          "id": "https://openalex.org/A5003562101",
+          "orcid": "https://orcid.org/0000-0001-7848-7283",
+          "name": "Oriol Vinyals"
+        },
+        {
+          "id": "https://openalex.org/A5068578177",
+          "orcid": "https://orcid.org/0009-0004-7859-3384",
+          "name": "Jacklynn Stott"
+        },
+        {
+          "id": "https://openalex.org/A5062883663",
+          "orcid": "https://orcid.org/0000-0002-4233-9040",
+          "name": "Alexander Pritzel"
+        },
+        {
+          "id": "https://openalex.org/A5084530286",
+          "orcid": "https://orcid.org/0000-0002-1184-5776",
+          "name": "Shakir Mohamed"
+        },
+        {
+          "id": "https://openalex.org/A5059792149",
+          "orcid": "https://orcid.org/0000-0003-3622-7111",
+          "name": "Peter Battaglia"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I1291425158",
+        "https://openalex.org/I4210090411"
+      ],
+      "companion_files": []
+    },
+    "10.1186/s40359-024-01979-0": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__1e210c6a8213.pdf",
+      "exists": true,
+      "bytes": 1367019,
+      "page_count": 16,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "Adobe InDesign 18.3 (Windows)",
+        "producer": "Adobe PDF Library 17.0; modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+        "creationDate": "D:20240915200910+02'00'",
+        "modDate": "D:20240916122347+02'00'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 82883,
+      "avg_chars_per_page": 5180.1875,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "222f191321976c600b0e6ddcfc58a098acc2e2606afa800bb2644f6e591c7c4b",
+      "pikepdf_pages": 16,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1186/s40359-024-01979-0",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__1e210c6a8213.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__1e210c6a8213.pdf",
+      "domain": "psych_econ_social",
+      "title": "Artificial intelligence (AI) -integrated educational applications and college students’ creativity and academic emotions: students and teachers’ perceptions and attitudes",
+      "journal": "BMC Psychology",
+      "year": 2024,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5054128261",
+          "orcid": "https://orcid.org/0000-0002-2826-1582",
+          "name": "Haozhuo Lin"
+        },
+        {
+          "id": null,
+          "orcid": null,
+          "name": "Qiu Chen"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I146620803",
+        "https://openalex.org/I4400573270"
+      ],
+      "companion_files": []
+    },
+    "10.1007/s12668-023-01098-x": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__6b2f910e9a7e.pdf",
+      "exists": true,
+      "bytes": 1733885,
+      "page_count": 31,
+      "metadata": {
+        "format": "PDF 1.7",
+        "title": "manuscript.dvi",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "dvips(k) 2020.1 Copyright 2020 Radical Eye Software",
+        "producer": "GPL Ghostscript 9.52",
+        "creationDate": "D:20231016203627Z00'00'",
+        "modDate": "D:20231016203627Z00'00'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 72506,
+      "avg_chars_per_page": 2338.9032258064517,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "5b62ab4aa9dfca0fb7905adc53563678bbc806e3f69e18d1d8c7c342cb74ee41",
+      "pikepdf_pages": 31,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1007/s12668-023-01098-x",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__6b2f910e9a7e.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__6b2f910e9a7e.pdf",
+      "domain": "biomedical_life",
+      "title": "Electro-Blood Circulation Fusing Gold and Alumina Nanoparticles in a Diverging Fatty Artery",
+      "journal": "BioNanoScience",
+      "year": 2023,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5038590836",
+          "orcid": "https://orcid.org/0000-0003-3223-7603",
+          "name": "Poly Karmakar"
+        },
+        {
+          "id": "https://openalex.org/A5028006160",
+          "orcid": "https://orcid.org/0000-0001-9050-5499",
+          "name": "Sanatan Das"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I33932797"
+      ],
+      "companion_files": []
+    },
+    "10.1093/jeb/voaf023": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__9bcab960927f.pdf",
+      "exists": true,
+      "bytes": 2494716,
+      "page_count": 19,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Unexpected absence of a multiple-queen supergene haplotype from supercolonial populations of Formica ants",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "",
+        "producer": "macOS Version 14.6.1 (Build 23G93) Quartz PDFContext",
+        "creationDate": "D:20240916003703Z",
+        "modDate": "D:20261212014320-08'00'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 58503,
+      "avg_chars_per_page": 3079.1052631578946,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "b53e060b957e2b92b2a491093c2f28cedad0e5a43d8e3df568256e9239f81064",
+      "pikepdf_pages": 19,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1093/jeb/voaf023",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__9bcab960927f.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__9bcab960927f.pdf",
+      "domain": "biomedical_life",
+      "title": "Unexpected absence of a multiple-queen supergene haplotype from supercolonial populations of Formica ants",
+      "journal": "Journal of Evolutionary Biology",
+      "year": 2025,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5026800337",
+          "orcid": "https://orcid.org/0000-0002-9209-5961",
+          "name": "German Lagunas‐Robles"
+        },
+        {
+          "id": "https://openalex.org/A5107524747",
+          "orcid": "https://orcid.org/0009-0003-0693-2407",
+          "name": "Zul Alam"
+        },
+        {
+          "id": "https://openalex.org/A5068443409",
+          "orcid": "https://orcid.org/0000-0002-5074-7765",
+          "name": "Alan Brelsford"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I103635307",
+        "https://openalex.org/I4210119109",
+        "https://openalex.org/I592451"
+      ],
+      "companion_files": []
+    },
+    "10.1007/s12011-023-03558-7": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__ad3c747c2bdc.pdf",
+      "exists": true,
+      "bytes": 1569236,
+      "page_count": 15,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Pollution Characteristics, Source Identification, and Health Risk of Heavy Metals in the Soil-Vegetable System in Two Districts of Bangladesh",
+        "author": "M. Nur E. Alam",
+        "subject": "Biological Trace Element Research, https://doi.org/10.1007/s12011-023-03558-7",
+        "keywords": "Toxic heavy metals;Soil-vegetable system;Quality indexes;Industrial area;Nonindustrial area;Health risk assessment",
+        "creator": "Adobe InDesign 15.1 (Windows)",
+        "producer": "Adobe PDF Library 15.0",
+        "creationDate": "D:20230808064432Z",
+        "modDate": "D:20230808072120Z",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 68412,
+      "avg_chars_per_page": 4560.8,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "00765a722a957513e36060d819ced9d4caea745c31622456452098ace4cb70d7",
+      "pikepdf_pages": 15,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1007/s12011-023-03558-7",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__ad3c747c2bdc.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__ad3c747c2bdc.pdf",
+      "domain": "clinical_epi",
+      "title": "Pollution Characteristics, Source Identification, and Health Risk of Heavy Metals in the Soil-Vegetable System in Two Districts of Bangladesh",
+      "journal": "Biological Trace Element Research",
+      "year": 2023,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5028284540",
+          "orcid": "https://orcid.org/0000-0002-0831-5651",
+          "name": "M. Nur E. Alam"
+        },
+        {
+          "id": "https://openalex.org/A5064076966",
+          "orcid": "https://orcid.org/0000-0001-7752-9234",
+          "name": "Mohammad Mozammal Hosen"
+        },
+        {
+          "id": "https://openalex.org/A5074392232",
+          "orcid": "https://orcid.org/0000-0001-8295-3603",
+          "name": "Asmat Ullah"
+        },
+        {
+          "id": "https://openalex.org/A5110603084",
+          "orcid": null,
+          "name": "M. A. Maksud"
+        },
+        {
+          "id": "https://openalex.org/A5050512825",
+          "orcid": "https://orcid.org/0000-0003-2770-385X",
+          "name": "S. R. Khan"
+        },
+        {
+          "id": "https://openalex.org/A5002032030",
+          "orcid": null,
+          "name": "L. N. Lutfa"
+        },
+        {
+          "id": "https://openalex.org/A5027204781",
+          "orcid": "https://orcid.org/0000-0001-6717-2550",
+          "name": "Tasrina Rabia Choudhury"
+        },
+        {
+          "id": "https://openalex.org/A5110090123",
+          "orcid": null,
+          "name": "Shamshad Begum Quraishi"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I99574509"
+      ],
+      "companion_files": []
+    },
+    "10.1371/journal.pone.0307270": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__e94acb803cc5.pdf",
+      "exists": true,
+      "bytes": 2291540,
+      "page_count": 24,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "UK Biobank release and systematic evaluation of optimised polygenic risk scores for 53 diseases and quantitative traits",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "",
+        "producer": "Skia/PDF m105 Google Docs Renderer",
+        "creationDate": "D:20261212013344-08'00'",
+        "modDate": "D:20261212013344-08'00'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 55872,
+      "avg_chars_per_page": 2328.0,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "7e8cefab4639d1ee8f7ad0a5361ee3d500521f987dc4fb380b7c4f705780fce4",
+      "pikepdf_pages": 24,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1371/journal.pone.0307270",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__e94acb803cc5.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__e94acb803cc5.pdf",
+      "domain": "cs_ai_eng",
+      "title": "A systematic evaluation of the performance and properties of the UK Biobank Polygenic Risk Score (PRS) Release",
+      "journal": "PLoS ONE",
+      "year": 2024,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5006870605",
+          "orcid": "https://orcid.org/0000-0003-1465-5799",
+          "name": "Deborah J. Thompson"
+        },
+        {
+          "id": "https://openalex.org/A5053073178",
+          "orcid": "https://orcid.org/0000-0002-2007-8978",
+          "name": "Daniel Wells"
+        },
+        {
+          "id": "https://openalex.org/A5027283866",
+          "orcid": "https://orcid.org/0000-0003-4985-8174",
+          "name": "Saskia Selzam"
+        },
+        {
+          "id": "https://openalex.org/A5043794338",
+          "orcid": null,
+          "name": "Iliana Peneva"
+        },
+        {
+          "id": "https://openalex.org/A5049404436",
+          "orcid": "https://orcid.org/0000-0002-0293-1322",
+          "name": "Rachel Moore"
+        },
+        {
+          "id": "https://openalex.org/A5014610549",
+          "orcid": "https://orcid.org/0000-0002-9190-6830",
+          "name": "Kevin Sharp"
+        },
+        {
+          "id": "https://openalex.org/A5077366716",
+          "orcid": "https://orcid.org/0000-0001-9102-3176",
+          "name": "William A. Tarran"
+        },
+        {
+          "id": "https://openalex.org/A5037756990",
+          "orcid": "https://orcid.org/0000-0003-2546-3899",
+          "name": "Edward J. Beard"
+        },
+        {
+          "id": "https://openalex.org/A5072098567",
+          "orcid": "https://orcid.org/0000-0002-6671-1177",
+          "name": "Fernando Riveros-Mckay"
+        },
+        {
+          "id": "https://openalex.org/A5061377026",
+          "orcid": "https://orcid.org/0000-0002-1429-6768",
+          "name": "Carla Giner-Delgado"
+        },
+        {
+          "id": "https://openalex.org/A5035351719",
+          "orcid": "https://orcid.org/0000-0002-0824-0047",
+          "name": "Duncan S. Palmer"
+        },
+        {
+          "id": "https://openalex.org/A5072410426",
+          "orcid": "https://orcid.org/0000-0001-8280-8430",
+          "name": "Priyanka Seth"
+        },
+        {
+          "id": "https://openalex.org/A5083208590",
+          "orcid": "https://orcid.org/0000-0002-8314-9411",
+          "name": "Jamie Harrison"
+        },
+        {
+          "id": "https://openalex.org/A5011244479",
+          "orcid": "https://orcid.org/0000-0002-2120-2088",
+          "name": "Marta Futema"
+        },
+        {
+          "id": "https://openalex.org/A5000481707",
+          "orcid": "https://orcid.org/0000-0002-5012-4162",
+          "name": "Gil McVean"
+        },
+        {
+          "id": "https://openalex.org/A5068852782",
+          "orcid": "https://orcid.org/0000-0002-5597-9215",
+          "name": "Vincent Plagnol"
+        },
+        {
+          "id": "https://openalex.org/A5077722090",
+          "orcid": "https://orcid.org/0000-0001-9495-3408",
+          "name": "Peter Donnelly"
+        },
+        {
+          "id": "https://openalex.org/A5102710705",
+          "orcid": "https://orcid.org/0000-0003-4593-1186",
+          "name": "Michael E. Weale"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I165862685",
+        "https://openalex.org/I4210151791",
+        "https://openalex.org/I45129253"
+      ],
+      "companion_files": []
+    },
+    "10.1038/s41586-020-2012-7": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__158309d51fdb.pdf",
+      "exists": true,
+      "bytes": 1643467,
+      "page_count": 18,
+      "metadata": {
+        "format": "PDF 1.5",
+        "title": "Discovery of a novel coronavirus associated with the recent pneumonia outbreak in humans and its potential bat origin",
+        "author": "peterzhou",
+        "subject": "",
+        "keywords": "",
+        "creator": "Microsoft® Word 2013",
+        "producer": "Microsoft® Word 2013",
+        "creationDate": "D:20200121013509+08'00'",
+        "modDate": "D:20261212014330-08'00'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 32453,
+      "avg_chars_per_page": 1802.9444444444443,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "43037723e4caf3204085aefab16a9083a7b347454515a667826429d21026c5ec",
+      "pikepdf_pages": 18,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1038/s41586-020-2012-7",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__158309d51fdb.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__158309d51fdb.pdf",
+      "domain": "psych_econ_social",
+      "title": "A pneumonia outbreak associated with a new coronavirus of probable bat origin",
+      "journal": "Nature",
+      "year": 2020,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5083165835",
+          "orcid": "https://orcid.org/0000-0001-9863-4201",
+          "name": "Peng Zhou"
+        },
+        {
+          "id": "https://openalex.org/A5039460637",
+          "orcid": "https://orcid.org/0000-0002-5317-8983",
+          "name": "Xing‐Lou Yang"
+        },
+        {
+          "id": "https://openalex.org/A5002787853",
+          "orcid": null,
+          "name": "Xian-Guang Wang"
+        },
+        {
+          "id": "https://openalex.org/A5103013886",
+          "orcid": "https://orcid.org/0000-0001-9194-3474",
+          "name": "Ben Hu"
+        },
+        {
+          "id": "https://openalex.org/A5100622062",
+          "orcid": "https://orcid.org/0000-0002-1960-4475",
+          "name": "Wei Zhang"
+        },
+        {
+          "id": "https://openalex.org/A5157827743",
+          "orcid": null,
+          "name": "Wei Zhang"
+        },
+        {
+          "id": "https://openalex.org/A5021939794",
+          "orcid": null,
+          "name": "Hao-Rui Si"
+        },
+        {
+          "id": "https://openalex.org/A5157809456",
+          "orcid": null,
+          "name": "Yan Zhu"
+        },
+        {
+          "id": "https://openalex.org/A5157805700",
+          "orcid": null,
+          "name": "Bei Li"
+        },
+        {
+          "id": "https://openalex.org/A5157874451",
+          "orcid": null,
+          "name": "Chao-Lin Huang"
+        },
+        {
+          "id": null,
+          "orcid": null,
+          "name": "Hui-Dong Chen"
+        },
+        {
+          "id": "https://openalex.org/A5157825911",
+          "orcid": null,
+          "name": "Jing Chen"
+        },
+        {
+          "id": "https://openalex.org/A5018411180",
+          "orcid": "https://orcid.org/0000-0003-4388-6465",
+          "name": "Hua Guo"
+        },
+        {
+          "id": "https://openalex.org/A5157807399",
+          "orcid": null,
+          "name": "Hua Guo"
+        },
+        {
+          "id": "https://openalex.org/A5050578152",
+          "orcid": "https://orcid.org/0000-0003-4235-6964",
+          "name": "Ren-Di Jiang"
+        },
+        {
+          "id": "https://openalex.org/A5029219116",
+          "orcid": null,
+          "name": "Mei-Qin Liu"
+        },
+        {
+          "id": "https://openalex.org/A5100383015",
+          "orcid": "https://orcid.org/0000-0001-8306-8083",
+          "name": "Ying Chen"
+        },
+        {
+          "id": "https://openalex.org/A5157804894",
+          "orcid": null,
+          "name": "Xu-Rui Shen"
+        },
+        {
+          "id": "https://openalex.org/A5157871021",
+          "orcid": null,
+          "name": "Xi Wang"
+        },
+        {
+          "id": "https://openalex.org/A5102343941",
+          "orcid": null,
+          "name": "Xiao-Shuang Zheng"
+        },
+        {
+          "id": "https://openalex.org/A5157805357",
+          "orcid": null,
+          "name": "Kai Zhao"
+        },
+        {
+          "id": "https://openalex.org/A5029583070",
+          "orcid": null,
+          "name": "Quan-Jiao Chen"
+        },
+        {
+          "id": "https://openalex.org/A5110191677",
+          "orcid": "https://orcid.org/0000-0002-5385-083X",
+          "name": "Fēi Dèng"
+        },
+        {
+          "id": "https://openalex.org/A5100409377",
+          "orcid": "https://orcid.org/0000-0003-3526-7883",
+          "name": "Linlin Liu"
+        },
+        {
+          "id": "https://openalex.org/A5157806943",
+          "orcid": null,
+          "name": "Bing Yan"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I19820366",
+        "https://openalex.org/I3020662980",
+        "https://openalex.org/I4210103686",
+        "https://openalex.org/I4210106882",
+        "https://openalex.org/I4210165038"
+      ],
+      "companion_files": []
+    },
+    "10.1371/journal.pone.0279720": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__74bd70caf93e.pdf",
+      "exists": true,
+      "bytes": 449198,
+      "page_count": 17,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "Data quality in online human-subjects research: Comparisons between MTurk, Prolific, CloudResearch, Qualtrics, and SONA",
+        "author": "Benjamin D. Douglas, Patrick J. Ewell, Markus Brauer",
+        "subject": "",
+        "keywords": "",
+        "creator": "PTC Arbortext Layout Developer 12.1.6180/W-x64",
+        "producer": "PDFlib+PDI 9.3.1p2 (C++/Win64)",
+        "creationDate": "D:20230308162833+05'30'",
+        "modDate": "D:20230308162833+05'30'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 67949,
+      "avg_chars_per_page": 3997.0,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "c622f9da06ca729950f846dadfbecc3f5168b7813928d0572241388e5de912e3",
+      "pikepdf_pages": 17,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1371/journal.pone.0279720",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__74bd70caf93e.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__74bd70caf93e.pdf",
+      "domain": "psych_econ_social",
+      "title": "Data quality in online human-subjects research: Comparisons between MTurk, Prolific, CloudResearch, Qualtrics, and SONA",
+      "journal": "PLoS ONE",
+      "year": 2023,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5010239567",
+          "orcid": "https://orcid.org/0000-0001-6313-5306",
+          "name": "Benjamin D Douglas"
+        },
+        {
+          "id": "https://openalex.org/A5031024090",
+          "orcid": "https://orcid.org/0000-0002-4781-6344",
+          "name": "Patrick J. Ewell"
+        },
+        {
+          "id": "https://openalex.org/A5016481368",
+          "orcid": "https://orcid.org/0000-0003-4395-2282",
+          "name": "Markus Bräuer"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I135310074",
+        "https://openalex.org/I166972335"
+      ],
+      "companion_files": []
+    },
+    "10.1364/ol.392843": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__32da1f8a0c1a.pdf",
+      "exists": true,
+      "bytes": 611104,
+      "page_count": 5,
+      "metadata": {
+        "format": "PDF 1.5",
+        "title": "Microsoft Word - OL_10p4kW_v9_ArXiv.docx",
+        "author": "mueller",
+        "subject": "",
+        "keywords": "",
+        "creator": "PScript5.dll Version 5.2.2",
+        "producer": "Acrobat Distiller 17.0 (Windows)",
+        "creationDate": "D:20210121092608+01'00'",
+        "modDate": "D:20210121092608+01'00'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 20249,
+      "avg_chars_per_page": 4049.8,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "4b9d8dab6c2b673f7b7cfba9ec8c9e1931358e3f9f3c7bf1d31bbcb473c057cc",
+      "pikepdf_pages": 5,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1364/ol.392843",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__32da1f8a0c1a.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__32da1f8a0c1a.pdf",
+      "domain": "chem_materials",
+      "title": "10.4 kW coherently combined ultrafast fiber laser",
+      "journal": "Optics Letters",
+      "year": 2020,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5024300257",
+          "orcid": "https://orcid.org/0000-0002-7759-3102",
+          "name": "Michael Müller"
+        },
+        {
+          "id": "https://openalex.org/A5076782761",
+          "orcid": "https://orcid.org/0000-0001-7134-6795",
+          "name": "Christopher E. Aleshire"
+        },
+        {
+          "id": "https://openalex.org/A5052506149",
+          "orcid": "https://orcid.org/0000-0002-6981-0808",
+          "name": "Arno Klenke"
+        },
+        {
+          "id": "https://openalex.org/A5043427726",
+          "orcid": "https://orcid.org/0009-0008-8541-5817",
+          "name": "Elissa Haddad"
+        },
+        {
+          "id": "https://openalex.org/A5037537996",
+          "orcid": "https://orcid.org/0000-0002-3065-7156",
+          "name": "François Légaré"
+        },
+        {
+          "id": "https://openalex.org/A5045742638",
+          "orcid": "https://orcid.org/0000-0003-4018-7626",
+          "name": "Andreas Tünnermann"
+        },
+        {
+          "id": "https://openalex.org/A5003592165",
+          "orcid": "https://orcid.org/0000-0001-8349-3530",
+          "name": "Jens Limpert"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I1285013897",
+        "https://openalex.org/I39481719",
+        "https://openalex.org/I4210115660",
+        "https://openalex.org/I4405289565",
+        "https://openalex.org/I76198965"
+      ],
+      "companion_files": []
+    },
+    "10.1128/aem.00226-22": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__26ce6c2a69c0.pdf",
+      "exists": true,
+      "bytes": 5368497,
+      "page_count": 37,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Variation in root exudate composition influences soil microbiome membership and function",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "",
+        "producer": "",
+        "creationDate": "D:20211104154328-05'00'",
+        "modDate": "D:20261212014331-08'00'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 85816,
+      "avg_chars_per_page": 2319.3513513513512,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "37a02e21c2a2cafe46fddfd74e792096ec77ef84475182b9c606cc2aabad6837",
+      "pikepdf_pages": 37,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1128/aem.00226-22",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__26ce6c2a69c0.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__26ce6c2a69c0.pdf",
+      "domain": "chem_materials",
+      "title": "Variation in Root Exudate Composition Influences Soil Microbiome Membership and Function",
+      "journal": "Applied and Environmental Microbiology",
+      "year": 2022,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5033753998",
+          "orcid": "https://orcid.org/0000-0003-0627-3336",
+          "name": "Valerie A. Seitz"
+        },
+        {
+          "id": "https://openalex.org/A5001039033",
+          "orcid": "https://orcid.org/0000-0001-9023-0018",
+          "name": "Bridget B. McGivern"
+        },
+        {
+          "id": "https://openalex.org/A5080334172",
+          "orcid": "https://orcid.org/0000-0003-2223-7458",
+          "name": "Rebecca A. Daly"
+        },
+        {
+          "id": "https://openalex.org/A5054148326",
+          "orcid": "https://orcid.org/0000-0003-1021-8719",
+          "name": "Jacqueline M. Chaparro"
+        },
+        {
+          "id": "https://openalex.org/A5086547107",
+          "orcid": "https://orcid.org/0000-0001-8037-4253",
+          "name": "Mikayla Borton"
+        },
+        {
+          "id": "https://openalex.org/A5047263002",
+          "orcid": "https://orcid.org/0000-0003-0018-8675",
+          "name": "Amy M. Sheflin"
+        },
+        {
+          "id": "https://openalex.org/A5046359219",
+          "orcid": "https://orcid.org/0000-0001-9995-2375",
+          "name": "Stephen Kresovich"
+        },
+        {
+          "id": "https://openalex.org/A5081248451",
+          "orcid": "https://orcid.org/0000-0003-0550-792X",
+          "name": "Lindsay Shields"
+        },
+        {
+          "id": "https://openalex.org/A5053936258",
+          "orcid": "https://orcid.org/0000-0002-1661-9858",
+          "name": "Meagan E. Schipanski"
+        },
+        {
+          "id": "https://openalex.org/A5067109718",
+          "orcid": "https://orcid.org/0000-0003-0434-4217",
+          "name": "Kelly C. Wrighton"
+        },
+        {
+          "id": "https://openalex.org/A5080250443",
+          "orcid": "https://orcid.org/0000-0002-0337-8450",
+          "name": "Jessica E. Prenni"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I8078737",
+        "https://openalex.org/I92446798"
+      ],
+      "companion_files": []
+    },
+    "10.1007/s44187-025-00461-z": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__14f45ab6ba92.pdf",
+      "exists": true,
+      "bytes": 1890933,
+      "page_count": 22,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Food sustainability 4.0: harnessing fourth industrial revolution technologies for sustainable food systems",
+        "author": "Abdo Hassoun ",
+        "subject": "Discover Food, https://doi.org/10.1007/s44187-025-00461-z",
+        "keywords": "Industry 4.0; Digitalization; Automations; Sustainable Development; Precision Agriculture; Smart Factory; Interdisciplinarity; Resilience",
+        "creator": "Springer",
+        "producer": "Acrobat Distiller 10.1.8 (Windows); modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+        "creationDate": "D:20250521211930+05'30'",
+        "modDate": "D:20250531094642+02'00'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 106854,
+      "avg_chars_per_page": 4857.0,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "4f089ecd660c75bba82563d3e705d25e373336b265f1700e9adf09c2859c0910",
+      "pikepdf_pages": 22,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1007/s44187-025-00461-z",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__14f45ab6ba92.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__14f45ab6ba92.pdf",
+      "domain": "psych_econ_social",
+      "title": "Food sustainability 4.0: harnessing fourth industrial revolution technologies for sustainable food systems",
+      "journal": "Discover Food",
+      "year": 2025,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5010002507",
+          "orcid": "https://orcid.org/0000-0002-3059-292X",
+          "name": "Abdo Hassoun"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I107575416"
+      ],
+      "companion_files": []
+    },
+    "10.1063/5.0145415": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__80f938f9fc0c.pdf",
+      "exists": true,
+      "bytes": 25616155,
+      "page_count": 36,
+      "metadata": {
+        "format": "PDF 1.5",
+        "title": "",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "LaTeX with hyperref",
+        "producer": "pdfTeX-1.40.25",
+        "creationDate": "D:20241224024250Z",
+        "modDate": "D:20241224024250Z",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 114653,
+      "avg_chars_per_page": 3184.8055555555557,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "1ce37d5b117f4492de269286de679e5c18bdd93ef65fbcd10287851ac359c5fe",
+      "pikepdf_pages": 36,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1063/5.0145415",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__80f938f9fc0c.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__80f938f9fc0c.pdf",
+      "domain": "chem_materials",
+      "title": "A unified theory for bubble dynamics",
+      "journal": "Physics of Fluids",
+      "year": 2023,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5062751298",
+          "orcid": "https://orcid.org/0000-0003-1299-3049",
+          "name": "A‐Man Zhang"
+        },
+        {
+          "id": "https://openalex.org/A5100622909",
+          "orcid": "https://orcid.org/0000-0002-8290-7452",
+          "name": "Shi-Min Li"
+        },
+        {
+          "id": "https://openalex.org/A5083509570",
+          "orcid": "https://orcid.org/0000-0001-8179-1366",
+          "name": "Pu Cui"
+        },
+        {
+          "id": "https://openalex.org/A5100424086",
+          "orcid": "https://orcid.org/0000-0002-3043-5617",
+          "name": "Shuai Li"
+        },
+        {
+          "id": "https://openalex.org/A5074770403",
+          "orcid": "https://orcid.org/0000-0001-9958-2757",
+          "name": "Yun-Long Liu"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I151727225"
+      ],
+      "companion_files": []
+    },
+    "10.1002/hep.31829": {
+      "doi": "10.1002/hep.31829",
+      "clean": true,
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__bca601588618.pdf",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\workstreams\\negatives_eval\\neg_pdfs\\NEG__bca601588618.pdf",
+      "sha256": "3edc3ea8adf414b700a46426936c8f3c80ff76d7f49406a9697f5038bbd63503",
+      "page_count": 17,
+      "domain": "clinical_epi",
+      "title": "Genetic Determinants of Outcome in Intrahepatic Cholangiocarcinoma",
+      "journal": "Hepatology",
+      "year": 2021,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5048961414",
+          "orcid": "https://orcid.org/0000-0001-7030-1325",
+          "name": "Thomas Boerner"
+        },
+        {
+          "id": "https://openalex.org/A5048118946",
+          "orcid": "https://orcid.org/0000-0002-3315-4538",
+          "name": "Esther N Drill"
+        },
+        {
+          "id": "https://openalex.org/A5074030219",
+          "orcid": "https://orcid.org/0000-0003-1938-3921",
+          "name": "Linda M. Pak"
+        },
+        {
+          "id": "https://openalex.org/A5017399183",
+          "orcid": "https://orcid.org/0000-0002-6166-4746",
+          "name": "Bastien Nguyen"
+        },
+        {
+          "id": "https://openalex.org/A5054393515",
+          "orcid": "https://orcid.org/0000-0001-6276-3968",
+          "name": "Carlie Sigel"
+        },
+        {
+          "id": "https://openalex.org/A5024506859",
+          "orcid": "https://orcid.org/0000-0003-0543-1793",
+          "name": "Alexandre Doussot"
+        },
+        {
+          "id": "https://openalex.org/A5049539733",
+          "orcid": "https://orcid.org/0000-0001-8301-1079",
+          "name": "Paul J. Shin"
+        },
+        {
+          "id": "https://openalex.org/A5111480322",
+          "orcid": null,
+          "name": "Debra A. Goldman"
+        },
+        {
+          "id": "https://openalex.org/A5051277222",
+          "orcid": "https://orcid.org/0000-0001-8683-8477",
+          "name": "Mithat Gönen"
+        },
+        {
+          "id": "https://openalex.org/A5036762729",
+          "orcid": "https://orcid.org/0000-0001-7912-9197",
+          "name": "Peter J. Allen"
+        },
+        {
+          "id": "https://openalex.org/A5060380153",
+          "orcid": "https://orcid.org/0000-0002-2956-223X",
+          "name": "Vinod P. Balachandran"
+        },
+        {
+          "id": "https://openalex.org/A5031539570",
+          "orcid": "https://orcid.org/0000-0002-5054-8192",
+          "name": "Andrea Cercek"
+        },
+        {
+          "id": "https://openalex.org/A5065435809",
+          "orcid": "https://orcid.org/0000-0002-7029-4310",
+          "name": "James J. Harding"
+        },
+        {
+          "id": "https://openalex.org/A5102710156",
+          "orcid": "https://orcid.org/0000-0002-6614-802X",
+          "name": "David B. Solit"
+        },
+        {
+          "id": "https://openalex.org/A5033125884",
+          "orcid": "https://orcid.org/0000-0002-0131-4904",
+          "name": "Nikolaus D. Schultz"
+        },
+        {
+          "id": "https://openalex.org/A5001208934",
+          "orcid": "https://orcid.org/0000-0001-6723-2859",
+          "name": "Ritika Kundra"
+        },
+        {
+          "id": "https://openalex.org/A5011888674",
+          "orcid": "https://orcid.org/0000-0003-1188-350X",
+          "name": "Henry S. Walch"
+        },
+        {
+          "id": "https://openalex.org/A5111197614",
+          "orcid": "https://orcid.org/0000-0002-3731-0534",
+          "name": "Michael Ian D'Angelica"
+        },
+        {
+          "id": "https://openalex.org/A5021772683",
+          "orcid": "https://orcid.org/0000-0002-7021-8852",
+          "name": "Ronald P. DeMatteo"
+        },
+        {
+          "id": "https://openalex.org/A5079031946",
+          "orcid": "https://orcid.org/0000-0003-2312-2062",
+          "name": "Jeffrey A. Drebin"
+        },
+        {
+          "id": "https://openalex.org/A5069644669",
+          "orcid": "https://orcid.org/0000-0002-0929-9542",
+          "name": "Nancy E. Kemeny"
+        },
+        {
+          "id": "https://openalex.org/A5070901426",
+          "orcid": "https://orcid.org/0000-0002-3359-3186",
+          "name": "T. Peter Kingham"
+        },
+        {
+          "id": "https://openalex.org/A5000336389",
+          "orcid": "https://orcid.org/0000-0002-4387-8417",
+          "name": "Amber L. Simpson"
+        },
+        {
+          "id": "https://openalex.org/A5031045426",
+          "orcid": "https://orcid.org/0000-0003-2645-0985",
+          "name": "Jaclyn Frances Hechtman"
+        },
+        {
+          "id": "https://openalex.org/A5085354954",
+          "orcid": "https://orcid.org/0000-0003-0227-3523",
+          "name": "Efsevia Vakiani"
+        },
+        {
+          "id": "https://openalex.org/A5057803141",
+          "orcid": "https://orcid.org/0000-0003-1354-7606",
+          "name": "Maeve Aine Lowery"
+        },
+        {
+          "id": "https://openalex.org/A5086856138",
+          "orcid": "https://orcid.org/0000-0003-3558-1039",
+          "name": "Jan N.M. IJzermans"
+        },
+        {
+          "id": "https://openalex.org/A5006842306",
+          "orcid": "https://orcid.org/0000-0002-0942-127X",
+          "name": "Stefan Buettner"
+        },
+        {
+          "id": "https://openalex.org/A5027294559",
+          "orcid": "https://orcid.org/0000-0003-1917-6973",
+          "name": "Bas Groot Koerkamp"
+        },
+        {
+          "id": "https://openalex.org/A5109167654",
+          "orcid": "https://orcid.org/0000-0002-8611-840X",
+          "name": "Michail C. Doukas"
+        },
+        {
+          "id": "https://openalex.org/A5038333017",
+          "orcid": "https://orcid.org/0000-0003-4781-6069",
+          "name": "Rohit Chandwani"
+        },
+        {
+          "id": "https://openalex.org/A5042440032",
+          "orcid": "https://orcid.org/0000-0002-1635-5768",
+          "name": "William R. Jarnagin"
+        }
+      ],
+      "institutions": [],
+      "companion_files": [],
+      "watermarked": false,
+      "source": "ws4_merge",
+      "match_tier": "tier1_same_journal"
+    },
+    "10.1016/j.appet.2021.105122": {
+      "doi": "10.1016/j.appet.2021.105122",
+      "clean": true,
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__f6a10726c4c1.pdf",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\workstreams\\negatives_eval\\neg_pdfs\\NEG__f6a10726c4c1.pdf",
+      "sha256": "f248790126ea8e7775b26ede8806078479b2ea7abd8374d1bdd5c89b60488e75",
+      "page_count": 31,
+      "domain": "clinical_epi",
+      "title": "Increased emotional eating during COVID-19 associated with lockdown, psychological and social distress",
+      "journal": "Appetite",
+      "year": 2021,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5047897948",
+          "orcid": "https://orcid.org/0000-0001-9047-9884",
+          "name": "Cinzia Cecchetto"
+        },
+        {
+          "id": "https://openalex.org/A5031091543",
+          "orcid": "https://orcid.org/0000-0002-3559-7586",
+          "name": "Marilena Aiello"
+        },
+        {
+          "id": "https://openalex.org/A5014470027",
+          "orcid": "https://orcid.org/0000-0002-2579-8755",
+          "name": "Claudio Gentili"
+        },
+        {
+          "id": "https://openalex.org/A5053824274",
+          "orcid": "https://orcid.org/0000-0003-2078-4861",
+          "name": "Silvio Ionta"
+        },
+        {
+          "id": "https://openalex.org/A5088231330",
+          "orcid": "https://orcid.org/0000-0002-7255-3881",
+          "name": "Sofia Adelaide Osimo"
+        }
+      ],
+      "institutions": [],
+      "companion_files": [],
+      "watermarked": false,
+      "source": "ws4_merge",
+      "match_tier": "tier1_same_journal"
+    },
+    "10.1371/journal.pone.0297508": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__f5a41e1190ae.pdf",
+      "exists": true,
+      "bytes": 897375,
+      "page_count": 23,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "Student psychological well-being in higher education: The role of internal team environment, institutional, friends and family support and academic engagement",
+        "author": "Smita Chaudhry, Ankita Tandon, Shilpa Shinde, Anindita Bhattacharya",
+        "subject": "",
+        "keywords": "",
+        "creator": "PTC Arbortext Layout Developer 12.1.6180/W-x64",
+        "producer": "PDFlib+PDI 9.3.1p2 (C++/Win64)",
+        "creationDate": "D:20240120091253+05'30'",
+        "modDate": "D:20240120091253+05'30'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 90676,
+      "avg_chars_per_page": 3942.4347826086955,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "79b55a7a1fef9a1ea19c95df7f99ff90dfb9fcec79b53ea66564807f686f5475",
+      "pikepdf_pages": 23,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1371/journal.pone.0297508",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__f5a41e1190ae.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__f5a41e1190ae.pdf",
+      "domain": "chem_materials",
+      "title": "Student psychological well-being in higher education: The role of internal team environment, institutional, friends and family support and academic engagement",
+      "journal": "PLoS ONE",
+      "year": 2024,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5049326822",
+          "orcid": "https://orcid.org/0000-0003-0872-3820",
+          "name": "Smita Chaudhry"
+        },
+        {
+          "id": "https://openalex.org/A5103051422",
+          "orcid": "https://orcid.org/0000-0002-8169-6374",
+          "name": "Ankita Tandon"
+        },
+        {
+          "id": "https://openalex.org/A5056636395",
+          "orcid": "https://orcid.org/0000-0002-9396-0283",
+          "name": "Shilpa Shinde"
+        },
+        {
+          "id": "https://openalex.org/A5000121252",
+          "orcid": "https://orcid.org/0000-0002-3990-3560",
+          "name": "Anindita Bhattacharya"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I158867519",
+        "https://openalex.org/I2802865875",
+        "https://openalex.org/I288496929"
+      ],
+      "companion_files": []
+    },
+    "10.1038/s41598-025-97652-6": {
+      "path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__c3ad89ff9a59.pdf",
+      "exists": true,
+      "bytes": 1376057,
+      "page_count": 10,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "Adobe InDesign 18.3 (Windows)",
+        "producer": "Adobe PDF Library 17.0; modified using iText® 5.5.13.4 ©2000-2024 iText Group NV (SPRINGER SBM; licensed version)",
+        "creationDate": "D:20250611133544+02'00'",
+        "modDate": "D:20250619100637+02'00'",
+        "trapped": "",
+        "encryption": ""
+      },
+      "chars_total": 45601,
+      "avg_chars_per_page": 4560.1,
+      "first_pages_retraction_keyword": false,
+      "watermark_pages": [],
+      "retract_keyword_pages_first2": [],
+      "text_layer": true,
+      "sha256": "afa6965dfd885fccdeb7ba48bec6a9e8293886db12a02860bbc388fa93e7ff72",
+      "pikepdf_pages": 10,
+      "encrypted": false,
+      "pikepdf_ok": true,
+      "contaminated": false,
+      "clean": true,
+      "reject_reasons": [],
+      "doi": "10.1038/s41598-025-97652-6",
+      "raw_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\raw_pdfs\\NEG__c3ad89ff9a59.pdf",
+      "clean_path": "D:\\ManuSift\\benchmarks\\pilot_50\\data\\clean_pdfs\\NEG__c3ad89ff9a59.pdf",
+      "domain": "psych_econ_social",
+      "title": "AI tutoring outperforms in-class active learning: an RCT introducing a novel research-based design in an authentic educational setting",
+      "journal": "Scientific Reports",
+      "year": 2025,
+      "authors": [
+        {
+          "id": "https://openalex.org/A5029426230",
+          "orcid": "https://orcid.org/0000-0002-9265-9640",
+          "name": "Greg Kestin"
+        },
+        {
+          "id": "https://openalex.org/A5005995089",
+          "orcid": "https://orcid.org/0000-0003-2790-2592",
+          "name": "Kelly Miller"
+        },
+        {
+          "id": "https://openalex.org/A5098621760",
+          "orcid": "https://orcid.org/0009-0008-4560-5130",
+          "name": "Anna Klales"
+        },
+        {
+          "id": "https://openalex.org/A5086073386",
+          "orcid": "https://orcid.org/0000-0001-5446-7712",
+          "name": "Timothy Milbourne"
+        },
+        {
+          "id": "https://openalex.org/A5074026803",
+          "orcid": "https://orcid.org/0000-0002-2338-214X",
+          "name": "Gregorio Ponti"
+        }
+      ],
+      "institutions": [
+        "https://openalex.org/I136199984"
+      ],
+      "companion_files": []
+    }
+  }
+}

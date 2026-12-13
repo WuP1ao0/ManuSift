@@ -1,0 +1,101 @@
+{
+  "shard": "s1_excel_nature_bmc",
+  "cohort": "excel_paired",
+  "target_pairs": 35,
+  "achieved_pos": 35,
+  "achieved_neg": 35,
+  "achieved_by_modality": {
+    "citation_metadata": 4,
+    "image_reuse": 9,
+    "stats_inconsistency": 2,
+    "table_source_data": 17,
+    "text_papermill": 3
+  },
+  "modality_targets": {
+    "table_source_data": 12,
+    "stats_inconsistency": 8,
+    "image_reuse": 7,
+    "image_tamper": 5,
+    "text_papermill": 2,
+    "citation_metadata": 1
+  },
+  "achieved_by_domain": {
+    "psych_econ_social": 10,
+    "clinical_epi": 12,
+    "chem_materials": 9,
+    "biomedical_life": 2,
+    "cs_ai_eng": 2
+  },
+  "top_journals": [
+    [
+      "Nature Communications",
+      6
+    ],
+    [
+      "Cell Death and Disease",
+      6
+    ],
+    [
+      "Scientific Reports",
+      3
+    ],
+    [
+      "Stem Cell Research & Therapy",
+      3
+    ],
+    [
+      "Nature",
+      3
+    ],
+    [
+      "BMC Genomics",
+      2
+    ],
+    [
+      "Journal of Experimental & Clinical Cancer Research",
+      2
+    ],
+    [
+      "BMC Plant Biology",
+      2
+    ],
+    [
+      "Translational Psychiatry",
+      1
+    ],
+    [
+      "Nutrition Journal",
+      1
+    ],
+    [
+      "Communications Biology",
+      1
+    ],
+    [
+      "Journal of Translational Medicine",
+      1
+    ]
+  ],
+  "max_journal_share_achieved": 0.17142857142857143,
+  "watermark_stripped_pos": 25,
+  "with_tabular_companion_pos": 35,
+  "with_tabular_companion_neg": 35,
+  "attempted_positive_dois": 1223,
+  "funnel": {
+    "candidates_scanned": 1956,
+    "neg_pair_failed_pos_discarded": 2,
+    "neg_paired_tier1": 33,
+    "neg_paired_tier2": 2,
+    "oa_prefetched_dois": 1200,
+    "orphan_files_pruned": 0,
+    "phase4_rescue_probed": 756,
+    "pos_harvested_clean_with_tabular": 37,
+    "pos_reject_no_clean_pdf": 46,
+    "pos_reject_no_tabular_companion": 978,
+    "pos_reject_rescue_no_clean_pdf_bt": 22,
+    "pos_reject_rescue_no_tabular_companion": 608,
+    "pos_reject_target_reached": 1,
+    "reject_excluded_author": 264
+  },
+  "generated_at_unix": 1797151631
+}

@@ -1,0 +1,206 @@
+{
+  "schema_version": "v0_3_1_backend_gates.v1",
+  "audit": "val_v2 Sign-Off E3 - Frozen v0.3.1 Backend & Core Contract Gate Audit",
+  "generated_at": "2026-12-13T06:50:20.0827679-08:00",
+  "python_executable": "D:\\ManuSift\\.venv\\Scripts\\python.exe",
+  "python_version": "Python 3.12.13",
+  "screening_on_val_v2_papers_run": false,
+  "read_only_compliance": "No files modified under packages/, apps/, benchmarks/bench_500/, benchmarks/val_v2/manifests/, benchmarks/val_v2/shards/, or benchmarks/val_v2/eval_cache/. Only this report file was written inside the repository.",
+  "git": {
+    "commit": "e351222b58aed4a2ccc9870662842f4cff87d343",
+    "branch": "release/v0.3.1",
+    "commit_timestamp": "2026-12-12T09:38:21-08:00",
+    "commit_subject": "chore(release): update package descriptions and bump ManuSift to 0.3.1",
+    "worktree_clean": false,
+    "worktree_status_lines": 84,
+    "worktree_modified_count": 73,
+    "worktree_untracked_count": 11,
+    "note": "HEAD is the v0.3.1 release commit on release/v0.3.1, but the working tree audited here is dirty vs HEAD (84 status lines). All gate results below were produced against the working-tree files as present on disk, via the editable-installed packages."
+  },
+  "versions": {
+    "pyproject_toml": "0.3.1",
+    "packages/manusift-core/pyproject.toml": "0.3.1",
+    "apps/backend/pyproject.toml": "0.3.1",
+    "manusift_server___version__": "0.3.1",
+    "openapi_info_version": "0.3.1",
+    "health_version": "0.3.1",
+    "all_report_0_3_1": true,
+    "pass": true
+  },
+  "tests": {
+    "command_as_specified": "D:\\ManuSift\\.venv\\Scripts\\python.exe -m pytest packages/manusift-core/tests/ apps/backend/tests/ -q",
+    "command_as_captured": "D:\\ManuSift\\.venv\\Scripts\\python.exe -m pytest packages/manusift-core/tests/ apps/backend/tests/ -q -o addopts= --junitxml=<temp>/v031_pytest_junit.xml",
+    "capture_note": "A first run with the exact specified command exited 0 in 21.7s wall but the double -q (pyproject addopts plus CLI) suppressed the numeric summary line. The captured run above overrides addopts with -o addopts= (single -q) and adds a JUnit XML in the OS temp dir outside the repo, solely to record passed/failed/skipped counts. Test selection is identical.",
+    "exit_code": 0,
+    "total": 49,
+    "passed": 49,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "pytest_duration_seconds": 20.01,
+    "junit_time_seconds": 19.973,
+    "wall_seconds": 20.76,
+    "preliminary_exact_command_run": {
+      "exit_code": 0,
+      "wall_seconds": 21.7
+    },
+    "pass": true
+  },
+  "control_plane": {
+    "method": "Fresh Python process importing manusift_server.app; export_openapi_schema() for the OpenAPI audit and FastAPI TestClient with a TemporaryDirectory workspace_root and auth_token='' for /health and /api/v1/agent/tools.",
+    "module_file": "D:\\ManuSift\\apps\\backend\\src\\manusift_server\\__init__.py",
+    "openapi": {
+      "title": "ManuSift v2 Control Plane",
+      "version": "0.3.1",
+      "path_count": 21,
+      "operation_count": 21,
+      "paths_sorted": [
+        "/api/v1/agent/query",
+        "/api/v1/agent/stream",
+        "/api/v1/agent/tools",
+        "/api/v1/agent/turns/{turn_id}/cancel",
+        "/api/v1/artifacts/{rel_path}",
+        "/api/v1/detectors",
+        "/api/v1/docs/{doc_hash}/citation-check",
+        "/api/v1/docs/{doc_hash}/cross-paper-check",
+        "/api/v1/docs/{doc_hash}/overview",
+        "/api/v1/docs/{doc_hash}/pages/{page}/render",
+        "/api/v1/docs/{doc_hash}/probe",
+        "/api/v1/docs/{doc_hash}/tables/{table_id}",
+        "/api/v1/jobs",
+        "/api/v1/jobs/screen",
+        "/api/v1/jobs/{job_id}",
+        "/api/v1/jobs/{job_id}/cancel",
+        "/api/v1/jobs/{job_id}/events",
+        "/api/v1/jobs/{job_id}/result",
+        "/api/v1/jobs/{job_id}/turns",
+        "/api/v1/jobs/{job_id}/vlm-verify",
+        "/health"
+      ],
+      "required_routes": {
+        "/api/v1/jobs/{job_id}/vlm-verify": {
+          "present": true,
+          "methods": [
+            "post"
+          ]
+        },
+        "/api/v1/docs/{doc_hash}/cross-paper-check": {
+          "present": true,
+          "methods": [
+            "post"
+          ]
+        },
+        "/api/v1/docs/{doc_hash}/citation-check": {
+          "present": true,
+          "methods": [
+            "post"
+          ]
+        }
+      },
+      "all_required_present": true,
+      "pass": true
+    },
+    "heavy_modules": {
+      "checked_top_level_modules": [
+        "cv2",
+        "pymupdf",
+        "openpyxl",
+        "numpy",
+        "scipy",
+        "PIL",
+        "fitz",
+        "skimage",
+        "torch",
+        "easyocr",
+        "pdfplumber",
+        "pikepdf",
+        "manusift_core"
+      ],
+      "app_HEAVY_FORBIDDEN_MODULES": [
+        "manusift_core",
+        "cv2",
+        "scipy",
+        "skimage",
+        "pymupdf",
+        "fitz",
+        "torch",
+        "easyocr",
+        "openpyxl",
+        "pdfplumber",
+        "pikepdf"
+      ],
+      "loaded_after_import": [],
+      "loaded_after_export_openapi": [],
+      "loaded_inside_testclient": [],
+      "loaded_after_testclient": [],
+      "health_status_code": 200,
+      "health_heavy_modules_loaded": [],
+      "note": "numpy and PIL are not in the app's own HEAVY_FORBIDDEN_MODULES list, so they were checked explicitly against sys.modules in this fresh process; neither was loaded at any stage. cv2/pymupdf/openpyxl/scipy were likewise absent.",
+      "pass": true
+    },
+    "agent_tools": {
+      "endpoint": "/api/v1/agent/tools",
+      "status_code": 200,
+      "count": 9,
+      "expected_count": 9,
+      "names_sorted": [
+        "get_document_overview",
+        "inspect_issue",
+        "list_findings",
+        "list_issues",
+        "query_table_slice",
+        "render_page_image",
+        "run_targeted_detector",
+        "search_document_text",
+        "verify_stat_recompute"
+      ],
+      "names_in_response_order": [
+        "get_document_overview",
+        "list_issues",
+        "inspect_issue",
+        "list_findings",
+        "query_table_slice",
+        "run_targeted_detector",
+        "render_page_image",
+        "verify_stat_recompute",
+        "search_document_text"
+      ],
+      "pass": true
+    },
+    "pass": true
+  },
+  "seals": {
+    "val_v2": {
+      "script": "benchmarks/val_v2/scripts/verify_val_v2_seal.py",
+      "command": "D:\\ManuSift\\.venv\\Scripts\\python.exe benchmarks/val_v2/scripts/verify_val_v2_seal.py",
+      "exit_code": 0,
+      "seal_ok": true,
+      "output": "SEAL OK: 200 entries (pos=100, neg=100, pairs=100, companions=202), root_sha256=bc0e43f96ae1a1372afb7479b45af7b0fe1cd0bf009f2af7b55798950e608dfd",
+      "pass": true
+    },
+    "bench_500": {
+      "script": "benchmarks/bench_500/scripts/verify_seal.py",
+      "command": "D:\\ManuSift\\.venv\\Scripts\\python.exe benchmarks/bench_500/scripts/verify_seal.py",
+      "exit_code": 0,
+      "seal_ok": true,
+      "output": "SEAL OK: 200 val entries (pos=100, neg=100), root_sha256=ea9b8cd1c22a0044cea836b499f59ec1addcc6822c30101f5c6c0f853016d5ce",
+      "pass": true
+    },
+    "pass": true
+  },
+  "gates": {
+    "versions_all_0_3_1": true,
+    "backend_core_tests_pass": true,
+    "openapi_required_routes_present": true,
+    "control_plane_heavy_modules_empty": true,
+    "agent_tools_count_is_9": true,
+    "val_v2_seal_ok_exit_0": true,
+    "bench_500_seal_ok_exit_0": true
+  },
+  "caveats": [
+    "Git worktree is dirty vs HEAD e351222b58aed4a2ccc9870662842f4cff87d343 (73 modified, 11 untracked status entries); gates were run against the on-disk working tree, not a clean checkout of HEAD.",
+    "The captured pytest run used '-o addopts=' plus a temp-dir JUnit XML outside the repo to record counts, because the exact specified command in a preliminary run exited 0 but suppressed the numeric summary; test selection was unchanged."
+  ],
+  "all_explicit_gates_pass": true,
+  "overall": "PASS on all explicit gates, with the dirty-worktree caveat recorded above."
+}

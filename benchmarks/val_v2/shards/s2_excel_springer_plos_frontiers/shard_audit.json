@@ -1,0 +1,107 @@
+{
+  "shard": "s2_excel_springer_plos_frontiers",
+  "all_pass": true,
+  "checks": {
+    "pos_count_25": true,
+    "neg_count_25": true,
+    "pairs_count_25": true,
+    "pair_id_1to1": true,
+    "posdoi_link_1to1": true,
+    "shard_pairs_matches_manifests": true,
+    "doi_unique_all50": true,
+    "pdf_sha_unique_all50": true,
+    "pos_neg_doi_disjoint": true,
+    "pos_neg_sha_disjoint": true,
+    "no_excluded_dois": true,
+    "no_excluded_pdf_shas": true,
+    "no_excluded_authors": true,
+    "no_paired_author_overlap": true,
+    "no_any_pos_neg_author_overlap": true,
+    "max_journal_share_le_0.60": true,
+    "pdfs_exist_sha_clean_sanitized_50of50": true,
+    "companions_verified_parseable_sha_50of50": true,
+    "zero_orphan_files": true,
+    "zero_tmp_residue": true
+  },
+  "details": {
+    "pos_count_25": 25,
+    "neg_count_25": 25,
+    "pairs_count_25": 25,
+    "pair_id_1to1": "pos_unique=25 neg_unique=25",
+    "posdoi_link_1to1": "neg_by_posdoi=25",
+    "shard_pairs_matches_manifests": "pairs=25",
+    "doi_unique_all50": "unique=50/50",
+    "pdf_sha_unique_all50": "unique=50/50",
+    "pos_neg_doi_disjoint": "",
+    "pos_neg_sha_disjoint": "",
+    "no_excluded_dois": [],
+    "no_excluded_pdf_shas": [],
+    "no_excluded_authors": [],
+    "no_paired_author_overlap": [],
+    "no_any_pos_neg_author_overlap": [],
+    "max_journal_share_le_0.60": "max_share=0.600 top=[('plos one', 15), ('plos biology', 3), ('elife', 1)]",
+    "pdfs_exist_sha_clean_sanitized_50of50": "50/50",
+    "companions_verified_parseable_sha_50of50": "50/50 records, 73 files",
+    "companion_files_total": 73,
+    "zero_orphan_files": [],
+    "zero_tmp_residue": [],
+    "_tmp_exists": false,
+    "by_modality_pos": {
+      "image_reuse": 1,
+      "stats_inconsistency": 1,
+      "table_source_data": 23
+    },
+    "by_prefix_pos": {
+      "10.7554": 1,
+      "10.1371": 19,
+      "10.1007": 4,
+      "10.3389": 1
+    },
+    "by_journal_pos_top": [
+      [
+        "plos one",
+        15
+      ],
+      [
+        "plos biology",
+        3
+      ],
+      [
+        "elife",
+        1
+      ],
+      [
+        "cancer chemotherapy and pharmacology",
+        1
+      ],
+      [
+        "journal of autism and developmental disorders",
+        1
+      ],
+      [
+        "metabolic brain disease",
+        1
+      ],
+      [
+        "discover oncology",
+        1
+      ],
+      [
+        "plos genetics",
+        1
+      ]
+    ],
+    "neg_match_tiers": {
+      "1": 24,
+      "2": 1
+    },
+    "pos_watermark_stripped": 18
+  },
+  "failures": [],
+  "counts": {
+    "positives": 25,
+    "negatives": 25,
+    "pairs": 25
+  },
+  "generated_at_unix": 1797164557
+}

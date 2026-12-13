@@ -1,0 +1,198 @@
+{
+  "pos_count": 83,
+  "neg_count": 83,
+  "pos_by_modality": {
+    "image_tamper": 28,
+    "image_reuse": 35,
+    "text_papermill": 20
+  },
+  "neg_by_tier": {
+    "tier1_same_journal": 4,
+    "tier1": 78,
+    "tier2": 1
+  },
+  "pos_by_method": {
+    "pilot_50_seed": 4,
+    "lossless_watermark_strip": 63,
+    "open_api": 16
+  },
+  "pos_watermark_stripped": 63,
+  "pos_natural_clean": 20,
+  "distinct_pos_journals": 38,
+  "top_pos_journals": [
+    [
+      "Journal of Experimental & Clinical Cancer Research",
+      9
+    ],
+    [
+      "Cell Death and Disease",
+      6
+    ],
+    [
+      "Scientific Reports",
+      5
+    ],
+    [
+      "Frontiers in Oncology",
+      4
+    ],
+    [
+      "Experimental and Therapeutic Medicine",
+      4
+    ],
+    [
+      "Oncology Letters",
+      4
+    ],
+    [
+      "Molecular Medicine Reports",
+      4
+    ],
+    [
+      "Frontiers in Immunology",
+      3
+    ],
+    [
+      "Cancer Cell International",
+      3
+    ],
+    [
+      "BMC Cancer",
+      3
+    ]
+  ],
+  "max_journal_share": 0.10843373493975904,
+  "funnel": {
+    "shard": "s1_bio_visual_text",
+    "target_pos": 83,
+    "achieved_pos": 83,
+    "achieved_neg": 83,
+    "achieved_by_modality": {
+      "image_tamper": 28,
+      "image_reuse": 35,
+      "text_papermill": 20
+    },
+    "achieved_by_method": {
+      "pilot_50_seed": 4,
+      "lossless_watermark_strip": 63,
+      "open_api": 16
+    },
+    "watermark_stripped_count": 63,
+    "with_companions_count": 20,
+    "top_journals": [
+      [
+        "Journal of Experimental & Clinical Cancer Research",
+        9
+      ],
+      [
+        "Cell Death and Disease",
+        6
+      ],
+      [
+        "Scientific Reports",
+        5
+      ],
+      [
+        "Frontiers in Oncology",
+        4
+      ],
+      [
+        "Experimental and Therapeutic Medicine",
+        4
+      ],
+      [
+        "Oncology Letters",
+        4
+      ],
+      [
+        "Molecular Medicine Reports",
+        4
+      ],
+      [
+        "Frontiers in Immunology",
+        3
+      ],
+      [
+        "Cancer Cell International",
+        3
+      ],
+      [
+        "BMC Cancer",
+        3
+      ],
+      [
+        "European review for medical and pharmacological sciences",
+        3
+      ],
+      [
+        "Oncology Reports",
+        3
+      ]
+    ],
+    "funnel": {
+      "seeded_pos": 4,
+      "seeded_neg": 4,
+      "pos_candidates_scanned": 360,
+      "not_oa": 54,
+      "pos_download_attempted": 306,
+      "pos_failed": 189,
+      "pos_clean_lossless_watermark_strip": 63,
+      "pos_clean_open_api": 16,
+      "neg_paired_tier1": 78,
+      "neg_paired_tier2": 1
+    },
+    "companion_files_total": 36,
+    "orphan_companion_files_removed": 5,
+    "companion_retry_stopped_at": "48/69 coordinator_ordered_closeout_files_linked_by_tag"
+  },
+  "paired_pos_count": 83,
+  "unpaired_pos": [],
+  "orphan_neg_pos_refs": [],
+  "dup_pos_doi": 0,
+  "dup_neg_doi": 0,
+  "cross_doi_overlap": 0,
+  "dup_pos_sha": 0,
+  "dup_neg_sha": 0,
+  "cross_sha_overlap": 0,
+  "pos_clean_false": 0,
+  "neg_clean_false": 0,
+  "pos_missing_pdf": [],
+  "neg_missing_pdf": [],
+  "sha_mismatch": [],
+  "tmp_residue": [],
+  "pos_pdfs_on_disk": 83,
+  "neg_pdfs_on_disk": 83,
+  "companions_linked_files": 36,
+  "companions_positives": 20,
+  "companions_missing": [],
+  "companions_on_disk": 36,
+  "companions_unlinked_on_disk": [],
+  "notices_count": 83,
+  "notices_with_doi": 83,
+  "notices_with_text200": 83,
+  "notices_with_pubpeer": 64,
+  "notices_with_fig_mentions": 65,
+  "notices_by_source": {
+    "publisher_page": 3,
+    "europepmc_fulltext": 75,
+    "europepmc_abstract": 3,
+    "semantic_scholar_abstract": 1,
+    "crossref_abstract": 1
+  },
+  "notices_doi_set_matches_pos": true,
+  "checks": {
+    "pos83": true,
+    "neg83": true,
+    "modality_quotas": true,
+    "pairing_1to1": true,
+    "zero_dup_doi": true,
+    "zero_dup_sha": true,
+    "all_clean": true,
+    "all_pdfs_exist": true,
+    "sha_match_recorded": true,
+    "no_tmp_residue": true,
+    "companions_all_exist_and_linked": true,
+    "notices_83": true
+  },
+  "all_checks_pass": true
+}

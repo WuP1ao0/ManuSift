@@ -1,5 +1,6 @@
 import type {
   DetectorCategory,
+  EvidenceCoverageSummary,
   Severity,
   UiLanguage,
   Verdict,
@@ -1163,6 +1164,90 @@ export interface UiCopy {
     readonly emptyRowsTitle: string;
     readonly emptyRowsDetail: (title: string, colCount: number) => string;
     readonly noTableSelected: string;
+    readonly jumpToPage: (pageLabel: string) => string;
+    readonly captionAnchorBadge: string;
+  };
+  readonly coverage: {
+    readonly partialWithheld: string;
+    readonly insufficientWithheld: string;
+    readonly sufficient: string;
+    readonly withheldNoticeTitle: string;
+    readonly withheldNoticeDesc: string;
+    readonly abstentionReasonsLabel: string;
+    readonly unverifiableReasonsLabel: string;
+    readonly checkedModalitiesLabel: string;
+    readonly missingModalitiesLabel: string;
+    readonly countsSummary: (
+      cov: Pick<
+        EvidenceCoverageSummary,
+        | "page_count"
+        | "text_char_count"
+        | "extracted_image_count"
+        | "pdf_table_count"
+        | "companion_table_count"
+        | "detectors_executed"
+        | "detectors_skipped"
+        | "detectors_failed"
+      >,
+    ) => string;
+  };
+  readonly enrichment: {
+    readonly panelTitle: string;
+    readonly panelSubtitle: string;
+    readonly vlmTitle: string;
+    readonly vlmDescription: string;
+    readonly vlmRun: string;
+    readonly vlmRunning: string;
+    readonly vlmOfflineNotice: string;
+    readonly vlmEmpty: string;
+    readonly vlmError: (reason: string) => string;
+    readonly vlmModelLabel: string;
+    readonly vlmCandidatesPrepared: (count: number) => string;
+    readonly vlmPromotedLabel: string;
+    readonly vlmDemotedLabel: string;
+    readonly vlmVerdictChange: (prior: string, next: string) => string;
+    readonly vlmScoreChange: (prior: string, next: string) => string;
+    readonly vlmMontageCaption: (findingId: string) => string;
+    readonly vlmConfidenceLabel: string;
+    readonly vlmActionLabel: string;
+    readonly vlmClassificationLabel: string;
+    readonly vlmRationaleLabel: string;
+    readonly crossPaperTitle: string;
+    readonly crossPaperDescription: string;
+    readonly crossPaperRun: string;
+    readonly crossPaperRunning: string;
+    readonly crossPaperEmpty: string;
+    readonly crossPaperError: (reason: string) => string;
+    readonly crossPaperSummary: (
+      queryImages: number,
+      newlyIndexed: number,
+      matches: number,
+    ) => string;
+    readonly crossPaperHammingLabel: string;
+    readonly crossPaperQueryImage: (pageNum: number, imageIndex: number) => string;
+    readonly crossPaperMatchedSource: (
+      source: string,
+      pageNum: number,
+      imageIndex: number,
+    ) => string;
+    readonly citationTitle: string;
+    readonly citationDescription: string;
+    readonly citationRun: string;
+    readonly citationRunning: string;
+    readonly citationAllowNetwork: string;
+    readonly citationAllowNetworkHint: string;
+    readonly citationOfflineBadge: string;
+    readonly citationEmpty: string;
+    readonly citationNoDois: string;
+    readonly citationError: (reason: string) => string;
+    readonly citationDoisFound: string;
+    readonly citationDoisChecked: string;
+    readonly citationRetractedCount: string;
+    readonly citationSourcesLabel: string;
+    readonly citationNoticeDoiLabel: string;
+    readonly citationRetractionDateLabel: string;
+    readonly citationReasonLabel: string;
+    readonly jumpToPageNum: (pageNum: number) => string;
   };
   readonly statInspector: {
     readonly locationLabel: string;
@@ -1712,6 +1797,83 @@ const ZH_COPY: UiCopy = {
     emptyRowsTitle: "该表格无数据行",
     emptyRowsDetail: (title, colCount) => `${title} 报告为 0 行 × ${colCount} 列。`,
     noTableSelected: "未选择任何表格。",
+    jumpToPage: (pageLabel) => `跳转至 ${pageLabel}`,
+    captionAnchorBadge: "表注锚定",
+  },
+  coverage: {
+    partialWithheld: "部分覆盖 · 暂不放行",
+    insufficientWithheld: "证据不足 · 暂不放行",
+    sufficient: "证据覆盖充分",
+    withheldNoticeTitle: "暂不放行：证据覆盖尚不充分",
+    withheldNoticeDesc:
+      "本次离线排查未检出异常，但部分证据模态缺失、未能提取或发生截断，系统暂不签发“无异常放行”结论。请核查下方未覆盖原因，或补充原始数据与按需核查。",
+    abstentionReasonsLabel: "暂不放行原因",
+    unverifiableReasonsLabel: "未核查 / 受限范围",
+    checkedModalitiesLabel: "已覆盖模态",
+    missingModalitiesLabel: "未覆盖模态",
+    countsSummary: (cov) => {
+      const failPart =
+        cov.detectors_failed > 0 ? ` / ${cov.detectors_failed} 失败` : "";
+      return `${cov.page_count} 页 · ${cov.text_char_count.toLocaleString()} 字符 · ${cov.extracted_image_count} 图 · ${cov.pdf_table_count} 张 PDF 表 · ${cov.companion_table_count} 张原始数据表 · 检测器 ${cov.detectors_executed} 完成 / ${cov.detectors_skipped} 跳过${failPart}`;
+    },
+  },
+  enrichment: {
+    panelTitle: "按需深度核查",
+    panelSubtitle: "在离线初筛基础上按需触发 VLM 视觉裁决、跨论文复图查重与撤稿引用核查。",
+    vlmTitle: "VLM 视觉裁决",
+    vlmDescription:
+      "将中危图像候选拼接为蒙太奇交由视觉大模型复核，区分真实实验复图/拼接与良性示意图、色条或图例。",
+    vlmRun: "运行 VLM 裁决",
+    vlmRunning: "正在执行 VLM 视觉裁决…",
+    vlmOfflineNotice:
+      "未配置视觉模型 API 密钥（离线模式），已生成候选蒙太奇预览供人工检视，未修改原排查结论。",
+    vlmEmpty: "当前案例无待裁决的中危图像候选。",
+    vlmError: (reason) => `VLM 视觉裁决失败：${reason}`,
+    vlmModelLabel: "视觉模型",
+    vlmCandidatesPrepared: (count) => `已准备 ${count} 个候选蒙太奇`,
+    vlmPromotedLabel: "升级高危",
+    vlmDemotedLabel: "降级提示",
+    vlmVerdictChange: (prior, next) => `结论变更：${prior} → ${next}`,
+    vlmScoreChange: (prior, next) => `风险分：${prior} → ${next}`,
+    vlmMontageCaption: (findingId) => `候选图像蒙太奇预览 · ${findingId}`,
+    vlmConfidenceLabel: "置信度",
+    vlmActionLabel: "裁决动作",
+    vlmClassificationLabel: "视觉分类",
+    vlmRationaleLabel: "裁决依据",
+    crossPaperTitle: "跨论文复图查重",
+    crossPaperDescription:
+      "基于本地 64 位 DCT pHash 索引检索当前论文与其他已入库论文之间的高度相似图像。",
+    crossPaperRun: "运行复图查重",
+    crossPaperRunning: "正在比对跨论文图像库…",
+    crossPaperEmpty: "在当前本地索引库中未发现跨论文重复图像。",
+    crossPaperError: (reason) => `跨论文复图查重失败：${reason}`,
+    crossPaperSummary: (queryImages, newlyIndexed, matches) =>
+      `比对 ${queryImages} 张图 · 新入库 ${newlyIndexed} 张 · 命中 ${matches} 处跨论文匹配`,
+    crossPaperHammingLabel: "汉明距离",
+    crossPaperQueryImage: (pageNum, imageIndex) =>
+      `本文第 ${pageNum} 页 / 图 #${imageIndex}`,
+    crossPaperMatchedSource: (source, pageNum, imageIndex) =>
+      `匹配「${source}」第 ${pageNum} 页 / 图 #${imageIndex}`,
+    citationTitle: "撤稿引用核查",
+    citationDescription:
+      "提取论文引用的 DOI，对照本地 Retraction Watch 索引（及可选的 Crossref 在线接口）排查已撤稿参考文献。",
+    citationRun: "运行引用核查",
+    citationRunning: "正在核查引用撤稿状态…",
+    citationAllowNetwork: "允许 Crossref 联网核查",
+    citationAllowNetworkHint:
+      "勾选后将对本地未命中的 DOI 发起 Crossref 在线撤稿查询（默认纯离线）。",
+    citationOfflineBadge: "仅本地索引",
+    citationEmpty: "未在已核查的引用 DOI 中发现撤稿记录。",
+    citationNoDois: "未在文档正文中提取到可核查的引用 DOI。",
+    citationError: (reason) => `撤稿引用核查失败：${reason}`,
+    citationDoisFound: "发现引用 DOI",
+    citationDoisChecked: "已核查 DOI",
+    citationRetractedCount: "命中撤稿",
+    citationSourcesLabel: "数据来源",
+    citationNoticeDoiLabel: "撤稿声明 DOI",
+    citationRetractionDateLabel: "撤稿日期",
+    citationReasonLabel: "撤稿原因",
+    jumpToPageNum: (pageNum) => `跳转至第 ${pageNum} 页`,
   },
   statInspector: {
     locationLabel: "位置",
@@ -2291,6 +2453,85 @@ const EN_COPY: UiCopy = {
     emptyRowsDetail: (title, colCount) =>
       `${title} reported 0 rows × ${colCount} columns.`,
     noTableSelected: "No table is selected.",
+    jumpToPage: (pageLabel) => `Jump to ${pageLabel}`,
+    captionAnchorBadge: "Caption anchor",
+  },
+  coverage: {
+    partialWithheld: "Partial · Withheld",
+    insufficientWithheld: "Insufficient · Withheld",
+    sufficient: "Sufficient coverage",
+    withheldNoticeTitle: "Clearance withheld: incomplete evidence coverage",
+    withheldNoticeDesc:
+      "No anomalies were flagged in this offline run, but clearance is withheld because key evidence modalities were missing, unextracted, or truncated. Review the gaps below or attach Source Data and run on-demand checks.",
+    abstentionReasonsLabel: "Abstention reasons",
+    unverifiableReasonsLabel: "Unverifiable / limited scope",
+    checkedModalitiesLabel: "Checked modalities",
+    missingModalitiesLabel: "Missing modalities",
+    countsSummary: (cov) => {
+      const failPart =
+        cov.detectors_failed > 0 ? ` / ${cov.detectors_failed} failed` : "";
+      return `${cov.page_count} ${cov.page_count === 1 ? "page" : "pages"} · ${cov.text_char_count.toLocaleString()} chars · ${cov.extracted_image_count} ${cov.extracted_image_count === 1 ? "image" : "images"} · ${cov.pdf_table_count} PDF ${cov.pdf_table_count === 1 ? "table" : "tables"} · ${cov.companion_table_count} source ${cov.companion_table_count === 1 ? "table" : "tables"} · detectors ${cov.detectors_executed} done / ${cov.detectors_skipped} skipped${failPart}`;
+    },
+  },
+  enrichment: {
+    panelTitle: "On-Demand Enrichment",
+    panelSubtitle:
+      "Run optional Stage-2 VLM visual adjudication, cross-paper figure reuse search, and retracted-citation checks on demand.",
+    vlmTitle: "VLM Visual Verify",
+    vlmDescription:
+      "Send medium-tier image match montages to a Vision-Language Model to separate genuine experimental duplication/splicing from benign schematics, colorbars, or legends.",
+    vlmRun: "Run VLM Verify",
+    vlmRunning: "Running VLM visual verification…",
+    vlmOfflineNotice:
+      "No VLM API key is configured (offline mode). Candidate montages were prepared for manual inspection without changing the screening verdict.",
+    vlmEmpty: "No medium-tier image candidates require VLM adjudication in this case.",
+    vlmError: (reason) => `VLM visual verification failed: ${reason}`,
+    vlmModelLabel: "Vision model",
+    vlmCandidatesPrepared: (count) =>
+      `${count} candidate ${count === 1 ? "montage" : "montages"} prepared`,
+    vlmPromotedLabel: "Promoted",
+    vlmDemotedLabel: "Demoted",
+    vlmVerdictChange: (prior, next) => `Verdict: ${prior} → ${next}`,
+    vlmScoreChange: (prior, next) => `Score: ${prior} → ${next}`,
+    vlmMontageCaption: (findingId) => `Candidate montage preview · ${findingId}`,
+    vlmConfidenceLabel: "Confidence",
+    vlmActionLabel: "Action",
+    vlmClassificationLabel: "Classification",
+    vlmRationaleLabel: "Rationale",
+    crossPaperTitle: "Cross-Paper Check",
+    crossPaperDescription:
+      "Query the local 64-bit DCT pHash SQLite index for near-identical figures reused across distinct screened papers.",
+    crossPaperRun: "Run Cross-Paper Check",
+    crossPaperRunning: "Searching cross-paper figure index…",
+    crossPaperEmpty: "No cross-paper figure matches were found in the local index.",
+    crossPaperError: (reason) => `Cross-paper check failed: ${reason}`,
+    crossPaperSummary: (queryImages, newlyIndexed, matches) =>
+      `${queryImages} ${queryImages === 1 ? "image" : "images"} queried · ${newlyIndexed} newly indexed · ${matches} cross-paper ${matches === 1 ? "match" : "matches"}`,
+    crossPaperHammingLabel: "Hamming distance",
+    crossPaperQueryImage: (pageNum, imageIndex) =>
+      `Page ${pageNum} / Img #${imageIndex}`,
+    crossPaperMatchedSource: (source, pageNum, imageIndex) =>
+      `Matched "${source}" · Page ${pageNum} / Img #${imageIndex}`,
+    citationTitle: "Citation Check",
+    citationDescription:
+      "Extract cited DOIs from cached text blocks and check them against the local Retraction Watch index plus optional Crossref lookup.",
+    citationRun: "Run Citation Check",
+    citationRunning: "Checking cited DOIs for retractions…",
+    citationAllowNetwork: "Allow Crossref network lookup",
+    citationAllowNetworkHint:
+      "When enabled, DOIs not matched locally are queried against Crossref online (strictly opt-in; offline by default).",
+    citationOfflineBadge: "Local index only",
+    citationEmpty: "No retracted citations were detected among the checked DOIs.",
+    citationNoDois: "No cited DOIs were extracted from the manuscript text.",
+    citationError: (reason) => `Citation check failed: ${reason}`,
+    citationDoisFound: "DOIs found",
+    citationDoisChecked: "DOIs checked",
+    citationRetractedCount: "Retracted",
+    citationSourcesLabel: "Sources",
+    citationNoticeDoiLabel: "Notice DOI",
+    citationRetractionDateLabel: "Retraction date",
+    citationReasonLabel: "Reason",
+    jumpToPageNum: (pageNum) => `Jump to Page ${pageNum}`,
   },
   statInspector: {
     locationLabel: "Location",

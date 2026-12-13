@@ -60,6 +60,7 @@ _HAS_PYMUPDF = find_spec("pymupdf") is not None or find_spec("fitz") is not None
 _HAS_FITZ = _HAS_PYMUPDF
 
 from ..contracts import Finding, ParsedDoc
+from ..runtime_cache import get_page_image_info, open_shared_pdf
 from .base import DetectorResult
 
 log = logging.getLogger(__name__)
@@ -148,7 +149,7 @@ class FigureGRIMDetector:
 
         paper_text_by_page: dict[int, str] = {}
         for tb in doc.text_blocks:
-            page_idx_0 = (tb.page or 1) - 1
+            page_idx_0 = max(0, int(tb.page or 0))
             paper_text_by_page.setdefault(page_idx_0, "")
             paper_text_by_page[page_idx_0] += " " + tb.text
 
@@ -157,53 +158,69 @@ class FigureGRIMDetector:
         reader: Any = None
         reader_checked = False
 
-        try:
-            pdf_ctx = pymupdf.open(doc.source_path)
-        except Exception as exc:  # noqa: BLE001
-            log.warning(
-                "figure_grim: failed to open %s: %s",
-                doc.source_path, exc,
-            )
-            return DetectorResult(
-                detector=self.name, findings=[], ok=True,
-            )
-
-        with pdf_ctx as pdf:
+        with open_shared_pdf(doc) as pdf:
+            if pdf is None:
+                return DetectorResult(detector=self.name, findings=[], ok=True)
             for page_idx in range(len(pdf)):
                 if pages_scanned >= _MAX_PAGES_TO_OCR:
                     break
+                # Fast pre-check: if no EasyOCR and page text has no '%', skip immediately!
+                if not _HAS_EASYOCR and "%" not in paper_text_by_page.get(page_idx, ""):
+                    continue
                 try:
                     page = pdf[page_idx]
                 except Exception:  # noqa: BLE001
                     continue
-                try:
-                    regions = _extract_figure_regions(page)
-                except Exception:  # noqa: BLE001
-                    continue
-                if not regions:
-                    continue
+                if not _HAS_EASYOCR:
+                    # Use PDF image rects directly (zero 200-DPI bitmap rendering!), capped to 8 largest per page
+                    img_infos = get_page_image_info(doc, pdf, page_idx)
+                    regions_pt: list[tuple[float, Any, Any]] = []
+                    for info in img_infos:
+                        bb = info.get("bbox")
+                        if bb and len(bb) == 4 and (bb[2] - bb[0]) >= 60 and (bb[3] - bb[1]) >= 60:
+                            area = float(bb[2] - bb[0]) * float(bb[3] - bb[1])
+                            regions_pt.append((area, None, pymupdf.Rect(bb[0], bb[1], bb[2], bb[3])))
+                    if not regions_pt:
+                        continue
+                    if len(regions_pt) > 8:
+                        regions_pt.sort(key=lambda t: -t[0])
+                        regions_pt = regions_pt[:8]
+                    regions = [(c, r) for _a, c, r in regions_pt]
+                    using_pt_rects = True
+                else:
+                    try:
+                        regions = _extract_figure_regions(page)
+                    except Exception:  # noqa: BLE001
+                        continue
+                    if not regions:
+                        continue
+                    using_pt_rects = False
                 pages_scanned += 1
                 page_findings: list[Finding] = []
                 for r_idx, (crop, bbox) in enumerate(regions):
                     if len(page_findings) >= _MAX_FINDINGS_PER_PAGE:
                         break
-                    # 1. Try PyMuPDF native vector text extraction inside figure bbox first
                     text_items: list[tuple[str, float, str]] = []
-                    if bbox is not None and len(bbox) == 4:
+                    if bbox is not None:
                         try:
-                            rx, ry, rw, rh = (
-                                float(bbox[0]),
-                                float(bbox[1]),
-                                float(bbox[2]),
-                                float(bbox[3]),
-                            )
-                            clip = pymupdf.Rect(
-                                rx * px_to_pt,
-                                ry * px_to_pt,
-                                (rx + rw) * px_to_pt,
-                                (ry + rh) * px_to_pt,
-                            )
-                            words = page.get_text("words", clip=clip) or []
+                            if using_pt_rects:
+                                clip = bbox
+                            elif len(bbox) == 4:
+                                rx, ry, rw, rh = (
+                                    float(bbox[0]),
+                                    float(bbox[1]),
+                                    float(bbox[2]),
+                                    float(bbox[3]),
+                                )
+                                clip = pymupdf.Rect(
+                                    rx * px_to_pt,
+                                    ry * px_to_pt,
+                                    (rx + rw) * px_to_pt,
+                                    (ry + rh) * px_to_pt,
+                                )
+                            else:
+                                clip = None
+                            words = (page.get_text("words", clip=clip) or []) if clip is not None else []
                             if words:
                                 lines_map: dict[tuple[int, int], list[str]] = {}
                                 for w in words:

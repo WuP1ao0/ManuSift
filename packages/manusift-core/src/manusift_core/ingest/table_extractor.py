@@ -83,6 +83,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
@@ -90,6 +91,13 @@ from typing import Any, Iterable
 from ..contracts import ExtractedTable, TextBlock
 
 log = logging.getLogger(__name__)
+
+# Extraction caps so huge PDFs / pasted tables never blow latency or RAM.
+MAX_ROWS_PER_TABLE = 2_000
+MAX_COLS_PER_TABLE = 64
+MAX_TOTAL_ROWS_EXTRACT = 10_000
+MAX_TEXT_CHARS_EXTRACT = 5_000_000
+MAX_SECONDS_EXTRACT = 2.0
 
 
 # ---- Regex patterns ----
@@ -383,7 +391,11 @@ def _merge_n_propagation(
 
 
 def _assemble_table(
-    rows: list[_StatRow], page: int, fig_name: str = ""
+    rows: list[_StatRow],
+    page: int,
+    fig_name: str = "",
+    *,
+    truncation_info: dict[str, Any] | None = None,
 ) -> ExtractedTable | None:
     """Build an ``ExtractedTable`` from a list
     of stat rows.  All rows on the same page
@@ -392,10 +404,6 @@ def _assemble_table(
     """
     if not rows:
         return None
-    # Headers: the union of the column names
-    # present in at least one row.  We use
-    # a fixed canonical order so the report
-    # is consistent across cases.
     canonical_order = [
         "n",
         "mean",
@@ -407,17 +415,23 @@ def _assemble_table(
         "chi2",
         "r",
     ]
-    headers = [
+    all_headers = [
         h
         for h in canonical_order
         if any(getattr(r, h) is not None for r in rows)
     ]
+    headers = all_headers[:MAX_COLS_PER_TABLE]
     if not headers:
         return None
     table_rows: list[list[str]] = []
-    for r in rows:
+    for r in rows[:MAX_ROWS_PER_TABLE]:
         d = r.to_row_dict()
         table_rows.append([d.get(h, "") for h in headers])
+    trunc: dict[str, Any] = dict(truncation_info or {})
+    if len(rows) > MAX_ROWS_PER_TABLE:
+        trunc["truncated_rows"] = True
+    if len(all_headers) > MAX_COLS_PER_TABLE:
+        trunc["truncated_cols"] = True
     return ExtractedTable(
         table_id=(
             f"pdf_text_stat:p{page}:{fig_name}"
@@ -427,14 +441,11 @@ def _assemble_table(
         source_kind="pdf_text_stat",
         source_path="(text-layer extraction)",
         sheet_name="",
-        # The 0-based page where the rows were
-        # found; the contract is that
-        # ``source_index`` is the 0-based page
-        # for PDF-native tables.
         source_index=max(0, page - 1),
         headers=headers,
         rows=table_rows,
         fig_name=fig_name,
+        truncation_info=trunc,
     )
 
 
@@ -499,41 +510,75 @@ def extract_tables_from_text(
     """
     if not text_blocks:
         return []
-    # Group sentences by page
+    # Group sentences by page with strict row/byte/time caps.
+    deadline = time.perf_counter() + MAX_SECONDS_EXTRACT
     per_group_rows: dict[tuple[int, str], list[_StatRow]] = {}
-    for block in text_blocks:
+    per_group_truncated_rows: set[tuple[int, str]] = set()
+    total_rows = 0
+    total_chars = 0
+    deadline_hit = False
+    global_truncated_rows = False
+    for b_idx, block in enumerate(text_blocks):
+        if (b_idx & 31) == 0 and time.perf_counter() >= deadline:
+            deadline_hit = True
+            global_truncated_rows = True
+            break
         text = getattr(block, "text", "") or ""
         if not text:
             continue
+        remaining_chars = MAX_TEXT_CHARS_EXTRACT - total_chars
+        if remaining_chars <= 0:
+            global_truncated_rows = True
+            break
+        if len(text) > remaining_chars:
+            text = text[:remaining_chars]
+            global_truncated_rows = True
+        total_chars += len(text)
         page = _block_page(block)
         fig_name = _fig_name_from_text(text)
         for sent in _split_sentences(text):
             r = _row_from_sentence(sent, page, fig_name)
             if r is not None:
-                per_group_rows.setdefault((page, r.fig_name), []).append(r)
-    # R-2026-06-15 (T5.2):
-    # for each page, run the
-    # row-block merge so that
-    # n=X propagates forward
-    # to subsequent value-only
-    # rows.  This is the data-
-    # quality fix the T5.1
-    # GRIM test needs in order
-    # to actually fire on
-    # Frontiers papers (whose
-    # text doesn't put n and
-    # value in the same sentence).
+                gkey = (page, r.fig_name)
+                bucket = per_group_rows.setdefault(gkey, [])
+                if len(bucket) < MAX_ROWS_PER_TABLE:
+                    bucket.append(r)
+                    total_rows += 1
+                    if total_rows >= MAX_TOTAL_ROWS_EXTRACT:
+                        global_truncated_rows = True
+                        break
+                else:
+                    per_group_truncated_rows.add(gkey)
+        if total_rows >= MAX_TOTAL_ROWS_EXTRACT:
+            break
     for key in list(per_group_rows.keys()):
         per_group_rows[key] = _merge_n_propagation(
             per_group_rows[key]
         )
     out: list[ExtractedTable] = []
-    for page, fig_name in sorted(per_group_rows):
-        t = _assemble_table(per_group_rows[(page, fig_name)], page, fig_name)
+    sorted_keys = sorted(per_group_rows)
+    truncated_tables = False
+    for idx_k, (page, fig_name) in enumerate(sorted_keys):
+        t_trunc: dict[str, Any] = {}
+        if global_truncated_rows or (page, fig_name) in per_group_truncated_rows:
+            t_trunc["truncated_rows"] = True
+        if deadline_hit:
+            t_trunc["deadline_hit"] = True
+        t = _assemble_table(
+            per_group_rows[(page, fig_name)],
+            page,
+            fig_name,
+            truncation_info=t_trunc,
+        )
         if t is not None:
             out.append(t)
             if len(out) >= max_tables:
+                if idx_k + 1 < len(sorted_keys):
+                    truncated_tables = True
                 break
+    if truncated_tables:
+        for t in out:
+            t.truncation_info["truncated_sheets"] = True
     log.info(
         "extract_tables_from_text: %d table(s) from %d page(s) "
         "(source=%s)",

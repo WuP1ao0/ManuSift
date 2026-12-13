@@ -357,8 +357,11 @@ class ComplianceStatementDetector:
 
         findings: list[Finding] = []
 
-        # Validate syntax of any clinical trial registration IDs present.
-        id_issues = _validate_trial_ids(text)
+        # Fast substring pre-check before running 4 full-text trial-ID regexes
+        if "NCT" in text or "ISRCTN" in text or "CRD" in text or "chictr" in text.lower():
+            id_issues = _validate_trial_ids(text)
+        else:
+            id_issues = []
         for issue in id_issues:
             findings.append(
                 Finding.make(
@@ -377,12 +380,9 @@ class ComplianceStatementDetector:
 
         present: dict[str, list[str]] = {}
         for label, pat in _PATTERNS.items():
-            hits = list(pat.finditer(text))
-            if hits:
-                present[label] = [
-                    text[max(0, m.start() - 30) : m.end() + 30]
-                    for m in hits[:3]
-                ]
+            m = pat.search(text)
+            if m:
+                present[label] = [text[max(0, m.start() - 30) : m.end() + 30]]
 
         # Domain-gated requirement list: only demand ethics_approval when
         # human/animal-subject indicators exist, and trial_registration when

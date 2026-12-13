@@ -396,14 +396,59 @@ def _aggregate_images(findings: list[Finding]) -> list[Issue]:
         per_finding.append((f, nodes))
         phash_pairs.extend(phs)
 
-    # pHash near-neighbour bridge: union nodes whose hashes nearly match
-    by_hash: list[tuple[tuple, str]] = sorted(phash_pairs, key=lambda t: (t[1], repr(t[0])))
-    for i in range(len(by_hash)):
-        for j in range(i + 1, len(by_hash)):
-            (na, ha), (nb, hb) = by_hash[i], by_hash[j]
-            d = _hamming_hex(ha, hb)
-            if d is not None and d <= _PHASH_BRIDGE_HAMMING:
-                uf.union(na, nb)
+    # pHash near-neighbour bridge: union nodes whose hashes nearly match.
+    # Deduplicate by hash first (identical hashes union in O(1)), then use
+    # exact 5-chunk pigeonhole bucketing on 64-bit hashes (since Hamming <= 4
+    # guarantees >= 1 exact 12/13-bit slice collision -> O(U) instead of O(N^2)).
+    hash_to_rep: dict[str, tuple] = {}
+    for node, ph in phash_pairs:
+        rep = hash_to_rep.get(ph)
+        if rep is None:
+            hash_to_rep[ph] = node
+        elif rep != node:
+            uf.union(rep, node)
+
+    by_len: dict[int, list[tuple[int, tuple]]] = {}
+    for ph, rep in sorted(hash_to_rep.items()):
+        try:
+            ival = int(ph, 16)
+        except ValueError:
+            continue
+        by_len.setdefault(len(ph), []).append((ival, rep))
+
+    for hlen, entries in by_len.items():
+        if len(entries) < 2:
+            continue
+        if hlen == 16 and _PHASH_BRIDGE_HAMMING <= 4:
+            # 5 disjoint bit-slices covering all 64 bits: (13, 13, 13, 13, 12)
+            slice_specs = ((0, 0x1FFF), (13, 0x1FFF), (26, 0x1FFF), (39, 0x1FFF), (52, 0xFFF))
+            tables: list[dict[int, list[int]]] = [{} for _ in range(5)]
+            for idx, (ival, rep) in enumerate(entries):
+                cands: set[int] = set()
+                for t_idx, (shift, mask) in enumerate(slice_specs):
+                    key_s = (ival >> shift) & mask
+                    hit_list = tables[t_idx].get(key_s)
+                    if hit_list:
+                        cands.update(hit_list)
+                        hit_list.append(idx)
+                    else:
+                        tables[t_idx][key_s] = [idx]
+                for j in cands:
+                    jval, jrep = entries[j]
+                    if (ival ^ jval).bit_count() <= _PHASH_BRIDGE_HAMMING:
+                        uf.union(rep, jrep)
+        else:
+            for i in range(len(entries)):
+                ival, irep = entries[i]
+                for j in range(i + 1, len(entries)):
+                    jval, jrep = entries[j]
+                    if (ival ^ jval).bit_count() <= _PHASH_BRIDGE_HAMMING:
+                        uf.union(irep, jrep)
+
+    # Precompute root -> member node sets ONCE in O(|nodes|) instead of O(|findings| * |nodes|).
+    root_to_nodes: dict[Any, set[tuple]] = {}
+    for n in uf.parent:
+        root_to_nodes.setdefault(uf.find(n), set()).add(n)
 
     # bucket findings by cluster root; findings without any identity fall
     # back to one issue per detector (e.g. summary rows, ai_generated_figure)
@@ -413,13 +458,12 @@ def _aggregate_images(findings: list[Finding]) -> list[Issue]:
         if nodes:
             root = min((uf.find(n) for n in nodes), key=repr)
             key = f"image|{repr(root)}"
-            node_set = {n for n in uf.parent if uf.find(n) == root}
         else:
+            root = None
             key = f"image|detector:{f.detector}"
-            node_set = set()
         buckets.setdefault(key, []).append(f)
         if key not in titles:
-            titles[key] = _image_title(node_set)
+            titles[key] = _image_title(root_to_nodes.get(root, set()) if root is not None else set())
 
     return [
         _make_issue("image", key, titles[key], members)

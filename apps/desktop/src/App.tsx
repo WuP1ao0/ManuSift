@@ -48,7 +48,7 @@ import {
 import { formatPageBadge, getUiCopy, getVerdictLabel } from "./lib/i18n";
 import {
   clampPageIndex,
-  extractPrimaryFindingPage,
+  extractPrimaryFindingPage as extractBasePrimaryFindingPage,
   formatPageLabel,
   isSiPage,
   normalizeFindingPage,
@@ -69,6 +69,7 @@ import type {
   BBox,
   CalibratedFinding,
   DocumentOverview,
+  EvidenceCoverageSummary,
   HealthResponse,
   JobProgressEvent,
   JobSummary,
@@ -214,10 +215,26 @@ function pickInitialSelection(result: ScreenResult): {
   return { issueId: null, findingId: null };
 }
 
+function extractPrimaryFindingPage(
+  finding: CalibratedFinding | null,
+): number | null {
+  if (!finding) {
+    return null;
+  }
+  const ev = finding.evidence;
+  if (ev.kind === "table_relation") {
+    return ev.page != null
+      ? normalizeFindingPage(ev.page, finding, "single")
+      : null;
+  }
+  return extractBasePrimaryFindingPage(finding);
+}
+
 function extractPageHighlightBoxes(
   finding: CalibratedFinding | null,
   page: number,
   lang: UiLanguage,
+  overview: DocumentOverview | null,
 ): Array<{ bbox: BBox; label?: string; severity?: Severity }> {
   if (!finding) {
     return [];
@@ -226,37 +243,78 @@ function extractPageHighlightBoxes(
   const isPageSpace = (bbox: BBox): boolean =>
     bbox.coord_space === "pdf_pt" || bbox.coord_space === "normalized";
 
+  const overviewImageBboxMap = new Map<string, BBox>();
+  if (overview?.images) {
+    for (const img of overview.images) {
+      if (img.bbox != null && isPageSpace(img.bbox)) {
+        overviewImageBboxMap.set(`${img.page}:${img.index}`, img.bbox);
+      }
+    }
+  }
+
   const boxes: Array<{ bbox: BBox; label?: string; severity?: Severity }> = [];
   const ev = finding.evidence;
   if (ev.kind === "image_pair") {
     const pageA = normalizeFindingPage(ev.page_a, finding, "a");
     const pageB = normalizeFindingPage(ev.page_b, finding, "b");
-    if (pageA === page && ev.bbox_a && isPageSpace(ev.bbox_a)) {
-      boxes.push({
-        bbox: ev.bbox_a,
-        label: ui.imageInspector.regionA,
-        severity: finding.severity,
-      });
+    if (pageA === page) {
+      const bboxA =
+        ev.bbox_a && isPageSpace(ev.bbox_a)
+          ? ev.bbox_a
+          : ev.image_index_a != null
+            ? overviewImageBboxMap.get(`${pageA}:${ev.image_index_a}`)
+            : undefined;
+      if (bboxA && isPageSpace(bboxA)) {
+        boxes.push({
+          bbox: bboxA,
+          label: ui.imageInspector.regionA,
+          severity: finding.severity,
+        });
+      }
     }
-    if (pageB === page && ev.bbox_b && isPageSpace(ev.bbox_b)) {
-      boxes.push({
-        bbox: ev.bbox_b,
-        label: ui.imageInspector.regionB,
-        severity: finding.severity,
-      });
+    if (pageB === page) {
+      const bboxB =
+        ev.bbox_b && isPageSpace(ev.bbox_b)
+          ? ev.bbox_b
+          : ev.image_index_b != null
+            ? overviewImageBboxMap.get(`${pageB}:${ev.image_index_b}`)
+            : undefined;
+      if (bboxB && isPageSpace(bboxB)) {
+        boxes.push({
+          bbox: bboxB,
+          label: ui.imageInspector.regionB,
+          severity: finding.severity,
+        });
+      }
     }
-  } else if (ev.kind === "image_region" && ev.regions) {
+  } else if (ev.kind === "image_region") {
     const evPage = normalizeFindingPage(ev.page, finding, "single");
     if (evPage === page) {
-      ev.regions.forEach((bbox, idx) => {
-        if (isPageSpace(bbox)) {
+      let addedPageSpaceRegion = false;
+      if (ev.regions && ev.regions.length > 0) {
+        ev.regions.forEach((bbox, idx) => {
+          if (isPageSpace(bbox)) {
+            addedPageSpaceRegion = true;
+            boxes.push({
+              bbox,
+              label: ui.pdfViewer.regionFallback(idx + 1),
+              severity: finding.severity,
+            });
+          }
+        });
+      }
+      if (!addedPageSpaceRegion && ev.image_index != null) {
+        const fallbackBbox = overviewImageBboxMap.get(
+          `${evPage}:${ev.image_index}`,
+        );
+        if (fallbackBbox && isPageSpace(fallbackBbox)) {
           boxes.push({
-            bbox,
-            label: ui.pdfViewer.regionFallback(idx + 1),
+            bbox: fallbackBbox,
+            label: localizeFindingTitle(finding.title, lang),
             severity: finding.severity,
           });
         }
-      });
+      }
     }
   } else if (ev.kind === "text_span" && ev.bbox && isPageSpace(ev.bbox)) {
     const evPage = normalizeFindingPage(ev.page, finding, "single");
@@ -266,6 +324,15 @@ function extractPageHighlightBoxes(
         label: ev.phrase
           ? `${ui.drawer.modality.text_span}: ${ev.phrase.slice(0, 24)}`
           : ui.drawer.modality.text_span,
+        severity: finding.severity,
+      });
+    }
+  } else if (ev.kind === "table_relation" && ev.bbox != null && isPageSpace(ev.bbox)) {
+    const evPage = normalizeFindingPage(ev.page, finding, "single");
+    if (evPage === page) {
+      boxes.push({
+        bbox: ev.bbox,
+        label: localizeFindingTitle(finding.title, lang),
         severity: finding.severity,
       });
     }
@@ -355,6 +422,9 @@ export default function App(): React.JSX.Element {
   const [jobsLoading, setJobsLoading] = useState(false);
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [activeResult, setActiveResult] = useState<ScreenResult | null>(null);
+  const [coverageByJobId, setCoverageByJobId] = useState<
+    Record<string, EvidenceCoverageSummary | null>
+  >({});
   const [overview, setOverview] = useState<DocumentOverview | null>(null);
   const [loadingJobResult, setLoadingJobResult] = useState(false);
 
@@ -377,6 +447,57 @@ export default function App(): React.JSX.Element {
   const stepOrderCounterRef = useRef<number>(0);
   const bootSeqRef = useRef(0);
   const loadSeqRef = useRef(0);
+  const coverageFetchedIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!activeResult) {
+      return;
+    }
+    coverageFetchedIdsRef.current.add(activeResult.job_id);
+    setCoverageByJobId((prev) => {
+      const nextCov = activeResult.evidence_coverage ?? null;
+      if (prev[activeResult.job_id] === nextCov) {
+        return prev;
+      }
+      return { ...prev, [activeResult.job_id]: nextCov };
+    });
+  }, [activeResult]);
+
+  useEffect(() => {
+    if (!api || jobs.length === 0) {
+      return;
+    }
+    const pendingCleanJobs = jobs.filter(
+      (job) =>
+        job.status === "done" &&
+        job.verdict === "clean" &&
+        !coverageFetchedIdsRef.current.has(job.job_id),
+    );
+    if (pendingCleanJobs.length === 0) {
+      return;
+    }
+    let cancelled = false;
+    for (const job of pendingCleanJobs) {
+      coverageFetchedIdsRef.current.add(job.job_id);
+      void api
+        .getJobResult(job.job_id)
+        .then((res) => {
+          if (cancelled) {
+            return;
+          }
+          setCoverageByJobId((prev) => ({
+            ...prev,
+            [job.job_id]: res.evidence_coverage ?? null,
+          }));
+        })
+        .catch(() => {
+          coverageFetchedIdsRef.current.delete(job.job_id);
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [api, jobs]);
   const jobsSeqRef = useRef(0);
   const agentTurnSeqRef = useRef(0);
   const activeDocHashRef = useRef<string | null>(null);
@@ -850,6 +971,58 @@ export default function App(): React.JSX.Element {
     [abortActiveAgentStream, refreshHealth, refreshJobs],
   );
 
+  const handleRefreshActiveJob = useCallback((): void => {
+    const client = apiRef.current;
+    const targetJobId = activeJobIdRef.current;
+    if (!client || !targetJobId) {
+      return;
+    }
+    const seq = ++loadSeqRef.current;
+    void (async () => {
+      try {
+        const refreshed = await client.getJobResult(targetJobId);
+        if (
+          loadSeqRef.current !== seq ||
+          apiRef.current !== client ||
+          activeJobIdRef.current !== targetJobId
+        ) {
+          return;
+        }
+        const fallbackSelection = pickInitialSelection(refreshed);
+        setActiveResult(refreshed);
+        setSelectedIssueId((prevIssueId) => {
+          if (
+            prevIssueId &&
+            refreshed.issues.some((issue) => issue.issue_id === prevIssueId)
+          ) {
+            return prevIssueId;
+          }
+          return fallbackSelection.issueId;
+        });
+        setSelectedFindingId((prevFindingId) => {
+          if (
+            prevFindingId &&
+            refreshed.findings.some((f) => f.finding_id === prevFindingId)
+          ) {
+            return prevFindingId;
+          }
+          return fallbackSelection.findingId;
+        });
+        void refreshJobs(client);
+      } catch (cause) {
+        if (loadSeqRef.current !== seq || apiRef.current !== client) {
+          return;
+        }
+        const banners = getUiCopy(langRef.current).banners;
+        const reason = errorMessage(cause, banners.unknownError);
+        setBanner({
+          kind: "error",
+          message: banners.loadResultFailed(targetJobId, reason),
+        });
+      }
+    })();
+  }, [refreshJobs]);
+
   const subscribeToJob = useCallback(
     async (
       client: ManuSiftApiClient,
@@ -1201,8 +1374,8 @@ export default function App(): React.JSX.Element {
   }, [findingsById, selectedFindingId]);
 
   const pageHighlightBoxes = useMemo(
-    () => extractPageHighlightBoxes(activeFinding, currentPage, lang),
-    [activeFinding, currentPage, lang],
+    () => extractPageHighlightBoxes(activeFinding, currentPage, lang, overview),
+    [activeFinding, currentPage, lang, overview],
   );
 
   const activeJobSummary = useMemo<JobSummary | null>(() => {
@@ -2417,6 +2590,7 @@ export default function App(): React.JSX.Element {
               docHash={activeDocHash}
               overview={overview}
               activeFinding={activeFinding}
+              onJumpToPage={handleJumpToPage}
               language={lang}
             />
           </div>
@@ -2633,6 +2807,7 @@ export default function App(): React.JSX.Element {
           }
           activeFilename={activeFilename}
           activeVerdict={activeResult?.verdict ?? null}
+          activeCoverage={activeResult?.evidence_coverage ?? null}
           isRunning={isRunning}
           connecting={connecting}
           backendInfo={backendInfo}
@@ -2677,6 +2852,7 @@ export default function App(): React.JSX.Element {
               jobsLoading={jobsLoading}
               activeJobId={runningJobId ?? activeJobId}
               activeResult={activeResult}
+              coverageByJobId={coverageByJobId}
               selectedIssueId={selectedIssueId}
               selectedFindingId={selectedFindingId}
               onNewScreening={handleNewScreening}
@@ -2731,6 +2907,9 @@ export default function App(): React.JSX.Element {
                   language={lang}
                   screeningSteps={screeningSteps}
                   screeningElapsedMs={screeningElapsedMs}
+                  api={api}
+                  onJumpToPage={handleJumpToPage}
+                  onRefreshActiveJob={handleRefreshActiveJob}
                 />
 
                 {!isTauri && showManualCompanion ? (
@@ -2927,6 +3106,7 @@ export default function App(): React.JSX.Element {
                               docHash={activeDocHash}
                               overview={overview}
                               activeFinding={activeFinding}
+                              onJumpToPage={handleJumpToPage}
                               language={lang}
                             />
                           </div>

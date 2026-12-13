@@ -1,0 +1,99 @@
+{
+  "shard": "s1_excel_nature_bmc",
+  "all_pass": true,
+  "checks": {
+    "pos_count_35": true,
+    "neg_count_35": true,
+    "pairs_count_35": true,
+    "pair_id_1to1": true,
+    "posdoi_link_1to1": true,
+    "shard_pairs_matches_manifests": true,
+    "doi_unique_all70": true,
+    "pdf_sha_unique_all70": true,
+    "pos_neg_doi_disjoint": true,
+    "pos_neg_sha_disjoint": true,
+    "no_excluded_dois": true,
+    "no_excluded_pdf_shas": true,
+    "no_excluded_authors": true,
+    "no_paired_author_overlap": true,
+    "pdfs_exist_sha_clean_sanitized_70of70": true,
+    "companions_verified_parseable_sha_70of70": true,
+    "zero_orphan_files": true,
+    "zero_tmp_residue": true
+  },
+  "details": {
+    "pos_count_35": 35,
+    "neg_count_35": 35,
+    "pairs_count_35": 35,
+    "pair_id_1to1": "pos_unique=35 neg_unique=35",
+    "posdoi_link_1to1": "neg_by_posdoi=35",
+    "shard_pairs_matches_manifests": "pairs=35",
+    "doi_unique_all70": "unique=70/70",
+    "pdf_sha_unique_all70": "unique=70/70",
+    "pos_neg_doi_disjoint": "",
+    "pos_neg_sha_disjoint": "",
+    "no_excluded_dois": [],
+    "no_excluded_pdf_shas": [],
+    "no_excluded_authors": [],
+    "no_paired_author_overlap": [],
+    "pdfs_exist_sha_clean_sanitized_70of70": "70/70",
+    "companions_verified_parseable_sha_70of70": "70/70 records, 129 files",
+    "companion_files_total": 129,
+    "zero_orphan_files": [],
+    "zero_tmp_residue": [],
+    "_tmp_exists": false,
+    "by_modality_pos": {
+      "citation_metadata": 4,
+      "image_reuse": 9,
+      "stats_inconsistency": 2,
+      "table_source_data": 17,
+      "text_papermill": 3
+    },
+    "by_journal_pos_top": [
+      [
+        "Nature Communications",
+        6
+      ],
+      [
+        "Cell Death and Disease",
+        6
+      ],
+      [
+        "Scientific Reports",
+        3
+      ],
+      [
+        "Stem Cell Research & Therapy",
+        3
+      ],
+      [
+        "Nature",
+        3
+      ],
+      [
+        "BMC Genomics",
+        2
+      ],
+      [
+        "BMC Plant Biology",
+        2
+      ],
+      [
+        "Journal of Experimental & Clinical Cancer Research",
+        2
+      ]
+    ],
+    "neg_match_tiers": {
+      "1": 33,
+      "2": 2
+    },
+    "pos_watermark_stripped": 25
+  },
+  "failures": [],
+  "counts": {
+    "positives": 35,
+    "negatives": 35,
+    "pairs": 35
+  },
+  "generated_at_unix": 1797151737
+}

@@ -72,7 +72,7 @@ function severityColor(severity: Severity | undefined): string {
     case "low":
     case "info":
     default:
-      return "#171717";
+      return "var(--foreground)";
   }
 }
 
@@ -109,28 +109,66 @@ interface ImageSize {
   height: number;
 }
 
+interface SvgRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+function clampNumber(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
 /**
  * Convert one bbox into the SVG viewBox space, which is rendered-image
- * pixels (`imageSize`) when known, else a 0–100 normalized space.
+ * pixels (`imageSize`) when known, else a 0–100 normalized space, clamped
+ * safely inside `[0, unitW] × [0, unitH]`.
  *  - `normalized`: fraction of page width/height.
  *  - `image_px`:   pixels in the rendered page image, used as-is.
- *  - `pdf_pt`:     PDF points; rendered px = pt × dpi / 72.
+ *  - `pdf_pt`:     PyMuPDF PDF points; rendered px = pt × (dpi / 72).
+ *
+ * Returns `null` for non-finite coordinates, zero-area boxes, missing
+ * `imageSize` on pixel/point coordinates, or boxes entirely off-page.
  */
-function toViewBoxRect(
+function bboxToSvgRect(
   bbox: BBox,
   imageSize: ImageSize | null,
   dpi: number,
-): { x: number; y: number; width: number; height: number } {
+): SvgRect | null {
+  if (
+    !Number.isFinite(bbox.x0) ||
+    !Number.isFinite(bbox.y0) ||
+    !Number.isFinite(bbox.x1) ||
+    !Number.isFinite(bbox.y1)
+  ) {
+    return null;
+  }
+
   const unitW = imageSize?.width ?? 100;
   const unitH = imageSize?.height ?? 100;
-  const ptToPx = dpi / 72;
+  if (
+    !Number.isFinite(unitW) ||
+    !Number.isFinite(unitH) ||
+    unitW <= 0 ||
+    unitH <= 0
+  ) {
+    return null;
+  }
+
+  if (bbox.coord_space !== "normalized" && imageSize === null) {
+    return null;
+  }
+
+  const safeDpi = Number.isFinite(dpi) && dpi > 0 ? dpi : 150;
+  const ptToPx = safeDpi / 72;
 
   const convertX = (value: number): number => {
     switch (bbox.coord_space) {
       case "normalized":
         return value * unitW;
       case "pdf_pt":
-        return imageSize ? value * ptToPx : value;
+        return value * ptToPx;
       case "image_px":
         return value;
     }
@@ -140,21 +178,123 @@ function toViewBoxRect(
       case "normalized":
         return value * unitH;
       case "pdf_pt":
-        return imageSize ? value * ptToPx : value;
+        return value * ptToPx;
       case "image_px":
         return value;
     }
   };
 
-  const x0 = convertX(bbox.x0);
-  const x1 = convertX(bbox.x1);
-  const y0 = convertY(bbox.y0);
-  const y1 = convertY(bbox.y1);
+  const rawX0 = convertX(bbox.x0);
+  const rawX1 = convertX(bbox.x1);
+  const rawY0 = convertY(bbox.y0);
+  const rawY1 = convertY(bbox.y1);
+  if (
+    !Number.isFinite(rawX0) ||
+    !Number.isFinite(rawX1) ||
+    !Number.isFinite(rawY0) ||
+    !Number.isFinite(rawY1)
+  ) {
+    return null;
+  }
+
+  const left = Math.min(rawX0, rawX1);
+  const right = Math.max(rawX0, rawX1);
+  const top = Math.min(rawY0, rawY1);
+  const bottom = Math.max(rawY0, rawY1);
+
+  if (right <= left || bottom <= top) {
+    return null;
+  }
+  if (right <= 0 || left >= unitW || bottom <= 0 || top >= unitH) {
+    return null;
+  }
+
+  const clampedX0 = clampNumber(left, 0, unitW);
+  const clampedX1 = clampNumber(right, 0, unitW);
+  const clampedY0 = clampNumber(top, 0, unitH);
+  const clampedY1 = clampNumber(bottom, 0, unitH);
+
+  const rawW = clampedX1 - clampedX0;
+  const rawH = clampedY1 - clampedY0;
+  if (rawW <= 0 || rawH <= 0) {
+    return null;
+  }
+
+  const minDim = imageSize ? Math.max(2, Math.min(unitW, unitH) * 0.002) : 0.5;
+  const width = Math.min(unitW, Math.max(rawW, minDim));
+  const height = Math.min(unitH, Math.max(rawH, minDim));
+  const x = clampNumber(clampedX0, 0, Math.max(0, unitW - width));
+  const y = clampNumber(clampedY0, 0, Math.max(0, unitH - height));
+
+  return { x, y, width, height };
+}
+
+function estimateLabelWidth(text: string, fontSize: number): number {
+  let units = 0;
+  for (const ch of text) {
+    units += ch.charCodeAt(0) > 0x2e7f ? 1.05 : 0.62;
+  }
+  return units * fontSize;
+}
+
+interface OverlayLabelLayout {
+  text: string;
+  pillX: number;
+  pillY: number;
+  pillWidth: number;
+  pillHeight: number;
+  textX: number;
+  textY: number;
+  radius: number;
+}
+
+function computeOverlayLabelLayout(
+  rect: SvgRect,
+  rawLabel: string,
+  viewWidth: number,
+  viewHeight: number,
+  fontSize: number,
+): OverlayLabelLayout {
+  const padX = fontSize * 0.35;
+  const padY = fontSize * 0.22;
+  const gap = Math.max(1, fontSize * 0.25);
+  const pillHeight = fontSize + padY * 2;
+  const margin = Math.max(gap, Math.min(viewWidth, viewHeight) * 0.005);
+  const maxPillWidth = Math.max(fontSize * 2, viewWidth - margin * 2);
+  const maxTextWidth = Math.max(fontSize, maxPillWidth - padX * 2);
+
+  let text = rawLabel.length > 36 ? `${rawLabel.slice(0, 35)}…` : rawLabel;
+  while (text.length > 2 && estimateLabelWidth(text, fontSize) > maxTextWidth) {
+    text = `${text.slice(0, -2)}…`;
+  }
+
+  const pillWidth = Math.min(
+    maxPillWidth,
+    estimateLabelWidth(text, fontSize) + padX * 2,
+  );
+  const pillX = clampNumber(
+    rect.x,
+    margin,
+    Math.max(margin, viewWidth - margin - pillWidth),
+  );
+
+  const aboveY = rect.y - pillHeight - gap;
+  const preferredY = aboveY >= margin ? aboveY : rect.y + gap;
+  const pillY = clampNumber(
+    preferredY,
+    margin,
+    Math.max(margin, viewHeight - margin - pillHeight),
+  );
+
   return {
-    x: Math.min(x0, x1),
-    y: Math.min(y0, y1),
-    width: Math.abs(x1 - x0),
-    height: Math.abs(y1 - y0),
+    text,
+    pillX,
+    pillY,
+    pillWidth,
+    pillHeight,
+    textX: pillX + padX,
+    textY: pillY + padY + fontSize * 0.82,
+    radius: Math.max(2, fontSize * 0.2),
   };
 }
 
@@ -182,6 +322,16 @@ function localizeHighlightLabel(
   if (regionNumMatch) {
     return copy.regionFallback(Number.parseInt(regionNumMatch[1], 10));
   }
+  if (/^Caption\s+anchor$/i.test(trimmed)) {
+    return ui.tableViewer.captionAnchorBadge;
+  }
+  if (/^Table\s+relation$/i.test(trimmed)) {
+    return ui.drawer.modality.table_relation;
+  }
+  const tablePrefixMatch = /^Table:\s*(.+)$/i.exec(trimmed);
+  if (tablePrefixMatch) {
+    return `${ui.tableViewer.tableLabel}: ${tablePrefixMatch[1]}`;
+  }
   if (/^Text\s+span$/i.test(trimmed)) {
     return ui.drawer.modality.text_span;
   }
@@ -207,6 +357,8 @@ export function PdfPageViewer({
   const safePage = clampPageIndex(page, hasPageCount ? pageCount : null);
 
   const [dpi, setDpi] = useState<Dpi>(150);
+  const [renderedDpi, setRenderedDpi] = useState<number>(150);
+  const [renderedPage, setRenderedPage] = useState<number | null>(null);
   const [zoom, setZoom] = useState<number>(1);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [artifactPath, setArtifactPath] = useState<string | null>(null);
@@ -228,6 +380,7 @@ export function PdfPageViewer({
     setImageUrl(null);
     setArtifactPath(null);
     setImageSize(null);
+    setRenderedPage(null);
     setError(null);
   }, [docHash]);
 
@@ -256,6 +409,14 @@ export function PdfPageViewer({
         }
         setImageUrl(url);
         setArtifactPath(resp.artifact.rel_path);
+        setRenderedPage(safePage);
+        setRenderedDpi(
+          typeof resp.dpi === "number" &&
+            Number.isFinite(resp.dpi) &&
+            resp.dpi > 0
+            ? resp.dpi
+            : dpi,
+        );
         // Artifact dimensions (if the backend reported them) seed the
         // overlay space before the <img> fires onLoad with natural size.
         if (
@@ -330,11 +491,16 @@ export function PdfPageViewer({
   const boxes = highlightBoxes ?? [];
   const viewWidth = imageSize?.width ?? 100;
   const viewHeight = imageSize?.height ?? 100;
-  // Before the natural size is known, only normalized boxes map reliably
-  // into the 0–100 fallback space; pixel/point boxes would be misplaced.
-  const visibleBoxes = boxes.filter(
-    (box) => imageSize !== null || box.bbox.coord_space === "normalized",
-  );
+  // Project and clamp boxes against the currently rendered page & DPI so
+  // switching pages or DPI never misaligns `pdf_pt` overlays, and skip
+  // degenerate zero-size / NaN / off-page rects.
+  const overlayItems =
+    renderedPage === safePage
+      ? boxes.flatMap((box, index) => {
+          const rect = bboxToSvgRect(box.bbox, imageSize, renderedDpi);
+          return rect ? [{ box, index, rect }] : [];
+        })
+      : [];
 
   return (
     <TooltipProvider delayDuration={300}>
@@ -595,16 +761,15 @@ export function PdfPageViewer({
                 }
               />
 
-              {visibleBoxes.length > 0 ? (
+              {overlayItems.length > 0 ? (
                 <svg
                   data-testid="bbox-overlay"
                   viewBox={`0 0 ${viewWidth} ${viewHeight}`}
                   preserveAspectRatio="none"
-                  aria-label={copy.highlightedRegionsAria(visibleBoxes.length)}
+                  aria-label={copy.highlightedRegionsAria(overlayItems.length)}
                   className="pointer-events-none absolute inset-0 size-full"
                 >
-                  {visibleBoxes.map((box, index) => {
-                    const rect = toViewBoxRect(box.bbox, imageSize, dpi);
+                  {overlayItems.map(({ box, index, rect }) => {
                     const color = severityColor(box.severity);
                     const label = localizeHighlightLabel(
                       box.label,
@@ -612,14 +777,17 @@ export function PdfPageViewer({
                       index,
                       language,
                     );
-                    const strokeWidth = Math.max(1.5, viewWidth * 0.0025);
-                    const fontSize = Math.max(6, viewWidth * 0.016);
-                    // Keep the label inside the page: place it just inside
-                    // the top edge when the box starts at the very top.
-                    const labelY =
-                      rect.y - fontSize * 0.35 > fontSize
-                        ? rect.y - fontSize * 0.35
-                        : rect.y + fontSize * 1.15;
+                    const fontSize = Math.max(
+                      6,
+                      Math.min(viewWidth, viewHeight) * 0.016,
+                    );
+                    const labelLayout = computeOverlayLabelLayout(
+                      rect,
+                      label,
+                      viewWidth,
+                      viewHeight,
+                      fontSize,
+                    );
                     return (
                       <g key={index}>
                         <title>{`${label} — ${box.bbox.coord_space} (${box.bbox.x0}, ${box.bbox.y0})–(${box.bbox.x1}, ${box.bbox.y1})`}</title>
@@ -631,17 +799,30 @@ export function PdfPageViewer({
                           fill={color}
                           fillOpacity={0.08}
                           stroke={color}
-                          strokeWidth={strokeWidth}
+                          strokeWidth={1.75}
+                          vectorEffect="non-scaling-stroke"
+                        />
+                        <rect
+                          x={labelLayout.pillX}
+                          y={labelLayout.pillY}
+                          width={labelLayout.pillWidth}
+                          height={labelLayout.pillHeight}
+                          rx={labelLayout.radius}
+                          fill="var(--card)"
+                          fillOpacity={0.92}
+                          stroke={color}
+                          strokeWidth={1}
                           vectorEffect="non-scaling-stroke"
                         />
                         <text
-                          x={rect.x + strokeWidth * 2}
-                          y={labelY}
+                          x={labelLayout.textX}
+                          y={labelLayout.textY}
                           fontSize={fontSize}
+                          fontWeight={600}
                           fontFamily="var(--ms-font-mono, monospace)"
                           fill={color}
                         >
-                          {label}
+                          {labelLayout.text}
                         </text>
                       </g>
                     );

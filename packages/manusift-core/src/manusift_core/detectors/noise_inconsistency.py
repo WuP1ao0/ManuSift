@@ -73,6 +73,7 @@ import numpy as np
 from PIL import Image
 
 from ..contracts import Finding, ParsedDoc
+from ..runtime_cache import is_synthetic_chart_cached, read_scaled_gray_cached
 from .base import DetectorResult
 
 
@@ -344,18 +345,21 @@ class NoiseInconsistencyDetector:
 
     def run(self, doc: ParsedDoc) -> DetectorResult:
         findings: list[Finding] = []
+        seen_paths: set[str] = set()
         for i, img in enumerate(doc.images):
             path = img.image_path
-            if not path:
+            if not path or path in seen_paths:
                 continue
-            arr = _read_image(path)
-            if arr is None:
+            seen_paths.add(path)
+            if is_synthetic_chart_cached(path, doc=doc):
                 continue
+            scaled = read_scaled_gray_cached(path, max_side=512, doc=doc)
+            if scaled is None:
+                continue
+            arr = scaled[0]
             h, w = arr.shape
             if h < BLOCK_SIZE * 2 or w < BLOCK_SIZE * 2:
                 continue
-            # Skip synthetic bar charts / line diagrams where sharp edges
-            # on solid fills masquerade as noise inconsistencies.
             if _is_chart_or_flat(arr):
                 continue
             noise, rows, cols = _noise_map(arr)

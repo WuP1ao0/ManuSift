@@ -12,12 +12,40 @@ from __future__ import annotations
 
 import math
 import re
+from statistics import NormalDist
 from typing import Any
 
-from scipy import stats as scipy_stats
-
 from ..contracts import ExtractedTable, Finding, ParsedDoc, Severity
+from ..stats_algo import _reg_inc_beta, chi2_sf_approx
 from .base import DetectorResult
+
+
+def _t_survival(t_abs: float, df: float) -> float:
+    if t_abs <= 0.0 or df <= 0.0:
+        return 1.0
+    x = df / (df + t_abs * t_abs)
+    return _reg_inc_beta(x, df / 2.0, 0.5)
+
+
+def _f_survival(f_stat: float, df1: float, df2: float) -> float:
+    if f_stat <= 0.0 or df1 <= 0.0 or df2 <= 0.0:
+        return 1.0
+    x = df2 / (df2 + df1 * f_stat)
+    return _reg_inc_beta(x, df2 / 2.0, df1 / 2.0)
+
+_STD_NORM = NormalDist(0.0, 1.0)
+
+
+def _norm_cdf(z: float) -> float:
+    return float(_STD_NORM.cdf(z))
+
+
+def _norm_sf(z: float) -> float:
+    return max(0.0, min(1.0, 0.5 * math.erfc(z / math.sqrt(2.0))))
+
+
+def _norm_ppf(p: float) -> float:
+    return float(_STD_NORM.inv_cdf(max(1e-15, min(1.0 - 1e-15, p))))
 
 
 _REFERENCES_HEADING_RE = re.compile(
@@ -128,7 +156,7 @@ def _baseline_row_pvalue(arms: list[tuple[float, float, int]]) -> float | None:
         if df_denom <= 1e-18:
             return None
         df = (denom_v * denom_v) / df_denom
-        p = float(2.0 * scipy_stats.t.sf(t_stat, df))
+        p = float(_t_survival(t_stat, df))
         return max(0.0, min(1.0, p))
 
     n_tot = sum(n for _, _, n in arms)
@@ -142,7 +170,7 @@ def _baseline_row_pvalue(arms: list[tuple[float, float, int]]) -> float | None:
     df1 = k - 1
     df2 = n_tot - k
     f_stat = (ss_between / df1) / (ss_within / df2)
-    p = float(scipy_stats.f.sf(f_stat, df1, df2))
+    p = float(_f_survival(f_stat, df1, df2))
     return max(0.0, min(1.0, p))
 
 
@@ -262,6 +290,9 @@ class ClinicalStatIntegrityDetector:
         findings: list[Finding] = []
         is_matched = bool(_MATCHED_STUDY_RE.search(full_body_text))
         is_rct = bool(_RCT_MENTION_RE.search(full_body_text))
+        # Carlisle's baseline randomization test is ONLY statistically valid on randomized trials.
+        if not is_rct:
+            return findings
 
         for table in doc.tables or []:
             headers = [str(h or "").strip() for h in (table.headers or [])]
@@ -348,14 +379,14 @@ class ClinicalStatIntegrityDetector:
 
             eps = 1e-15
             clamped = [max(eps, min(1.0 - eps, p)) for _, p in row_pvals]
-            z_scores = [float(scipy_stats.norm.ppf(p)) for p in clamped]
+            z_scores = [_norm_ppf(p) for p in clamped]
             z_stouffer = sum(z_scores) / math.sqrt(k)
-            p_stouffer = float(scipy_stats.norm.cdf(z_stouffer))
+            p_stouffer = _norm_cdf(z_stouffer)
 
             chi2_diff = -2.0 * sum(math.log(p) for p in clamped)
-            p_fisher_diff = float(scipy_stats.chi2.sf(chi2_diff, 2 * k))
+            p_fisher_diff = float(chi2_sf_approx(chi2_diff, 2 * k))
             chi2_sim = -2.0 * sum(math.log(1.0 - p) for p in clamped)
-            p_fisher_sim = float(scipy_stats.chi2.sf(chi2_sim, 2 * k))
+            p_fisher_sim = float(chi2_sf_approx(chi2_sim, 2 * k))
 
             loc = (
                 f"Page {page_0idx + 1} (Table {table.table_id})"
@@ -654,9 +685,9 @@ class ClinicalStatIntegrityDetector:
                     abs_log_min = min(abs(math.log(max(est - u_est, 1e-12))), abs(math.log(est + u_est)))
                 abs_log_max = max(abs(math.log(max(est - u_est, 1e-12))), abs(math.log(est + u_est)))
 
-                p_wald_lo = float(2.0 * scipy_stats.norm.sf(abs_log_max / se_min))
-                p_wald_hi = float(2.0 * scipy_stats.norm.sf(abs_log_min / se_max))
-                p_wald_nom = float(2.0 * scipy_stats.norm.sf(abs(math.log(est)) / max(se_nom, 1e-9)))
+                p_wald_lo = float(2.0 * _norm_sf(abs_log_max / se_min))
+                p_wald_hi = float(2.0 * _norm_sf(abs_log_min / se_max))
+                p_wald_nom = float(2.0 * _norm_sf(abs(math.log(est)) / max(se_nom, 1e-9)))
 
                 op = p_op or "="
                 decision_reversal = (

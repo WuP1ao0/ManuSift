@@ -25,6 +25,7 @@ from .contracts import (
     ScreenRequest,
     ScreenResult,
     TableSliceResponse,
+    VlmVisualCandidate,
 )
 from .jobs_db import JobStore
 
@@ -353,6 +354,41 @@ class WorkerManager:
                 out,
             )
             return PageRenderResponse.model_validate_json(out.read_text(encoding="utf-8"))
+        finally:
+            out.unlink(missing_ok=True)
+
+    async def prepare_visual_crops(
+        self,
+        doc_hash: str,
+        job_result_path: Path,
+        *,
+        max_candidates: int = 6,
+    ) -> list[VlmVisualCandidate]:
+        out = self.cas.probes_dir / f"vlm_crops_{doc_hash}_{uuid.uuid4().hex[:6]}.json"
+        try:
+            await self._run_oneshot_worker(
+                [
+                    "prepare-visual-crops",
+                    "--doc-hash", doc_hash,
+                    "--job-result", str(job_result_path),
+                    "--max-candidates", str(max_candidates),
+                    "--cas-root", str(self.cas.root),
+                ],
+                out,
+            )
+            raw = json.loads(out.read_text(encoding="utf-8"))
+            return [VlmVisualCandidate.model_validate(item) for item in raw]
+        finally:
+            out.unlink(missing_ok=True)
+
+    async def extract_phashes(self, doc_hash: str) -> list[dict[str, object]]:
+        out = self.cas.probes_dir / f"phashes_{doc_hash}_{uuid.uuid4().hex[:6]}.json"
+        try:
+            await self._run_oneshot_worker(
+                ["extract-phashes", "--doc-hash", doc_hash, "--cas-root", str(self.cas.root)],
+                out,
+            )
+            return list(json.loads(out.read_text(encoding="utf-8")))
         finally:
             out.unlink(missing_ok=True)
 

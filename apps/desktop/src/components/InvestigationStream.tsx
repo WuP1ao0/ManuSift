@@ -21,6 +21,7 @@ import {
   ScreeningActionTree,
 } from "@/components/ActionTraceTree";
 import type { NormalizedAgentNode } from "@/components/ActionTraceTree";
+import { EnrichmentActionsBar } from "@/components/EnrichmentActionsBar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -29,6 +30,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import type { ManuSiftApiClient } from "@/lib/api";
 import {
   formatCompactMs,
   getDetectorLabel,
@@ -38,7 +40,9 @@ import {
   getVerdictLabel,
 } from "@/lib/i18n";
 import {
+  localizeCoverageReason,
   localizeIssueTitle,
+  localizeModality,
   localizeOfflineAnswer,
 } from "@/lib/forensicTranslate";
 import type {
@@ -76,6 +80,9 @@ export interface InvestigationStreamProps {
   language?: UiLanguage;
   screeningSteps?: LiveScreeningStep[];
   screeningElapsedMs?: number | null;
+  api?: ManuSiftApiClient | null;
+  onJumpToPage?: (page: number) => void;
+  onRefreshActiveJob?: () => void;
 }
 
 const SEVERITY_ORDER: Record<Severity, number> = {
@@ -776,6 +783,9 @@ export function InvestigationStream({
   language = "en",
   screeningSteps = [],
   screeningElapsedMs = null,
+  api = null,
+  onJumpToPage,
+  onRefreshActiveJob,
 }: InvestigationStreamProps): React.JSX.Element {
   const copy = getUiCopy(language);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -785,11 +795,23 @@ export function InvestigationStream({
 
   const [issuesExpanded, setIssuesExpanded] = useState(true);
   const [showAllIssues, setShowAllIssues] = useState(false);
+  const [coverageExpanded, setCoverageExpanded] = useState(() =>
+    Boolean(activeResult?.evidence_coverage?.clearance_withheld),
+  );
 
   useEffect(() => {
     setIssuesExpanded(true);
     setShowAllIssues(false);
   }, [activeResult?.job_id]);
+
+  useEffect(() => {
+    setCoverageExpanded(
+      Boolean(activeResult?.evidence_coverage?.clearance_withheld),
+    );
+  }, [
+    activeResult?.job_id,
+    activeResult?.evidence_coverage?.clearance_withheld,
+  ]);
 
   const sortedIssues = useMemo(
     () => (activeResult ? sortIssues(activeResult.issues) : []),
@@ -1010,10 +1032,37 @@ export function InvestigationStream({
               className="gap-3 border border-border bg-background p-3.5 shadow-none"
             >
               {(() => {
-                const verdictLabel = getVerdictLabel(
-                  activeResult.verdict,
-                  language,
+                const coverage = activeResult.evidence_coverage ?? null;
+                const isClearanceWithheld =
+                  activeResult.verdict === "clean" &&
+                  Boolean(coverage?.clearance_withheld);
+                const verdictLabel = isClearanceWithheld
+                  ? coverage?.sufficiency_status === "partial_coverage"
+                    ? copy.coverage.partialWithheld
+                    : copy.coverage.insufficientWithheld
+                  : getVerdictLabel(activeResult.verdict, language);
+                const verdictDot = isClearanceWithheld
+                  ? "bg-sev-medium"
+                  : verdictDotClass(activeResult.verdict);
+                const abstentionReasons = coverage?.abstention_reasons ?? [];
+                const unverifiableReasons =
+                  coverage?.unverifiable_reasons ?? [];
+                const checkedModalities = coverage?.checked_modalities ?? [];
+                const missingModalities = coverage?.missing_modalities ?? [];
+                const showCoverageNotice = Boolean(
+                  coverage &&
+                    (coverage.clearance_withheld ||
+                      coverage.abstention_recommended ||
+                      unverifiableReasons.length > 0 ||
+                      missingModalities.length > 0),
                 );
+                const coverageHeading = coverage?.clearance_withheld
+                  ? copy.coverage.withheldNoticeTitle
+                  : coverage?.sufficiency_status === "partial_coverage"
+                    ? copy.coverage.partialWithheld
+                    : coverage?.sufficiency_status === "insufficient_evidence"
+                      ? copy.coverage.insufficientWithheld
+                      : copy.coverage.sufficient;
                 const filename =
                   overview?.source_filename ||
                   `${copy.drawer.screenedDocumentFallback} ${activeResult.doc_hash.slice(0, 12)}`;
@@ -1051,13 +1100,20 @@ export function InvestigationStream({
                       <div className="flex shrink-0 items-center gap-1.5">
                         <Badge
                           variant="secondary"
-                          className="gap-1.5 border-border bg-muted px-2.5 py-0.5 text-[11px] font-semibold text-foreground uppercase"
+                          data-testid="screening-verdict-badge"
+                          data-withheld={
+                            isClearanceWithheld ? "true" : undefined
+                          }
+                          className={cn(
+                            "gap-1.5 border-border bg-muted px-2.5 py-0.5 text-[11px] font-semibold text-foreground",
+                            isClearanceWithheld ? "normal-case" : "uppercase",
+                          )}
                         >
                           <span
                             aria-hidden
                             className={cn(
                               "size-1.5 shrink-0 rounded-full",
-                              verdictDotClass(activeResult.verdict),
+                              verdictDot,
                             )}
                           />
                           {verdictLabel}
@@ -1112,6 +1168,135 @@ export function InvestigationStream({
                         </div>
                       ))}
                     </div>
+
+                    {showCoverageNotice && coverage ? (
+                      <Collapsible
+                        open={coverageExpanded}
+                        onOpenChange={setCoverageExpanded}
+                      >
+                        <div
+                          data-testid="coverage-notice"
+                          className="rounded-md border border-border bg-muted"
+                        >
+                          <CollapsibleTrigger asChild>
+                            <button
+                              type="button"
+                              className="flex w-full cursor-pointer items-center justify-between gap-2 px-2.5 py-2 text-left text-[12px] font-semibold text-foreground transition-colors hover:bg-accent/60 focus-visible:rounded-md focus-visible:outline-2 focus-visible:outline-ring"
+                            >
+                              <span className="inline-flex min-w-0 items-center gap-2">
+                                <span
+                                  aria-hidden
+                                  className="size-1.5 shrink-0 rounded-full bg-sev-medium"
+                                />
+                                <span className="truncate">
+                                  {coverageHeading}
+                                </span>
+                              </span>
+                              {coverageExpanded ? (
+                                <ChevronDown
+                                  className="size-3.5 shrink-0 text-muted-foreground"
+                                  aria-hidden
+                                />
+                              ) : (
+                                <ChevronRight
+                                  className="size-3.5 shrink-0 text-muted-foreground"
+                                  aria-hidden
+                                />
+                              )}
+                            </button>
+                          </CollapsibleTrigger>
+
+                          <CollapsibleContent className="flex flex-col gap-2 border-t border-border px-2.5 py-2 text-[11.5px]">
+                            {coverage.clearance_withheld ? (
+                              <p className="leading-relaxed text-foreground-secondary">
+                                {copy.coverage.withheldNoticeDesc}
+                              </p>
+                            ) : null}
+
+                            {abstentionReasons.length > 0 ? (
+                              <div className="flex flex-col gap-1">
+                                <span className="text-[10.5px] font-semibold text-muted-foreground">
+                                  {copy.coverage.abstentionReasonsLabel}
+                                </span>
+                                <ul className="flex list-disc flex-col gap-0.5 pl-4 text-foreground">
+                                  {abstentionReasons.map((reason) => (
+                                    <li key={reason}>
+                                      {localizeCoverageReason(reason, language)}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            ) : null}
+
+                            {unverifiableReasons.length > 0 ? (
+                              <div className="flex flex-col gap-1">
+                                <span className="text-[10.5px] font-semibold text-muted-foreground">
+                                  {copy.coverage.unverifiableReasonsLabel}
+                                </span>
+                                <ul className="flex list-disc flex-col gap-0.5 pl-4 text-foreground-secondary">
+                                  {unverifiableReasons.map((reason) => (
+                                    <li key={reason}>
+                                      {localizeCoverageReason(reason, language)}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            ) : null}
+
+                            {checkedModalities.length > 0 ||
+                            missingModalities.length > 0 ? (
+                              <div className="flex flex-col gap-1.5">
+                                {checkedModalities.length > 0 ? (
+                                  <div className="flex flex-wrap items-center gap-1">
+                                    <span className="mr-1 text-[10.5px] font-semibold text-muted-foreground">
+                                      {copy.coverage.checkedModalitiesLabel}
+                                      {language === "zh" ? "：" : ":"}
+                                    </span>
+                                    {checkedModalities.map((mod) => (
+                                      <span
+                                        key={mod}
+                                        className="inline-flex items-center gap-1 rounded border border-border bg-background px-1.5 py-px text-[10.5px] text-foreground"
+                                      >
+                                        <span
+                                          aria-hidden
+                                          className="size-1.5 shrink-0 rounded-full bg-verdict-clean"
+                                        />
+                                        {localizeModality(mod, language)}
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : null}
+
+                                {missingModalities.length > 0 ? (
+                                  <div className="flex flex-wrap items-center gap-1">
+                                    <span className="mr-1 text-[10.5px] font-semibold text-muted-foreground">
+                                      {copy.coverage.missingModalitiesLabel}
+                                      {language === "zh" ? "：" : ":"}
+                                    </span>
+                                    {missingModalities.map((mod) => (
+                                      <span
+                                        key={mod}
+                                        className="inline-flex items-center gap-1 rounded border border-border bg-background px-1.5 py-px text-[10.5px] text-foreground-secondary"
+                                      >
+                                        <span
+                                          aria-hidden
+                                          className="size-1.5 shrink-0 rounded-full bg-sev-medium"
+                                        />
+                                        {localizeModality(mod, language)}
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : null}
+                              </div>
+                            ) : null}
+
+                            <div className="border-t border-border pt-1.5 font-mono text-[10.5px] text-muted-foreground tabular-nums">
+                              {copy.coverage.countsSummary(coverage)}
+                            </div>
+                          </CollapsibleContent>
+                        </div>
+                      </Collapsible>
+                    ) : null}
 
                     {detectorErrors.length > 0 ? (
                       <div className="flex items-center gap-1.5 rounded-md border border-border bg-muted px-2.5 py-1.5 text-[11.5px] text-foreground">
@@ -1264,6 +1449,20 @@ export function InvestigationStream({
                         </Button>
                       ))}
                     </div>
+
+                    {api ? (
+                      <div className="border-t border-border pt-2.5">
+                        <EnrichmentActionsBar
+                          api={api}
+                          jobId={activeResult.job_id}
+                          docHash={activeResult.doc_hash}
+                          language={language}
+                          onSelectFindingId={onSelectFindingId}
+                          onJumpToPage={onJumpToPage}
+                          onRefreshActiveJob={onRefreshActiveJob}
+                        />
+                      </div>
+                    ) : null}
                   </>
                 );
               })()}

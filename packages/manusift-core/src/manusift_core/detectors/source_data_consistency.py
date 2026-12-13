@@ -19,14 +19,23 @@ OCR figure numbers against companions.
 """
 from __future__ import annotations
 
+import math
 import os
 import re
+import time
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any, Iterable
 
 from ..contracts import Finding, ParsedDoc
 from .base import DetectorResult
+
+# Giant-workbook indexing & latency budgets for Source Data consistency checks.
+MAX_SRC_NUMBERS_PER_WORKBOOK = 25_000
+MAX_SRC_NUMBERS_TOTAL = 50_000
+MAX_PDF_NUMBERS_TOTAL = 25_000
+MAX_SECONDS_BUDGET = 1.5
+_NUM_START_CHARS = frozenset("0123456789+-.")
 
 _PDF_KINDS = frozenset(
     {"pdf_native", "pdf_plumber", "pdf_text_table", "pdf_text_stat", "ocr"}
@@ -59,8 +68,20 @@ def _env_flag(name: str, default: bool = True) -> bool:
     return raw not in {"0", "false", "off", "no"}
 
 
-def _parse_number(text: str) -> float | None:
-    t = (text or "").strip().replace(",", "")
+def _parse_number(text: Any) -> float | None:
+    if text is None or isinstance(text, bool):
+        return None
+    if isinstance(text, (int, float)):
+        try:
+            val = float(text)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return val if (math.isfinite(val) and abs(val) <= 1e18) else None
+    t = str(text).strip()
+    if not t or t[0] not in _NUM_START_CHARS:
+        return None
+    if "," in t:
+        t = t.replace(",", "")
     if t.endswith("%"):
         t = t[:-1].strip()
     if not t:
@@ -68,14 +89,12 @@ def _parse_number(text: str) -> float | None:
     if t.startswith(".") and re.fullmatch(r"\.\d+", t):
         t = "0" + t
     try:
-        if _NUM_RE.match(t) or re.fullmatch(r"[+-]?\d+(?:\.\d+)?", t):
-            return float(t)
-    except (TypeError, ValueError):
+        val = float(t)
+    except (TypeError, ValueError, OverflowError):
         return None
-    try:
-        return float(t)
-    except (TypeError, ValueError):
+    if not math.isfinite(val) or abs(val) > 1e18:
         return None
+    return val
 
 
 def _round_key(v: float, nd: int = 4) -> float:
@@ -126,34 +145,115 @@ def infer_fig_key(*parts: str) -> str | None:
     return None
 
 
-def collect_numbers(
+def _collect_numbers_and_figs(
     tables: Iterable[Any],
     *,
     kinds: frozenset[str],
-) -> tuple[list[float], list[str]]:
+    max_per_workbook: int | None = None,
+    max_total: int | None = None,
+    deadline: float | None = None,
+) -> tuple[list[float], list[str], dict[str, list[float]], bool]:
+    """Single-pass bounded numeric collector producing both flat numbers and fig buckets."""
+    matched: list[Any] = [
+        t for t in tables if str(getattr(t, "source_kind", "") or "") in kinds
+    ]
+    # Count tables per workbook so multi-sheet giant workbooks distribute their
+    # numeric budget evenly across sheets instead of filling up on Sheet 1 alone.
+    tables_per_wb: Counter[str] = Counter()
+    for t in matched:
+        wb_key = str(getattr(t, "source_path", "") or "") or str(
+            getattr(t, "table_id", "") or ""
+        )
+        tables_per_wb[wb_key] += 1
+
     nums: list[float] = []
     labels: list[str] = []
-    for t in tables:
+    buckets: dict[str, list[float]] = defaultdict(list)
+    wb_counts: Counter[str] = Counter()
+    capped = False
+
+    for t in matched:
+        if deadline is not None and time.perf_counter() >= deadline:
+            capped = True
+            break
+        if max_total is not None and len(nums) >= max_total:
+            capped = True
+            break
         sk = str(getattr(t, "source_kind", "") or "")
-        if sk not in kinds:
-            continue
         fig = str(getattr(t, "fig_name", "") or "")
         sheet = str(getattr(t, "sheet_name", "") or "")
         tid = str(getattr(t, "table_id", "") or "")
         sp = str(getattr(t, "source_path", "") or "")
         label = fig or sheet or Path(sp).name or tid or sk
         labels.append(label)
+
+        wb_key = sp or tid
+        wb_used = wb_counts[wb_key]
+        if max_per_workbook is not None and wb_used >= max_per_workbook:
+            capped = True
+            continue
+        per_table_cap: int | None = None
+        if max_per_workbook is not None:
+            n_wb_tables = max(1, tables_per_wb[wb_key])
+            fair_share = max(500, max_per_workbook // n_wb_tables)
+            per_table_cap = min(fair_share, max_per_workbook - wb_used)
+
+        fig_key = infer_fig_key(fig, sheet, sp, Path(sp).name) or "_untagged"
+        bucket = buckets[fig_key]
         headers = getattr(t, "headers", None) or []
         rows = getattr(t, "rows", None) or []
-        for cell in list(headers):
-            v = _parse_number(str(cell))
+        t_added = 0
+
+        for cell in headers:
+            if (per_table_cap is not None and t_added >= per_table_cap) or (
+                max_total is not None and len(nums) >= max_total
+            ):
+                capped = True
+                break
+            v = _parse_number(cell)
             if v is not None:
                 nums.append(v)
-        for row in rows:
+                bucket.append(v)
+                t_added += 1
+
+        for r_idx, row in enumerate(rows):
+            if (r_idx & 255) == 0 and deadline is not None and time.perf_counter() >= deadline:
+                capped = True
+                break
+            if (per_table_cap is not None and t_added >= per_table_cap) or (
+                max_total is not None and len(nums) >= max_total
+            ):
+                capped = True
+                break
             for cell in row:
-                v = _parse_number(str(cell))
+                v = _parse_number(cell)
                 if v is not None:
                     nums.append(v)
+                    bucket.append(v)
+                    t_added += 1
+                    if (per_table_cap is not None and t_added >= per_table_cap) or (
+                        max_total is not None and len(nums) >= max_total
+                    ):
+                        capped = True
+                        break
+        wb_counts[wb_key] += t_added
+    return nums, labels, dict(buckets), capped
+
+
+def collect_numbers(
+    tables: Iterable[Any],
+    *,
+    kinds: frozenset[str],
+    max_numbers: int | None = MAX_SRC_NUMBERS_TOTAL,
+    deadline: float | None = None,
+) -> tuple[list[float], list[str]]:
+    nums, labels, _, _ = _collect_numbers_and_figs(
+        tables,
+        kinds=kinds,
+        max_per_workbook=MAX_SRC_NUMBERS_PER_WORKBOOK if kinds == _SRC_KINDS else None,
+        max_total=max_numbers,
+        deadline=deadline,
+    )
     return nums, labels
 
 
@@ -161,31 +261,18 @@ def collect_by_fig_key(
     tables: Iterable[Any],
     *,
     kinds: frozenset[str],
+    max_numbers: int | None = MAX_SRC_NUMBERS_TOTAL,
+    deadline: float | None = None,
 ) -> dict[str, list[float]]:
     """Group numeric cells by inferred SI/PDF figure key."""
-    buckets: dict[str, list[float]] = defaultdict(list)
-    for t in tables:
-        sk = str(getattr(t, "source_kind", "") or "")
-        if sk not in kinds:
-            continue
-        fig = str(getattr(t, "fig_name", "") or "")
-        sheet = str(getattr(t, "sheet_name", "") or "")
-        sp = str(getattr(t, "source_path", "") or "")
-        key = infer_fig_key(fig, sheet, sp, Path(sp).name)
-        if not key:
-            key = "_untagged"
-        headers = getattr(t, "headers", None) or []
-        rows = getattr(t, "rows", None) or []
-        for cell in list(headers):
-            v = _parse_number(str(cell))
-            if v is not None:
-                buckets[key].append(v)
-        for row in rows:
-            for cell in row:
-                v = _parse_number(str(cell))
-                if v is not None:
-                    buckets[key].append(v)
-    return dict(buckets)
+    _, _, buckets, _ = _collect_numbers_and_figs(
+        tables,
+        kinds=kinds,
+        max_per_workbook=MAX_SRC_NUMBERS_PER_WORKBOOK if kinds == _SRC_KINDS else None,
+        max_total=max_numbers,
+        deadline=deadline,
+    )
+    return buckets
 
 
 def multiset_missing_fraction(
@@ -193,6 +280,7 @@ def multiset_missing_fraction(
     reference: list[float],
     *,
     multi_precision: bool = True,
+    deadline: float | None = None,
 ) -> tuple[float, int, int]:
     """Fraction of query multiset counts not covered by reference.
 
@@ -204,12 +292,16 @@ def multiset_missing_fraction(
     if multi_precision:
         index_by_key: dict[float, list[int]] = defaultdict(list)
         for idx, v in enumerate(reference):
+            if (idx & 2047) == 0 and deadline is not None and time.perf_counter() >= deadline:
+                break
             for k in _ordered_match_keys(v):
                 index_by_key[k].append(idx)
         used = [False] * len(reference)
         missing = 0
         total = 0
-        for v in query:
+        for q_idx, v in enumerate(query):
+            if (q_idx & 2047) == 0 and deadline is not None and time.perf_counter() >= deadline:
+                break
             total += 1
             hit = False
             for k in _ordered_match_keys(v):
@@ -238,12 +330,39 @@ def multiset_missing_fraction(
     return (missing / total if total else 0.0), missing, total
 
 
-def overlap_fraction(a: list[float], b: list[float]) -> float:
+def overlap_fraction(
+    a: list[float],
+    b: list[float],
+    *,
+    deadline: float | None = None,
+) -> float:
     """Fraction of a covered by b (1 - missing)."""
-    miss, _, total = multiset_missing_fraction(a, b)
+    miss, _, total = multiset_missing_fraction(a, b, deadline=deadline)
     if total == 0:
         return 0.0
     return 1.0 - miss
+
+
+_TRUNCATION_FLAG_KEYS = (
+    "truncated_rows",
+    "truncated_sheets",
+    "truncated_cols",
+    "deadline_hit",
+)
+
+
+def _any_table_truncated(
+    tables: Iterable[Any],
+    *,
+    kinds: frozenset[str],
+) -> bool:
+    for t in tables:
+        if str(getattr(t, "source_kind", "") or "") not in kinds:
+            continue
+        info = getattr(t, "truncation_info", None)
+        if isinstance(info, dict) and any(info.get(k) for k in _TRUNCATION_FLAG_KEYS):
+            return True
+    return False
 
 
 class SourceDataConsistencyDetector:
@@ -255,11 +374,24 @@ class SourceDataConsistencyDetector:
         if not _env_flag("MANUSIFT_SOURCE_DATA_CONSISTENCY", True):
             return DetectorResult(detector=self.name, findings=[], ok=True)
 
+        deadline = time.perf_counter() + MAX_SECONDS_BUDGET
         tables = getattr(doc, "tables", None) or []
-        pdf_nums, pdf_labels = collect_numbers(tables, kinds=_PDF_KINDS)
-        src_nums, src_labels = collect_numbers(tables, kinds=_SRC_KINDS)
-        src_by_fig = collect_by_fig_key(tables, kinds=_SRC_KINDS)
-        pdf_by_fig = collect_by_fig_key(tables, kinds=_PDF_KINDS)
+        pdf_nums, pdf_labels, pdf_by_fig, pdf_capped = _collect_numbers_and_figs(
+            tables,
+            kinds=_PDF_KINDS,
+            max_total=MAX_PDF_NUMBERS_TOTAL,
+            deadline=deadline,
+        )
+        src_nums, src_labels, src_by_fig, src_capped = _collect_numbers_and_figs(
+            tables,
+            kinds=_SRC_KINDS,
+            max_per_workbook=MAX_SRC_NUMBERS_PER_WORKBOOK,
+            max_total=MAX_SRC_NUMBERS_TOTAL,
+            deadline=deadline,
+        )
+        src_truncated = bool(
+            src_capped or _any_table_truncated(tables, kinds=_SRC_KINDS)
+        )
 
         # Also harvest figure mentions from PDF text for soft SI alignment
         text_blob = "\n".join(
@@ -318,6 +450,8 @@ class SourceDataConsistencyDetector:
         si_alignments: list[dict[str, Any]] = []
         poor_si: list[dict[str, Any]] = []
         for fig_key, snums in sorted(src_by_fig.items()):
+            if time.perf_counter() >= deadline:
+                break
             if fig_key == "_untagged" or len(snums) < 6:
                 continue
             # Prefer PDF table bucket with same key; else full PDF multiset
@@ -326,10 +460,10 @@ class SourceDataConsistencyDetector:
             if len(pool) < 4:
                 continue
             # SI → PDF coverage (how many SI numbers appear in PDF)
-            cov = overlap_fraction(snums, pool)
+            cov = overlap_fraction(snums, pool, deadline=deadline)
             # PDF-bucket → SI coverage when we have a dedicated PDF fig table
             cov_pdf = (
-                overlap_fraction(pref, snums) if len(pref) >= 4 else None
+                overlap_fraction(pref, snums, deadline=deadline) if len(pref) >= 4 else None
             )
             rec = {
                 "fig_key": fig_key,
@@ -383,12 +517,20 @@ class SourceDataConsistencyDetector:
             )
 
         # Global multiset checks (original behaviour, multi-precision)
-        if len(pdf_nums) >= 8:
+        if len(pdf_nums) >= 8 and time.perf_counter() < deadline:
             miss_frac, miss_n, total = multiset_missing_fraction(
-                pdf_nums, src_nums
+                pdf_nums, src_nums, deadline=deadline
             )
             if miss_frac >= 0.35 and miss_n >= 10:
-                sev = "high" if miss_frac >= 0.65 else "medium"
+                # Cap to medium on full data; demote to info when companion Source Data
+                # was truncated/capped so incomplete indexing never inflates missing-fraction FPs.
+                sev = "info" if src_truncated else "medium"
+                trunc_note = (
+                    " Companion Source Data was truncated by ingest/indexing caps, "
+                    "so this missing fraction is an upper bound (demoted to info)."
+                    if src_truncated
+                    else ""
+                )
                 findings.append(
                     Finding.make(
                         trace_id=doc.trace_id,
@@ -400,7 +542,7 @@ class SourceDataConsistencyDetector:
                             f"({miss_n}/{total}) have no matching value in companion "
                             f"xlsx/csv (source cells={len(src_nums)}). "
                             "Possible incomplete SI, transcription error, or "
-                            "PDF/table extraction noise."
+                            f"PDF/table extraction noise.{trunc_note}"
                         ),
                         location="PDF tables ↔ Source Data",
                         raw={
@@ -412,6 +554,7 @@ class SourceDataConsistencyDetector:
                             "missing_count": miss_n,
                             "pdf_total": total,
                             "source_total": len(src_nums),
+                            "source_truncated": src_truncated,
                             "pdf_tables": pdf_labels[:20],
                             "source_tables": src_labels[:20],
                             "si_alignments": si_alignments[:20],
@@ -419,8 +562,10 @@ class SourceDataConsistencyDetector:
                     )
                 )
 
-            inv_frac, inv_n, inv_total = multiset_missing_fraction(
-                src_nums, pdf_nums
+            inv_frac, inv_n, inv_total = (
+                multiset_missing_fraction(src_nums, pdf_nums, deadline=deadline)
+                if time.perf_counter() < deadline
+                else (0.0, 0, 0)
             )
             if inv_frac >= 0.55 and inv_n >= 30 and len(pdf_nums) >= 20:
                 findings.append(
@@ -552,5 +697,7 @@ class SourceDataConsistencyDetector:
                     [k for k in src_by_fig if k != "_untagged"]
                 ),
                 "n_si_alignments": len(si_alignments),
+                "budget_capped": bool(pdf_capped or src_capped or time.perf_counter() >= deadline),
+                "source_truncated": src_truncated,
             },
         )

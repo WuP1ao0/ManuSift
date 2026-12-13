@@ -1,0 +1,3034 @@
+{
+  "shard": "s2_excel_springer_plos_frontiers",
+  "cohort": "excel_paired",
+  "count": 25,
+  "paired_count": 25,
+  "negatives": [
+    {
+      "pos_doi": "10.7554/elife.34532",
+      "doi": "10.7554/elife.26476",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "chem_materials",
+      "modality": "image_reuse",
+      "match_tier": 1,
+      "title": "Simultaneous enumeration of cancer and immune cell types from bulk tumor gene expression data",
+      "journal": "eLife",
+      "journal_source_id": "https://openalex.org/S1336409049",
+      "year": 2017,
+      "pmcid": "5718706",
+      "authors": [
+        {
+          "id": "a5052539967",
+          "orcid": "0000-0002-0100-0323",
+          "display_name": "Julien Racle"
+        },
+        {
+          "id": "a5091090292",
+          "orcid": "0000-0003-2306-5555",
+          "display_name": "Kaat de Jonge"
+        },
+        {
+          "id": "a5019263813",
+          "orcid": "0000-0002-5979-7654",
+          "display_name": "Petra Baumgaertner"
+        },
+        {
+          "id": "a5079146691",
+          "orcid": "0000-0003-2031-3250",
+          "display_name": "Daniel E. Speiser"
+        },
+        {
+          "id": "a5017097104",
+          "orcid": "0000-0002-3952-0930",
+          "display_name": "David Gfeller"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\af6073e146bb__elife-26476-supp1.xlsx",
+          "filename": "af6073e146bb__elife-26476-supp1.xlsx",
+          "ext": ".xlsx",
+          "bytes": 4881907,
+          "sha256": "f47fb21de5bb8351a90d4307a54f80a8cc4b1f4a3bba82295bf1d60f3ad5622e",
+          "source": "europepmc_suppl_zip",
+          "source_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC5718706/supplementaryFiles#elife-26476-supp1.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\af6073e146bb__elife-26476-supp2.xlsx",
+          "filename": "af6073e146bb__elife-26476-supp2.xlsx",
+          "ext": ".xlsx",
+          "bytes": 3029027,
+          "sha256": "047c5108663fa2716a5da7bba2338db8c82d9c00a8fb1d2e8afbf0eebe77d92f",
+          "source": "europepmc_suppl_zip",
+          "source_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC5718706/supplementaryFiles#elife-26476-supp2.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\af6073e146bb__elife-26476-supp3.xlsx",
+          "filename": "af6073e146bb__elife-26476-supp3.xlsx",
+          "ext": ".xlsx",
+          "bytes": 45490,
+          "sha256": "11ed524b7335a13024cd88be8ce5936a81b9ef4817f9a2f7448da74765327860",
+          "source": "europepmc_suppl_zip",
+          "source_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC5718706/supplementaryFiles#elife-26476-supp3.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\af6073e146bb.pdf",
+      "pdf_sha256": "fe1b9916dcae9bf2e7ad0f427180365f6de3886a4d656408a45bfb980ed6ca6d",
+      "raw_sha256": "fe1b9916dcae9bf2e7ad0f427180365f6de3886a4d656408a45bfb980ed6ca6d",
+      "page_count": 71,
+      "embedded_images": 1,
+      "bytes": 11700193,
+      "avg_chars_per_page": 1814.6901408450703,
+      "red_stamp_max_ratio": 0.0,
+      "metadata": {
+        "format": "PDF 1.5",
+        "title": "30312004",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "Appligent AppendPDF Pro 5.5",
+        "producer": "Mac OS X 10.12.6 Quartz PDFContext",
+        "creationDate": "D:20170901020703-07'00'",
+        "modDate": "D:20261213034718-08'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "preprint_repo",
+      "source_url": "https://www.biorxiv.org/content/biorxiv/early/2017/09/01/117788.full.pdf",
+      "pair_id": "s2_pair_021"
+    },
+    {
+      "pos_doi": "10.1371/journal.pone.0164571",
+      "doi": "10.1371/journal.pone.0118571",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "clinical_epi",
+      "modality": "stats_inconsistency",
+      "match_tier": 1,
+      "title": "Future Coastal Population Growth and Exposure to Sea-Level Rise and Coastal Flooding - A Global Assessment",
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "year": 2015,
+      "pmcid": "4367969",
+      "authors": [
+        {
+          "id": "a5026993302",
+          "orcid": "0000-0003-0015-2314",
+          "display_name": "Barbara Neumann"
+        },
+        {
+          "id": "a5068995222",
+          "orcid": "0000-0002-3906-5544",
+          "display_name": "Athanasios Thomas Vafeidis"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Juliane Zimmermann"
+        },
+        {
+          "id": "a5061579265",
+          "orcid": "0000-0002-9715-1109",
+          "display_name": "Robert James Nicholls"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\3e02d7fd9fdd__file.xlsx",
+          "filename": "3e02d7fd9fdd__file.xlsx",
+          "ext": ".xlsx",
+          "bytes": 316935,
+          "sha256": "731fab660ff11a0e7ac8cbc1096599f8b04eab1f154c07e992b41fbdb9fe1fce",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pone.0118571/1/pone.0118571.s004.xlsx?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T084628Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=768d7631affddb9043fd041c9fa8d5fa92c8a9061a85d4c59e29490eb29f34e5"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\3e02d7fd9fdd.pdf",
+      "pdf_sha256": "efd3a546aced443e81fa0e5b26b23d1af0426b9173e7cc45d08c97ac8f32276f",
+      "raw_sha256": "efd3a546aced443e81fa0e5b26b23d1af0426b9173e7cc45d08c97ac8f32276f",
+      "page_count": 34,
+      "embedded_images": 41,
+      "bytes": 1657326,
+      "avg_chars_per_page": 3494.6176470588234,
+      "red_stamp_max_ratio": 0.00335,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Future Coastal Population Growth and Exposure to Sea-Level Rise and Coastal Flooding - A Global Assessment",
+        "author": "Barbara Neumann, Athanasios T. Vafeidis, Juliane Zimmermann, Robert J. Nicholls",
+        "subject": "",
+        "keywords": "",
+        "creator": "Arbortext Advanced Print Publisher 11.0.2857/W Unicode-x64",
+        "producer": "Acrobat Distiller 11.0 (Windows); modified using iTextSharp™ 5.5.3 ©2000-2014 iText Group NV (AGPL-version)",
+        "creationDate": "D:20150521154507+05'30'",
+        "modDate": "D:20150521154528+05'30'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "plos_printable",
+      "source_url": "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0118571&type=printable",
+      "pair_id": "s2_pair_010"
+    },
+    {
+      "pos_doi": "10.1007/s00280-022-04428-0",
+      "doi": "10.1007/s00280-021-04310-5",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "chem_materials",
+      "modality": "table_source_data",
+      "match_tier": 1,
+      "title": "Oncolytic virotherapy reverses chemoresistance in osteosarcoma by suppressing MDR1 expression",
+      "journal": "Cancer Chemotherapy and Pharmacology",
+      "journal_source_id": "https://openalex.org/S117498271",
+      "year": 2021,
+      "pmcid": "",
+      "authors": [
+        {
+          "id": "a5113848409",
+          "orcid": "0000-0001-8245-4249",
+          "display_name": "Kazuhisa Sugiu"
+        },
+        {
+          "id": "a5015421086",
+          "orcid": "0000-0003-4658-1050",
+          "display_name": "Hiroshi Tazawa"
+        },
+        {
+          "id": "a5058700697",
+          "orcid": "0000-0002-4028-0786",
+          "display_name": "Joe Hasei"
+        },
+        {
+          "id": "a5089374451",
+          "orcid": "0000-0002-4210-759x",
+          "display_name": "Yasuaki Yamakawa"
+        },
+        {
+          "id": "a5024634262",
+          "orcid": "",
+          "display_name": "Toshinori Omori"
+        },
+        {
+          "id": "a5061966576",
+          "orcid": "0009-0005-0270-7071",
+          "display_name": "Tadashi Komatsubara"
+        },
+        {
+          "id": "a5058524580",
+          "orcid": "0000-0002-3415-2796",
+          "display_name": "Yusuke Mochizuki"
+        },
+        {
+          "id": "a5021885153",
+          "orcid": "0000-0002-4642-5448",
+          "display_name": "Hiroya Kondo"
+        },
+        {
+          "id": "a5018715608",
+          "orcid": "0000-0002-0498-5017",
+          "display_name": "Shuhei Osaki"
+        },
+        {
+          "id": "a5048311006",
+          "orcid": "0000-0003-4257-9180",
+          "display_name": "Tomohiro Fujiwara"
+        },
+        {
+          "id": "a5065384314",
+          "orcid": "0000-0002-4790-933x",
+          "display_name": "Aki Yoshida"
+        },
+        {
+          "id": "a5020130249",
+          "orcid": "0000-0002-1775-850x",
+          "display_name": "Toshiyuki Kunisada"
+        },
+        {
+          "id": "a5031352565",
+          "orcid": "0000-0001-9066-4959",
+          "display_name": "Koji Ueda"
+        },
+        {
+          "id": "a5114045812",
+          "orcid": "",
+          "display_name": "Yasuo Urata"
+        },
+        {
+          "id": "a5049100460",
+          "orcid": "0000-0002-3610-8211",
+          "display_name": "Shunsuke Kagawa"
+        },
+        {
+          "id": "a5005444399",
+          "orcid": "0000-0003-1732-9307",
+          "display_name": "Toshifumi Ozaki"
+        },
+        {
+          "id": "a5068717107",
+          "orcid": "0000-0002-5377-6051",
+          "display_name": "Toshiyoshi Fujiwara"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\e9e5bca2597a__280_2021_4310_MOESM2_ESM.xlsx",
+          "filename": "e9e5bca2597a__280_2021_4310_MOESM2_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 25243,
+          "sha256": "a3948bb2c68a8e92728934817ee551233b26032acdadb9755cc44652a0be336c",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1007%2Fs00280-021-04310-5/MediaObjects/280_2021_4310_MOESM2_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\e9e5bca2597a.pdf",
+      "pdf_sha256": "c361b1de34105c67bb37b53d2e9597eba0b0da177c7516d6f7800c7d8254413a",
+      "raw_sha256": "c361b1de34105c67bb37b53d2e9597eba0b0da177c7516d6f7800c7d8254413a",
+      "page_count": 27,
+      "embedded_images": 0,
+      "bytes": 521632,
+      "avg_chars_per_page": 1764.851851851852,
+      "red_stamp_max_ratio": 0.0,
+      "metadata": {
+        "format": "PDF 1.7",
+        "title": "",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "Microsoft® Word 2016",
+        "producer": "Microsoft® Word 2016",
+        "creationDate": "D:20210608084155+09'00'",
+        "modDate": "D:20210608084155+09'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "oa_repo_pdf",
+      "source_url": "https://ousar.lib.okayama-u.ac.jp/files/public/6/62897/20211202101612782940/K0006446_fulltext.pdf",
+      "pair_id": "s2_pair_008"
+    },
+    {
+      "pos_doi": "10.1007/s10803-021-05120-7",
+      "doi": "10.1038/s41588-022-01148-2",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "psych_econ_social",
+      "modality": "table_source_data",
+      "match_tier": 2,
+      "title": "Integrating de novo and inherited variants in 42,607 autism cases identifies mutations in new moderate-risk genes",
+      "journal": "Nature Genetics",
+      "journal_source_id": "https://openalex.org/S137905309",
+      "year": 2022,
+      "pmcid": "9470534",
+      "authors": [
+        {
+          "id": "a5082994193",
+          "orcid": "0000-0003-2350-081x",
+          "display_name": "Xueya Zhou"
+        },
+        {
+          "id": "a5006993209",
+          "orcid": "0000-0003-4266-1301",
+          "display_name": "Pamela Feliciano"
+        },
+        {
+          "id": "a5100723541",
+          "orcid": "0000-0002-3730-5102",
+          "display_name": "Chang Shu"
+        },
+        {
+          "id": "a5102901776",
+          "orcid": "0000-0002-5179-087x",
+          "display_name": "Tianyun Wang"
+        },
+        {
+          "id": "a5049005208",
+          "orcid": "0000-0001-5328-4631",
+          "display_name": "Irina Astrovskaya"
+        },
+        {
+          "id": "a5022449046",
+          "orcid": "0009-0006-5650-6109",
+          "display_name": "Jacob B. Hall"
+        },
+        {
+          "id": "a5026241140",
+          "orcid": "0000-0002-9240-789x",
+          "display_name": "Joseph U. Obiajulu"
+        },
+        {
+          "id": "a5084123483",
+          "orcid": "0009-0002-6206-3069",
+          "display_name": "Jessica R. Wright"
+        },
+        {
+          "id": "a5008412432",
+          "orcid": "0009-0008-4414-6614",
+          "display_name": "Shwetha Canchi Murali"
+        },
+        {
+          "id": "a5081211564",
+          "orcid": "",
+          "display_name": "Simon Xu"
+        },
+        {
+          "id": "a5058060024",
+          "orcid": "0000-0002-3586-3442",
+          "display_name": "Leo Brueggeman"
+        },
+        {
+          "id": "a5066028991",
+          "orcid": "0000-0002-7503-9976",
+          "display_name": "Taylor Thomas"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Olena Marchenko"
+        },
+        {
+          "id": "a5006431517",
+          "orcid": "",
+          "display_name": "Christopher Fleisch"
+        },
+        {
+          "id": "a5108260833",
+          "orcid": "",
+          "display_name": "Sarah Barns"
+        },
+        {
+          "id": "a5013977738",
+          "orcid": "0000-0001-9217-4865",
+          "display_name": "LeeAnne Green Snyder"
+        },
+        {
+          "id": "a5010428577",
+          "orcid": "0000-0002-3315-8950",
+          "display_name": "Bing Han"
+        },
+        {
+          "id": "a5011479553",
+          "orcid": "0000-0002-9225-9874",
+          "display_name": "Timothy S. Chang"
+        },
+        {
+          "id": "a5065768941",
+          "orcid": "0000-0001-8246-6477",
+          "display_name": "Tychele N. Turner"
+        },
+        {
+          "id": "a5045150068",
+          "orcid": "0000-0003-0646-7528",
+          "display_name": "William T. Harvey"
+        },
+        {
+          "id": "a5060773615",
+          "orcid": "0000-0002-9606-2235",
+          "display_name": "Andrew Nishida"
+        },
+        {
+          "id": "a5078218872",
+          "orcid": "0000-0002-4141-0095",
+          "display_name": "Brian J. O’Roak"
+        },
+        {
+          "id": "a5018481303",
+          "orcid": "0000-0003-2896-3450",
+          "display_name": "Daniel H. Geschwind"
+        },
+        {
+          "id": "a5046231304",
+          "orcid": "0000-0002-3346-9636",
+          "display_name": "Adrienne L. Adams"
+        },
+        {
+          "id": "a5110945701",
+          "orcid": "",
+          "display_name": "Alpha Amatya"
+        },
+        {
+          "id": "a5079988642",
+          "orcid": "",
+          "display_name": "Alicia Andrus"
+        },
+        {
+          "id": "a5107893958",
+          "orcid": "",
+          "display_name": "Asif Bashar"
+        },
+        {
+          "id": "a5060682302",
+          "orcid": "",
+          "display_name": "Anna F. Berman"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Alison Brown"
+        },
+        {
+          "id": "a5078812152",
+          "orcid": "",
+          "display_name": "Alexies Camba"
+        },
+        {
+          "id": "a5034216413",
+          "orcid": "0000-0001-9537-8601",
+          "display_name": "Amanda C. Gulsrud"
+        },
+        {
+          "id": "a5023220906",
+          "orcid": "",
+          "display_name": "Anthony D. Krentz"
+        },
+        {
+          "id": "a5011406364",
+          "orcid": "",
+          "display_name": "Amanda D. Shocklee"
+        },
+        {
+          "id": "a5047538799",
+          "orcid": "0000-0001-7087-1432",
+          "display_name": "Amy Esler"
+        },
+        {
+          "id": "a5072083393",
+          "orcid": "0000-0003-3787-1590",
+          "display_name": "Alex Lash"
+        },
+        {
+          "id": "a5096256749",
+          "orcid": "",
+          "display_name": "Anne Fanta"
+        },
+        {
+          "id": "a5025057760",
+          "orcid": "0000-0003-4116-6990",
+          "display_name": "Ali S. Fatemi"
+        },
+        {
+          "id": "a5038420554",
+          "orcid": "0000-0003-1600-9985",
+          "display_name": "Angela M. Fish"
+        },
+        {
+          "id": "a5021963703",
+          "orcid": "",
+          "display_name": "Alexandra Goler"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Antonio Gonzalez"
+        },
+        {
+          "id": "a5026646617",
+          "orcid": "0000-0002-2260-3975",
+          "display_name": "Anibal Gutierrez"
+        },
+        {
+          "id": "a5048800466",
+          "orcid": "0000-0002-9860-8625",
+          "display_name": "Antonio Y. Hardan"
+        },
+        {
+          "id": "a5063485528",
+          "orcid": "",
+          "display_name": "Amy Hess"
+        },
+        {
+          "id": "a5096146403",
+          "orcid": "",
+          "display_name": "Anna Hirshman"
+        },
+        {
+          "id": "a5064862726",
+          "orcid": "",
+          "display_name": "Alison Holbrook"
+        },
+        {
+          "id": "a5143932176",
+          "orcid": "",
+          "display_name": "Andrea J. Ace"
+        },
+        {
+          "id": "a5089163662",
+          "orcid": "0000-0003-1925-7810",
+          "display_name": "Anthony J. Griswold"
+        },
+        {
+          "id": "a5113995904",
+          "orcid": "0009-0003-8054-8147",
+          "display_name": "Angela J. Gruber"
+        },
+        {
+          "id": "a5108678611",
+          "orcid": "",
+          "display_name": "Andrea Jarratt"
+        },
+        {
+          "id": "a5096065530",
+          "orcid": "",
+          "display_name": "Anna Jelinek"
+        },
+        {
+          "id": "a5091867171",
+          "orcid": "0000-0002-2756-9454",
+          "display_name": "Alissa B. Jorgenson"
+        },
+        {
+          "id": "a5109849778",
+          "orcid": "",
+          "display_name": "Aline Olimpia Ramírez Juárez"
+        },
+        {
+          "id": "a5114028358",
+          "orcid": "",
+          "display_name": "Annes Kim"
+        },
+        {
+          "id": "a5109584252",
+          "orcid": "",
+          "display_name": "Alex Kitaygorodsky"
+        },
+        {
+          "id": "a5018759486",
+          "orcid": "",
+          "display_name": "Addie Luo"
+        },
+        {
+          "id": "a5075322368",
+          "orcid": "0000-0003-1150-3976",
+          "display_name": "Angela L. Rachubinski"
+        },
+        {
+          "id": "a5089802981",
+          "orcid": "0000-0002-1357-5829",
+          "display_name": "Allison Wainer"
+        },
+        {
+          "id": "a5017237436",
+          "orcid": "0000-0003-0298-6267",
+          "display_name": "Amy M. Daniels"
+        },
+        {
+          "id": "a5063311650",
+          "orcid": "",
+          "display_name": "Anup Mankar"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Andrew Mason"
+        },
+        {
+          "id": "a5061063714",
+          "orcid": "0000-0002-5645-8622",
+          "display_name": "Alexandra Miceli"
+        },
+        {
+          "id": "a5053886456",
+          "orcid": "0000-0002-7008-7637",
+          "display_name": "Anna L. Milliken"
+        },
+        {
+          "id": "a5077756608",
+          "orcid": "",
+          "display_name": "Amy Morales-Lara"
+        },
+        {
+          "id": "a5077587317",
+          "orcid": "",
+          "display_name": "Alexandra N. Stephens"
+        },
+        {
+          "id": "a5102489764",
+          "orcid": "",
+          "display_name": "Ai Nhu Nguyen"
+        },
+        {
+          "id": "a5056340221",
+          "orcid": "",
+          "display_name": "Amy G. Nicholson"
+        },
+        {
+          "id": "a5072923576",
+          "orcid": "",
+          "display_name": "Anna Marie Paolicelli"
+        },
+        {
+          "id": "a5070626083",
+          "orcid": "",
+          "display_name": "Alexander P. McKenzie"
+        },
+        {
+          "id": "a5110907896",
+          "orcid": "0000-0001-8030-0078",
+          "display_name": "Abha R. Gupta"
+        },
+        {
+          "id": "a5095566414",
+          "orcid": "",
+          "display_name": "A Raven"
+        },
+        {
+          "id": "a5096098415",
+          "orcid": "",
+          "display_name": "Anna Rhea"
+        },
+        {
+          "id": "a5058490882",
+          "orcid": "0000-0001-6276-8312",
+          "display_name": "Andrea R. Simon"
+        },
+        {
+          "id": "a5077965251",
+          "orcid": "0000-0001-8633-0032",
+          "display_name": "Aubrie Soucy"
+        },
+        {
+          "id": "a5005610402",
+          "orcid": "0000-0002-0257-0010",
+          "display_name": "Amy R. Swanson"
+        },
+        {
+          "id": "a5018518196",
+          "orcid": "",
+          "display_name": "Anthony Sziklay"
+        },
+        {
+          "id": "a5096324112",
+          "orcid": "",
+          "display_name": "Amber Tallbull"
+        },
+        {
+          "id": "a5096065531",
+          "orcid": "",
+          "display_name": "Angela Tesng"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Audrey Ward"
+        },
+        {
+          "id": "a5103885614",
+          "orcid": "",
+          "display_name": "Allyson Zick"
+        },
+        {
+          "id": "a5080685264",
+          "orcid": "",
+          "display_name": "Brittani A. Hilscher"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Brandi Bell"
+        },
+        {
+          "id": "a5114028360",
+          "orcid": "",
+          "display_name": "Barbara Enright"
+        },
+        {
+          "id": "a5143902761",
+          "orcid": "",
+          "display_name": "Beverly E. Robertson"
+        },
+        {
+          "id": "a5058914435",
+          "orcid": "",
+          "display_name": "Brenda Hauf"
+        },
+        {
+          "id": "a5108818381",
+          "orcid": "",
+          "display_name": "Bill Jensen"
+        },
+        {
+          "id": "a5096225508",
+          "orcid": "",
+          "display_name": "Brandon Lobisi"
+        },
+        {
+          "id": "a5039261129",
+          "orcid": "",
+          "display_name": "Brianna M. Vernoia"
+        },
+        {
+          "id": "a5096360454",
+          "orcid": "",
+          "display_name": "Brady Schwind"
+        },
+        {
+          "id": "a5096128733",
+          "orcid": "",
+          "display_name": "Bonnie VanMetre"
+        },
+        {
+          "id": "a5012860439",
+          "orcid": "0000-0003-4512-398x",
+          "display_name": "Craig A. Erickson"
+        },
+        {
+          "id": "a5103104676",
+          "orcid": "0000-0003-2515-6901",
+          "display_name": "Catherine A.W. Sullivan"
+        },
+        {
+          "id": "a5035293442",
+          "orcid": "0000-0001-5030-0229",
+          "display_name": "Charles M. Albright"
+        },
+        {
+          "id": "a5020716621",
+          "orcid": "",
+          "display_name": "Claudine Anglo"
+        },
+        {
+          "id": "a5096065532",
+          "orcid": "",
+          "display_name": "Cate Buescher"
+        },
+        {
+          "id": "a5013118838",
+          "orcid": "0000-0003-4475-2805",
+          "display_name": "Catherine C. Bradley"
+        },
+        {
+          "id": "a5030088636",
+          "orcid": "",
+          "display_name": "Claudia Campo-Soria"
+        },
+        {
+          "id": "a5086676078",
+          "orcid": "0000-0003-0376-2302",
+          "display_name": "Cheryl Cohen"
+        },
+        {
+          "id": "a5004911308",
+          "orcid": "0000-0002-3396-8822",
+          "display_name": "Costanza Colombi"
+        },
+        {
+          "id": "a5096225509",
+          "orcid": "",
+          "display_name": "Chris Diggins"
+        },
+        {
+          "id": "a5047446598",
+          "orcid": "",
+          "display_name": "Catherine A. Edmonson"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\39de8019131c__41588_2022_1148_MOESM4_ESM.xlsx",
+          "filename": "39de8019131c__41588_2022_1148_MOESM4_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 6298724,
+          "sha256": "c6685c157ae220a1e5576cf4f2f9293d71fe64e71d1fcbd417754ba2fdc94a0c",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41588-022-01148-2/MediaObjects/41588_2022_1148_MOESM4_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\39de8019131c__41588_2022_1148_MOESM5_ESM.xlsx",
+          "filename": "39de8019131c__41588_2022_1148_MOESM5_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 9654202,
+          "sha256": "ba730a84fd1fcb602388b3d597c3a517ccd461516aa0792022143ba4753f6f0d",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41588-022-01148-2/MediaObjects/41588_2022_1148_MOESM5_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\39de8019131c__41588_2022_1148_MOESM6_ESM.xlsx",
+          "filename": "39de8019131c__41588_2022_1148_MOESM6_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 210649,
+          "sha256": "c7e7451bb2bdcc7658d43680a9ff22269ab33af9fe4aafd38670a7ded1d2395e",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41588-022-01148-2/MediaObjects/41588_2022_1148_MOESM6_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\39de8019131c.pdf",
+      "pdf_sha256": "d6772f117e484660a472a66cd55c63649c60c47d1b869def73b20bc0f77f4dae",
+      "raw_sha256": "d6772f117e484660a472a66cd55c63649c60c47d1b869def73b20bc0f77f4dae",
+      "page_count": 44,
+      "embedded_images": 50,
+      "bytes": 15827594,
+      "avg_chars_per_page": 3479.6136363636365,
+      "red_stamp_max_ratio": 0.0,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Integrating de novo and inherited variants in over 42,607 autism cases identifies mutations in new moderate risk genes",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "Word",
+        "producer": "macOS Version 11.6 (Build 20G165) Quartz PDFContext",
+        "creationDate": "D:20211006212010Z",
+        "modDate": "D:20261213002950-08'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "preprint_repo",
+      "source_url": "https://www.medrxiv.org/content/medrxiv/early/2021/10/11/2021.10.08.21264256.full.pdf",
+      "pair_id": "s2_pair_006"
+    },
+    {
+      "pos_doi": "10.1007/s11011-022-01026-0",
+      "doi": "10.1007/s11011-023-01160-3",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "psych_econ_social",
+      "modality": "table_source_data",
+      "match_tier": 1,
+      "title": "Network pharmacology and bioinformatics approach reveals the therapeutic mechanism of action of curcumin in Alzheimer disease",
+      "journal": "Metabolic Brain Disease",
+      "journal_source_id": "https://openalex.org/S31409034",
+      "year": 2023,
+      "pmcid": "",
+      "authors": [
+        {
+          "id": "a5066217247",
+          "orcid": "0009-0008-2873-0781",
+          "display_name": "Deepanshi Vijh"
+        },
+        {
+          "id": "a5051055907",
+          "orcid": "",
+          "display_name": "Md Ali Imam"
+        },
+        {
+          "id": "a5026418741",
+          "orcid": "0000-0003-0759-713x",
+          "display_name": "Mohd Maksuf Ul Haque"
+        },
+        {
+          "id": "a5101547964",
+          "orcid": "0009-0004-2192-9844",
+          "display_name": "Subhajit Das"
+        },
+        {
+          "id": "a5066278286",
+          "orcid": "0000-0001-9060-7970",
+          "display_name": "Asimul Islam"
+        },
+        {
+          "id": "a5078315190",
+          "orcid": "0000-0001-6693-0401",
+          "display_name": "Md. Zubbair Malik"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\74181104a864__11011_2023_1160_MOESM1_ESM.xlsx",
+          "filename": "74181104a864__11011_2023_1160_MOESM1_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 14820,
+          "sha256": "7efa93b708dd3371ac72a883c3b2e89ab59d88924bfcd788833c12830699ca1a",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1007%2Fs11011-023-01160-3/MediaObjects/11011_2023_1160_MOESM1_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\74181104a864.pdf",
+      "pdf_sha256": "699dd1cc3037d51fab7d2cef99f438ad9806e116d1df0dd9cc78b08a2464aa98",
+      "raw_sha256": "699dd1cc3037d51fab7d2cef99f438ad9806e116d1df0dd9cc78b08a2464aa98",
+      "page_count": 29,
+      "embedded_images": 8,
+      "bytes": 3527828,
+      "avg_chars_per_page": 2042.2758620689656,
+      "red_stamp_max_ratio": 0.00282,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "Chromium",
+        "producer": "Skia/PDF m106",
+        "creationDate": "D:20231016183424+00'00'",
+        "modDate": "D:20231016183424+00'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "preprint_repo",
+      "source_url": "https://www.researchsquare.com/article/rs-1582127/latest.pdf",
+      "pair_id": "s2_pair_009"
+    },
+    {
+      "pos_doi": "10.1007/s12672-021-00453-2",
+      "doi": "10.1007/s12672-022-00466-5",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "clinical_epi",
+      "modality": "table_source_data",
+      "match_tier": 1,
+      "title": "The clinicopathological characteristics, prognosis and immune microenvironment mapping in MSI-H/MMR-D endometrial carcinomas",
+      "journal": "Discover Oncology",
+      "journal_source_id": "https://openalex.org/S4210213696",
+      "year": 2022,
+      "pmcid": "8894509",
+      "authors": [
+        {
+          "id": "a5076370267",
+          "orcid": "0000-0001-7363-319x",
+          "display_name": "Yue Guo"
+        },
+        {
+          "id": "a5042661840",
+          "orcid": "0000-0002-0088-6599",
+          "display_name": "Yin Liu"
+        },
+        {
+          "id": "a5034690941",
+          "orcid": "0000-0002-2880-5068",
+          "display_name": "Wei Zhang"
+        },
+        {
+          "id": "a5087514570",
+          "orcid": "0000-0003-3418-5739",
+          "display_name": "Heng Luo"
+        },
+        {
+          "id": "a5053277853",
+          "orcid": "0000-0002-6094-1801",
+          "display_name": "Ping Shu"
+        },
+        {
+          "id": "a5108820038",
+          "orcid": "0000-0002-8213-2853",
+          "display_name": "Guofang Chen"
+        },
+        {
+          "id": "a5088928154",
+          "orcid": "0000-0001-5209-4131",
+          "display_name": "Yuping Li"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\bf0511a0c2e0__12672_2022_466_MOESM2_ESM.xlsx",
+          "filename": "bf0511a0c2e0__12672_2022_466_MOESM2_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 77939,
+          "sha256": "a65993b88a8cd5afaea8b64c62e11bf23af320b8e3ba380f017a2d5848d8c3c3",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1007%2Fs12672-022-00466-5/MediaObjects/12672_2022_466_MOESM2_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\bf0511a0c2e0.pdf",
+      "pdf_sha256": "42476ce4bdef8b5506a0d7b1c4aaa806cc354a89b5d88932d4071aff3f8c1530",
+      "raw_sha256": "42476ce4bdef8b5506a0d7b1c4aaa806cc354a89b5d88932d4071aff3f8c1530",
+      "page_count": 13,
+      "embedded_images": 6,
+      "bytes": 3105774,
+      "avg_chars_per_page": 2361.0,
+      "red_stamp_max_ratio": 0.00292,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "Chromium",
+        "producer": "Skia/PDF m92",
+        "creationDate": "D:20220303065128+00'00'",
+        "modDate": "D:20220303065128+00'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "preprint_repo",
+      "source_url": "https://www.researchsquare.com/article/rs-952055/latest.pdf",
+      "pair_id": "s2_pair_007"
+    },
+    {
+      "pos_doi": "10.1371/journal.pbio.1002336",
+      "doi": "10.1371/journal.pbio.1002352",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "chem_materials",
+      "modality": "table_source_data",
+      "match_tier": 1,
+      "title": "Microbial Hub Taxa Link Host and Abiotic Factors to Plant Microbiome Variation",
+      "journal": "PLoS Biology",
+      "journal_source_id": "https://openalex.org/S154343897",
+      "year": 2016,
+      "pmcid": "4720289",
+      "authors": [
+        {
+          "id": "a5005401565",
+          "orcid": "0000-0003-0732-094x",
+          "display_name": "Matthew T. Agler"
+        },
+        {
+          "id": "a5037581977",
+          "orcid": "",
+          "display_name": "Jonas Ruhe"
+        },
+        {
+          "id": "a5030805268",
+          "orcid": "0000-0001-5550-8029",
+          "display_name": "Samuel Kroll"
+        },
+        {
+          "id": "a5014176639",
+          "orcid": "",
+          "display_name": "Constanze Morhenn"
+        },
+        {
+          "id": "a5058382490",
+          "orcid": "0000-0003-1645-6021",
+          "display_name": "Sang‐Tae Kim"
+        },
+        {
+          "id": "a5003440649",
+          "orcid": "0000-0002-2114-7963",
+          "display_name": "Detlef Weigel"
+        },
+        {
+          "id": "a5047541392",
+          "orcid": "0000-0002-7924-116x",
+          "display_name": "Eric M. Kemen"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\bf0e36894fcd__file.xlsx",
+          "filename": "bf0e36894fcd__file.xlsx",
+          "ext": ".xlsx",
+          "bytes": 1068518,
+          "sha256": "bdcda68ca953756be638d7ecc02bc9906539817edb654906bbfbaa2ff0761495",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pbio.1002352/1/pbio.1002352.s001.xlsx?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T013753Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=c4c502bb5772a4c9040154b5a6e96cbff94b491e76a37e018ff6f9da4d42c96c"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\bf0e36894fcd.pdf",
+      "pdf_sha256": "7d31de396a87f37c4cca9ce7868f7c31c30928ff5fa3a7dafa880bfad1d8e555",
+      "raw_sha256": "7d31de396a87f37c4cca9ce7868f7c31c30928ff5fa3a7dafa880bfad1d8e555",
+      "page_count": 31,
+      "embedded_images": 40,
+      "bytes": 3710473,
+      "avg_chars_per_page": 3647.2903225806454,
+      "red_stamp_max_ratio": 0.00069,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Microbial Hub Taxa Link Host and Abiotic Factors to Plant Microbiome Variation",
+        "author": "Matthew T. Agler, Jonas Ruhe, Samuel Kroll, Constanze Morhenn, Sang-Tae Kim, Detlef Weigel, Eric M. Kemen",
+        "subject": "",
+        "keywords": "",
+        "creator": "Arbortext Advanced Print Publisher 11.0.2857/W Unicode-x64",
+        "producer": "Acrobat Distiller 10.0.0 (Windows); modified using iTextSharp™ 5.5.3 ©2000-2014 iText Group NV (AGPL-version)",
+        "creationDate": "D:20160115145632+05'30'",
+        "modDate": "D:20160115145732+05'30'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "plos_printable",
+      "source_url": "https://journals.plos.org/plosbiology/article/file?id=10.1371/journal.pbio.1002352&type=printable",
+      "pair_id": "s2_pair_020"
+    },
+    {
+      "pos_doi": "10.1371/journal.pbio.1002593",
+      "doi": "10.1371/journal.pbio.1002533",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "cs_ai_eng",
+      "modality": "table_source_data",
+      "match_tier": 1,
+      "title": "Revised Estimates for the Number of Human and Bacteria Cells in the Body",
+      "journal": "PLoS Biology",
+      "journal_source_id": "https://openalex.org/S154343897",
+      "year": 2016,
+      "pmcid": "4991899",
+      "authors": [
+        {
+          "id": "a5054727238",
+          "orcid": "0000-0002-1165-9818",
+          "display_name": "Ron Sender"
+        },
+        {
+          "id": "a5042701936",
+          "orcid": "0000-0002-7642-6556",
+          "display_name": "Shai Fuchs"
+        },
+        {
+          "id": "a5024451873",
+          "orcid": "0000-0003-1641-2299",
+          "display_name": "Ron Milo"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\f5253b36f690__file.xlsx",
+          "filename": "f5253b36f690__file.xlsx",
+          "ext": ".xlsx",
+          "bytes": 1109518,
+          "sha256": "e978fe477efc5bb9a6c0066b304f8d96a9d4ff86c12beeb6e854db5e22839d00",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pbio.1002533/1/pbio.1002533.s002.xlsx?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T053532Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=6f9f7cc9e57a6ef1cc2225411a9dd0e438d5d6cbe2227ed4f3b80e73ae807956"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\f5253b36f690.pdf",
+      "pdf_sha256": "23a547d8c8c95a665e6d2f8b7bdea4d1b0369b8273db5b13fd2b01a3f2b2f09b",
+      "raw_sha256": "23a547d8c8c95a665e6d2f8b7bdea4d1b0369b8273db5b13fd2b01a3f2b2f09b",
+      "page_count": 14,
+      "embedded_images": 19,
+      "bytes": 699471,
+      "avg_chars_per_page": 3400.214285714286,
+      "red_stamp_max_ratio": 0.00069,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Revised Estimates for the Number of Human and Bacteria Cells in the Body",
+        "author": "Ron Sender, Shai Fuchs, Ron Milo",
+        "subject": "",
+        "keywords": "",
+        "creator": "Arbortext Advanced Print Publisher 11.0.2857/W Unicode-x64",
+        "producer": "Acrobat Distiller 11.0 (Windows); modified using iTextSharp™ 5.5.3 ©2000-2014 iText Group NV (AGPL-version)",
+        "creationDate": "D:20160819211134+05'30'",
+        "modDate": "D:20160819211144+05'30'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "plos_printable",
+      "source_url": "https://journals.plos.org/plosbiology/article/file?id=10.1371/journal.pbio.1002533&type=printable",
+      "pair_id": "s2_pair_004"
+    },
+    {
+      "pos_doi": "10.1371/journal.pbio.3001113",
+      "doi": "10.1371/journal.pbio.3000959",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "chem_materials",
+      "modality": "table_source_data",
+      "match_tier": 1,
+      "title": "The evolving role of preprints in the dissemination of COVID-19 research and their impact on the science communication landscape",
+      "journal": "PLoS Biology",
+      "journal_source_id": "https://openalex.org/S154343897",
+      "year": 2021,
+      "pmcid": "8046348",
+      "authors": [
+        {
+          "id": "",
+          "orcid": "0000-0002-7582-6339",
+          "display_name": "Nicholas Fraser"
+        },
+        {
+          "id": "a5038807761",
+          "orcid": "0000-0002-3026-4723",
+          "display_name": "Liam Brierley"
+        },
+        {
+          "id": "",
+          "orcid": "0000-0003-1416-6223",
+          "display_name": "Gautam Dey"
+        },
+        {
+          "id": "a5019458028",
+          "orcid": "0000-0001-6610-9293",
+          "display_name": "Jessica Polka"
+        },
+        {
+          "id": "a5029031227",
+          "orcid": "0000-0003-2532-9438",
+          "display_name": "Máté Pálfy"
+        },
+        {
+          "id": "a5064977687",
+          "orcid": "0000-0003-2484-4331",
+          "display_name": "Federico Nanni"
+        },
+        {
+          "id": "a5061319266",
+          "orcid": "0000-0001-9039-9219",
+          "display_name": "Jonathon Alexis Coates"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\d8eadff14633__file.xlsx",
+          "filename": "d8eadff14633__file.xlsx",
+          "ext": ".xlsx",
+          "bytes": 10677,
+          "sha256": "ea4d0108984852bffafe5f611d509981c505b549683018b035e68eec7697917f",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pbio.3000959/3/pbio.3000959.s005.xlsx?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T070816Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=5d5a1040b9ef07577ecf46f02e5f92466eee0ac42498ebc1e63e75a5099747bf"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\d8eadff14633__file_282ef3e6.xlsx",
+          "filename": "d8eadff14633__file_282ef3e6.xlsx",
+          "ext": ".xlsx",
+          "bytes": 10283,
+          "sha256": "282ef3e6c17ed25c7d515d321556fcfd3c60272f5d6032eede8fc56b5cd786cd",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pbio.3000959/3/pbio.3000959.s006.xlsx?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T025840Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=2bdfca6127d0166fc565fdc763f6175de85242351042b92e95e0ecf7b6963f9f"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\d8eadff14633__file_0f4bff2b.xlsx",
+          "filename": "d8eadff14633__file_0f4bff2b.xlsx",
+          "ext": ".xlsx",
+          "bytes": 10289,
+          "sha256": "0f4bff2b5c6eb02d79e2cced166fee124768cd027dd94caf0ecc57bfd5cc6f90",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pbio.3000959/3/pbio.3000959.s007.xlsx?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T111333Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=5d0f362ed9daa3e006491ab9f4f865dc3563828b15baa44c70b3842335f856d8"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\d8eadff14633.pdf",
+      "pdf_sha256": "2b09ee9d19bf081e88f67b1885bc7d15324bcd23f9c6d12465c1fb6b28e3b9ba",
+      "raw_sha256": "2b09ee9d19bf081e88f67b1885bc7d15324bcd23f9c6d12465c1fb6b28e3b9ba",
+      "page_count": 28,
+      "embedded_images": 7,
+      "bytes": 3497083,
+      "avg_chars_per_page": 3523.4285714285716,
+      "red_stamp_max_ratio": 0.01337,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "The evolving role of preprints in the dissemination of COVID-19 research and their impact on the science communication landscape",
+        "author": "Nicholas Fraser, Liam Brierley, Gautam Dey, Jessica K. Polka, Máté Pálfy, Federico Nanni, Jonathon Alexis Coates",
+        "subject": "",
+        "keywords": "",
+        "creator": "Arbortext Advanced Print Publisher 11.0.3521/W Unicode-x64",
+        "producer": "PDFlib+PDI 9.0.6 (C++/Win64)",
+        "creationDate": "D:20210427125526+05'30'",
+        "modDate": "D:20210427125526+05'30'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "plos_printable",
+      "source_url": "https://journals.plos.org/plosbiology/article/file?id=10.1371/journal.pbio.3000959&type=printable",
+      "pair_id": "s2_pair_017"
+    },
+    {
+      "pos_doi": "10.1371/journal.pgen.1007888",
+      "doi": "10.1371/journal.pgen.1008114",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "clinical_epi",
+      "modality": "table_source_data",
+      "match_tier": 1,
+      "title": "Distinct evolutionary dynamics of horizontal gene transfer in drug resistant and virulent clones of Klebsiella pneumoniae",
+      "journal": "PLoS Genetics",
+      "journal_source_id": "https://openalex.org/S103870658",
+      "year": 2019,
+      "pmcid": "6483277",
+      "authors": [
+        {
+          "id": "a5040568953",
+          "orcid": "0000-0002-4033-6639",
+          "display_name": "Kelly L. Wyres"
+        },
+        {
+          "id": "a5082498266",
+          "orcid": "0000-0001-8349-0778",
+          "display_name": "Ryan R. Wick"
+        },
+        {
+          "id": "a5005072769",
+          "orcid": "0000-0003-3613-4839",
+          "display_name": "Louise M. Judd"
+        },
+        {
+          "id": "a5019438141",
+          "orcid": "",
+          "display_name": "Roni Froumine"
+        },
+        {
+          "id": "a5003813203",
+          "orcid": "0000-0003-4222-7484",
+          "display_name": "Alex Tokolyi"
+        },
+        {
+          "id": "a5030993787",
+          "orcid": "0000-0002-2637-2529",
+          "display_name": "Claire L. Gorrie"
+        },
+        {
+          "id": "a5001563532",
+          "orcid": "0000-0001-9590-6849",
+          "display_name": "Margaret M. C. Lam"
+        },
+        {
+          "id": "a5051736895",
+          "orcid": "0000-0002-2863-0907",
+          "display_name": "Sebastián Duchêne"
+        },
+        {
+          "id": "a5087822392",
+          "orcid": "0000-0002-5237-2506",
+          "display_name": "Adam W. J. Jenney"
+        },
+        {
+          "id": "a5080608098",
+          "orcid": "0000-0003-3949-2471",
+          "display_name": "Kathryn E. Holt"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\353cb69c4a6e__file.xlsx",
+          "filename": "353cb69c4a6e__file.xlsx",
+          "ext": ".xlsx",
+          "bytes": 27887,
+          "sha256": "7eb278db38a7f0008cff6f7d7093d02e4dc3822aea989cb0ae00e33fad53d6d1",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pgen.1008114/2/pgen.1008114.s001.xlsx?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T111706Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=4c61be4d7c0f91a0e1432f1d927ae279f04f9fcc73d8d7b66bb90d6447f65078"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\353cb69c4a6e__file_ad0106f5.xlsx",
+          "filename": "353cb69c4a6e__file_ad0106f5.xlsx",
+          "ext": ".xlsx",
+          "bytes": 1383307,
+          "sha256": "ad0106f5217b63084dca18be64863410ce06c606a3b518701a724a908a7f1361",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pgen.1008114/2/pgen.1008114.s002.xlsx?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T111707Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=7b173c4fecc90931d0ea5fb7bf6a31009c37341b5ad56906ac48550fb110c374"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\353cb69c4a6e.pdf",
+      "pdf_sha256": "f045743a4d17bd42828182aad7d93b6e3143292ce02e982dfeeaabf55ffd098f",
+      "raw_sha256": "f045743a4d17bd42828182aad7d93b6e3143292ce02e982dfeeaabf55ffd098f",
+      "page_count": 25,
+      "embedded_images": 31,
+      "bytes": 2619871,
+      "avg_chars_per_page": 3841.6,
+      "red_stamp_max_ratio": 0.00056,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "Distinct evolutionary dynamics of horizontal gene transfer in drug resistant and virulent clones of Klebsiella pneumoniae",
+        "author": "Kelly L. Wyres, Ryan R. Wick, Louise M. Judd, Roni Froumine, Alex Tokolyi, Claire L. Gorrie, Margaret M. C. Lam, Sebasti#_#x00E1;n Duch#_#x00EA;ne, Adam Jenney, Kathryn E. Holt",
+        "subject": "",
+        "keywords": "",
+        "creator": "Arbortext Advanced Print Publisher 11.0.3521/W Unicode-x64",
+        "producer": "PDFlib+PDI 9.0.6 (C++/Win64); modified using iTextSharp™ 5.5.3 ©2000-2014 iText Group NV (AGPL-version)",
+        "creationDate": "D:20190419122055+05'30'",
+        "modDate": "D:20190419122211+05'30'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "plos_printable",
+      "source_url": "https://journals.plos.org/plosgenetics/article/file?id=10.1371/journal.pgen.1008114&type=printable",
+      "pair_id": "s2_pair_019"
+    },
+    {
+      "pos_doi": "10.1371/journal.pone.0171271",
+      "doi": "10.1371/journal.pone.0157368",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "chem_materials",
+      "modality": "table_source_data",
+      "match_tier": 1,
+      "title": "Refinement of Triple-Negative Breast Cancer Molecular Subtypes: Implications for Neoadjuvant Chemotherapy Selection",
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "year": 2016,
+      "pmcid": "4911051",
+      "authors": [
+        {
+          "id": "a5072853514",
+          "orcid": "0000-0003-0407-5248",
+          "display_name": "Brian David Lehmann"
+        },
+        {
+          "id": "a5031509981",
+          "orcid": "0000-0002-6971-4525",
+          "display_name": "Bojana Jovanović"
+        },
+        {
+          "id": "a5100329981",
+          "orcid": "0000-0002-7995-6202",
+          "display_name": "Xi Chen"
+        },
+        {
+          "id": "a5005222149",
+          "orcid": "0000-0001-9846-8223",
+          "display_name": "Monica Valeria Estrada"
+        },
+        {
+          "id": "a5031736027",
+          "orcid": "",
+          "display_name": "Kimberly N. Johnson"
+        },
+        {
+          "id": "a5062656698",
+          "orcid": "0000-0003-2086-9670",
+          "display_name": "Yu Shyr"
+        },
+        {
+          "id": "a5045030798",
+          "orcid": "0000-0002-0116-0140",
+          "display_name": "Harold L. Moses"
+        },
+        {
+          "id": "a5017831693",
+          "orcid": "0000-0001-7227-1764",
+          "display_name": "Melinda E. Sanders"
+        },
+        {
+          "id": "a5032756469",
+          "orcid": "0000-0001-6268-6798",
+          "display_name": "Jennifer A. Pietenpol"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\00add1784cdb__file.xlsx",
+          "filename": "00add1784cdb__file.xlsx",
+          "ext": ".xlsx",
+          "bytes": 40079,
+          "sha256": "b7a595780d1d81c87bcb8d1b17a83cc12097205394b641fa34c7c4e7f403e9f7",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pone.0157368/1/pone.0157368.s006.xlsx?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T081643Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=d84a880c80743af80669e49955370c9d2a5acb2e33d92d535512664eb0d2f2fd"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\00add1784cdb__file_ec186032.xlsx",
+          "filename": "00add1784cdb__file_ec186032.xlsx",
+          "ext": ".xlsx",
+          "bytes": 989210,
+          "sha256": "ec1860326c3aca2d3ad1f0a3606db269d99719c5241bd1ee0319de66aa2ce853",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pone.0157368/1/pone.0157368.s007.xlsx?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T045324Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=895dfd3718752cc1c8c71f2ad570dda3087e9073f68500cd0e3176df4e107cb3"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\00add1784cdb__file_24bf8928.xlsx",
+          "filename": "00add1784cdb__file_24bf8928.xlsx",
+          "ext": ".xlsx",
+          "bytes": 451289,
+          "sha256": "24bf892817daf6aee3c1fab0dc18dfde57e30050240b2976841b002fa587ba37",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pone.0157368/1/pone.0157368.s008.xlsx?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T081646Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=2252d94c725077dfa2b9695535add0afc71cd29c218f65cbd3f71e784119b4be"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\00add1784cdb.pdf",
+      "pdf_sha256": "70bf7cbae0c4e14b80429bc0d92c820bfa8851c9b4d072c86b5aebb62d02711f",
+      "raw_sha256": "70bf7cbae0c4e14b80429bc0d92c820bfa8851c9b4d072c86b5aebb62d02711f",
+      "page_count": 22,
+      "embedded_images": 29,
+      "bytes": 5859912,
+      "avg_chars_per_page": 3227.181818181818,
+      "red_stamp_max_ratio": 0.00336,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Refinement of Triple-Negative Breast Cancer Molecular Subtypes: Implications for Neoadjuvant Chemotherapy Selection",
+        "author": "Brian D. Lehmann, Bojana Jovanović, Xi Chen, Monica V. Estrada, Kimberly N. Johnson, Yu Shyr, Harold L. Moses, Melinda E. Sanders, Jennifer A. Pietenpol",
+        "subject": "",
+        "keywords": "",
+        "creator": "Arbortext Advanced Print Publisher 11.0.2857/W Unicode-x64",
+        "producer": "Acrobat Distiller 11.0 (Windows); modified using iTextSharp™ 5.5.3 ©2000-2014 iText Group NV (AGPL-version)",
+        "creationDate": "D:20160614093700+05'30'",
+        "modDate": "D:20160614093724+05'30'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "plos_printable",
+      "source_url": "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0157368&type=printable",
+      "pair_id": "s2_pair_005"
+    },
+    {
+      "pos_doi": "10.1371/journal.pone.0227626",
+      "doi": "10.1371/journal.pone.0213700",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "chem_materials",
+      "modality": "table_source_data",
+      "match_tier": 1,
+      "title": "Socioeconomic status, stressful life situations and mental health problems in children and adolescents: Results of the German BELLA cohort-study",
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "year": 2019,
+      "pmcid": "6415852",
+      "authors": [
+        {
+          "id": "a5006895249",
+          "orcid": "0000-0002-7510-925x",
+          "display_name": "Franziska Reiß"
+        },
+        {
+          "id": "a5004075198",
+          "orcid": "0000-0002-7004-7854",
+          "display_name": "Ann‐Katrin Meyrose"
+        },
+        {
+          "id": "a5017602163",
+          "orcid": "0000-0003-4197-8606",
+          "display_name": "Christiane Otto"
+        },
+        {
+          "id": "a5073270279",
+          "orcid": "0000-0002-2981-3828",
+          "display_name": "Thomas Lampert"
+        },
+        {
+          "id": "a5015777392",
+          "orcid": "",
+          "display_name": "Fionna Klasen"
+        },
+        {
+          "id": "a5049804622",
+          "orcid": "0000-0002-2031-095x",
+          "display_name": "Ulrike Ravens‐Sieberer"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\f4f5389caa27__pone.0213700.s001.xls",
+          "filename": "f4f5389caa27__pone.0213700.s001.xls",
+          "ext": ".xls",
+          "bytes": 822784,
+          "sha256": "12402e99be39718a8de6b3efd0c55c03024089cbe802209b20c65b3b6c77de92",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pone.0213700/1/pone.0213700.s001.xls?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T111532Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=97bfe017b39819e57e0bf7473e3c510d95846308771ca7d7a5cb99364db16dc7"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\f4f5389caa27.pdf",
+      "pdf_sha256": "877cd0490600ddccaf6a69238af45fd5211191f2ad4b14bef8667a2ce9b05fd1",
+      "raw_sha256": "877cd0490600ddccaf6a69238af45fd5211191f2ad4b14bef8667a2ce9b05fd1",
+      "page_count": 16,
+      "embedded_images": 18,
+      "bytes": 823367,
+      "avg_chars_per_page": 3845.25,
+      "red_stamp_max_ratio": 0.00055,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "Socioeconomic status, stressful life situations and mental health problems in children and adolescents: Results of the German BELLA cohort-study",
+        "author": "Franziska Reiss, Ann-Katrin Meyrose, Christiane Otto, Thomas Lampert, Fionna Klasen, Ulrike Ravens-Sieberer",
+        "subject": "",
+        "keywords": "",
+        "creator": "Arbortext Advanced Print Publisher 11.0.3521/W Unicode-x64",
+        "producer": "PDFlib+PDI 9.0.6 (C++/Win64); modified using iTextSharp™ 5.5.3 ©2000-2014 iText Group NV (AGPL-version)",
+        "creationDate": "D:20190307221648+05'30'",
+        "modDate": "D:20190307221847+05'30'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "plos_printable",
+      "source_url": "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0213700&type=printable",
+      "pair_id": "s2_pair_018"
+    },
+    {
+      "pos_doi": "10.1371/journal.pone.0229035",
+      "doi": "10.1371/journal.pone.0216448",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "clinical_epi",
+      "modality": "table_source_data",
+      "match_tier": 1,
+      "title": "Validity and reliability of the Kinovea program in obtaining angles and distances using coordinates in 4 perspectives",
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "year": 2019,
+      "pmcid": "6550386",
+      "authors": [
+        {
+          "id": "a5007400852",
+          "orcid": "0000-0002-1778-0803",
+          "display_name": "Albert Puig-Diví"
+        },
+        {
+          "id": "a5073170952",
+          "orcid": "0000-0003-3028-9557",
+          "display_name": "Carles Escalona‐Marfil"
+        },
+        {
+          "id": "a5047548581",
+          "orcid": "0000-0002-0531-7459",
+          "display_name": "Josep M. Riu"
+        },
+        {
+          "id": "a5031094098",
+          "orcid": "0000-0002-8879-1577",
+          "display_name": "Albert Busquets"
+        },
+        {
+          "id": "a5023612017",
+          "orcid": "0000-0002-3776-3613",
+          "display_name": "Xavier Padullés"
+        },
+        {
+          "id": "a5057821670",
+          "orcid": "0000-0002-1519-6611",
+          "display_name": "Daniel Marcos-Ruiz"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\60e5d980e755__file.xlsx",
+          "filename": "60e5d980e755__file.xlsx",
+          "ext": ".xlsx",
+          "bytes": 2949879,
+          "sha256": "3de4db0e2740e8541ac25f9d207b7857fab02abd7409095ffb901e48dedbb1af",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pone.0216448/1/pone.0216448.s001.xlsx?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T121543Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=5b26016235f242e9fc7beb92896b954f97c73b3b8bf86f20901fcb6dd25da003"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\60e5d980e755.pdf",
+      "pdf_sha256": "6025d18ae6b31d91a00f5783e19ff8a5760107f78ef95209133da4113f0fdd5a",
+      "raw_sha256": "6025d18ae6b31d91a00f5783e19ff8a5760107f78ef95209133da4113f0fdd5a",
+      "page_count": 14,
+      "embedded_images": 5,
+      "bytes": 1015132,
+      "avg_chars_per_page": 3264.214285714286,
+      "red_stamp_max_ratio": 0.00056,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "Validity and reliability of the Kinovea program in obtaining angles and distances using coordinates in 4 perspectives",
+        "author": "Albert Puig-Div#_#x00ED;, Carles Escalona-Marfil, Josep Maria Padull#_#x00E9;s-Riu, Albert Busquets, Xavier Padull#_#x00E9;s-Chando, Daniel Marcos-Ruiz",
+        "subject": "",
+        "keywords": "",
+        "creator": "Arbortext Advanced Print Publisher 11.0.3521/W Unicode-x64",
+        "producer": "PDFlib+PDI 9.0.6 (C++/Win64); modified using iTextSharp™ 5.5.3 ©2000-2014 iText Group NV (AGPL-version)",
+        "creationDate": "D:20190530210508+05'30'",
+        "modDate": "D:20190530210913+05'30'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "plos_printable",
+      "source_url": "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0216448&type=printable",
+      "pair_id": "s2_pair_022"
+    },
+    {
+      "pos_doi": "10.1371/journal.pone.0229370",
+      "doi": "10.1371/journal.pone.0239490",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "psych_econ_social",
+      "modality": "table_source_data",
+      "match_tier": 1,
+      "title": "Influence of COVID-19 confinement on students’ performance in higher education",
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "year": 2020,
+      "pmcid": "7546684",
+      "authors": [
+        {
+          "id": "a5101842213",
+          "orcid": "0000-0002-0930-0021",
+          "display_name": "Teresa González"
+        },
+        {
+          "id": "a5063730322",
+          "orcid": "0000-0002-7411-5236",
+          "display_name": "M. Angeles De la Rubia"
+        },
+        {
+          "id": "a5110715550",
+          "orcid": "",
+          "display_name": "Kajetan Piotr Hincz"
+        },
+        {
+          "id": "a5066528460",
+          "orcid": "",
+          "display_name": "M. Comas-Lopez"
+        },
+        {
+          "id": "a5042895080",
+          "orcid": "0000-0001-8646-5463",
+          "display_name": "Laia Subirats"
+        },
+        {
+          "id": "a5011868243",
+          "orcid": "0000-0003-2189-6830",
+          "display_name": "Santi Fort"
+        },
+        {
+          "id": "a5058460879",
+          "orcid": "0000-0003-2280-5021",
+          "display_name": "G. M. Sacha"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\3273a5c95b51__file.xlsx",
+          "filename": "3273a5c95b51__file.xlsx",
+          "ext": ".xlsx",
+          "bytes": 176675,
+          "sha256": "190c9d8d2f4d3fd4395409701a2531ec3413c784820454acb708705fed949686",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pone.0239490/1/pone.0239490.s001.xlsx?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T080342Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=77ace1b0a6e94b310d38a710931f045f3540b4ac12f7cadb9f086cb7651d4b2a"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\3273a5c95b51.pdf",
+      "pdf_sha256": "4ebc201e65805257e21a784d07bce92f36ae5a36109217804208573f3dc5151f",
+      "raw_sha256": "4ebc201e65805257e21a784d07bce92f36ae5a36109217804208573f3dc5151f",
+      "page_count": 23,
+      "embedded_images": 9,
+      "bytes": 3526788,
+      "avg_chars_per_page": 3070.304347826087,
+      "red_stamp_max_ratio": 0.00055,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "Influence of COVID-19 confinement on students’ performance in higher education",
+        "author": "T. Gonzalez, M. A. de la Rubia, K. P. Hincz, M. Comas-Lopez, Laia Subirats, Santi Fort, G. M. Sacha",
+        "subject": "",
+        "keywords": "",
+        "creator": "Arbortext Advanced Print Publisher 11.0.3521/W Unicode-x64",
+        "producer": "PDFlib+PDI 9.0.6 (C++/Win64)",
+        "creationDate": "D:20201009095605+05'30'",
+        "modDate": "D:20201009095605+05'30'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "plos_printable",
+      "source_url": "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0239490&type=printable",
+      "pair_id": "s2_pair_001"
+    },
+    {
+      "pos_doi": "10.1371/journal.pone.0238679",
+      "doi": "10.1371/journal.pone.0211720",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "clinical_epi",
+      "modality": "table_source_data",
+      "match_tier": 1,
+      "title": "Global burden of maternal and congenital syphilis and associated adverse birth outcomes—Estimates for 2016 and progress since 2012",
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "year": 2019,
+      "pmcid": "6392238",
+      "authors": [
+        {
+          "id": "a5046242256",
+          "orcid": "0000-0002-5301-8461",
+          "display_name": "Eline L. Korenromp"
+        },
+        {
+          "id": "a5103234676",
+          "orcid": "0000-0001-7027-2130",
+          "display_name": "Jane T. Rowley"
+        },
+        {
+          "id": "a5103330620",
+          "orcid": "",
+          "display_name": "Mónica Alonso"
+        },
+        {
+          "id": "a5033885566",
+          "orcid": "0000-0002-2573-7776",
+          "display_name": "Maeve B. Mello"
+        },
+        {
+          "id": "a5027180370",
+          "orcid": "0000-0003-3447-0222",
+          "display_name": "Nalinka Saman Wijesooriya"
+        },
+        {
+          "id": "a5019752634",
+          "orcid": "0000-0001-9460-4232",
+          "display_name": "Séverin Guy Mahiane"
+        },
+        {
+          "id": "a5040040740",
+          "orcid": "0000-0002-2701-6892",
+          "display_name": "Naoko Ishikawa"
+        },
+        {
+          "id": "a5083601552",
+          "orcid": "0000-0002-5816-7589",
+          "display_name": "Linh‐Vi Le"
+        },
+        {
+          "id": "a5039558588",
+          "orcid": "0000-0002-3408-1027",
+          "display_name": "Morkor Newman Owiredu"
+        },
+        {
+          "id": "a5027221498",
+          "orcid": "0000-0002-5505-7923",
+          "display_name": "Nico J. D. Nagelkerke"
+        },
+        {
+          "id": "a5045698591",
+          "orcid": "0000-0001-5464-5208",
+          "display_name": "Lori Marie Newman"
+        },
+        {
+          "id": "a5047245259",
+          "orcid": "0000-0002-0584-2771",
+          "display_name": "Mary L. Kamb"
+        },
+        {
+          "id": "a5051157830",
+          "orcid": "0000-0002-3665-4861",
+          "display_name": "Nathalie Jeanne Nicole Broutet"
+        },
+        {
+          "id": "a5056271008",
+          "orcid": "0000-0002-1786-6295",
+          "display_name": "Melanie M Taylor"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\aa0917913dab__file.xlsx",
+          "filename": "aa0917913dab__file.xlsx",
+          "ext": ".xlsx",
+          "bytes": 77550,
+          "sha256": "2d21b21bdc8ae3661f18867ba413930621e8162f6deab49da1a136d696087021",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pone.0211720/1/pone.0211720.s002.xlsx?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T014556Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=a71e63b705721bea2573c32367f4e05d86a9ec278af539e0ae9b552b9d090f0f"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\aa0917913dab.pdf",
+      "pdf_sha256": "2216f3a7a86195d1632297baeaa2120c77a6c967729681e3045aa8913241d3fb",
+      "raw_sha256": "2216f3a7a86195d1632297baeaa2120c77a6c967729681e3045aa8913241d3fb",
+      "page_count": 17,
+      "embedded_images": 20,
+      "bytes": 884169,
+      "avg_chars_per_page": 3682.0,
+      "red_stamp_max_ratio": 0.00323,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "Global burden of maternal and congenital syphilis and associated adverse birth outcomes#_#x2014;Estimates for 2016 and progress since 2012",
+        "author": "Eline L. Korenromp, Jane Rowley, Monica Alonso, Maeve B. Mello, N. Saman Wijesooriya, S. Guy Mahian#_#x00E9;, Naoko Ishikawa, Linh-Vi Le, Morkor Newman-Owiredu, Nico Nagelkerke, Lori Newman, Mary Kamb, Nathalie Broutet, Melanie M. Taylor",
+        "subject": "",
+        "keywords": "",
+        "creator": "Arbortext Advanced Print Publisher 11.0.3521/W Unicode-x64",
+        "producer": "PDFlib+PDI 9.0.6 (C++/Win64); modified using iTextSharp™ 5.5.3 ©2000-2014 iText Group NV (AGPL-version)",
+        "creationDate": "D:20190208174226+05'30'",
+        "modDate": "D:20190208174235+05'30'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "plos_printable",
+      "source_url": "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0211720&type=printable",
+      "pair_id": "s2_pair_023"
+    },
+    {
+      "pos_doi": "10.1371/journal.pone.0246581",
+      "doi": "10.1371/journal.pone.0238217",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "psych_econ_social",
+      "modality": "table_source_data",
+      "match_tier": 1,
+      "title": "Factors contributing to healthcare professional burnout during the COVID-19 pandemic: A rapid turnaround global survey",
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "year": 2020,
+      "pmcid": "7470306",
+      "authors": [
+        {
+          "id": "a5065174513",
+          "orcid": "0000-0002-8965-6414",
+          "display_name": "Luca Alfredo Morgantini"
+        },
+        {
+          "id": "a5045171252",
+          "orcid": "0000-0001-5446-8600",
+          "display_name": "Ushasi Naha"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Heng Wang"
+        },
+        {
+          "id": "a5031411282",
+          "orcid": "0000-0003-3314-939x",
+          "display_name": "Simone Francavilla"
+        },
+        {
+          "id": "a5034329072",
+          "orcid": "0000-0002-6094-9264",
+          "display_name": "Ömer Acar"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Jose M. Flores"
+        },
+        {
+          "id": "a5006774460",
+          "orcid": "",
+          "display_name": "Simone Crivellaro"
+        },
+        {
+          "id": "a5101466510",
+          "orcid": "0000-0003-4517-244x",
+          "display_name": "Daniel Moreira"
+        },
+        {
+          "id": "a5105930202",
+          "orcid": "0000-0003-2938-4768",
+          "display_name": "Michael R. Abern"
+        },
+        {
+          "id": "a5073429275",
+          "orcid": "0000-0001-5032-5266",
+          "display_name": "Martin Eklund"
+        },
+        {
+          "id": "a5010936643",
+          "orcid": "0000-0001-9703-2655",
+          "display_name": "Hari Thambiah Vigneswaran"
+        },
+        {
+          "id": "a5052833676",
+          "orcid": "0000-0002-4515-3065",
+          "display_name": "Stevan Merrill Weine"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\750f4700767e__file.xlsx",
+          "filename": "750f4700767e__file.xlsx",
+          "ext": ".xlsx",
+          "bytes": 589865,
+          "sha256": "3a9b90ac1299c980ea2aedc20ef7ab7603670eff15dc8547472868f97d74456a",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pone.0238217/1/pone.0238217.s006.xlsx?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T085550Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=0d959bfc123b6d0996a7dedfcccb549d1178c9171f692af4d41334e902197757"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\750f4700767e.pdf",
+      "pdf_sha256": "464ed2365f2e08a30718b0c00b37cbd3f03a9dc324551f99bd85047728f4397a",
+      "raw_sha256": "464ed2365f2e08a30718b0c00b37cbd3f03a9dc324551f99bd85047728f4397a",
+      "page_count": 11,
+      "embedded_images": 3,
+      "bytes": 831302,
+      "avg_chars_per_page": 3044.090909090909,
+      "red_stamp_max_ratio": 0.00055,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "Factors contributing to healthcare professional burnout during the COVID-19 pandemic: A rapid turnaround global survey",
+        "author": "Luca A. Morgantini, Ushasi Naha, Heng Wang, Simone Francavilla, Ömer Acar, Jose M. Flores, Simone Crivellaro, Daniel Moreira, Michael Abern, Martin Eklund, Hari T. Vigneswaran, Stevan M. Weine",
+        "subject": "",
+        "keywords": "",
+        "creator": "Arbortext Advanced Print Publisher 11.0.3521/W Unicode-x64",
+        "producer": "PDFlib+PDI 9.0.6 (C++/Win64)",
+        "creationDate": "D:20200901095937+05'30'",
+        "modDate": "D:20200901095937+05'30'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "plos_printable",
+      "source_url": "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0238217&type=printable",
+      "pair_id": "s2_pair_013"
+    },
+    {
+      "pos_doi": "10.1371/journal.pone.0250802",
+      "doi": "10.1371/journal.pone.0239696",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "cs_ai_eng",
+      "modality": "table_source_data",
+      "match_tier": 1,
+      "title": "The impact of the COVID-19 epidemic on mental health of undergraduate students in New Jersey, cross-sectional study",
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "year": 2020,
+      "pmcid": "7526896",
+      "authors": [
+        {
+          "id": "a5074403581",
+          "orcid": "0000-0003-4331-9161",
+          "display_name": "Aleksandar Kecojević"
+        },
+        {
+          "id": "a5027819876",
+          "orcid": "0000-0003-4862-4229",
+          "display_name": "Corey Hannah Basch"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Marianne Sullivan"
+        },
+        {
+          "id": "a5075113516",
+          "orcid": "0000-0002-4529-5418",
+          "display_name": "Nicole Davi"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\2e98c6acae64__pone.0239696.s002.xls",
+          "filename": "2e98c6acae64__pone.0239696.s002.xls",
+          "ext": ".xls",
+          "bytes": 275968,
+          "sha256": "37b51ab4ec879e0a82b0ae0d354398c3d0fe87b14b2381021ab0f927a5aef443",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pone.0239696/1/pone.0239696.s002.xls?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T110836Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=371d92629f23adeb139227abc95efcc7ac6d8a7d173cce9bd3b3f26d76f68dec"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\2e98c6acae64.pdf",
+      "pdf_sha256": "39129f4cff9dcaa8a8d8976437acc8238582eb33af03534952b6cbc668dd978d",
+      "raw_sha256": "39129f4cff9dcaa8a8d8976437acc8238582eb33af03534952b6cbc668dd978d",
+      "page_count": 16,
+      "embedded_images": 1,
+      "bytes": 2044279,
+      "avg_chars_per_page": 3486.6875,
+      "red_stamp_max_ratio": 0.00056,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "The impact of the COVID-19 epidemic on mental health of undergraduate students in New Jersey, cross-sectional study",
+        "author": "Aleksandar Kecojevic, Corey H. Basch, Marianne Sullivan, Nicole K. Davi",
+        "subject": "",
+        "keywords": "",
+        "creator": "Arbortext Advanced Print Publisher 11.0.3521/W Unicode-x64",
+        "producer": "PDFlib+PDI 9.0.6 (C++/Win64)",
+        "creationDate": "D:20200925001121+05'30'",
+        "modDate": "D:20200925001121+05'30'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "plos_printable",
+      "source_url": "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0239696&type=printable",
+      "pair_id": "s2_pair_014"
+    },
+    {
+      "pos_doi": "10.1371/journal.pone.0254892",
+      "doi": "10.1371/journal.pone.0235458",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "clinical_epi",
+      "modality": "table_source_data",
+      "match_tier": 1,
+      "title": "Clinical characteristics of 82 cases of death from COVID-19",
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "year": 2020,
+      "pmcid": "7347130",
+      "authors": [
+        {
+          "id": "a5031173584",
+          "orcid": "0000-0002-6759-6748",
+          "display_name": "Bicheng Zhang"
+        },
+        {
+          "id": "a5030326080",
+          "orcid": "0009-0002-0483-2528",
+          "display_name": "Xiaoyang Zhou"
+        },
+        {
+          "id": "a5074974312",
+          "orcid": "",
+          "display_name": "Yanru Qiu"
+        },
+        {
+          "id": "a5102366153",
+          "orcid": "",
+          "display_name": "Yuxiao Song"
+        },
+        {
+          "id": "a5039096447",
+          "orcid": "0000-0001-8022-5514",
+          "display_name": "Fan Feng"
+        },
+        {
+          "id": "a5101477811",
+          "orcid": "0000-0001-9365-4940",
+          "display_name": "Jia Feng"
+        },
+        {
+          "id": "a5100657185",
+          "orcid": "0000-0002-4350-0916",
+          "display_name": "Qibin Song"
+        },
+        {
+          "id": "a5046725548",
+          "orcid": "0000-0002-6862-5395",
+          "display_name": "Qingzhu Jia"
+        },
+        {
+          "id": "a5100384921",
+          "orcid": "0000-0003-3941-2507",
+          "display_name": "Jun Wang"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\46e0c64bdff3__file.xlsx",
+          "filename": "46e0c64bdff3__file.xlsx",
+          "ext": ".xlsx",
+          "bytes": 68306,
+          "sha256": "2fac2e115881ccc7c4d60061d40f9faf2e3d859b8bb7e9ecf35f6c743b7476d5",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pone.0235458/1/pone.0235458.s001.xlsx?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T051420Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=7ebe1c9204e424babc5d9d97f5a6b6f6a6a09dee0cc1dbbda030bfeb647b92b6"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\46e0c64bdff3.pdf",
+      "pdf_sha256": "e43806da8b698a8dc230365aaa3b9aa2ae690b39248e4b658e2fa168fb44fc02",
+      "raw_sha256": "e43806da8b698a8dc230365aaa3b9aa2ae690b39248e4b658e2fa168fb44fc02",
+      "page_count": 13,
+      "embedded_images": 2,
+      "bytes": 660768,
+      "avg_chars_per_page": 2960.846153846154,
+      "red_stamp_max_ratio": 0.00055,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "Clinical characteristics of 82 cases of death from COVID-19",
+        "author": "Bicheng Zhang, Xiaoyang Zhou, Yanru Qiu, Yuxiao Song, Fan Feng, Jia Feng, Qibin Song, Qingzhu Jia, Jun Wang",
+        "subject": "",
+        "keywords": "",
+        "creator": "Arbortext Advanced Print Publisher 11.0.3521/W Unicode-x64",
+        "producer": "PDFlib+PDI 9.0.6 (C++/Win64)",
+        "creationDate": "D:20200702140347+05'30'",
+        "modDate": "D:20200702140347+05'30'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "plos_printable",
+      "source_url": "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0235458&type=printable",
+      "pair_id": "s2_pair_015"
+    },
+    {
+      "pos_doi": "10.1371/journal.pone.0255392",
+      "doi": "10.1371/journal.pone.0238666",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "psych_econ_social",
+      "modality": "table_source_data",
+      "match_tier": 1,
+      "title": "Determinants of burnout and other aspects of psychological well-being in healthcare workers during the Covid-19 pandemic: A multinational cross-sectional study",
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "year": 2021,
+      "pmcid": "8051812",
+      "authors": [
+        {
+          "id": "a5024803356",
+          "orcid": "0000-0001-6215-6885",
+          "display_name": "Max Denning"
+        },
+        {
+          "id": "a5048959805",
+          "orcid": "0000-0002-1230-8497",
+          "display_name": "Ee Teng Goh"
+        },
+        {
+          "id": "a5031099683",
+          "orcid": "0000-0003-1824-9077",
+          "display_name": "Benjamin Yong‐Qiang Tan"
+        },
+        {
+          "id": "a5022062369",
+          "orcid": "0000-0002-5559-4534",
+          "display_name": "Abhiram Kanneganti"
+        },
+        {
+          "id": "a5030213002",
+          "orcid": "0000-0003-2448-4866",
+          "display_name": "Melanie T. Almonte"
+        },
+        {
+          "id": "a5075151549",
+          "orcid": "0000-0003-4621-9756",
+          "display_name": "Alasdair James Scott"
+        },
+        {
+          "id": "a5018384012",
+          "orcid": "0000-0002-5759-962x",
+          "display_name": "Guy Martin"
+        },
+        {
+          "id": "a5071550327",
+          "orcid": "0000-0003-1495-7746",
+          "display_name": "Jonathan Clarke"
+        },
+        {
+          "id": "a5043205117",
+          "orcid": "0000-0002-4595-8402",
+          "display_name": "Viknesh Sounderajah"
+        },
+        {
+          "id": "a5029868483",
+          "orcid": "0000-0001-8650-2017",
+          "display_name": "Sheraz Rehan Markar"
+        },
+        {
+          "id": "a5033886434",
+          "orcid": "0000-0002-8927-0829",
+          "display_name": "Jan Przybylowicz"
+        },
+        {
+          "id": "a5071753120",
+          "orcid": "",
+          "display_name": "Chan Yiong Huak"
+        },
+        {
+          "id": "a5089900480",
+          "orcid": "0000-0002-2764-2869",
+          "display_name": "Ching‐Hui Sia"
+        },
+        {
+          "id": "a5015532609",
+          "orcid": "0000-0003-4090-084x",
+          "display_name": "Ying Xian Chua"
+        },
+        {
+          "id": "a5072555008",
+          "orcid": "0000-0003-3209-9626",
+          "display_name": "Kang Sim"
+        },
+        {
+          "id": "a5087583391",
+          "orcid": "0000-0003-0666-1603",
+          "display_name": "Lucas Jun Hao Lim"
+        },
+        {
+          "id": "a5103917169",
+          "orcid": "",
+          "display_name": "Tan Lifeng"
+        },
+        {
+          "id": "a5084580637",
+          "orcid": "0000-0002-0123-5923",
+          "display_name": "Melanie Tan"
+        },
+        {
+          "id": "a5157826967",
+          "orcid": "",
+          "display_name": "Mary Wells"
+        },
+        {
+          "id": "a5110412922",
+          "orcid": "",
+          "display_name": "Shirley BS Ooi"
+        },
+        {
+          "id": "a5054501000",
+          "orcid": "0000-0002-2145-6977",
+          "display_name": "Jasmine Winter Beatty"
+        },
+        {
+          "id": "a5082645356",
+          "orcid": "0000-0002-7835-4322",
+          "display_name": "Kelsey Flott"
+        },
+        {
+          "id": "a5019802912",
+          "orcid": "0000-0003-3958-2856",
+          "display_name": "Sam Mason"
+        },
+        {
+          "id": "a5030729362",
+          "orcid": "0000-0002-4009-3243",
+          "display_name": "Swathikan Chidambaram"
+        },
+        {
+          "id": "a5018222652",
+          "orcid": "0000-0002-7075-927x",
+          "display_name": "Seema Yalamanchili"
+        },
+        {
+          "id": "a5040833191",
+          "orcid": "",
+          "display_name": "Gabriela Zbikowska"
+        },
+        {
+          "id": "a5081974405",
+          "orcid": "",
+          "display_name": "Jaroslaw Fedorowski"
+        },
+        {
+          "id": "a5052118455",
+          "orcid": "0000-0001-5644-627x",
+          "display_name": "Grażyna Dykowska"
+        },
+        {
+          "id": "a5075292420",
+          "orcid": "0000-0001-5789-2773",
+          "display_name": "Mary Wells"
+        },
+        {
+          "id": "a5012702396",
+          "orcid": "0000-0003-0187-8328",
+          "display_name": "Sanjay Purkayastha"
+        },
+        {
+          "id": "a5057401678",
+          "orcid": "0000-0002-0427-7643",
+          "display_name": "James K. Kinross"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\7f0c209c17bb__journal.pone.0238666.s002.csv",
+          "filename": "7f0c209c17bb__journal.pone.0238666.s002.csv",
+          "ext": ".csv",
+          "bytes": 4552329,
+          "sha256": "1201a72a0170a82a5ca3b98cb3f5c7834b75fa19bfc48d5b0283a4dbceb4e0cc",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pone.0238666/1/pone.0238666.s002.csv?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T111221Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=fc81ccddefcedec172ce6de734dc9cccd36e269a9d47e2ea222eed07c7b3fac6"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\7f0c209c17bb.pdf",
+      "pdf_sha256": "fc697f2f3ffe3dfff7251e825aed7a95af6f8462b3d05bba0fcfd72bb4eff082",
+      "raw_sha256": "fc697f2f3ffe3dfff7251e825aed7a95af6f8462b3d05bba0fcfd72bb4eff082",
+      "page_count": 18,
+      "embedded_images": 3,
+      "bytes": 716440,
+      "avg_chars_per_page": 3361.1666666666665,
+      "red_stamp_max_ratio": 0.00055,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "Determinants of burnout and other aspects of psychological well-being in healthcare workers during the Covid-19 pandemic: A multinational cross-sectional study",
+        "author": "Max Denning, Ee Teng Goh, Benjamin Tan, Abhiram Kanneganti, Melanie Almonte, Alasdair Scott, Guy Martin, Jonathan Clarke, Viknesh Sounderajah, Sheraz Markar, Jan Przybylowicz, Yiong Huak Chan, Ching-Hui Sia, Ying Xian Chua, Kang Sim, Lucas Lim, Lifeng Tan, Melanie Tan, Vijay Sharma, Shirley Ooi, Jasmine Winter Beatty, Kelsey Flott, Sam Mason, Swathikan Chidambaram, Seema Yalamanchili, Gabriela Zbikowska, Jaroslaw Fedorowski, Grazyna Dykowska, Mary Wells, Sanjay Purkayastha, James Kinross",
+        "subject": "",
+        "keywords": "",
+        "creator": "Arbortext Advanced Print Publisher 11.0.3521/W Unicode-x64",
+        "producer": "PDFlib+PDI 9.0.6 (C++/Win64)",
+        "creationDate": "D:20210412071934+05'30'",
+        "modDate": "D:20210412071934+05'30'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "plos_printable",
+      "source_url": "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0238666&type=printable",
+      "pair_id": "s2_pair_016"
+    },
+    {
+      "pos_doi": "10.1371/journal.pone.0262697",
+      "doi": "10.1371/journal.pone.0257365",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "cs_ai_eng",
+      "modality": "table_source_data",
+      "match_tier": 1,
+      "title": "Study on the effect of digital economy on high-quality economic development in China",
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "year": 2021,
+      "pmcid": "8454970",
+      "authors": [
+        {
+          "id": "a5101642297",
+          "orcid": "0000-0001-7662-300x",
+          "display_name": "Wei Zhang"
+        },
+        {
+          "id": "",
+          "orcid": "0000-0001-5115-960x",
+          "display_name": "Siqi Zhao"
+        },
+        {
+          "id": "a5100357609",
+          "orcid": "0000-0002-5587-9353",
+          "display_name": "Xiaoyu Wan"
+        },
+        {
+          "id": "a5101868313",
+          "orcid": "0000-0003-4367-573x",
+          "display_name": "Yuan Yao"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\36b4bac21405__file.xlsx",
+          "filename": "36b4bac21405__file.xlsx",
+          "ext": ".xlsx",
+          "bytes": 38236,
+          "sha256": "0045504fb33e552b32e9ad1721524c02017705f470caa73e1cbfa14a742c11b2",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pone.0257365/1/pone.0257365.s001.xlsx?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T121854Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=57f3b7b895a98b21320fab0053d8f412db103d029ba0b15211d224ab6aab2d19"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\36b4bac21405.pdf",
+      "pdf_sha256": "2a530dc049e713fa449d827d8dc79ce1daf264126b315f9f60473a4c86c7f4c5",
+      "raw_sha256": "2a530dc049e713fa449d827d8dc79ce1daf264126b315f9f60473a4c86c7f4c5",
+      "page_count": 27,
+      "embedded_images": 2,
+      "bytes": 845217,
+      "avg_chars_per_page": 3756.185185185185,
+      "red_stamp_max_ratio": 0.00055,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "Study on the effect of digital economy on high-quality economic development in China",
+        "author": "Wei Zhang, Siqi Zhao, Xiaoyu Wan, Yuan Yao",
+        "subject": "",
+        "keywords": "",
+        "creator": "Arbortext Advanced Print Publisher 11.0.3521/W Unicode-x64",
+        "producer": "PDFlib+PDI 9.0.6 (C++/Win64)",
+        "creationDate": "D:20210918092703+05'30'",
+        "modDate": "D:20210918092703+05'30'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "plos_printable",
+      "source_url": "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0257365&type=printable",
+      "pair_id": "s2_pair_024"
+    },
+    {
+      "pos_doi": "10.1371/journal.pone.0263069",
+      "doi": "10.1371/journal.pone.0249644",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "chem_materials",
+      "modality": "table_source_data",
+      "match_tier": 1,
+      "title": "Post-COVID-19 syndrome among symptomatic COVID-19 patients: A prospective cohort study in a tertiary care center of Bangladesh",
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "year": 2021,
+      "pmcid": "8031743",
+      "authors": [
+        {
+          "id": "a5007490004",
+          "orcid": "0000-0002-9427-1746",
+          "display_name": "Reaz Mahmud"
+        },
+        {
+          "id": "a5082934072",
+          "orcid": "0000-0002-4381-1511",
+          "display_name": "Md Mujibur Rahman"
+        },
+        {
+          "id": "a5030433875",
+          "orcid": "0000-0002-2444-9924",
+          "display_name": "Mohammad Aftab Rassel"
+        },
+        {
+          "id": "a5008952905",
+          "orcid": "0000-0001-5023-0638",
+          "display_name": "Farhana Binte Monayem"
+        },
+        {
+          "id": "a5000182925",
+          "orcid": "0000-0003-1173-4248",
+          "display_name": "S.K. Jakaria Been Sayeed"
+        },
+        {
+          "id": "a5100640135",
+          "orcid": "0000-0002-8635-9780",
+          "display_name": "Md. Shahidul Islam"
+        },
+        {
+          "id": "a5103127594",
+          "orcid": "0000-0001-5970-2427",
+          "display_name": "Mohammed Monirul Islam"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\07c685e3e311__journal.pone.0249644.s003.xls",
+          "filename": "07c685e3e311__journal.pone.0249644.s003.xls",
+          "ext": ".xls",
+          "bytes": 143360,
+          "sha256": "87dec2c15203a9fca485b0eea274e0b659cb2156e62e83376a52ae905c55836f",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pone.0249644/1/pone.0249644.s003.xls?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T080451Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=7fb6926afd771b406c54c73571564ed335bd8045d4553ee96e32dfdffbfcb132"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\07c685e3e311.pdf",
+      "pdf_sha256": "463a2a791bb4cc81ca0ab9c4f001b8818ad7c233b561c8201a6e3906084762d6",
+      "raw_sha256": "463a2a791bb4cc81ca0ab9c4f001b8818ad7c233b561c8201a6e3906084762d6",
+      "page_count": 13,
+      "embedded_images": 3,
+      "bytes": 808952,
+      "avg_chars_per_page": 3305.3076923076924,
+      "red_stamp_max_ratio": 0.00055,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "Post-COVID-19 syndrome among symptomatic COVID-19 patients: A prospective cohort study in a tertiary care center of Bangladesh",
+        "author": "Reaz Mahmud, Md. Mujibur Rahman, Mohammad Aftab Rassel, Farhana Binte Monayem, S. K. Jakaria Been Sayeed, Md. Shahidul Islam, Mohammed Monirul Islam",
+        "subject": "",
+        "keywords": "",
+        "creator": "Arbortext Advanced Print Publisher 11.0.3521/W Unicode-x64",
+        "producer": "PDFlib+PDI 9.0.6 (C++/Win64)",
+        "creationDate": "D:20210403223854+05'30'",
+        "modDate": "D:20210403223854+05'30'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "plos_printable",
+      "source_url": "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0249644&type=printable",
+      "pair_id": "s2_pair_002"
+    },
+    {
+      "pos_doi": "10.1371/journal.pone.0263358",
+      "doi": "10.1371/journal.pone.0247679",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "psych_econ_social",
+      "modality": "table_source_data",
+      "match_tier": 1,
+      "title": "Anxiety, depression, stress, fear and social support during COVID-19 pandemic among Jordanian healthcare workers",
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "year": 2021,
+      "pmcid": "7954309",
+      "authors": [
+        {
+          "id": "a5060630413",
+          "orcid": "0000-0002-9327-6756",
+          "display_name": "Eman Khamis Alnazly"
+        },
+        {
+          "id": "a5065001080",
+          "orcid": "0000-0002-8024-9708",
+          "display_name": "Omar Mohammad Ali Khraisat"
+        },
+        {
+          "id": "a5052106177",
+          "orcid": "0000-0002-1050-1680",
+          "display_name": "Ahmad M. Al-Bashaireh"
+        },
+        {
+          "id": "a5033111352",
+          "orcid": "",
+          "display_name": "Christine L. Bryant"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\b339ecd1bd80__file.xlsx",
+          "filename": "b339ecd1bd80__file.xlsx",
+          "ext": ".xlsx",
+          "bytes": 154147,
+          "sha256": "c50719fadd6c8e954640eef85f90d70be1f3104da3e62d8537a98e819dd68dff",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pone.0247679/1/pone.0247679.s001.xlsx?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T110620Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=00d45ba3c8becb5316623ef60782f8e6f888ffc2dafb5f78c1724cc158bea6c9"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\b339ecd1bd80.pdf",
+      "pdf_sha256": "e4cb963df5992dd3738d1dc86738a8021cdb2a95c4d77145ba6f5607aafd744f",
+      "raw_sha256": "e4cb963df5992dd3738d1dc86738a8021cdb2a95c4d77145ba6f5607aafd744f",
+      "page_count": 22,
+      "embedded_images": 4,
+      "bytes": 1095992,
+      "avg_chars_per_page": 3123.5,
+      "red_stamp_max_ratio": 0.00056,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "Anxiety, depression, stress, fear and social support during COVID-19 pandemic among Jordanian healthcare workers",
+        "author": "Eman Alnazly, Omar M. Khraisat, Ahmad M. Al-Bashaireh, Christine L. Bryant",
+        "subject": "",
+        "keywords": "",
+        "creator": "Arbortext Advanced Print Publisher 11.0.3521/W Unicode-x64",
+        "producer": "PDFlib+PDI 9.0.6 (C++/Win64)",
+        "creationDate": "D:20210309005409+05'30'",
+        "modDate": "D:20210309005409+05'30'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "plos_printable",
+      "source_url": "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0247679&type=printable",
+      "pair_id": "s2_pair_012"
+    },
+    {
+      "pos_doi": "10.1371/journal.pone.0263604",
+      "doi": "10.1371/journal.pone.0247820",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "clinical_epi",
+      "modality": "table_source_data",
+      "match_tier": 1,
+      "title": "Red seaweed (Asparagopsis taxiformis) supplementation reduces enteric methane by over 80 percent in beef steers",
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "year": 2021,
+      "pmcid": "7968649",
+      "authors": [
+        {
+          "id": "a5062910015",
+          "orcid": "0000-0002-5999-7103",
+          "display_name": "Breanna Michell Roque"
+        },
+        {
+          "id": "a5055496503",
+          "orcid": "",
+          "display_name": "Marielena Venegas"
+        },
+        {
+          "id": "a5012035656",
+          "orcid": "",
+          "display_name": "Robert D. Kinley"
+        },
+        {
+          "id": "a5021899823",
+          "orcid": "0000-0003-3869-4928",
+          "display_name": "Rocky de Nys"
+        },
+        {
+          "id": "a5157851540",
+          "orcid": "",
+          "display_name": "T.L. Duarte"
+        },
+        {
+          "id": "a5006555612",
+          "orcid": "0000-0001-7259-1311",
+          "display_name": "Xiang Yang"
+        },
+        {
+          "id": "a5037362773",
+          "orcid": "0000-0002-0833-1352",
+          "display_name": "Ermias Kebreab"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\5c035f173bfb__file.xlsx",
+          "filename": "5c035f173bfb__file.xlsx",
+          "ext": ".xlsx",
+          "bytes": 39320,
+          "sha256": "f8c90ca7b106d95abc2df4c316ac520b482a47350ab2ea0f3647a1442181b409",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pone.0247820/1/pone.0247820.s001.xlsx?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T121949Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=797713a6e515b62627a5fabdd77c151beaccf7b7389d399694c95424da0cc949"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\5c035f173bfb.pdf",
+      "pdf_sha256": "3fab6d9b9a3f8f0fc636dec280d616910874c3a1af3d450e0eead86aa76eab6c",
+      "raw_sha256": "3fab6d9b9a3f8f0fc636dec280d616910874c3a1af3d450e0eead86aa76eab6c",
+      "page_count": 20,
+      "embedded_images": 5,
+      "bytes": 1282623,
+      "avg_chars_per_page": 3463.65,
+      "red_stamp_max_ratio": 0.00055,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "Red seaweed (Asparagopsis taxiformis) supplementation reduces enteric methane by over 80 percent in beef steers",
+        "author": "Breanna M. Roque, Marielena Venegas, Robert D. Kinley, Rocky de Nys, Toni L. Duarte, Xiang Yang, Ermias Kebreab",
+        "subject": "",
+        "keywords": "",
+        "creator": "Arbortext Advanced Print Publisher 11.0.3521/W Unicode-x64",
+        "producer": "PDFlib+PDI 9.0.6 (C++/Win64)",
+        "creationDate": "D:20210312081540+05'30'",
+        "modDate": "D:20210312081540+05'30'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "plos_printable",
+      "source_url": "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0247820&type=printable",
+      "pair_id": "s2_pair_025"
+    },
+    {
+      "pos_doi": "10.1371/journal.pone.0273023",
+      "doi": "10.1371/journal.pone.0251605",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "psych_econ_social",
+      "modality": "table_source_data",
+      "match_tier": 1,
+      "title": "COVID-19 vaccine rumors and conspiracy theories: The need for cognitive inoculation against misinformation to improve vaccine adherence",
+      "journal": "PLoS ONE",
+      "journal_source_id": "https://openalex.org/S202381698",
+      "year": 2021,
+      "pmcid": "8115834",
+      "authors": [
+        {
+          "id": "a5100638790",
+          "orcid": "0000-0002-5690-5971",
+          "display_name": "Md Saiful Islam"
+        },
+        {
+          "id": "a5051093125",
+          "orcid": "0000-0002-2529-3685",
+          "display_name": "Abu-Hena Mostofa Kamal"
+        },
+        {
+          "id": "a5062019206",
+          "orcid": "0000-0002-3762-8307",
+          "display_name": "Alamgir Kabir"
+        },
+        {
+          "id": "a5086031765",
+          "orcid": "0000-0002-0932-9545",
+          "display_name": "Dorothy L. Southern"
+        },
+        {
+          "id": "a5042480163",
+          "orcid": "0000-0001-9431-1456",
+          "display_name": "Sazzad Hossain Khan"
+        },
+        {
+          "id": "a5002887505",
+          "orcid": "0009-0003-6023-0676",
+          "display_name": "S. M. Murshid Hasan"
+        },
+        {
+          "id": "a5112556450",
+          "orcid": "0009-0009-9052-8426",
+          "display_name": "Tonmoy Sarkar"
+        },
+        {
+          "id": "a5009660539",
+          "orcid": "0000-0001-5137-1301",
+          "display_name": "Shayla Sharmin"
+        },
+        {
+          "id": "a5020564753",
+          "orcid": "",
+          "display_name": "Shiuli Das"
+        },
+        {
+          "id": "a5088738993",
+          "orcid": "0009-0007-6059-9026",
+          "display_name": "Tuhin Roy"
+        },
+        {
+          "id": "a5042844007",
+          "orcid": "0000-0002-7884-740x",
+          "display_name": "Md. Golam Dostogir Harun"
+        },
+        {
+          "id": "a5019255750",
+          "orcid": "0000-0003-4203-7891",
+          "display_name": "Abrar Ahmad Chughtai"
+        },
+        {
+          "id": "a5036096862",
+          "orcid": "0000-0003-3341-7964",
+          "display_name": "Nusrat Homaira"
+        },
+        {
+          "id": "a5058317481",
+          "orcid": "0000-0002-1877-5395",
+          "display_name": "Holly Seale"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\8eda46d48783__journal.pone.0251605.s001.csv",
+          "filename": "8eda46d48783__journal.pone.0251605.s001.csv",
+          "ext": ".csv",
+          "bytes": 32945,
+          "sha256": "3555a007546aef5e5e11c4ec489152a3dce6ee4e96ec7e3d26c2ccf2144ae9f7",
+          "source": "publisher_html",
+          "source_url": "https://plos-corpus-prod.storage.googleapis.com/10.1371/journal.pone.0251605/1/pone.0251605.s001.csv?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261213T080607Z&X-Amz-SignedHeaders=host&X-Amz-Credential=GOOG1E7U3ZX33TELSXM4IIBTAHRY526NAJFDF7YVDL7ULMWJEGSJQSS2XJ44O%2F20261213%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Expires=86400&X-Amz-Signature=19f5920d5d000c71ff4b98429e118829796f9d4aaeec99151d74c5f4ac76887b"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\8eda46d48783.pdf",
+      "pdf_sha256": "e8a4177f3311eaaa4770193430aa4ff4be80ff7258dc9c8838bd9e58ab00eec0",
+      "raw_sha256": "e8a4177f3311eaaa4770193430aa4ff4be80ff7258dc9c8838bd9e58ab00eec0",
+      "page_count": 17,
+      "embedded_images": 5,
+      "bytes": 1189897,
+      "avg_chars_per_page": 3372.823529411765,
+      "red_stamp_max_ratio": 0.00055,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "COVID-19 vaccine rumors and conspiracy theories: The need for cognitive inoculation against misinformation to improve vaccine adherence",
+        "author": "Md Saiful Islam, Abu-Hena Mostofa Kamal, Alamgir Kabir, Dorothy L. Southern, Sazzad Hossain Khan, S. M. Murshid Hasan, Tonmoy Sarkar, Shayla Sharmin, Shiuli Das, Tuhin Roy, Md Golam Dostogir Harun, Abrar Ahmad Chughtai, Nusrat Homaira, Holly Seale",
+        "subject": "",
+        "keywords": "",
+        "creator": "Arbortext Advanced Print Publisher 11.0.3521/W Unicode-x64",
+        "producer": "PDFlib+PDI 9.0.6 (C++/Win64)",
+        "creationDate": "D:20210508150002+05'30'",
+        "modDate": "D:20210508150002+05'30'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "plos_printable",
+      "source_url": "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0251605&type=printable",
+      "pair_id": "s2_pair_003"
+    },
+    {
+      "pos_doi": "10.3389/fonc.2021.600451",
+      "doi": "10.3389/fonc.2021.655861",
+      "label": "negative",
+      "cohort": "excel_paired",
+      "shard": "s2_excel_springer_plos_frontiers",
+      "domain": "clinical_epi",
+      "modality": "table_source_data",
+      "match_tier": 1,
+      "title": "Dopamine Pathway Mediated by DRD5 Facilitates Tumor Growth via Enhancing Warburg Effect in Esophageal Cancer",
+      "journal": "Frontiers in Oncology",
+      "journal_source_id": "https://openalex.org/S2596394214",
+      "year": 2021,
+      "pmcid": "8061419",
+      "authors": [
+        {
+          "id": "a5089369203",
+          "orcid": "0000-0002-5160-8572",
+          "display_name": "Xiaozhe Qian"
+        },
+        {
+          "id": "a5075371390",
+          "orcid": "0000-0003-1581-0439",
+          "display_name": "Donglei Zhang"
+        },
+        {
+          "id": "a5102234450",
+          "orcid": "0009-0003-9239-1001",
+          "display_name": "Ziang Cao"
+        },
+        {
+          "id": "a5100661723",
+          "orcid": "0000-0002-2913-8033",
+          "display_name": "Haitao Ma"
+        }
+      ],
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_companions\\6073a225f85c__Table_1.xlsx",
+          "filename": "6073a225f85c__Table_1.xlsx",
+          "ext": ".xlsx",
+          "bytes": 12286,
+          "sha256": "92e40bdf8710fd0724d5903276eddbb52d02c0fc5f9ad62eb369d0816e56ee28",
+          "source": "europepmc_suppl_zip",
+          "source_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC8061419/supplementaryFiles#Table_1.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s2_excel_springer_plos_frontiers\\neg_pdfs\\6073a225f85c.pdf",
+      "pdf_sha256": "3cd24014809002bee4e6a34c0202f25f862fb593ad2c480c45fb27c62fd37930",
+      "raw_sha256": "3cd24014809002bee4e6a34c0202f25f862fb593ad2c480c45fb27c62fd37930",
+      "page_count": 12,
+      "embedded_images": 5,
+      "bytes": 13520251,
+      "avg_chars_per_page": 3779.25,
+      "red_stamp_max_ratio": 0.00015,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Dopamine Pathway Mediated by DRD5 Facilitates Tumor Growth via Enhancing Warburg Effect in Esophageal Cancer",
+        "author": "Xiaozhe Qian",
+        "subject": "Esophageal cancer (EC) is among the most malignant cancers globally due to its aggressiveness and poor survival",
+        "keywords": "dopamine pathway, esophageal cancer, Warburg effect, tumor microenvironment, lymphatic metastasis",
+        "creator": "Arbortext Advanced Print Publisher 10.0.1306/W Unicode",
+        "producer": "Acrobat Distiller 7.0 (Windows)",
+        "creationDate": "D:20210408163521+08'00'",
+        "modDate": "D:20210408164207+08'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://www.frontiersin.org/articles/10.3389/fonc.2021.655861/pdf",
+      "pair_id": "s2_pair_011"
+    }
+  ]
+}

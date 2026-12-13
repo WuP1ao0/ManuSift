@@ -126,6 +126,10 @@ class _CellLinePattern(NamedTuple):
 class _IclacRegister(NamedTuple):
     entry_count: int
     patterns: tuple[_CellLinePattern, ...]
+    by_token: dict[str, tuple[int, ...]]
+
+
+_ALNUM_TOK_RE = re.compile(r"[a-z0-9]+")
 
 
 @lru_cache(maxsize=1)
@@ -160,7 +164,22 @@ def _load_iclac_register() -> _IclacRegister:
                 )
             )
     compiled.sort(key=lambda item: (-len(item.alias), item.canonical, item.alias))
-    return _IclacRegister(entry_count=len(entries), patterns=tuple(compiled))
+    tok_map: dict[str, list[int]] = {}
+    for idx, item in enumerate(compiled):
+        toks = _ALNUM_TOK_RE.findall(item.alias.lower())
+        keys = set()
+        if toks:
+            keys.add(toks[0])
+        nk = _normalize_token_key(item.alias)
+        if nk:
+            keys.add(nk)
+        for k in keys:
+            tok_map.setdefault(k, []).append(idx)
+    return _IclacRegister(
+        entry_count=len(entries),
+        patterns=tuple(compiled),
+        by_token={k: tuple(v) for k, v in tok_map.items()},
+    )
 
 
 def _split_non_reference_blocks(doc: ParsedDoc) -> list[tuple[int, str]]:
@@ -238,8 +257,19 @@ class MisidentifiedCellLineDetector:
 
         for page_0idx, text, location in scan_units:
             sources_scanned += 1
+            if not _BIO_CONTEXT_RE.search(text):
+                continue
+            text_toks = set(_ALNUM_TOK_RE.findall(text.lower()))
+            cand_indices: set[int] = set()
+            for tok in text_toks:
+                hit_idxs = register.by_token.get(tok)
+                if hit_idxs:
+                    cand_indices.update(hit_idxs)
+            if not cand_indices:
+                continue
             matched_spans: list[tuple[int, int]] = []
-            for item in register.patterns:
+            for p_idx in sorted(cand_indices):
+                item = register.patterns[p_idx]
                 canonical = item.canonical
                 for match in item.pattern.finditer(text):
                     start, end = match.span()
@@ -414,9 +444,35 @@ def _clean_sequence_letters(raw_seq: str) -> str:
     return re.sub(r"[\s\-–—]+", "", raw_seq).upper()
 
 
+_EMBEDDED_NUC_SEQ_RE = re.compile(r"[ACGTU]{10,}", re.IGNORECASE)
+_ROLE_PREFIX_CELL_RE = re.compile(
+    r"^\s*(?:forward|reverse|fwd|rev|sense|antisense|primer|sequence|seq|5\s*['′]|3\s*['′])\s*[:=\-]",
+    re.IGNORECASE,
+)
+_GREEK_BETA_ACTIN_RE = re.compile(r"^(?:[βΒb]|beta)[\s\-_]*actin$", re.IGNORECASE)
+
+
+def _cell_contains_sequence(cell: str) -> bool:
+    if not cell:
+        return False
+    if _ROLE_PREFIX_CELL_RE.search(cell) or _EXPLICIT_53_SEQ_RE.search(cell):
+        return True
+    cleaned = _clean_sequence_letters(cell)
+    if _classify_sequence_candidate(cell).kind != "reject":
+        return True
+    if _EMBEDDED_NUC_SEQ_RE.search(cleaned):
+        return True
+    return False
+
+
 def _normalize_target_name(raw_label: str) -> str:
     s = re.sub(r"\s+", " ", (raw_label or "").strip())
     if not s:
+        return ""
+    if _ROLE_PREFIX_CELL_RE.search(s) or _EXPLICIT_53_SEQ_RE.search(s):
+        return ""
+    # Reject cells embedding a >=10-nt primer sequence (e.g. "REVERSE: AACCTCCTGAAGTGCTGCTCC" or bare DNA)
+    if _EMBEDDED_NUC_SEQ_RE.search(_clean_sequence_letters(s)):
         return ""
     s = re.sub(
         r"[\s\-_]*\(?(\bforward\b|\breverse\b|\bfwd\b|\brev\b|\bsense\b|\bantisense\b)\)?\s*$",
@@ -426,6 +482,12 @@ def _normalize_target_name(raw_label: str) -> str:
     )
     s = re.sub(r"[\s\-_]+(?:f|r|fw|rv|as)$", "", s, flags=re.IGNORECASE)
     s = s.strip(" :;,-_()[]")
+    if not s or len(s) > 28 or len(s.split()) > 3 or ":" in s:
+        return ""
+    if s.isdigit() or sum(ch.isalnum() for ch in s) < 2:
+        return ""
+    if _GREEK_BETA_ACTIN_RE.match(s) or s.lower() == "actin":
+        return "ACTB"
     if s.lower() in {
         "",
         "primer",
@@ -442,6 +504,72 @@ def _normalize_target_name(raw_label: str) -> str:
         "oligo",
         "5'-3'",
         "5'->3'",
+        "were",
+        "was",
+        "are",
+        "been",
+        "have",
+        "with",
+        "from",
+        "that",
+        "this",
+        "used",
+        "using",
+        "shown",
+        "each",
+        "both",
+        "also",
+        "into",
+        "than",
+        "then",
+        "when",
+        "where",
+        "which",
+        "while",
+        "only",
+        "more",
+        "such",
+        "for",
+        "and",
+        "the",
+        "not",
+        "but",
+        "table",
+        "figure",
+        "forward",
+        "reverse",
+        "sense",
+        "antisense",
+        "primer",
+        "primers",
+        "sequence",
+        "sequences",
+        "probe",
+        "probes",
+        "gene",
+        "genes",
+        "human",
+        "mouse",
+        "rat",
+        "mice",
+        "rats",
+        "control",
+        "sample",
+        "samples",
+        "method",
+        "methods",
+        "results",
+        "assay",
+        "pcr",
+        "qpcr",
+        "rt-pcr",
+        "sirna",
+        "shrna",
+        "sgrna",
+        "mrna",
+        "cdna",
+        "dna",
+        "rna",
     }:
         return ""
     return s.upper()
@@ -751,15 +879,19 @@ class NucleotideReagentDetector:
             row_joined = " | ".join(row_strs)
 
             row_target_raw = ""
-            if gene_col is not None and gene_col < len(row_strs) and row_strs[gene_col]:
+            if (
+                gene_col is not None
+                and gene_col < len(row_strs)
+                and row_strs[gene_col]
+                and not _cell_contains_sequence(row_strs[gene_col])
+            ):
                 row_target_raw = row_strs[gene_col]
             elif row_strs:
                 for c_idx, cell in enumerate(row_strs):
-                    if not cell:
+                    if not cell or _cell_contains_sequence(cell):
                         continue
-                    if _classify_sequence_candidate(cell).kind == "reject" and not _EXPLICIT_53_SEQ_RE.search(cell):
-                        row_target_raw = cell
-                        break
+                    row_target_raw = cell
+                    break
 
             row_target = _normalize_target_name(row_target_raw)
             if row_target:

@@ -3,7 +3,7 @@
   "info": {
     "title": "ManuSift v2 Control Plane",
     "description": "Local-first academic-integrity screening control plane, CAS artifact server, and read-only forensic agent API.",
-    "version": "0.3.1"
+    "version": "0.3.2"
   },
   "paths": {
     "/health": {
@@ -1170,6 +1170,201 @@
           }
         }
       }
+    },
+    "/api/v1/jobs/{job_id}/vlm-verify": {
+      "post": {
+        "summary": "Vlm Verify Job",
+        "operationId": "vlm_verify_job_api_v1_jobs__job_id__vlm_verify_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VlmVerifyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VlmVerifyResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/docs/{doc_hash}/cross-paper-check": {
+      "post": {
+        "summary": "Cross Paper Check",
+        "operationId": "cross_paper_check_api_v1_docs__doc_hash__cross_paper_check_post",
+        "parameters": [
+          {
+            "name": "doc_hash",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Doc Hash"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrossPaperCheckRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrossPaperCheckResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/docs/{doc_hash}/citation-check": {
+      "post": {
+        "summary": "Citation Check",
+        "operationId": "citation_check_api_v1_docs__doc_hash__citation_check_post",
+        "parameters": [
+          {
+            "name": "doc_hash",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Doc Hash"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CitationCheckRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CitationCheckResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1757,6 +1952,219 @@
         ],
         "title": "CancelResponse"
       },
+      "CitationCheckRequest": {
+        "properties": {
+          "max_dois": {
+            "type": "integer",
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Max Dois",
+            "default": 60
+          },
+          "allow_network": {
+            "type": "boolean",
+            "title": "Allow Network",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "CitationCheckRequest"
+      },
+      "CitationCheckResponse": {
+        "properties": {
+          "doc_hash": {
+            "type": "string",
+            "title": "Doc Hash"
+          },
+          "cited_dois_found": {
+            "type": "integer",
+            "title": "Cited Dois Found"
+          },
+          "cited_dois_checked": {
+            "type": "integer",
+            "title": "Cited Dois Checked"
+          },
+          "retracted_citation_count": {
+            "type": "integer",
+            "title": "Retracted Citation Count"
+          },
+          "sources_used": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources Used"
+          },
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/CitedRetractionHit"
+            },
+            "type": "array",
+            "title": "Hits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "doc_hash",
+          "cited_dois_found",
+          "cited_dois_checked",
+          "retracted_citation_count"
+        ],
+        "title": "CitationCheckResponse"
+      },
+      "CitedRetractionHit": {
+        "properties": {
+          "cited_doi": {
+            "type": "string",
+            "title": "Cited Doi"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "local_rw_index",
+              "crossref_api"
+            ],
+            "title": "Source"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "default": ""
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": ""
+          },
+          "retraction_date": {
+            "type": "string",
+            "title": "Retraction Date",
+            "default": ""
+          },
+          "notice_doi": {
+            "type": "string",
+            "title": "Notice Doi",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "cited_doi",
+          "page",
+          "source"
+        ],
+        "title": "CitedRetractionHit"
+      },
+      "CrossPaperCheckRequest": {
+        "properties": {
+          "max_hamming": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 0.0,
+            "title": "Max Hamming",
+            "default": 4
+          },
+          "index_document": {
+            "type": "boolean",
+            "title": "Index Document",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "CrossPaperCheckRequest"
+      },
+      "CrossPaperCheckResponse": {
+        "properties": {
+          "doc_hash": {
+            "type": "string",
+            "title": "Doc Hash"
+          },
+          "query_image_count": {
+            "type": "integer",
+            "title": "Query Image Count"
+          },
+          "newly_indexed_count": {
+            "type": "integer",
+            "title": "Newly Indexed Count"
+          },
+          "match_count": {
+            "type": "integer",
+            "title": "Match Count"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/CrossPaperMatch"
+            },
+            "type": "array",
+            "title": "Matches"
+          }
+        },
+        "type": "object",
+        "required": [
+          "doc_hash",
+          "query_image_count",
+          "newly_indexed_count",
+          "match_count"
+        ],
+        "title": "CrossPaperCheckResponse"
+      },
+      "CrossPaperMatch": {
+        "properties": {
+          "query_page": {
+            "type": "integer",
+            "title": "Query Page"
+          },
+          "query_image_index": {
+            "type": "integer",
+            "title": "Query Image Index"
+          },
+          "query_phash": {
+            "type": "string",
+            "title": "Query Phash"
+          },
+          "matched_doc_hash": {
+            "type": "string",
+            "title": "Matched Doc Hash"
+          },
+          "matched_source": {
+            "type": "string",
+            "title": "Matched Source"
+          },
+          "matched_page": {
+            "type": "integer",
+            "title": "Matched Page"
+          },
+          "matched_image_index": {
+            "type": "integer",
+            "title": "Matched Image Index"
+          },
+          "matched_phash": {
+            "type": "string",
+            "title": "Matched Phash"
+          },
+          "hamming_distance": {
+            "type": "integer",
+            "title": "Hamming Distance"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query_page",
+          "query_image_index",
+          "query_phash",
+          "matched_doc_hash",
+          "matched_source",
+          "matched_page",
+          "matched_image_index",
+          "matched_phash",
+          "hamming_distance"
+        ],
+        "title": "CrossPaperMatch"
+      },
       "DocumentOverview": {
         "properties": {
           "doc_hash": {
@@ -1810,6 +2218,102 @@
           "table_count"
         ],
         "title": "DocumentOverview"
+      },
+      "EvidenceCoverageSummary": {
+        "properties": {
+          "sufficiency_status": {
+            "type": "string",
+            "enum": [
+              "sufficient_for_screening",
+              "partial_coverage",
+              "insufficient_evidence"
+            ],
+            "title": "Sufficiency Status"
+          },
+          "abstention_recommended": {
+            "type": "boolean",
+            "title": "Abstention Recommended",
+            "default": false
+          },
+          "clearance_withheld": {
+            "type": "boolean",
+            "title": "Clearance Withheld",
+            "default": false
+          },
+          "abstention_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Abstention Reasons"
+          },
+          "page_count": {
+            "type": "integer",
+            "title": "Page Count",
+            "default": 0
+          },
+          "text_char_count": {
+            "type": "integer",
+            "title": "Text Char Count",
+            "default": 0
+          },
+          "extracted_image_count": {
+            "type": "integer",
+            "title": "Extracted Image Count",
+            "default": 0
+          },
+          "pdf_table_count": {
+            "type": "integer",
+            "title": "Pdf Table Count",
+            "default": 0
+          },
+          "companion_table_count": {
+            "type": "integer",
+            "title": "Companion Table Count",
+            "default": 0
+          },
+          "detectors_executed": {
+            "type": "integer",
+            "title": "Detectors Executed",
+            "default": 0
+          },
+          "detectors_skipped": {
+            "type": "integer",
+            "title": "Detectors Skipped",
+            "default": 0
+          },
+          "detectors_failed": {
+            "type": "integer",
+            "title": "Detectors Failed",
+            "default": 0
+          },
+          "checked_modalities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Checked Modalities"
+          },
+          "missing_modalities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Modalities"
+          },
+          "unverifiable_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unverifiable Reasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sufficiency_status"
+        ],
+        "title": "EvidenceCoverageSummary"
       },
       "GenericEvidence": {
         "properties": {
@@ -2179,6 +2683,16 @@
               }
             ],
             "title": "Height"
+          },
+          "bbox": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BBox"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "artifact": {
             "anyOf": [
@@ -2610,6 +3124,16 @@
             },
             "type": "array",
             "title": "Steps"
+          },
+          "evidence_coverage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceCoverageSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -2775,6 +3299,27 @@
           "check": {
             "type": "string",
             "title": "Check"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "bbox": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BBox"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "left_table": {
             "anyOf": [
@@ -3101,6 +3646,267 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VlmVerifyRequest": {
+        "properties": {
+          "max_candidates": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Max Candidates",
+            "default": 6
+          },
+          "promote_confidence_threshold": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.5,
+            "title": "Promote Confidence Threshold",
+            "default": 0.85
+          },
+          "demote_confidence_threshold": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.5,
+            "title": "Demote Confidence Threshold",
+            "default": 0.75
+          },
+          "apply_verdict": {
+            "type": "boolean",
+            "title": "Apply Verdict",
+            "default": true
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          }
+        },
+        "type": "object",
+        "title": "VlmVerifyRequest"
+      },
+      "VlmVerifyResponse": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "title": "Job Id"
+          },
+          "doc_hash": {
+            "type": "string",
+            "title": "Doc Hash"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "vlm_verified",
+              "unconfigured_offline"
+            ],
+            "title": "Mode"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "default": ""
+          },
+          "candidates_prepared": {
+            "type": "integer",
+            "title": "Candidates Prepared"
+          },
+          "promoted_count": {
+            "type": "integer",
+            "title": "Promoted Count"
+          },
+          "demoted_count": {
+            "type": "integer",
+            "title": "Demoted Count"
+          },
+          "prior_verdict": {
+            "type": "string",
+            "enum": [
+              "clean",
+              "suspect",
+              "flagged"
+            ],
+            "title": "Prior Verdict"
+          },
+          "new_verdict": {
+            "type": "string",
+            "enum": [
+              "clean",
+              "suspect",
+              "flagged"
+            ],
+            "title": "New Verdict"
+          },
+          "prior_score": {
+            "type": "number",
+            "title": "Prior Score"
+          },
+          "new_score": {
+            "type": "number",
+            "title": "New Score"
+          },
+          "adjudications": {
+            "items": {
+              "$ref": "#/components/schemas/VlmVisualAdjudication"
+            },
+            "type": "array",
+            "title": "Adjudications"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/VlmVisualCandidate"
+            },
+            "type": "array",
+            "title": "Candidates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "doc_hash",
+          "mode",
+          "candidates_prepared",
+          "promoted_count",
+          "demoted_count",
+          "prior_verdict",
+          "new_verdict",
+          "prior_score",
+          "new_score"
+        ],
+        "title": "VlmVerifyResponse"
+      },
+      "VlmVisualAdjudication": {
+        "properties": {
+          "finding_id": {
+            "type": "string",
+            "title": "Finding Id"
+          },
+          "detector": {
+            "type": "string",
+            "title": "Detector"
+          },
+          "prior_severity": {
+            "type": "string",
+            "enum": [
+              "info",
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Prior Severity"
+          },
+          "new_severity": {
+            "type": "string",
+            "enum": [
+              "info",
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "New Severity"
+          },
+          "classification": {
+            "type": "string",
+            "enum": [
+              "confirmed_experimental_duplication",
+              "confirmed_splicing_or_tampering",
+              "benign_schematic_or_diagram",
+              "benign_colorbar_or_legend",
+              "benign_unrelated_similarity",
+              "inconclusive"
+            ],
+            "title": "Classification"
+          },
+          "confidence": {
+            "type": "number",
+            "title": "Confidence"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "promote_to_high",
+              "keep_medium",
+              "demote_to_info"
+            ],
+            "title": "Action"
+          },
+          "rationale": {
+            "type": "string",
+            "title": "Rationale"
+          },
+          "montage_artifact": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          }
+        },
+        "type": "object",
+        "required": [
+          "finding_id",
+          "detector",
+          "prior_severity",
+          "new_severity",
+          "classification",
+          "confidence",
+          "action",
+          "rationale",
+          "montage_artifact"
+        ],
+        "title": "VlmVisualAdjudication"
+      },
+      "VlmVisualCandidate": {
+        "properties": {
+          "finding_id": {
+            "type": "string",
+            "title": "Finding Id"
+          },
+          "detector": {
+            "type": "string",
+            "title": "Detector"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "info",
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Severity"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location"
+          },
+          "montage_artifact": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "pages": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Pages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "finding_id",
+          "detector",
+          "severity",
+          "title",
+          "location",
+          "montage_artifact"
+        ],
+        "title": "VlmVisualCandidate"
       }
     }
   }

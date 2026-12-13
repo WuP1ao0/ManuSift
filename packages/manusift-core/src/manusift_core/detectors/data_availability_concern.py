@@ -57,8 +57,10 @@ import os
 import re
 import time
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import httpx
+if TYPE_CHECKING:
+    import httpx
 
 from ..config import Settings, get_settings
 from ..contracts import Finding, ParsedDoc
@@ -631,6 +633,8 @@ def _verify_link(
     them; a persistent 5xx surfaces as ``error`` here because
     the caller converts the ``RemoteServiceError``.
     """
+    import httpx
+
     headers = {"User-Agent": "ManuSift/0.1 (data availability check)"}
     own = False
     try:
@@ -698,7 +702,7 @@ def _resolve_statement_links(
         else:
             try:
                 verdict = _verify_link(url, settings)
-            except (RemoteServiceError, httpx.HTTPError, ValueError):
+            except Exception:  # noqa: BLE001 — catches RemoteServiceError, httpx.HTTPError, ValueError
                 verdict = {"status": "error", "code": None,
                            "final_url": url}
             # NEVER cache transient network/server errors to disk.

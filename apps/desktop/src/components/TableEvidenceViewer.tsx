@@ -12,6 +12,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
+  FileText,
   Link2,
   Loader2,
   RotateCcw,
@@ -48,8 +50,14 @@ import {
   localizeLocation,
   localizeTechToken,
 } from "../lib/forensicTranslate";
+import {
+  formatPageLabel,
+  isSiPage,
+  normalizeFindingPage,
+} from "../lib/pages";
 import type { ManuSiftApiClient } from "../lib/api";
 import type {
+  BBox,
   CalibratedFinding,
   DocumentOverview,
   Severity,
@@ -64,6 +72,7 @@ export interface TableEvidenceViewerProps {
   docHash: string | null;
   overview: DocumentOverview | null;
   activeFinding?: CalibratedFinding | null;
+  onJumpToPage?: (page: number) => void;
   language?: UiLanguage;
 }
 
@@ -114,6 +123,20 @@ function formatPValue(value: number | null | undefined): string {
     return value.toExponential(2);
   }
   return value.toLocaleString(undefined, { maximumFractionDigits: 4 });
+}
+
+function formatBBoxCoords(bbox: BBox): string | null {
+  if (
+    !Number.isFinite(bbox.x0) ||
+    !Number.isFinite(bbox.y0) ||
+    !Number.isFinite(bbox.x1) ||
+    !Number.isFinite(bbox.y1)
+  ) {
+    return null;
+  }
+  const fmt = (value: number): string =>
+    Number.isInteger(value) ? String(value) : value.toFixed(1);
+  return `${bbox.coord_space} (${fmt(bbox.x0)}, ${fmt(bbox.y0)})–(${fmt(bbox.x1)}, ${fmt(bbox.y1)})`;
 }
 
 /** Lowercase, trimmed, whitespace-collapsed form for name comparisons. */
@@ -275,6 +298,7 @@ export function TableEvidenceViewer({
   docHash,
   overview,
   activeFinding,
+  onJumpToPage,
   language = "en",
 }: TableEvidenceViewerProps): React.JSX.Element {
   const copy = getUiCopy(language).tableViewer;
@@ -297,6 +321,18 @@ export function TableEvidenceViewer({
     activeFinding && activeFinding.evidence.kind === "table_relation"
       ? activeFinding.evidence
       : null;
+
+  const anchoredPage = useMemo<number | null>(() => {
+    if (!relation || !activeFinding || relation.page == null) {
+      return null;
+    }
+    return normalizeFindingPage(relation.page, activeFinding, "single");
+  }, [relation, activeFinding]);
+
+  const canJumpToAnchoredPage =
+    anchoredPage !== null && !isSiPage(anchoredPage) && Boolean(onJumpToPage);
+  const anchoredBBoxCoords =
+    relation?.bbox != null ? formatBBoxCoords(relation.bbox) : null;
 
   const fallbackCol = useMemo(
     () =>
@@ -848,6 +884,42 @@ export function TableEvidenceViewer({
                 {getDetectorLabel(activeFinding.detector, language)} ·{" "}
                 {activeFinding.finding_id}
               </span>
+              {canJumpToAnchoredPage || relation.bbox != null ? (
+                <div className="ml-auto inline-flex flex-wrap items-center gap-1.5">
+                  {relation.bbox != null ? (
+                    <Badge
+                      variant="outline"
+                      data-testid="table-caption-anchor-badge"
+                      className="gap-1 rounded-[5px] border-border bg-muted px-1.5 py-0 text-[10.5px] font-medium text-muted-foreground"
+                      title={
+                        anchoredBBoxCoords
+                          ? `${copy.captionAnchorBadge} · ${anchoredBBoxCoords}`
+                          : copy.captionAnchorBadge
+                      }
+                    >
+                      <FileText className="size-3 shrink-0" aria-hidden />
+                      {copy.captionAnchorBadge}
+                    </Badge>
+                  ) : null}
+                  {canJumpToAnchoredPage &&
+                  onJumpToPage &&
+                  anchoredPage !== null ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      data-testid="table-jump-to-page"
+                      onClick={() => onJumpToPage(anchoredPage)}
+                      title={copy.jumpToPage(
+                        formatPageLabel(anchoredPage, language),
+                      )}
+                    >
+                      <ExternalLink className="size-3" aria-hidden />
+                      {copy.jumpToPage(formatPageLabel(anchoredPage, language))}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
 
             {activeFinding.evidence_summary ? (

@@ -6,6 +6,10 @@ import type {
   AgentTurnRecord,
   BackendConnectionInfo,
   CancelResponse,
+  CitationCheckRequest,
+  CitationCheckResponse,
+  CrossPaperCheckRequest,
+  CrossPaperCheckResponse,
   DocumentOverview,
   HealthResponse,
   JobCreatedResponse,
@@ -17,6 +21,8 @@ import type {
   ScreenRequest,
   ScreenResult,
   TableSliceResponse,
+  VlmVerifyRequest,
+  VlmVerifyResponse,
 } from "./types";
 
 export class ApiError extends Error {
@@ -141,12 +147,21 @@ export class ManuSiftApiClient {
     return this.requestJson<T>(path, { method: "GET" });
   }
 
-  private postJson<Req, Res>(path: string, body: Req): Promise<Res> {
-    return this.requestJson<Res>(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+  private postJson<Req, Res>(
+    path: string,
+    body: Req,
+    options: { signal?: AbortSignal; allowedStatuses?: readonly number[] } = {},
+  ): Promise<Res> {
+    return this.requestJson<Res>(
+      path,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: options.signal,
+      },
+      options.allowedStatuses,
+    );
   }
 
   health(): Promise<HealthResponse> {
@@ -316,6 +331,55 @@ export class ManuSiftApiClient {
     return this.postJson<ProbeRequest, ProbeResult>(
       `/api/v1/docs/${segment(docHash)}/probe`,
       request,
+    );
+  }
+
+  /**
+   * Run Stage-2 VLM visual adjudication on medium-tier image findings for a
+   * completed screening job. Note the backend returns `202` if the job result
+   * is not yet ready — `[200]` ensures that surfaces as `ApiError(202, ...)`.
+   */
+  vlmVerifyJob(
+    jobId: string,
+    req: Partial<VlmVerifyRequest> = {},
+    signal?: AbortSignal,
+  ): Promise<VlmVerifyResponse> {
+    return this.postJson<Partial<VlmVerifyRequest>, VlmVerifyResponse>(
+      `/api/v1/jobs/${segment(jobId)}/vlm-verify`,
+      req,
+      { signal, allowedStatuses: [200] },
+    );
+  }
+
+  /**
+   * Run on-demand cross-paper 64-bit DCT pHash reuse lookup against the local
+   * SQLite index (and optionally index this document's images).
+   */
+  crossPaperCheck(
+    docHash: string,
+    req: Partial<CrossPaperCheckRequest> = {},
+    signal?: AbortSignal,
+  ): Promise<CrossPaperCheckResponse> {
+    return this.postJson<Partial<CrossPaperCheckRequest>, CrossPaperCheckResponse>(
+      `/api/v1/docs/${segment(docHash)}/cross-paper-check`,
+      req,
+      { signal },
+    );
+  }
+
+  /**
+   * Run on-demand retracted-citation check for DOIs cited in the cached text
+   * blocks (local Retraction Watch index + opt-in Crossref lookup).
+   */
+  citationCheck(
+    docHash: string,
+    req: Partial<CitationCheckRequest> = {},
+    signal?: AbortSignal,
+  ): Promise<CitationCheckResponse> {
+    return this.postJson<Partial<CitationCheckRequest>, CitationCheckResponse>(
+      `/api/v1/docs/${segment(docHash)}/citation-check`,
+      req,
+      { signal },
     );
   }
 

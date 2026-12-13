@@ -1,0 +1,91 @@
+{
+  "shard": "s4_chem_materials",
+  "target_pos": 110,
+  "achieved_pos": 110,
+  "achieved_neg": 110,
+  "achieved_by_modality": {
+    "table_source_data": 28,
+    "citation_metadata": 12,
+    "image_tamper": 9,
+    "stats_inconsistency": 30,
+    "image_reuse": 19,
+    "text_papermill": 12
+  },
+  "achieved_by_method": {
+    "pilot_50_seed": 11,
+    "open_api": 65,
+    "lossless_watermark_strip": 34
+  },
+  "watermark_stripped_count": 34,
+  "with_companions_count": 0,
+  "top_journals": [
+    [
+      "Scientific Reports",
+      15
+    ],
+    [
+      "Heliyon",
+      8
+    ],
+    [
+      "Nature",
+      5
+    ],
+    [
+      "Boundary Value Problems",
+      4
+    ],
+    [
+      "Physical Review Letters",
+      3
+    ],
+    [
+      "PLoS ONE",
+      3
+    ],
+    [
+      "Journal of Inequalities and Applications",
+      3
+    ],
+    [
+      "Environmental Science and Pollution Research",
+      3
+    ],
+    [
+      "Journal of Mathematical Physics",
+      2
+    ],
+    [
+      "Journal of Nanobiotechnology",
+      2
+    ],
+    [
+      "Nature Communications",
+      2
+    ],
+    [
+      "Science",
+      2
+    ]
+  ],
+  "funnel": {
+    "seeded_pos": 12,
+    "seeded_neg": 12,
+    "pos_candidates_scanned": 1084,
+    "not_oa": 513,
+    "pos_download_attempted": 571,
+    "pos_failed": 468,
+    "pos_clean_open_api": 47,
+    "pos_clean_lossless_watermark_strip": 34,
+    "pos_clean_topup_lossless_watermark_strip": 9,
+    "pos_clean_topup_open_api": 8,
+    "neg_paired_tier1": 94,
+    "neg_paired_tier2": 4,
+    "supplement_image_added": 9,
+    "supplement_trimmed_table_stats": 17,
+    "supplement_invalid_crossref_preprint_removed": 10,
+    "final_topup_stats_table": 8,
+    "image_tamper_deficit_reason": "66-candidate pool exhausted across engine+3 supplement rounds; legal watermark-free OA supply ceiling reached (9/16). Coordinator stop-loss: total topped to 110 with stats/table.",
+    "seed_mismatch_removed_10_1063_5_0086638": 1
+  }
+}

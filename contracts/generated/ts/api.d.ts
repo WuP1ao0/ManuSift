@@ -310,6 +310,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/vlm-verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Vlm Verify Job */
+        post: operations["vlm_verify_job_api_v1_jobs__job_id__vlm_verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/docs/{doc_hash}/cross-paper-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cross Paper Check */
+        post: operations["cross_paper_check_api_v1_docs__doc_hash__cross_paper_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/docs/{doc_hash}/citation-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Citation Check */
+        post: operations["citation_check_api_v1_docs__doc_hash__citation_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -531,6 +582,113 @@ export interface components {
             /** Cancel Ms */
             cancel_ms: number;
         };
+        /** CitationCheckRequest */
+        CitationCheckRequest: {
+            /**
+             * Max Dois
+             * @default 60
+             */
+            max_dois: number;
+            /**
+             * Allow Network
+             * @default false
+             */
+            allow_network: boolean;
+        };
+        /** CitationCheckResponse */
+        CitationCheckResponse: {
+            /** Doc Hash */
+            doc_hash: string;
+            /** Cited Dois Found */
+            cited_dois_found: number;
+            /** Cited Dois Checked */
+            cited_dois_checked: number;
+            /** Retracted Citation Count */
+            retracted_citation_count: number;
+            /** Sources Used */
+            sources_used?: string[];
+            /** Hits */
+            hits?: components["schemas"]["CitedRetractionHit"][];
+        };
+        /** CitedRetractionHit */
+        CitedRetractionHit: {
+            /** Cited Doi */
+            cited_doi: string;
+            /** Page */
+            page: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "local_rw_index" | "crossref_api";
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Retraction Date
+             * @default
+             */
+            retraction_date: string;
+            /**
+             * Notice Doi
+             * @default
+             */
+            notice_doi: string;
+        };
+        /** CrossPaperCheckRequest */
+        CrossPaperCheckRequest: {
+            /**
+             * Max Hamming
+             * @default 4
+             */
+            max_hamming: number;
+            /**
+             * Index Document
+             * @default true
+             */
+            index_document: boolean;
+        };
+        /** CrossPaperCheckResponse */
+        CrossPaperCheckResponse: {
+            /** Doc Hash */
+            doc_hash: string;
+            /** Query Image Count */
+            query_image_count: number;
+            /** Newly Indexed Count */
+            newly_indexed_count: number;
+            /** Match Count */
+            match_count: number;
+            /** Matches */
+            matches?: components["schemas"]["CrossPaperMatch"][];
+        };
+        /** CrossPaperMatch */
+        CrossPaperMatch: {
+            /** Query Page */
+            query_page: number;
+            /** Query Image Index */
+            query_image_index: number;
+            /** Query Phash */
+            query_phash: string;
+            /** Matched Doc Hash */
+            matched_doc_hash: string;
+            /** Matched Source */
+            matched_source: string;
+            /** Matched Page */
+            matched_page: number;
+            /** Matched Image Index */
+            matched_image_index: number;
+            /** Matched Phash */
+            matched_phash: string;
+            /** Hamming Distance */
+            hamming_distance: number;
+        };
         /** DocumentOverview */
         DocumentOverview: {
             /** Doc Hash */
@@ -549,6 +707,72 @@ export interface components {
             images?: components["schemas"]["ImageSummary"][];
             /** Tables */
             tables?: components["schemas"]["TableSummary"][];
+        };
+        /** EvidenceCoverageSummary */
+        EvidenceCoverageSummary: {
+            /**
+             * Sufficiency Status
+             * @enum {string}
+             */
+            sufficiency_status: "sufficient_for_screening" | "partial_coverage" | "insufficient_evidence";
+            /**
+             * Abstention Recommended
+             * @default false
+             */
+            abstention_recommended: boolean;
+            /**
+             * Clearance Withheld
+             * @default false
+             */
+            clearance_withheld: boolean;
+            /** Abstention Reasons */
+            abstention_reasons?: string[];
+            /**
+             * Page Count
+             * @default 0
+             */
+            page_count: number;
+            /**
+             * Text Char Count
+             * @default 0
+             */
+            text_char_count: number;
+            /**
+             * Extracted Image Count
+             * @default 0
+             */
+            extracted_image_count: number;
+            /**
+             * Pdf Table Count
+             * @default 0
+             */
+            pdf_table_count: number;
+            /**
+             * Companion Table Count
+             * @default 0
+             */
+            companion_table_count: number;
+            /**
+             * Detectors Executed
+             * @default 0
+             */
+            detectors_executed: number;
+            /**
+             * Detectors Skipped
+             * @default 0
+             */
+            detectors_skipped: number;
+            /**
+             * Detectors Failed
+             * @default 0
+             */
+            detectors_failed: number;
+            /** Checked Modalities */
+            checked_modalities?: string[];
+            /** Missing Modalities */
+            missing_modalities?: string[];
+            /** Unverifiable Reasons */
+            unverifiable_reasons?: string[];
         };
         /** GenericEvidence */
         GenericEvidence: {
@@ -649,6 +873,7 @@ export interface components {
             width?: number | null;
             /** Height */
             height?: number | null;
+            bbox?: components["schemas"]["BBox"] | null;
             artifact?: components["schemas"]["ArtifactRef"] | null;
         };
         /** JobCreatedResponse */
@@ -824,6 +1049,7 @@ export interface components {
             };
             /** Steps */
             steps?: components["schemas"]["ScreeningStepRecord"][];
+            evidence_coverage?: components["schemas"]["EvidenceCoverageSummary"] | null;
         };
         /** ScreeningStepRecord */
         ScreeningStepRecord: {
@@ -896,6 +1122,9 @@ export interface components {
             kind: "table_relation";
             /** Check */
             check: string;
+            /** Page */
+            page?: number | null;
+            bbox?: components["schemas"]["BBox"] | null;
             /** Left Table */
             left_table?: string | null;
             /** Left Column */
@@ -987,6 +1216,123 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VlmVerifyRequest */
+        VlmVerifyRequest: {
+            /**
+             * Max Candidates
+             * @default 6
+             */
+            max_candidates: number;
+            /**
+             * Promote Confidence Threshold
+             * @default 0.85
+             */
+            promote_confidence_threshold: number;
+            /**
+             * Demote Confidence Threshold
+             * @default 0.75
+             */
+            demote_confidence_threshold: number;
+            /**
+             * Apply Verdict
+             * @default true
+             */
+            apply_verdict: boolean;
+            /** Model */
+            model?: string | null;
+        };
+        /** VlmVerifyResponse */
+        VlmVerifyResponse: {
+            /** Job Id */
+            job_id: string;
+            /** Doc Hash */
+            doc_hash: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "vlm_verified" | "unconfigured_offline";
+            /**
+             * Model
+             * @default
+             */
+            model: string;
+            /** Candidates Prepared */
+            candidates_prepared: number;
+            /** Promoted Count */
+            promoted_count: number;
+            /** Demoted Count */
+            demoted_count: number;
+            /**
+             * Prior Verdict
+             * @enum {string}
+             */
+            prior_verdict: "clean" | "suspect" | "flagged";
+            /**
+             * New Verdict
+             * @enum {string}
+             */
+            new_verdict: "clean" | "suspect" | "flagged";
+            /** Prior Score */
+            prior_score: number;
+            /** New Score */
+            new_score: number;
+            /** Adjudications */
+            adjudications?: components["schemas"]["VlmVisualAdjudication"][];
+            /** Candidates */
+            candidates?: components["schemas"]["VlmVisualCandidate"][];
+        };
+        /** VlmVisualAdjudication */
+        VlmVisualAdjudication: {
+            /** Finding Id */
+            finding_id: string;
+            /** Detector */
+            detector: string;
+            /**
+             * Prior Severity
+             * @enum {string}
+             */
+            prior_severity: "info" | "low" | "medium" | "high";
+            /**
+             * New Severity
+             * @enum {string}
+             */
+            new_severity: "info" | "low" | "medium" | "high";
+            /**
+             * Classification
+             * @enum {string}
+             */
+            classification: "confirmed_experimental_duplication" | "confirmed_splicing_or_tampering" | "benign_schematic_or_diagram" | "benign_colorbar_or_legend" | "benign_unrelated_similarity" | "inconclusive";
+            /** Confidence */
+            confidence: number;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "promote_to_high" | "keep_medium" | "demote_to_info";
+            /** Rationale */
+            rationale: string;
+            montage_artifact: components["schemas"]["ArtifactRef"];
+        };
+        /** VlmVisualCandidate */
+        VlmVisualCandidate: {
+            /** Finding Id */
+            finding_id: string;
+            /** Detector */
+            detector: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "info" | "low" | "medium" | "high";
+            /** Title */
+            title: string;
+            /** Location */
+            location: string;
+            montage_artifact: components["schemas"]["ArtifactRef"];
+            /** Pages */
+            pages?: number[];
         };
     };
     responses: never;
@@ -1617,6 +1963,117 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentTurnRecord"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    vlm_verify_job_api_v1_jobs__job_id__vlm_verify_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VlmVerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VlmVerifyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cross_paper_check_api_v1_docs__doc_hash__cross_paper_check_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                doc_hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrossPaperCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrossPaperCheckResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    citation_check_api_v1_docs__doc_hash__citation_check_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                doc_hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CitationCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CitationCheckResponse"];
                 };
             };
             /** @description Validation Error */

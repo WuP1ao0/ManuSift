@@ -1,6 +1,6 @@
 [package]
 name = "manusift-desktop"
-version = "0.3.1"
+version = "0.3.2"
 description = "ManuSift Tauri v2 desktop host with Win32 Job Object zero-orphan Python sidecar supervision."
 authors = ["ManuSift"]
 license = "MIT"

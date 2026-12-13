@@ -46,6 +46,7 @@ import { cn } from "@/lib/utils";
 import type {
   AggregatedIssue,
   CalibratedFinding,
+  EvidenceCoverageSummary,
   JobSummary,
   ScreenResult,
   Severity,
@@ -57,6 +58,7 @@ export interface LeftCaseRailProps {
   jobsLoading: boolean;
   activeJobId: string | null;
   activeResult: ScreenResult | null;
+  coverageByJobId?: Record<string, EvidenceCoverageSummary | null>;
   selectedIssueId: string | null;
   selectedFindingId: string | null;
   onNewScreening: () => void;
@@ -136,26 +138,42 @@ function scorePct(score: number): number {
 function verdictConfig(
   verdict: ScreenResult["verdict"],
   lang: UiLanguage,
+  coverage?: EvidenceCoverageSummary | null,
 ): {
   label: string;
   dotClass: string;
+  withheld: boolean;
 } {
+  if (verdict === "clean" && coverage?.clearance_withheld) {
+    const copy = getUiCopy(lang);
+    return {
+      label:
+        coverage.sufficiency_status === "partial_coverage"
+          ? copy.coverage.partialWithheld
+          : copy.coverage.insufficientWithheld,
+      dotClass: "bg-sev-medium",
+      withheld: true,
+    };
+  }
   const label = getVerdictLabel(verdict, lang);
   switch (verdict) {
     case "clean":
       return {
         label,
         dotClass: "bg-verdict-clean",
+        withheld: false,
       };
     case "suspect":
       return {
         label,
         dotClass: "bg-verdict-suspect",
+        withheld: false,
       };
     case "flagged":
       return {
         label,
         dotClass: "bg-verdict-flagged",
+        withheld: false,
       };
   }
 }
@@ -164,9 +182,14 @@ interface JobBadgeSpec {
   label: string;
   dotClass: string;
   spinning: boolean;
+  withheld?: boolean;
 }
 
-function jobBadgeSpec(job: JobSummary, lang: UiLanguage): JobBadgeSpec {
+function jobBadgeSpec(
+  job: JobSummary,
+  lang: UiLanguage,
+  activeCoverage?: EvidenceCoverageSummary | null,
+): JobBadgeSpec {
   const copy = getUiCopy(lang);
   if (job.status === "done") {
     if (job.verdict === "flagged") {
@@ -181,6 +204,17 @@ function jobBadgeSpec(job: JobSummary, lang: UiLanguage): JobBadgeSpec {
         label: getVerdictLabel("suspect", lang),
         dotClass: "bg-verdict-suspect",
         spinning: false,
+      };
+    }
+    if (activeCoverage?.clearance_withheld) {
+      return {
+        label:
+          activeCoverage.sufficiency_status === "partial_coverage"
+            ? copy.coverage.partialWithheld
+            : copy.coverage.insufficientWithheld,
+        dotClass: "bg-sev-medium",
+        spinning: false,
+        withheld: true,
       };
     }
     return {
@@ -218,6 +252,7 @@ export function LeftCaseRail({
   jobsLoading,
   activeJobId,
   activeResult,
+  coverageByJobId,
   selectedIssueId,
   selectedFindingId,
   onNewScreening,
@@ -495,7 +530,11 @@ export function LeftCaseRail({
                 <div className="flex flex-col gap-0.5">
                   {jobs.map((job) => {
                     const isActive = job.job_id === activeJobId;
-                    const badge = jobBadgeSpec(job, language);
+                    const jobCoverage =
+                      activeResult && job.job_id === activeResult.job_id
+                        ? (activeResult.evidence_coverage ?? null)
+                        : (coverageByJobId?.[job.job_id] ?? null);
+                    const badge = jobBadgeSpec(job, language, jobCoverage);
                     const filename = basename(job.pdf_path, job.job_id);
                     const epoch =
                       job.finished_at ?? job.updated_at ?? job.created_at;
@@ -510,6 +549,7 @@ export function LeftCaseRail({
                         data-testid="case-item"
                         data-job-id={job.job_id}
                         data-active={isActive ? "true" : "false"}
+                        data-withheld={badge.withheld ? "true" : undefined}
                         aria-current={isActive ? "true" : undefined}
                         onClick={() => onSelectJob(job)}
                         title={`${job.pdf_path || job.job_id} (${badge.label})`}
@@ -619,6 +659,7 @@ export function LeftCaseRail({
                     const verdict = verdictConfig(
                       activeResult.verdict,
                       language,
+                      activeResult.evidence_coverage,
                     );
                     const pct = scorePct(activeResult.score);
                     const clampedScore = Math.min(
@@ -637,6 +678,7 @@ export function LeftCaseRail({
                         <div className="flex items-center justify-between gap-1.5">
                           <span
                             data-verdict={activeResult.verdict}
+                            data-withheld={verdict.withheld ? "true" : undefined}
                             className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-foreground"
                           >
                             <span
@@ -808,18 +850,37 @@ export function LeftCaseRail({
                   ) : null}
 
                   {activeResult.issues.length === 0 ? (
-                    <div className="flex flex-col items-center rounded-md border border-border bg-background px-2.5 py-3.5 text-center">
-                      <ShieldCheck
-                        className="size-5 text-verdict-clean"
-                        aria-hidden
-                      />
-                      <p className="mt-1.5 text-xs font-semibold text-foreground">
-                        {copy.rail.noIssuesTitle}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-muted-foreground">
-                        {copy.rail.noIssuesHint}
-                      </p>
-                    </div>
+                    activeResult.verdict === "clean" &&
+                    activeResult.evidence_coverage?.clearance_withheld ? (
+                      <div className="flex flex-col items-center rounded-md border border-border bg-background px-2.5 py-3.5 text-center">
+                        <TriangleAlert
+                          className="size-5 text-sev-medium"
+                          aria-hidden
+                        />
+                        <p className="mt-1.5 text-xs font-semibold text-foreground">
+                          {activeResult.evidence_coverage.sufficiency_status ===
+                          "partial_coverage"
+                            ? copy.coverage.partialWithheld
+                            : copy.coverage.insufficientWithheld}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                          {copy.coverage.withheldNoticeTitle}
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center rounded-md border border-border bg-background px-2.5 py-3.5 text-center">
+                        <ShieldCheck
+                          className="size-5 text-verdict-clean"
+                          aria-hidden
+                        />
+                        <p className="mt-1.5 text-xs font-semibold text-foreground">
+                          {copy.rail.noIssuesTitle}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                          {copy.rail.noIssuesHint}
+                        </p>
+                      </div>
+                    )
                   ) : visibleIssues.length === 0 ? (
                     <div className="flex flex-col items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-3 text-center">
                       <p className="text-xs font-semibold text-foreground">

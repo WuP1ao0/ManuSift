@@ -19,9 +19,10 @@ import sqlite3
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import httpx
+if TYPE_CHECKING:
+    import httpx
 
 from ..config import Settings, get_settings
 from ..contracts import Finding, ParsedDoc
@@ -342,6 +343,8 @@ def _query_openalex(
     ``@remote_call`` can retry transient failures.
     """
     headers = {"User-Agent": "ManuSift/0.1 (cited retraction check)"}
+    import httpx
+
     params: dict[str, Any] = {}
     if settings.crossref_email:
         params["mailto"] = settings.crossref_email
@@ -384,6 +387,8 @@ def _query_openalex_batch(
 
     Returns a mapping ``{normalized_doi: work_dict_or_not_found}``.
     """
+    import httpx
+
     if not dois:
         return {}
     headers = {"User-Agent": "ManuSift/0.1 (cited retraction check)"}
@@ -556,7 +561,7 @@ class CitedRetractionDetector:
                 batch = to_fetch[start : start + _OPENALEX_BATCH_SIZE]
                 try:
                     batch_res = _query_openalex_batch(batch, settings)
-                except (RemoteServiceError, httpx.HTTPError) as exc:
+                except Exception as exc:  # noqa: BLE001 — catches RemoteServiceError, httpx.HTTPError
                     # Do NOT crash and do NOT cache transient errors or None.
                     network_errors.append(str(exc))
                     continue

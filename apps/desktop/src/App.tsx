@@ -8,11 +8,9 @@ import type {
 } from "react-resizable-panels";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
-  AlertCircle,
   BookOpen,
   FileSearch2,
   FileUp,
-  Info,
   Layers,
   Loader2,
   Plus,
@@ -43,7 +41,11 @@ import { TableEvidenceViewer } from "./components/TableEvidenceViewer";
 import { TitleBar } from "./components/TitleBar";
 import { WorkbenchComposer } from "./components/WorkbenchComposer";
 import { ApiError, ManuSiftApiClient } from "./lib/api";
-import { getUiCopy, getVerdictLabel } from "./lib/i18n";
+import {
+  localizeEvidenceKind,
+  localizeFindingTitle,
+} from "./lib/forensicTranslate";
+import { formatPageBadge, getUiCopy, getVerdictLabel } from "./lib/i18n";
 import {
   clampPageIndex,
   extractPrimaryFindingPage,
@@ -75,6 +77,7 @@ import type {
   LiveTimelineNode,
   ScreenResult,
   Severity,
+  UiLanguage,
   WorkbenchSettings,
 } from "./lib/types";
 
@@ -94,6 +97,9 @@ const SEVERITY_RANK: Record<Severity, number> = {
 };
 
 const HEALTH_RETRY_DELAYS_MS = [350, 700, 1100, 1600, 2200, 3000] as const;
+const LEFT_RAIL_WIDTH = 256;
+const RESIZABLE_HANDLE_WIDTH = 1;
+const MIN_CENTER_WIDTH = 320;
 const MIN_DRAWER_WIDTH = 360;
 const MAX_DRAWER_WIDTH = 920;
 
@@ -125,16 +131,30 @@ function dedupeStrings(items: readonly string[]): string[] {
   return out;
 }
 
-function clampEvidenceDrawerWidth(width: number, viewportWidth?: number): number {
+function clampEvidenceDrawerWidth(
+  width: number,
+  viewportWidth?: number,
+  isLeftRailOpen = true,
+): number {
   const vw =
     typeof viewportWidth === "number" && Number.isFinite(viewportWidth)
       ? viewportWidth
       : typeof window !== "undefined"
         ? window.innerWidth
         : 1440;
-  const maxWidth = Math.max(MIN_DRAWER_WIDTH, Math.min(MAX_DRAWER_WIDTH, vw - 460));
+  const groupWidth = Math.max(
+    0,
+    vw - (isLeftRailOpen ? LEFT_RAIL_WIDTH : 0) - RESIZABLE_HANDLE_WIDTH,
+  );
+  const maxByCenter = groupWidth - MIN_CENTER_WIDTH;
+  const maxByPercent = Math.floor(groupWidth * 0.65);
+  const availableMax = Math.max(
+    0,
+    Math.min(MAX_DRAWER_WIDTH, maxByCenter, maxByPercent),
+  );
+  const minWidth = Math.min(MIN_DRAWER_WIDTH, availableMax);
   const safe = Number.isFinite(width) ? Math.round(width) : MIN_DRAWER_WIDTH;
-  return Math.min(maxWidth, Math.max(MIN_DRAWER_WIDTH, safe));
+  return Math.min(availableMax, Math.max(minWidth, safe));
 }
 
 function sleepAbortable(ms: number, signal: AbortSignal): Promise<void> {
@@ -197,10 +217,12 @@ function pickInitialSelection(result: ScreenResult): {
 function extractPageHighlightBoxes(
   finding: CalibratedFinding | null,
   page: number,
+  lang: UiLanguage,
 ): Array<{ bbox: BBox; label?: string; severity?: Severity }> {
   if (!finding) {
     return [];
   }
+  const ui = getUiCopy(lang);
   const isPageSpace = (bbox: BBox): boolean =>
     bbox.coord_space === "pdf_pt" || bbox.coord_space === "normalized";
 
@@ -212,14 +234,14 @@ function extractPageHighlightBoxes(
     if (pageA === page && ev.bbox_a && isPageSpace(ev.bbox_a)) {
       boxes.push({
         bbox: ev.bbox_a,
-        label: "Region A",
+        label: ui.imageInspector.regionA,
         severity: finding.severity,
       });
     }
     if (pageB === page && ev.bbox_b && isPageSpace(ev.bbox_b)) {
       boxes.push({
         bbox: ev.bbox_b,
-        label: "Region B",
+        label: ui.imageInspector.regionB,
         severity: finding.severity,
       });
     }
@@ -230,7 +252,7 @@ function extractPageHighlightBoxes(
         if (isPageSpace(bbox)) {
           boxes.push({
             bbox,
-            label: `Region ${idx + 1}`,
+            label: ui.pdfViewer.regionFallback(idx + 1),
             severity: finding.severity,
           });
         }
@@ -241,7 +263,9 @@ function extractPageHighlightBoxes(
     if (evPage === page) {
       boxes.push({
         bbox: ev.bbox,
-        label: ev.phrase ? `Text: ${ev.phrase.slice(0, 24)}` : "Text span",
+        label: ev.phrase
+          ? `${ui.drawer.modality.text_span}: ${ev.phrase.slice(0, 24)}`
+          : ui.drawer.modality.text_span,
         severity: finding.severity,
       });
     }
@@ -273,12 +297,12 @@ function closeStreamingReasoningNodes(
 
 function modalityLabel(
   finding: CalibratedFinding | null,
-  modalityCopy: ReturnType<typeof getUiCopy>["drawer"]["modality"],
+  lang: UiLanguage,
 ): string | null {
   if (!finding) {
     return null;
   }
-  return modalityCopy[finding.evidence.kind];
+  return localizeEvidenceKind(finding.evidence.kind, lang);
 }
 
 function isPdfPath(path: string): boolean {
@@ -301,7 +325,10 @@ export default function App(): React.JSX.Element {
   const [leftRailOpen, setLeftRailOpen] = useState(true);
   const [evidenceOpen, setEvidenceOpen] = useState(true);
   const [evidenceDrawerWidth, setEvidenceDrawerWidth] = useState<number>(() =>
-    clampEvidenceDrawerWidth(settings.evidenceDrawerWidth),
+    clampEvidenceDrawerWidth(settings.evidenceDrawerWidth, undefined, true),
+  );
+  const [liveEvidenceDrawerWidth, setLiveEvidenceDrawerWidth] = useState<number>(
+    () => clampEvidenceDrawerWidth(settings.evidenceDrawerWidth, undefined, true),
   );
   const [dragHoverPaths, setDragHoverPaths] = useState<string[] | null>(null);
 
@@ -357,10 +384,13 @@ export default function App(): React.JSX.Element {
   const activeJobIdRef = useRef<string | null>(null);
   const liveTurnIdRef = useRef<string | null>(null);
   const settingsRef = useRef<WorkbenchSettings>(settings);
+  const langRef = useRef<UiLanguage>(settings.language);
   const isRunningRef = useRef<boolean>(isRunning);
   const pdfPathRef = useRef<string>(pdfPath);
   const companionPathsRef = useRef<string[]>(companionPaths);
-  const drawerWidthRef = useRef<number>(evidenceDrawerWidth);
+  const leftRailOpenRef = useRef<boolean>(leftRailOpen);
+  const evidenceOpenRef = useRef<boolean>(evidenceOpen);
+  const drawerWidthRef = useRef<number>(liveEvidenceDrawerWidth);
   const evidencePanelRef = useRef<PanelImperativeHandle | null>(null);
 
   const lang = settings.language;
@@ -368,16 +398,20 @@ export default function App(): React.JSX.Element {
 
   useEffect(() => {
     document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
-  }, [lang]);
+    document.title = ui.documentTitle;
+  }, [lang, ui.documentTitle]);
 
   const activeDocHash = activeResult?.doc_hash ?? overview?.doc_hash ?? null;
   activeDocHashRef.current = activeDocHash;
   activeJobIdRef.current = activeResult?.job_id ?? activeJobId;
   settingsRef.current = settings;
+  langRef.current = lang;
   isRunningRef.current = isRunning;
   pdfPathRef.current = pdfPath;
   companionPathsRef.current = companionPaths;
-  drawerWidthRef.current = evidenceDrawerWidth;
+  leftRailOpenRef.current = leftRailOpen;
+  evidenceOpenRef.current = evidenceOpen;
+  drawerWidthRef.current = liveEvidenceDrawerWidth;
 
   const isAsking = liveTurn?.status === "running";
 
@@ -391,9 +425,12 @@ export default function App(): React.JSX.Element {
         if (patch.evidenceDrawerWidth !== undefined) {
           next.evidenceDrawerWidth = clampEvidenceDrawerWidth(
             patch.evidenceDrawerWidth,
+            window.innerWidth,
+            leftRailOpenRef.current,
           );
         }
         settingsRef.current = next;
+        langRef.current = next.language;
         saveWorkbenchSettings(next);
         return next;
       });
@@ -404,9 +441,19 @@ export default function App(): React.JSX.Element {
         setUseLlm(patch.useLlmDefault);
       }
       if (patch.evidenceDrawerWidth !== undefined) {
-        const clamped = clampEvidenceDrawerWidth(patch.evidenceDrawerWidth);
-        drawerWidthRef.current = clamped;
+        const clamped = clampEvidenceDrawerWidth(
+          patch.evidenceDrawerWidth,
+          window.innerWidth,
+          leftRailOpenRef.current,
+        );
         setEvidenceDrawerWidth(clamped);
+        const measured = evidencePanelRef.current?.getSize().inPixels;
+        const livePx =
+          typeof measured === "number" && Number.isFinite(measured) && measured > 0
+            ? Math.round(measured)
+            : clamped;
+        drawerWidthRef.current = livePx;
+        setLiveEvidenceDrawerWidth((prev) => (prev === livePx ? prev : livePx));
       }
     },
     [],
@@ -593,15 +640,64 @@ export default function App(): React.JSX.Element {
 
   useEffect(() => {
     const onResize = (): void => {
+      const isRailOpen = leftRailOpenRef.current;
       setEvidenceDrawerWidth((prev) =>
-        clampEvidenceDrawerWidth(prev, window.innerWidth),
+        clampEvidenceDrawerWidth(prev, window.innerWidth, isRailOpen),
       );
+      if (evidenceOpenRef.current) {
+        const measured = evidencePanelRef.current?.getSize().inPixels;
+        if (
+          typeof measured === "number" &&
+          Number.isFinite(measured) &&
+          measured > 0
+        ) {
+          const actualPx = Math.round(measured);
+          drawerWidthRef.current = actualPx;
+          setLiveEvidenceDrawerWidth((prev) =>
+            prev === actualPx ? prev : actualPx,
+          );
+          return;
+        }
+      }
+      setLiveEvidenceDrawerWidth((prev) => {
+        const clamped = clampEvidenceDrawerWidth(
+          prev,
+          window.innerWidth,
+          isRailOpen,
+        );
+        drawerWidthRef.current = clamped;
+        return prev === clamped ? prev : clamped;
+      });
     };
     window.addEventListener("resize", onResize);
     return () => {
       window.removeEventListener("resize", onResize);
     };
   }, []);
+
+  useEffect(() => {
+    if (!evidenceOpen) {
+      return;
+    }
+    const measured = evidencePanelRef.current?.getSize().inPixels;
+    if (
+      typeof measured === "number" &&
+      Number.isFinite(measured) &&
+      measured > 0
+    ) {
+      const actualPx = Math.round(measured);
+      drawerWidthRef.current = actualPx;
+      setLiveEvidenceDrawerWidth((prev) => (prev === actualPx ? prev : actualPx));
+      return;
+    }
+    const clamped = clampEvidenceDrawerWidth(
+      evidenceDrawerWidth,
+      window.innerWidth,
+      leftRailOpen,
+    );
+    drawerWidthRef.current = clamped;
+    setLiveEvidenceDrawerWidth((prev) => (prev === clamped ? prev : clamped));
+  }, [evidenceOpen, evidenceDrawerWidth, leftRailOpen]);
 
   const refreshJobs = useCallback(
     async (client: ManuSiftApiClient): Promise<void> => {
@@ -665,16 +761,11 @@ export default function App(): React.JSX.Element {
         if (overviewRes.status === "fulfilled") {
           docOverview = overviewRes.value;
         } else {
-          const isZh = settingsRef.current.language === "zh";
-          const reason = errorMessage(
-            overviewRes.reason,
-            isZh ? "暂不可用" : "unavailable",
-          );
+          const banners = getUiCopy(langRef.current).banners;
+          const reason = errorMessage(overviewRes.reason, banners.unavailable);
           setBanner({
             kind: "warning",
-            message: isZh
-              ? `已加载排查发现，但文档概览获取失败：${reason}`
-              : `Loaded screening findings, but document overview failed: ${reason}`,
+            message: banners.overviewFailed(reason),
           });
         }
 
@@ -744,13 +835,11 @@ export default function App(): React.JSX.Element {
         if (loadSeqRef.current !== seq || apiRef.current !== client) {
           return;
         }
-        const isZh = settingsRef.current.language === "zh";
-        const reason = errorMessage(cause, isZh ? "未知错误" : "unknown error");
+        const banners = getUiCopy(langRef.current).banners;
+        const reason = errorMessage(cause, banners.unknownError);
         setBanner({
           kind: "error",
-          message: isZh
-            ? `加载任务 ${jobId} 的排查结果失败：${reason}`
-            : `Failed to load result for job ${jobId}: ${reason}`,
+          message: banners.loadResultFailed(jobId, reason),
         });
       } finally {
         if (loadSeqRef.current === seq) {
@@ -794,26 +883,18 @@ export default function App(): React.JSX.Element {
         if (terminalEv.event_type === "job_done") {
           void loadCompletedJob(client, jobId, docHash);
         } else if (terminalEv.event_type === "job_failed") {
-          const isZh = settingsRef.current.language === "zh";
+          const banners = getUiCopy(langRef.current).banners;
           setBanner({
             kind: "error",
-            message:
-              terminalEv.message ||
-              (isZh
-                ? `排查任务 ${jobId} 执行失败。`
-                : `Screening job ${jobId} failed.`),
+            message: terminalEv.message || banners.jobFailed(jobId),
           });
           void refreshJobs(client);
           void refreshHealth(client);
         } else if (terminalEv.event_type === "job_cancelled") {
-          const isZh = settingsRef.current.language === "zh";
+          const banners = getUiCopy(langRef.current).banners;
           setBanner({
             kind: "warning",
-            message:
-              terminalEv.message ||
-              (isZh
-                ? `排查任务 ${jobId} 已取消。`
-                : `Screening job ${jobId} was cancelled.`),
+            message: terminalEv.message || banners.jobCancelled(jobId),
           });
           void refreshJobs(client);
           void refreshHealth(client);
@@ -911,7 +992,7 @@ export default function App(): React.JSX.Element {
             if (controller.signal.aborted) {
               return;
             }
-            const isZh = settingsRef.current.language === "zh";
+            const banners = getUiCopy(langRef.current).banners;
             if (summary.status === "done") {
               isRunningRef.current = false;
               setIsRunning(false);
@@ -923,11 +1004,7 @@ export default function App(): React.JSX.Element {
               setRunningJobId(null);
               setBanner({
                 kind: "error",
-                message:
-                  summary.error ||
-                  (isZh
-                    ? `排查任务 ${jobId} 执行失败。`
-                    : `Screening job ${jobId} failed.`),
+                message: summary.error || banners.jobFailed(jobId),
               });
               void refreshJobs(client);
             } else if (summary.status === "cancelled") {
@@ -936,9 +1013,7 @@ export default function App(): React.JSX.Element {
               setRunningJobId(null);
               setBanner({
                 kind: "warning",
-                message: isZh
-                  ? `排查任务 ${jobId} 已取消。`
-                  : `Screening job ${jobId} was cancelled.`,
+                message: banners.jobCancelled(jobId),
               });
               void refreshJobs(client);
             } else {
@@ -959,16 +1034,11 @@ export default function App(): React.JSX.Element {
           isRunningRef.current = false;
           setIsRunning(false);
           setRunningJobId(null);
-          const isZh = settingsRef.current.language === "zh";
-          const reason = errorMessage(
-            cause,
-            isZh ? "连接已断开" : "connection lost",
-          );
+          const banners = getUiCopy(langRef.current).banners;
+          const reason = errorMessage(cause, banners.connectionLost);
           setBanner({
             kind: "error",
-            message: isZh
-              ? `任务 ${jobId} 事件流异常：${reason}`
-              : `Event stream error for job ${jobId}: ${reason}`,
+            message: banners.jobStreamError(jobId, reason),
           });
           void refreshJobs(client);
         }
@@ -1007,16 +1077,12 @@ export default function App(): React.JSX.Element {
         setRunningJobId(null);
         liveTurnIdRef.current = null;
         setLiveTurn(null);
-        const isZh = settingsRef.current.language === "zh";
+        const banners = getUiCopy(langRef.current).banners;
         setBanner({
           kind: "info",
           message: isTauri
-            ? isZh
-              ? "正在重启本地 ManuSift 后端服务…"
-              : "Restarting local ManuSift sidecar…"
-            : isZh
-              ? "正在重新连接 ManuSift 后端服务…"
-              : "Reconnecting to ManuSift backend…",
+            ? banners.restartingSidecar
+            : banners.reconnectingBackend,
         });
       }
 
@@ -1031,16 +1097,11 @@ export default function App(): React.JSX.Element {
           return;
         }
         setConnecting(false);
-        const isZh = settingsRef.current.language === "zh";
-        const reason = errorMessage(
-          cause,
-          isZh ? "宿主桥接异常" : "host bridge error",
-        );
+        const banners = getUiCopy(langRef.current).banners;
+        const reason = errorMessage(cause, banners.hostBridgeError);
         setBanner({
           kind: "error",
-          message: isZh
-            ? `无法解析后端连接信息：${reason}`
-            : `Could not resolve backend connection: ${reason}`,
+          message: banners.backendResolveError(reason),
         });
         return;
       }
@@ -1094,16 +1155,11 @@ export default function App(): React.JSX.Element {
         return;
       }
       setConnecting(false);
-      const isZh = settingsRef.current.language === "zh";
-      const reason = errorMessage(
-        lastHealthError,
-        isZh ? "无法访问" : "unreachable",
-      );
+      const banners = getUiCopy(langRef.current).banners;
+      const reason = errorMessage(lastHealthError, banners.unreachable);
       setBanner({
         kind: "error",
-        message: isZh
-          ? `后端 ${info.base_url} 未响应 /health 健康检查（${reason}）。`
-          : `Backend at ${info.base_url} did not respond to /health (${reason}).`,
+        message: banners.backendHealthTimeout(info.base_url, reason),
       });
     },
     [abortActiveAgentStream, abortActiveStream, isTauri],
@@ -1145,8 +1201,8 @@ export default function App(): React.JSX.Element {
   }, [findingsById, selectedFindingId]);
 
   const pageHighlightBoxes = useMemo(
-    () => extractPageHighlightBoxes(activeFinding, currentPage),
-    [activeFinding, currentPage],
+    () => extractPageHighlightBoxes(activeFinding, currentPage, lang),
+    [activeFinding, currentPage, lang],
   );
 
   const activeJobSummary = useMemo<JobSummary | null>(() => {
@@ -1220,16 +1276,11 @@ export default function App(): React.JSX.Element {
         isRunningRef.current = false;
         setIsRunning(false);
         setRunningJobId(null);
-        const isZh = settingsRef.current.language === "zh";
-        const reason = errorMessage(
-          cause,
-          isZh ? "请求被拒绝" : "request rejected",
-        );
+        const banners = getUiCopy(langRef.current).banners;
+        const reason = errorMessage(cause, banners.requestRejected);
         setBanner({
           kind: "error",
-          message: isZh
-            ? `提交排查任务失败：${reason}`
-            : `Failed to submit screening job: ${reason}`,
+          message: banners.submitJobFailed(reason),
         });
       }
     },
@@ -1257,28 +1308,22 @@ export default function App(): React.JSX.Element {
     if (!client || !targetJobId) {
       return;
     }
-    const isZh = settingsRef.current.language === "zh";
+    const banners = getUiCopy(langRef.current).banners;
     try {
       const resp = await client.cancelJob(targetJobId);
       setBanner({
         kind: "warning",
         message: resp.cancelled
-          ? isZh
-            ? `已取消任务 ${targetJobId}（${Math.round(resp.cancel_ms)} ms）。`
-            : `Cancelled job ${targetJobId} (${Math.round(resp.cancel_ms)} ms).`
-          : isZh
-            ? `已请求取消任务 ${targetJobId}。`
-            : `Cancel requested for job ${targetJobId}.`,
+          ? banners.cancelJobConfirmed(targetJobId, resp.cancel_ms)
+          : banners.cancelJobRequested(targetJobId),
       });
       void refreshJobs(client);
       void refreshHealth(client);
     } catch (cause) {
-      const reason = errorMessage(cause, isZh ? "未知错误" : "unknown error");
+      const reason = errorMessage(cause, banners.unknownError);
       setBanner({
         kind: "error",
-        message: isZh
-          ? `取消请求失败：${reason}`
-          : `Cancel request failed: ${reason}`,
+        message: banners.cancelJobFailed(reason),
       });
     }
   }, [abortActiveStream, activeJobId, refreshHealth, refreshJobs, runningJobId]);
@@ -1290,16 +1335,14 @@ export default function App(): React.JSX.Element {
         return;
       }
 
-      const isZh = settingsRef.current.language === "zh";
+      const banners = getUiCopy(langRef.current).banners;
       const droppedPdfs = cleaned.filter(isPdfPath);
       const droppedSheets = cleaned.filter(isCompanionSpreadsheetPath);
 
       if (droppedPdfs.length === 0 && droppedSheets.length === 0) {
         setBanner({
           kind: "warning",
-          message: isZh
-            ? "不支持的文件类型。请拖入 .pdf 论文文件，和/或 .xlsx、.xls、.csv 原始数据文件。"
-            : "Unsupported file type dropped. Drop a .pdf manuscript and/or .xlsx, .xls, or .csv Source Data files.",
+          message: banners.unsupportedFileDropped,
         });
         return;
       }
@@ -1326,9 +1369,7 @@ export default function App(): React.JSX.Element {
       if (!nextPdfPath) {
         setBanner({
           kind: "info",
-          message: isZh
-            ? `已附加 ${droppedSheets.length} 个原始数据文件。请拖入或选择论文 PDF 以开始排查。`
-            : `Attached ${droppedSheets.length} Source Data file${droppedSheets.length === 1 ? "" : "s"}. Drop or browse a PDF manuscript to start screening.`,
+          message: banners.attachedSourceDataNeedPdf(droppedSheets.length),
         });
         return;
       }
@@ -1338,18 +1379,14 @@ export default function App(): React.JSX.Element {
         if (isRunningRef.current) {
           setBanner({
             kind: "info",
-            message: isZh
-              ? "当前已有排查任务在运行，拖入的文件已暂存至底部输入框，待当前任务完成后可启动。"
-              : "A screening job is already running; dropped file(s) were staged in the composer for your next run.",
+            message: banners.dropStagedWhileRunning,
           });
           return;
         }
         if (!apiRef.current) {
           setBanner({
             kind: "info",
-            message: isZh
-              ? "已附加拖入的文件，正在等待本地后端完成连接。"
-              : "Attached dropped file(s). Waiting for the local backend to finish connecting.",
+            message: banners.dropWaitingBackend,
           });
           return;
         }
@@ -1358,9 +1395,7 @@ export default function App(): React.JSX.Element {
       } else {
         setBanner({
           kind: "info",
-          message: isZh
-            ? "已附加拖入的文件。设置中已关闭“拖入后自动排查”，准备好后请点击“开始排查”。"
-            : "Attached dropped file(s). Auto-screen on drop is off in Settings; click Screen when ready.",
+          message: banners.dropAttachedAutoOff,
         });
       }
     },
@@ -1445,12 +1480,10 @@ export default function App(): React.JSX.Element {
             ?.focus();
         });
       }
-      const isZh = settingsRef.current.language === "zh";
+      const banners = getUiCopy(langRef.current).banners;
       setBanner({
         kind: "info",
-        message: isZh
-          ? "浏览器模式无法打开系统原生文件路径选择框，请直接在底部“路径”输入框中粘贴本地 PDF 路径。"
-          : "Browser mode cannot open a native file path dialog. Paste a local PDF path directly into the composer Path input.",
+        message: banners.browserModeNoNativeDialog,
       });
       return;
     }
@@ -1460,16 +1493,11 @@ export default function App(): React.JSX.Element {
         setPdfPath(picked);
       }
     } catch (cause) {
-      const isZh = settingsRef.current.language === "zh";
-      const reason = errorMessage(
-        cause,
-        isZh ? "无法打开文件对话框" : "unable to open file dialog",
-      );
+      const banners = getUiCopy(langRef.current).banners;
+      const reason = errorMessage(cause, banners.unableToOpenDialog);
       setBanner({
         kind: "error",
-        message: isZh
-          ? `PDF 文件选择失败：${reason}`
-          : `PDF picker failed: ${reason}`,
+        message: banners.pdfPickerFailed(reason),
       });
     }
   }, [isTauri]);
@@ -1485,16 +1513,11 @@ export default function App(): React.JSX.Element {
         setCompanionPaths((prev) => dedupeStrings([...prev, ...picked]));
       }
     } catch (cause) {
-      const isZh = settingsRef.current.language === "zh";
-      const reason = errorMessage(
-        cause,
-        isZh ? "无法打开文件对话框" : "unable to open file dialog",
-      );
+      const banners = getUiCopy(langRef.current).banners;
+      const reason = errorMessage(cause, banners.unableToOpenDialog);
       setBanner({
         kind: "error",
-        message: isZh
-          ? `原始数据文件选择失败：${reason}`
-          : `Companion file picker failed: ${reason}`,
+        message: banners.companionPickerFailed(reason),
       });
     }
   }, [isTauri]);
@@ -1511,12 +1534,10 @@ export default function App(): React.JSX.Element {
 
   const handleNewScreening = useCallback((): void => {
     if (isRunningRef.current) {
-      const isZh = settingsRef.current.language === "zh";
+      const banners = getUiCopy(langRef.current).banners;
       setBanner({
         kind: "info",
-        message: isZh
-          ? "当前有排查任务正在运行，请先取消后再新建排查，或直接拖入文件暂存下一次排查。"
-          : "A screening job is currently running. Cancel it first or drop files to stage your next screening.",
+        message: banners.cancelBeforeNewScreening,
       });
       return;
     }
@@ -1550,7 +1571,7 @@ export default function App(): React.JSX.Element {
       if (!client) {
         return;
       }
-      const isZh = settingsRef.current.language === "zh";
+      const banners = getUiCopy(langRef.current).banners;
       if (job.status === "done") {
         setBanner(null);
         setPdfPath(job.pdf_path);
@@ -1565,9 +1586,7 @@ export default function App(): React.JSX.Element {
         setScreeningElapsedMs(null);
         setBanner({
           kind: "info",
-          message: isZh
-            ? `已连接到运行中任务 ${job.job_id} 的实时进度流。`
-            : `Attached live progress stream to running job ${job.job_id}.`,
+          message: banners.attachedRunningJobStream(job.job_id),
         });
         setPdfPath(job.pdf_path);
         setActiveJobId(job.job_id);
@@ -1581,17 +1600,17 @@ export default function App(): React.JSX.Element {
       if (job.status === "failed") {
         setBanner({
           kind: "error",
-          message: isZh
-            ? `任务 ${job.job_id}（${basename(job.pdf_path)}）执行失败：${job.error || "未记录错误详情。"}`
-            : `Job ${job.job_id} (${basename(job.pdf_path)}) failed: ${job.error || "no error details recorded."}`,
+          message: banners.historicalJobFailed(
+            job.job_id,
+            basename(job.pdf_path),
+            job.error || banners.noErrorDetails,
+          ),
         });
         return;
       }
       setBanner({
         kind: "warning",
-        message: isZh
-          ? `任务 ${job.job_id}（${basename(job.pdf_path)}）已取消，暂无排查结果。`
-          : `Job ${job.job_id} (${basename(job.pdf_path)}) was cancelled and has no screening result.`,
+        message: banners.historicalJobCancelled(job.job_id, basename(job.pdf_path)),
       });
     },
     [
@@ -1990,10 +2009,7 @@ export default function App(): React.JSX.Element {
         if (ev.event_type === "turn_error") {
           terminalSeen = true;
           serverTurnId = ev.turn_id || serverTurnId;
-          const isZh = settingsRef.current.language === "zh";
-          const errText =
-            ev.error ||
-            (isZh ? "取证调查对话执行失败。" : "Forensic agent turn failed.");
+          const errText = ev.error || getUiCopy(langRef.current).stream.turnFailed;
           const now = Date.now();
           setLiveTurn((prev) => {
             if (!prev) {
@@ -2019,7 +2035,7 @@ export default function App(): React.JSX.Element {
         if (ev.event_type === "turn_cancelled") {
           terminalSeen = true;
           serverTurnId = ev.turn_id || serverTurnId;
-          const isZh = settingsRef.current.language === "zh";
+          const banners = getUiCopy(langRef.current).banners;
           const now = Date.now();
           setLiveTurn((prev) => {
             if (!prev) {
@@ -2039,9 +2055,7 @@ export default function App(): React.JSX.Element {
           });
           setBanner({
             kind: "info",
-            message: isZh
-              ? "已取消本次取证调查查询。"
-              : "Forensic agent query cancelled.",
+            message: banners.agentQueryCancelled,
           });
         }
       };
@@ -2100,8 +2114,8 @@ export default function App(): React.JSX.Element {
         }
       } catch (cause) {
         if (!controller.signal.aborted && agentTurnSeqRef.current === seq) {
-          const isZh = settingsRef.current.language === "zh";
-          const msg = errorMessage(cause, isZh ? "连接已断开" : "connection lost");
+          const banners = getUiCopy(langRef.current).banners;
+          const msg = errorMessage(cause, banners.connectionLost);
           const now = Date.now();
           setLiveTurn((prev) =>
             prev
@@ -2115,9 +2129,7 @@ export default function App(): React.JSX.Element {
           );
           setBanner({
             kind: "error",
-            message: isZh
-              ? `取证调查流式响应异常：${msg}`
-              : `Forensic agent stream error: ${msg}`,
+            message: banners.agentStreamError(msg),
           });
           await syncPersistedTurns();
         }
@@ -2222,12 +2234,10 @@ export default function App(): React.JSX.Element {
     (findingId: string): void => {
       const match = findingsById.get(findingId);
       if (!match) {
-        const isZh = settingsRef.current.language === "zh";
+        const banners = getUiCopy(langRef.current).banners;
         setBanner({
           kind: "info",
-          message: isZh
-            ? `发现 ${findingId} 不在当前排查结果中（可能来自定向探针）。`
-            : `Finding ${findingId} is not in the current screening result (it may have come from a targeted probe).`,
+          message: banners.findingNotInCurrentResult(findingId),
         });
         return;
       }
@@ -2262,12 +2272,11 @@ export default function App(): React.JSX.Element {
   const handleJumpToPage = useCallback(
     (page: number): void => {
       if (isSiPage(page)) {
-        const isZh = settingsRef.current.language === "zh";
+        const currentLang = langRef.current;
+        const banners = getUiCopy(currentLang).banners;
         setBanner({
           kind: "info",
-          message: isZh
-            ? `该证据指向补充材料（${formatPageLabel(page)}），超出主论文 PDF 页码范围。`
-            : `That evidence points to supplementary material (${formatPageLabel(page)}), which is outside the main PDF page range.`,
+          message: banners.siPageOutsideMainPdf(formatPageLabel(page, currentLang)),
         });
         return;
       }
@@ -2291,11 +2300,11 @@ export default function App(): React.JSX.Element {
         }
       }
       if (!isAsking && activeResult?.job_id) {
-        const isZh = settingsRef.current.language === "zh";
+        const currentLang = langRef.current;
+        const banners = getUiCopy(currentLang).banners;
+        const localizedTitle = localizeFindingTitle(finding.title, currentLang);
         void handleAsk(
-          isZh
-            ? `请核验“${finding.title}”（${finding.finding_id}）的统计检验结果。`
-            : `Verify the statistical check for "${finding.title}" (${finding.finding_id}).`,
+          banners.verifyStatPrompt(`${localizedTitle} (${finding.finding_id})`),
           ownerIssueId,
         );
       } else {
@@ -2309,10 +2318,9 @@ export default function App(): React.JSX.Element {
 
   const handleEvidencePanelResize = useCallback((panelSize: PanelSize): void => {
     if (Number.isFinite(panelSize.inPixels) && panelSize.inPixels > 0) {
-      drawerWidthRef.current = clampEvidenceDrawerWidth(
-        panelSize.inPixels,
-        window.innerWidth,
-      );
+      const measured = Math.round(panelSize.inPixels);
+      drawerWidthRef.current = measured;
+      setLiveEvidenceDrawerWidth((prev) => (prev === measured ? prev : measured));
     }
   }, []);
 
@@ -2324,8 +2332,16 @@ export default function App(): React.JSX.Element {
       const measured =
         evidencePanelRef.current?.getSize().inPixels ?? drawerWidthRef.current;
       if (Number.isFinite(measured) && measured > 0) {
-        const clamped = clampEvidenceDrawerWidth(measured, window.innerWidth);
-        drawerWidthRef.current = clamped;
+        const actualPx = Math.round(measured);
+        const clamped = clampEvidenceDrawerWidth(
+          actualPx,
+          window.innerWidth,
+          leftRailOpenRef.current,
+        );
+        drawerWidthRef.current = actualPx;
+        setLiveEvidenceDrawerWidth((prev) =>
+          prev === actualPx ? prev : actualPx,
+        );
         handleUpdateSettings({ evidenceDrawerWidth: clamped });
       }
     },
@@ -2338,15 +2354,15 @@ export default function App(): React.JSX.Element {
     }
   }, []);
 
-  const activeModality = modalityLabel(activeFinding, ui.drawer.modality);
+  const activeModality = modalityLabel(activeFinding, lang);
 
   const renderEvidenceTab = (): React.JSX.Element => {
     if (!api) {
       return (
-        <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-inspector p-3">
           <Card className="items-center gap-2 p-7 text-center">
             <Loader2
-              className="size-6 animate-spin text-primary"
+              className="size-6 animate-spin text-foreground"
               aria-hidden
             />
             <p className="m-0 text-[13.5px] font-semibold text-foreground">
@@ -2362,10 +2378,10 @@ export default function App(): React.JSX.Element {
 
     if (loadingJobResult) {
       return (
-        <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-inspector p-3">
           <Card className="items-center gap-2 p-7 text-center">
             <Loader2
-              className="size-6 animate-spin text-primary"
+              className="size-6 animate-spin text-foreground"
               aria-hidden
             />
             <p className="m-0 text-[13.5px] font-semibold text-foreground">
@@ -2383,33 +2399,36 @@ export default function App(): React.JSX.Element {
       const kind = activeFinding.evidence.kind;
       if (kind === "image_pair" || kind === "image_region") {
         return (
-          <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
+          <div className="min-h-0 flex-1 overflow-y-auto bg-inspector p-3">
             <ImageForensicsCanvas
               api={api}
               finding={activeFinding}
               onJumpToPage={handleJumpToPage}
+              language={lang}
             />
           </div>
         );
       }
       if (kind === "table_relation") {
         return (
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-inspector">
             <TableEvidenceViewer
               api={api}
               docHash={activeDocHash}
               overview={overview}
               activeFinding={activeFinding}
+              language={lang}
             />
           </div>
         );
       }
       return (
-        <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-inspector p-3">
           <StatAndTextInspector
             finding={activeFinding}
             onJumpToPage={handleJumpToPage}
             onVerifyStat={handleVerifyStat}
+            language={lang}
           />
         </div>
       );
@@ -2436,7 +2455,7 @@ export default function App(): React.JSX.Element {
             : "verdictSuspect";
 
       return (
-        <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-inspector p-3">
           <Card className="gap-3.5 p-4">
             <div className="flex flex-wrap items-center gap-2.5">
               <VerdictIcon
@@ -2455,7 +2474,9 @@ export default function App(): React.JSX.Element {
                     ui.drawer.screenedDocumentFallback}
                 </h2>
                 <div className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                  job {activeResult.job_id} · doc {activeResult.doc_hash.slice(0, 14)}…
+                  {lang === "zh"
+                    ? `任务 ${activeResult.job_id} · 文档 ${activeResult.doc_hash.slice(0, 14)}…`
+                    : `job ${activeResult.job_id} · doc ${activeResult.doc_hash.slice(0, 14)}…`}
                 </div>
               </div>
               <Badge
@@ -2468,7 +2489,7 @@ export default function App(): React.JSX.Element {
             </div>
 
             <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-md border border-border bg-muted/40 px-2.5 py-2">
+              <div className="rounded-md border border-border bg-muted px-2.5 py-2">
                 <div className="text-[10.5px] font-medium tracking-wider text-muted-foreground uppercase">
                   {ui.drawer.metricPages}
                 </div>
@@ -2476,7 +2497,7 @@ export default function App(): React.JSX.Element {
                   {overview?.page_count ?? "—"}
                 </div>
               </div>
-              <div className="rounded-md border border-border bg-muted/40 px-2.5 py-2">
+              <div className="rounded-md border border-border bg-muted px-2.5 py-2">
                 <div className="text-[10.5px] font-medium tracking-wider text-muted-foreground uppercase">
                   {ui.drawer.metricImages}
                 </div>
@@ -2484,7 +2505,7 @@ export default function App(): React.JSX.Element {
                   {overview?.image_count ?? "—"}
                 </div>
               </div>
-              <div className="rounded-md border border-border bg-muted/40 px-2.5 py-2">
+              <div className="rounded-md border border-border bg-muted px-2.5 py-2">
                 <div className="text-[10.5px] font-medium tracking-wider text-muted-foreground uppercase">
                   {ui.drawer.metricTables}
                 </div>
@@ -2492,7 +2513,7 @@ export default function App(): React.JSX.Element {
                   {overview?.table_count ?? "—"}
                 </div>
               </div>
-              <div className="rounded-md border border-border bg-muted/40 px-2.5 py-2">
+              <div className="rounded-md border border-border bg-muted px-2.5 py-2">
                 <div className="text-[10.5px] font-medium tracking-wider text-muted-foreground uppercase">
                   {ui.drawer.metricFindings}
                 </div>
@@ -2536,10 +2557,10 @@ export default function App(): React.JSX.Element {
     }
 
     return (
-      <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
-        <Card className="gap-3 p-4">
+      <div className="min-h-0 flex-1 overflow-y-auto bg-inspector p-3">
+        <Card className="gap-3 rounded-lg border border-border bg-card p-4">
           <div className="flex items-start gap-2.5">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-md border border-sev-low-border bg-sev-low-bg text-primary">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-foreground">
               <FileSearch2 className="size-4" aria-hidden />
             </div>
             <div className="min-w-0">
@@ -2553,7 +2574,7 @@ export default function App(): React.JSX.Element {
           </div>
 
           <div className="flex flex-col gap-2 text-xs">
-            <div className="rounded-md border border-border bg-background px-3 py-2.5">
+            <div className="rounded-md border border-border bg-muted px-3 py-2.5">
               <div className="font-semibold text-foreground">
                 {ui.drawer.cardImageTitle}
               </div>
@@ -2561,7 +2582,7 @@ export default function App(): React.JSX.Element {
                 {ui.drawer.cardImageDesc}
               </p>
             </div>
-            <div className="rounded-md border border-border bg-background px-3 py-2.5">
+            <div className="rounded-md border border-border bg-muted px-3 py-2.5">
               <div className="font-semibold text-foreground">
                 {ui.drawer.cardStatTitle}
               </div>
@@ -2569,7 +2590,7 @@ export default function App(): React.JSX.Element {
                 {ui.drawer.cardStatDesc}
               </p>
             </div>
-            <div className="rounded-md border border-border bg-background px-3 py-2.5">
+            <div className="rounded-md border border-border bg-muted px-3 py-2.5">
               <div className="font-semibold text-foreground">
                 {ui.drawer.cardTableTitle}
               </div>
@@ -2583,12 +2604,12 @@ export default function App(): React.JSX.Element {
     );
   };
 
-  const bannerToneClass =
+  const bannerDotClass =
     banner?.kind === "error"
-      ? "border-sev-high-border bg-sev-high-bg text-sev-high"
+      ? "bg-sev-high"
       : banner?.kind === "warning"
-        ? "border-sev-medium-border bg-sev-medium-bg text-sev-medium"
-        : "border-sev-low-border bg-sev-low-bg text-sev-low";
+        ? "bg-sev-medium"
+        : "bg-foreground";
 
   return (
     <TooltipProvider delayDuration={300}>
@@ -2602,8 +2623,14 @@ export default function App(): React.JSX.Element {
         <TitleBar
           leftRailOpen={leftRailOpen}
           onToggleLeftRail={() => setLeftRailOpen((prev) => !prev)}
+          leftRailWidth={LEFT_RAIL_WIDTH}
           evidenceOpen={evidenceOpen}
           onToggleEvidence={() => setEvidenceOpen((prev) => !prev)}
+          evidenceDrawerWidth={
+            liveEvidenceDrawerWidth > 0
+              ? liveEvidenceDrawerWidth + RESIZABLE_HANDLE_WIDTH
+              : undefined
+          }
           activeFilename={activeFilename}
           activeVerdict={activeResult?.verdict ?? null}
           isRunning={isRunning}
@@ -2620,26 +2647,22 @@ export default function App(): React.JSX.Element {
 
         {banner ? (
           <div
-            className={cn(
-              "flex flex-none items-center justify-between gap-2.5 border-b px-3.5 py-2 text-xs font-medium",
-              bannerToneClass,
-            )}
+            className="flex flex-none items-center justify-between gap-2.5 border-b border-border bg-muted px-3.5 py-2 text-xs font-medium text-foreground"
             role={banner.kind === "error" ? "alert" : "status"}
           >
             <span className="inline-flex min-w-0 items-center gap-2">
-              {banner.kind === "info" ? (
-                <Info className="size-3.5 shrink-0" aria-hidden />
-              ) : (
-                <AlertCircle className="size-3.5 shrink-0" aria-hidden />
-              )}
+              <span
+                aria-hidden
+                className={cn("size-1.5 shrink-0 rounded-full", bannerDotClass)}
+              />
               <span className="break-words">{banner.message}</span>
             </span>
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              className="shrink-0 text-current hover:bg-black/5 hover:text-current"
-              aria-label={lang === "zh" ? "关闭通知" : "Dismiss notification"}
+              className="shrink-0 text-foreground-secondary hover:bg-accent hover:text-foreground"
+              aria-label={ui.banners.dismissNotification}
               onClick={() => setBanner(null)}
             >
               <X className="size-3.5" aria-hidden />
@@ -2678,7 +2701,7 @@ export default function App(): React.JSX.Element {
           >
             <ResizablePanel
               id="center"
-              minSize={320}
+              minSize={MIN_CENTER_WIDTH}
               groupResizeBehavior="preserve-relative-size"
               className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-background"
             >
@@ -2713,7 +2736,7 @@ export default function App(): React.JSX.Element {
                 {!isTauri && showManualCompanion ? (
                   <form
                     onSubmit={handleAddManualCompanion}
-                    className="mx-auto mb-1 flex w-[calc(100%-40px)] max-w-[780px] flex-none items-center gap-2 rounded-lg border border-border bg-secondary px-2.5 py-1.5"
+                    className="mx-auto mb-1 flex w-[calc(100%-40px)] max-w-[780px] flex-none items-center gap-2 rounded-lg border border-border bg-muted px-2.5 py-1.5"
                   >
                     <label
                       htmlFor="ms-manual-companion"
@@ -2795,33 +2818,33 @@ export default function App(): React.JSX.Element {
                   maxSize="65%"
                   groupResizeBehavior="preserve-pixel-size"
                   onResize={handleEvidencePanelResize}
-                  className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-background"
+                  className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-inspector"
                 >
                   <aside
-                    className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-background"
+                    className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-inspector"
                     data-testid="evidence-drawer"
                     aria-label={ui.drawer.ariaLabel}
                   >
                     <Tabs
                       value={evidenceTab}
                       onValueChange={handleEvidenceTabChange}
-                      className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
+                      className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-inspector"
                     >
                       <TabsList
                         variant="line"
                         aria-label={ui.drawer.tabsAria}
-                        className="h-9 w-full shrink-0 justify-start gap-0 overflow-x-auto overflow-y-hidden border-b border-border bg-background px-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                        className="h-9 w-full shrink-0 justify-start gap-0 overflow-x-auto overflow-y-hidden border-b border-border bg-inspector-header px-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                       >
                         <TabsTrigger
                           value="evidence"
-                          className="shrink-0 gap-1 px-2 text-xs"
+                          className="shrink-0 gap-1 px-2 text-xs hover:bg-accent/70"
                         >
                           <Layers className="size-3.5 shrink-0" aria-hidden />
                           {ui.drawer.tabEvidence}
                           {activeModality ? (
                             <Badge
-                              variant="sevInfo"
-                              className="h-4 px-1 py-0 text-[10px] leading-none font-medium tracking-normal normal-case"
+                              variant="outline"
+                              className="h-4 border-border bg-card px-1 py-0 text-[10px] leading-none font-medium tracking-normal text-foreground-secondary normal-case"
                             >
                               {activeModality}
                             </Badge>
@@ -2830,30 +2853,30 @@ export default function App(): React.JSX.Element {
 
                         <TabsTrigger
                           value="pdf"
-                          className="shrink-0 gap-1 px-2 text-xs"
+                          className="shrink-0 gap-1 px-2 text-xs hover:bg-accent/70"
                         >
                           <BookOpen className="size-3.5 shrink-0" aria-hidden />
                           {ui.drawer.tabPdf}
                           {overview && overview.page_count > 0 ? (
                             <Badge
-                              variant="sevInfo"
-                              className="h-4 px-1 py-0 font-mono text-[10px] leading-none font-medium tracking-normal normal-case tabular-nums"
+                              variant="outline"
+                              className="h-4 border-border bg-card px-1 py-0 font-mono text-[10px] leading-none font-medium tracking-normal text-foreground-secondary normal-case tabular-nums"
                             >
-                              p.{currentPage + 1}/{overview.page_count}
+                              {formatPageBadge(currentPage, overview.page_count, lang)}
                             </Badge>
                           ) : null}
                         </TabsTrigger>
 
                         <TabsTrigger
                           value="tables"
-                          className="shrink-0 gap-1 px-2 text-xs"
+                          className="shrink-0 gap-1 px-2 text-xs hover:bg-accent/70"
                         >
                           <Table2 className="size-3.5 shrink-0" aria-hidden />
                           {ui.drawer.tabTables}
                           {overview ? (
                             <Badge
-                              variant="sevInfo"
-                              className="h-4 px-1 py-0 font-mono text-[10px] leading-none font-medium tracking-normal normal-case tabular-nums"
+                              variant="outline"
+                              className="h-4 border-border bg-card px-1 py-0 font-mono text-[10px] leading-none font-medium tracking-normal text-foreground-secondary normal-case tabular-nums"
                             >
                               {overview.table_count}
                             </Badge>
@@ -2863,17 +2886,17 @@ export default function App(): React.JSX.Element {
 
                       <TabsContent
                         value="evidence"
-                        className="flex min-h-0 flex-1 flex-col overflow-hidden data-[state=inactive]:hidden"
+                        className="flex min-h-0 flex-1 flex-col overflow-hidden bg-inspector data-[state=inactive]:hidden"
                       >
                         {renderEvidenceTab()}
                       </TabsContent>
 
                       <TabsContent
                         value="pdf"
-                        className="flex min-h-0 flex-1 flex-col overflow-hidden data-[state=inactive]:hidden"
+                        className="flex min-h-0 flex-1 flex-col overflow-hidden bg-inspector data-[state=inactive]:hidden"
                       >
                         {api ? (
-                          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                          <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-inspector">
                             <PdfPageViewer
                               api={api}
                               docHash={activeDocHash}
@@ -2881,10 +2904,11 @@ export default function App(): React.JSX.Element {
                               page={currentPage}
                               onPageChange={setCurrentPage}
                               highlightBoxes={pageHighlightBoxes}
+                              language={lang}
                             />
                           </div>
                         ) : (
-                          <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
+                          <div className="min-h-0 flex-1 overflow-y-auto bg-inspector p-3">
                             <p className="m-0 text-xs text-muted-foreground">
                               {ui.drawer.connectingBackend}
                             </p>
@@ -2894,19 +2918,20 @@ export default function App(): React.JSX.Element {
 
                       <TabsContent
                         value="tables"
-                        className="flex min-h-0 flex-1 flex-col overflow-hidden data-[state=inactive]:hidden"
+                        className="flex min-h-0 flex-1 flex-col overflow-hidden bg-inspector data-[state=inactive]:hidden"
                       >
                         {api ? (
-                          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                          <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-inspector">
                             <TableEvidenceViewer
                               api={api}
                               docHash={activeDocHash}
                               overview={overview}
                               activeFinding={activeFinding}
+                              language={lang}
                             />
                           </div>
                         ) : (
-                          <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
+                          <div className="min-h-0 flex-1 overflow-y-auto bg-inspector p-3">
                             <p className="m-0 text-xs text-muted-foreground">
                               {ui.drawer.connectingBackend}
                             </p>
@@ -2923,12 +2948,12 @@ export default function App(): React.JSX.Element {
 
         {dragHoverPaths !== null ? (
           <div
-            className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center border-2 border-dashed border-primary bg-background/88 p-6 backdrop-blur-xs"
+            className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center border-2 border-dashed border-foreground/40 bg-background/90 p-6 backdrop-blur-xs"
             data-testid="drop-overlay"
             aria-live="polite"
           >
-            <div className="flex max-w-[460px] min-w-[320px] flex-col items-center justify-center gap-2.5 rounded-xl border border-primary/40 bg-background px-8 py-7 text-center shadow-lg">
-              <div className="flex size-11 items-center justify-center rounded-xl border border-sev-low-border bg-sev-low-bg text-primary">
+            <div className="flex max-w-[460px] min-w-[320px] flex-col items-center justify-center gap-2.5 rounded-xl border border-border bg-card px-8 py-7 text-center shadow-sm">
+              <div className="flex size-11 items-center justify-center rounded-xl border border-border bg-muted text-foreground">
                 <FileUp className="size-5" aria-hidden />
               </div>
               <div className="text-[15px] font-semibold text-foreground">
@@ -2942,7 +2967,7 @@ export default function App(): React.JSX.Element {
                   : `${dragHoverPaths.length} ${ui.dropOverlay.filesReadySuffix}`}
               </div>
               <Badge
-                variant={settings.autoScreenOnDrop ? "sevLow" : "secondary"}
+                variant={settings.autoScreenOnDrop ? "outline" : "secondary"}
                 className="mt-0.5 text-[10.5px] font-medium tracking-normal normal-case"
               >
                 {ui.dropOverlay.autoScreenPrefix}{" "}

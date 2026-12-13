@@ -42,8 +42,10 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { ManuSiftApiClient } from "../lib/api";
-import { clampPageIndex } from "../lib/pages";
-import type { BBox, Severity } from "../lib/types";
+import { localizeFindingTitle } from "../lib/forensicTranslate";
+import { getSeverityLabel, getUiCopy } from "../lib/i18n";
+import { clampPageIndex, formatPageLabel } from "../lib/pages";
+import type { BBox, Severity, UiLanguage } from "../lib/types";
 
 export interface PdfPageViewerProps {
   api: ManuSiftApiClient;
@@ -53,6 +55,7 @@ export interface PdfPageViewerProps {
   page: number;
   onPageChange: (page: number) => void;
   highlightBoxes?: Array<{ bbox: BBox; label?: string; severity?: Severity }>;
+  language?: UiLanguage;
 }
 
 const DPI_PRESETS = [100, 150, 220] as const;
@@ -67,11 +70,20 @@ function severityColor(severity: Severity | undefined): string {
     case "medium":
       return "var(--sev-medium)";
     case "low":
-      return "var(--sev-low)";
     case "info":
-      return "var(--sev-info)";
     default:
-      return "var(--primary)";
+      return "#171717";
+  }
+}
+
+function severityDotClass(severity: Severity | undefined): string {
+  switch (severity) {
+    case "high":
+      return "bg-sev-high";
+    case "medium":
+      return "bg-sev-medium";
+    default:
+      return "bg-foreground";
   }
 }
 
@@ -146,6 +158,40 @@ function toViewBoxRect(
   };
 }
 
+function localizeHighlightLabel(
+  rawLabel: string | undefined,
+  severity: Severity | undefined,
+  index: number,
+  language: UiLanguage,
+): string {
+  const ui = getUiCopy(language);
+  const copy = ui.pdfViewer;
+  const trimmed = rawLabel?.trim();
+  if (!trimmed) {
+    return severity
+      ? getSeverityLabel(severity, language)
+      : copy.regionFallback(index + 1);
+  }
+  if (trimmed === "Region A") {
+    return ui.imageInspector.regionA;
+  }
+  if (trimmed === "Region B") {
+    return ui.imageInspector.regionB;
+  }
+  const regionNumMatch = /^Region\s+(\d+)$/i.exec(trimmed);
+  if (regionNumMatch) {
+    return copy.regionFallback(Number.parseInt(regionNumMatch[1], 10));
+  }
+  if (/^Text\s+span$/i.test(trimmed)) {
+    return ui.drawer.modality.text_span;
+  }
+  const textPrefixMatch = /^Text:\s*(.+)$/i.exec(trimmed);
+  if (textPrefixMatch) {
+    return `${ui.drawer.modality.text_span}: ${textPrefixMatch[1]}`;
+  }
+  return localizeFindingTitle(trimmed, language);
+}
+
 export function PdfPageViewer({
   api,
   docHash,
@@ -153,7 +199,9 @@ export function PdfPageViewer({
   page,
   onPageChange,
   highlightBoxes,
+  language = "en",
 }: PdfPageViewerProps): React.JSX.Element {
+  const copy = getUiCopy(language).pdfViewer;
   const hasDoc = docHash !== null && docHash.length > 0;
   const hasPageCount = pageCount > 0;
   const safePage = clampPageIndex(page, hasPageCount ? pageCount : null);
@@ -164,7 +212,7 @@ export function PdfPageViewer({
   const [artifactPath, setArtifactPath] = useState<string | null>(null);
   const [imageSize, setImageSize] = useState<ImageSize | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string | null } | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
   const [pageInput, setPageInput] = useState<string>(String(safePage + 1));
 
@@ -229,11 +277,10 @@ export function PdfPageViewer({
           return;
         }
         setImageUrl(null);
-        setError(
-          cause instanceof Error
-            ? cause.message
-            : "Failed to render this page.",
-        );
+        setError({
+          message:
+            cause instanceof Error && cause.message ? cause.message : null,
+        });
       })
       .finally(() => {
         if (!cancelled && requestSeqRef.current === seq) {
@@ -292,12 +339,13 @@ export function PdfPageViewer({
   return (
     <TooltipProvider delayDuration={300}>
       <div
-        className="flex h-full min-h-0 flex-col overflow-hidden bg-background"
+        className="flex h-full min-h-0 flex-col overflow-hidden bg-inspector p-3"
         data-testid="pdf-page-viewer"
       >
-        {/* Toolbar: navigation + DPI + zoom */}
-        <div className="flex flex-none flex-wrap items-center gap-1.5 border-b border-border bg-background px-3 py-2">
-          <div className="inline-flex items-center gap-1">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-none">
+          {/* Toolbar: navigation + DPI + zoom */}
+          <div className="flex flex-none flex-wrap items-center gap-1 border-b border-border bg-card px-2.5 py-1.5">
+          <div className="inline-flex items-center gap-0.5">
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -306,12 +354,12 @@ export function PdfPageViewer({
                   size="icon-xs"
                   disabled={!canGoPrev}
                   onClick={() => onPageChange(clampTargetPage(safePage - 1))}
-                  aria-label="Previous page"
+                  aria-label={copy.prevPage}
                 >
                   <ChevronLeft aria-hidden />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Previous page</TooltipContent>
+              <TooltipContent>{copy.prevPage}</TooltipContent>
             </Tooltip>
 
             <form
@@ -322,11 +370,12 @@ export function PdfPageViewer({
                 className="text-[11.5px] font-medium text-muted-foreground"
                 htmlFor="ms-page-jump"
               >
-                Page
+                {copy.pageLabel}
               </label>
               <Input
                 id="ms-page-jump"
-                className="h-6 w-14 rounded-[5px] px-1.5 py-0 text-center font-mono text-[11.5px] tabular-nums"
+                aria-label={copy.pageInputAria}
+                className="h-6 w-12 rounded-[5px] px-1 py-0 text-center font-mono text-[11.5px] tabular-nums"
                 type="number"
                 min={1}
                 max={hasPageCount ? pageCount : undefined}
@@ -336,7 +385,7 @@ export function PdfPageViewer({
                 onChange={(event) => setPageInput(event.target.value)}
               />
               <span className="font-mono text-[11.5px] whitespace-nowrap text-muted-foreground tabular-nums">
-                / {hasPageCount ? pageCount : "—"}
+                {hasPageCount ? copy.ofTotal(pageCount) : copy.ofUnknown}
               </span>
               <Button
                 type="submit"
@@ -344,7 +393,7 @@ export function PdfPageViewer({
                 size="xs"
                 disabled={!hasDoc || loading}
               >
-                Go
+                {copy.go}
               </Button>
             </form>
 
@@ -356,20 +405,23 @@ export function PdfPageViewer({
                   size="icon-xs"
                   disabled={!canGoNext}
                   onClick={() => onPageChange(clampTargetPage(safePage + 1))}
-                  aria-label="Next page"
+                  aria-label={copy.nextPage}
                 >
                   <ChevronRight aria-hidden />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Next page</TooltipContent>
+              <TooltipContent>{copy.nextPage}</TooltipContent>
             </Tooltip>
           </div>
 
-          <Separator orientation="vertical" className="mx-0.5 h-4" />
+          <Separator
+            orientation="vertical"
+            className="mx-0.5 data-[orientation=vertical]:h-4"
+          />
 
-          <div className="inline-flex items-center gap-1.5">
+          <div className="inline-flex items-center gap-1">
             <span className="text-[11.5px] font-medium text-muted-foreground">
-              DPI
+              {copy.dpiLabel}
             </span>
             <Select
               value={String(dpi)}
@@ -383,8 +435,8 @@ export function PdfPageViewer({
             >
               <SelectTrigger
                 size="xs"
-                aria-label="Render DPI"
-                className="w-[74px] font-mono tabular-nums"
+                aria-label={copy.dpiAria}
+                className="w-[66px] font-mono tabular-nums"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -402,9 +454,12 @@ export function PdfPageViewer({
             </Select>
           </div>
 
-          <Separator orientation="vertical" className="mx-0.5 h-4" />
+          <Separator
+            orientation="vertical"
+            className="mx-0.5 data-[orientation=vertical]:h-4"
+          />
 
-          <div className="inline-flex items-center gap-1">
+          <div className="inline-flex items-center gap-0.5">
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -413,12 +468,12 @@ export function PdfPageViewer({
                   size="icon-xs"
                   onClick={() => stepZoom(-1)}
                   disabled={zoom <= ZOOM_STEPS[0]}
-                  aria-label="Zoom out"
+                  aria-label={copy.zoomOut}
                 >
                   <Minus aria-hidden />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Zoom out</TooltipContent>
+              <TooltipContent>{copy.zoomOut}</TooltipContent>
             </Tooltip>
 
             <span className="min-w-10 text-center font-mono text-[11.5px] font-medium text-foreground tabular-nums">
@@ -433,12 +488,12 @@ export function PdfPageViewer({
                   size="icon-xs"
                   onClick={() => stepZoom(1)}
                   disabled={zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1]}
-                  aria-label="Zoom in"
+                  aria-label={copy.zoomIn}
                 >
                   <Plus aria-hidden />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Zoom in</TooltipContent>
+              <TooltipContent>{copy.zoomIn}</TooltipContent>
             </Tooltip>
 
             <Tooltip>
@@ -451,16 +506,16 @@ export function PdfPageViewer({
                   disabled={zoom === 1}
                 >
                   <RotateCcw aria-hidden />
-                  Fit
+                  {copy.fit}
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Reset zoom to 100%</TooltipContent>
+              <TooltipContent>{copy.resetZoomTooltip}</TooltipContent>
             </Tooltip>
           </div>
         </div>
 
-        {/* Bounded viewport with neutral canvas backing */}
-        <div className="min-h-0 flex-1 overflow-auto bg-muted/60 p-4">
+          {/* Bounded viewport with neutral canvas backing */}
+          <div className="min-h-0 flex-1 overflow-auto bg-muted p-4">
           {!hasDoc ? (
             <div className="flex h-full flex-col items-center justify-center gap-2.5 p-6 text-center">
               <FileWarning
@@ -468,11 +523,10 @@ export function PdfPageViewer({
                 aria-hidden
               />
               <p className="m-0 text-sm font-semibold text-foreground">
-                No document loaded
+                {copy.noDocumentTitle}
               </p>
               <p className="m-0 max-w-sm text-xs text-muted-foreground">
-                Select a PDF and run screening first — rendered pages will
-                appear here on demand, page by page.
+                {copy.noDocumentHint}
               </p>
             </div>
           ) : error ? (
@@ -482,10 +536,10 @@ export function PdfPageViewer({
             >
               <FileWarning className="size-7 text-sev-high" aria-hidden />
               <p className="m-0 text-sm font-semibold text-foreground">
-                Couldn’t render page {safePage + 1}
+                {copy.renderErrorTitle(safePage + 1)}
               </p>
               <p className="m-0 max-w-lg font-mono text-xs break-words text-muted-foreground">
-                {error}
+                {error.message ?? copy.renderErrorFallback}
               </p>
               <Button
                 type="button"
@@ -494,7 +548,7 @@ export function PdfPageViewer({
                 onClick={() => setRetryNonce((n) => n + 1)}
               >
                 <RotateCcw aria-hidden />
-                Retry render
+                {copy.retryRender}
               </Button>
             </div>
           ) : loading && !imageUrl ? (
@@ -508,20 +562,20 @@ export function PdfPageViewer({
                 aria-hidden
               />
               <p className="m-0 text-xs text-muted-foreground">
-                Rendering page {safePage + 1} at {dpi} DPI…
+                {copy.renderingPage(safePage + 1, dpi)}
               </p>
             </div>
           ) : imageUrl ? (
             <div
               className={cn(
-                "relative mx-auto border border-border bg-background shadow-[0_1px_2px_rgb(17_24_39/0.06)] transition-opacity",
+                "relative mx-auto border border-border bg-card shadow-none transition-opacity",
                 loading && "opacity-55",
               )}
               style={{ width: `${zoom * 100}%` }}
             >
               <img
                 src={imageUrl}
-                alt={`PDF page ${safePage + 1} rendered at ${dpi} DPI`}
+                alt={copy.renderedPageAlt(safePage + 1, dpi)}
                 draggable={false}
                 onLoad={(event) => {
                   const naturalWidth = event.currentTarget.naturalWidth;
@@ -546,14 +600,18 @@ export function PdfPageViewer({
                   data-testid="bbox-overlay"
                   viewBox={`0 0 ${viewWidth} ${viewHeight}`}
                   preserveAspectRatio="none"
-                  aria-label={`${visibleBoxes.length} highlighted region(s)`}
+                  aria-label={copy.highlightedRegionsAria(visibleBoxes.length)}
                   className="pointer-events-none absolute inset-0 size-full"
                 >
                   {visibleBoxes.map((box, index) => {
                     const rect = toViewBoxRect(box.bbox, imageSize, dpi);
                     const color = severityColor(box.severity);
-                    const label =
-                      box.label ?? box.severity ?? `region ${index + 1}`;
+                    const label = localizeHighlightLabel(
+                      box.label,
+                      box.severity,
+                      index,
+                      language,
+                    );
                     const strokeWidth = Math.max(1.5, viewWidth * 0.0025);
                     const fontSize = Math.max(6, viewWidth * 0.016);
                     // Keep the label inside the page: place it just inside
@@ -571,7 +629,7 @@ export function PdfPageViewer({
                           width={rect.width}
                           height={rect.height}
                           fill={color}
-                          fillOpacity={0.12}
+                          fillOpacity={0.08}
                           stroke={color}
                           strokeWidth={strokeWidth}
                           vectorEffect="non-scaling-stroke"
@@ -595,10 +653,10 @@ export function PdfPageViewer({
                 <Badge
                   variant="outline"
                   role="status"
-                  className="absolute top-2.5 right-2.5 gap-1.5 bg-background/95 py-1 pr-2.5 pl-2 text-[11.5px] font-normal text-muted-foreground shadow-xs"
+                  className="absolute top-2.5 right-2.5 gap-1.5 border-border bg-card/95 py-1 pr-2.5 pl-2 text-[11.5px] font-normal text-muted-foreground shadow-none"
                 >
                   <Loader2 className="size-3 animate-spin" aria-hidden />
-                  Re-rendering…
+                  {copy.reRendering}
                 </Badge>
               ) : null}
             </div>
@@ -613,36 +671,66 @@ export function PdfPageViewer({
                 aria-hidden
               />
               <p className="m-0 text-xs text-muted-foreground">
-                Rendering page {safePage + 1} at {dpi} DPI…
+                {copy.renderingPage(safePage + 1, dpi)}
               </p>
             </div>
           )}
         </div>
 
-        {/* Footer: artifact provenance + highlight legend */}
-        <div className="flex flex-none items-center gap-2.5 overflow-hidden border-t border-border bg-background px-3 py-1.5 text-[11.5px] whitespace-nowrap">
-          {hasDoc ? (
-            <span className="truncate font-mono text-muted-foreground tabular-nums">
-              {artifactPath ?? `rendering page ${safePage + 1} @ ${dpi} dpi…`}
-              {imageSize ? ` · ${imageSize.width}×${imageSize.height}px` : ""}
-            </span>
-          ) : (
-            <span className="text-muted-foreground/70">No page rendered</span>
-          )}
-          {boxes.length > 0 ? (
-            <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1.5">
-              {boxes.map((box, index) => (
-                <Badge
-                  key={index}
-                  variant={severityBadgeVariant(box.severity)}
-                  className="px-1.5 py-0 text-[10.5px]"
-                  title={`${box.bbox.coord_space}: (${box.bbox.x0}, ${box.bbox.y0})–(${box.bbox.x1}, ${box.bbox.y1})`}
-                >
-                  {box.label ?? box.severity ?? `region ${index + 1}`}
-                </Badge>
-              ))}
-            </div>
-          ) : null}
+          {/* Footer: artifact provenance + highlight legend */}
+          <div className="flex flex-none items-center gap-2.5 overflow-hidden border-t border-border bg-card px-3 py-1.5 text-[11.5px] whitespace-nowrap">
+            {hasDoc ? (
+              <span className="truncate font-mono text-muted-foreground tabular-nums">
+                {artifactPath
+                  ? `${formatPageLabel(safePage, language)} · ${artifactPath}`
+                  : copy.renderingFooter(safePage + 1, dpi)}
+                {imageSize ? ` · ${imageSize.width}×${imageSize.height}px` : ""}
+              </span>
+            ) : (
+              <span className="text-muted-foreground/70">
+                {copy.noPageRendered}
+              </span>
+            )}
+            {boxes.length > 0 ? (
+              <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1.5">
+                {boxes.map((box, index) => {
+                  const localizedLabel = localizeHighlightLabel(
+                    box.label,
+                    box.severity,
+                    index,
+                    language,
+                  );
+                  const origSuffix =
+                    language === "zh" &&
+                    box.label &&
+                    localizedLabel !== box.label
+                      ? ` (${box.label})`
+                      : "";
+                  return (
+                    <Badge
+                      key={index}
+                      variant={severityBadgeVariant(box.severity)}
+                      className="gap-1.5 px-1.5 py-0 text-[10.5px]"
+                      title={`${localizedLabel}${origSuffix} — ${box.bbox.coord_space}: (${box.bbox.x0}, ${box.bbox.y0})–(${box.bbox.x1}, ${box.bbox.y1})`}
+                    >
+                      <span
+                        className={cn(
+                          "size-1.5 shrink-0 rounded-full",
+                          severityDotClass(box.severity),
+                        )}
+                        aria-hidden
+                      />
+                      {localizedLabel}
+                    </Badge>
+                  );
+                })}
+              </div>
+            ) : hasDoc ? (
+              <span className="ml-auto shrink-0 text-muted-foreground/70">
+                {copy.noHighlightsEmpty}
+              </span>
+            ) : null}
+          </div>
         </div>
       </div>
     </TooltipProvider>

@@ -148,17 +148,193 @@ def _rows_from_matrix(data: list[list[Any]]) -> tuple[list[str], list[list[str]]
     return headers[:ncols], rows
 
 
+_TABLE_HEADING_RE = re.compile(
+    r"(?im)^\s*(?:supplementary\s+)?(?:table|tab\.)\s*[Ss]?\d+[A-Za-z]?"
+    r"(?:\s*[.:\-|–—]|\s+[A-Z0-9])"
+    r"|\b(?:baseline\s+characteristics|participant\s+characteristics|demographic\s+characteristics)\b"
+)
+_TABLE_PROSE_REF_RE = re.compile(
+    r"(?i)^\s*(?:table|tab\.)\s*[Ss]?\d+[A-Za-z]?\s+"
+    r"(?:shows?|lists?|presents?|summarizes?|summarises?|indicates?|reports?|compares?|"
+    r"illustrates?|gives?|provides?|contains?|describes?|displays?|demonstrates?|depicts?|"
+    r"and\b|or\b|in\b|of\b|for\b|with\b|was\b|were\b|is\b|are\b)"
+)
+_PAGE_NUMBER_TOKEN_RE = re.compile(r"\b\d+(?:\.\d+)?%?\b")
+
+
+def _extract_fast_word_tables_on_page(
+    page: Any,
+    p_index: int,
+    sp: str,
+    captions: list[tuple[float, float, float, float, str]],
+) -> list[ExtractedTable]:
+    """Fast (~2.5ms) C++-backed word-coordinate booktabs table parser for real multi-page PDFs.
+
+    Replaces PyMuPDF's slow 200-500ms pure-Python ``page.find_tables()`` while recovering
+    booktabs tables cleanly from ``page.get_text("words")`` + horizontal rules.
+    """
+    try:
+        words = page.get_text("words") or []
+    except Exception:  # noqa: BLE001
+        return []
+    if len(words) < 8:
+        return []
+    table_caps = [c for c in captions if c[4].lower().startswith("table")]
+    if not table_caps:
+        return []
+    table_caps.sort(key=lambda c: c[1])
+    pr = page.rect
+    page_h = float(pr.height) if pr else 800.0
+
+    # Collect horizontal rules (booktabs top/mid/bottom lines) to delimit table bodies
+    h_rules: list[tuple[float, float, float]] = []  # (y, x0, x1)
+    try:
+        for d in page.get_drawings():
+            r = d.get("rect")
+            if r is None:
+                continue
+            if float(r.x1 - r.x0) >= 80.0 and float(r.y1 - r.y0) <= 4.0:
+                h_rules.append((float(r.y0), float(r.x0), float(r.x1)))
+    except Exception:  # noqa: BLE001
+        pass
+    h_rules.sort(key=lambda t: t[0])
+
+    out: list[ExtractedTable] = []
+    for ci, (cx0, cy0, cx1, cy1, fig_name) in enumerate(table_caps):
+        next_cap_y = table_caps[ci + 1][1] if ci + 1 < len(table_caps) else page_h - 24.0
+        # Determine y-span from caption bottom to bottom rule (or capped band below caption)
+        below_rules = [ry for ry, _rx0, _rx1 in h_rules if cy1 - 4.0 <= ry <= next_cap_y]
+        if len(below_rules) >= 2:
+            y_start = below_rules[0] - 2.0
+            y_end = below_rules[-1] + 2.0
+        else:
+            y_start = cy1 - 2.0
+            y_end = min(next_cap_y - 4.0, cy1 + 360.0)
+        if y_end - y_start < 16.0:
+            continue
+
+        band_words = [
+            w for w in words
+            if float(w[1]) >= y_start and float(w[3]) <= y_end
+        ]
+        if len(band_words) < 6:
+            continue
+
+        # Group words into visual rows (tolerance 3.5pt on vertical center)
+        band_words.sort(key=lambda w: (round((float(w[1]) + float(w[3])) * 0.5 / 3.5), float(w[0])))
+        rows_words: list[list[tuple[float, float, str]]] = []
+        cur_y = -1e9
+        for w in band_words:
+            yc = 0.5 * (float(w[1]) + float(w[3]))
+            if not rows_words or abs(yc - cur_y) > 4.0:
+                rows_words.append([(float(w[0]), float(w[2]), str(w[4]))])
+                cur_y = yc
+            else:
+                rows_words[-1].append((float(w[0]), float(w[2]), str(w[4])))
+
+        # Merge words within each row into cells whenever horizontal gap < 8.5pt
+        cell_rows: list[list[str]] = []
+        for rw in rows_words:
+            rw.sort(key=lambda t: t[0])
+            cells: list[str] = []
+            cur_txt = rw[0][2]
+            prev_x1 = rw[0][1]
+            for wx0, wx1, wtxt in rw[1:]:
+                if wx0 - prev_x1 <= 8.5:
+                    cur_txt += " " + wtxt
+                else:
+                    cells.append(cur_txt.strip())
+                    cur_txt = wtxt
+                prev_x1 = max(prev_x1, wx1)
+            cells.append(cur_txt.strip())
+            if len(cells) >= 2:
+                cell_rows.append(cells)
+
+        # Require at least 3 multi-column rows and some numeric content to avoid prose columns
+        if len(cell_rows) < 3:
+            continue
+        col_counts = [len(r) for r in cell_rows]
+        if sum(1 for c in col_counts if c >= 3) < 2 and len(cell_rows) < 4:
+            continue
+        parsed = _rows_from_matrix(cell_rows)
+        if parsed is None:
+            continue
+        headers, body = parsed
+        tx0 = min(float(w[0]) for w in band_words)
+        ty0 = min(float(w[1]) for w in band_words)
+        tx1 = max(float(w[2]) for w in band_words)
+        ty1 = max(float(w[3]) for w in band_words)
+        out.append(
+            ExtractedTable(
+                table_id=f"pdf{p_index}-t{ci}",
+                source_kind="pdf_native",
+                source_path=sp,
+                sheet_name=f"page_{p_index + 1}",
+                source_index=p_index,
+                headers=headers,
+                rows=body,
+                fig_name=fig_name,
+                bbox={"top": int(ty0), "bottom": int(ty1), "left": int(tx0), "right": int(tx1)},
+            )
+        )
+    return out
+
+
 def extract_native_tables_with_captions(
     pdf_doc: Any,
     pdf_path: Path | str,
+    *,
+    blocks_by_page: dict[int, list[tuple[float, float, float, float, str]]] | None = None,
 ) -> list[ExtractedTable]:
-    """PyMuPDF find_tables + caption → fig_name."""
+    """Extract PDF tables + caption → fig_name.
+
+    Uses PyMuPDF ``page.find_tables()`` on short (<=2 page) PDFs or when
+    ``MANUSIFT_NATIVE_FIND_TABLES=1`` is set, and a fast (~2.5ms/page)
+    word-coordinate booktabs extractor on multi-page scientific papers.
+    """
     out: list[ExtractedTable] = []
     sp = str(pdf_path)
+    n_pages = len(pdf_doc)
+    use_slow_native = (n_pages <= 2) or os_environ_flag("MANUSIFT_NATIVE_FIND_TABLES")
     try:
-        for p_index in range(len(pdf_doc)):
+        for p_index in range(n_pages):
             page = pdf_doc[p_index]
-            captions = _page_caption_candidates(page)
+            page_blks = blocks_by_page.get(p_index) if blocks_by_page is not None else None
+            if page_blks is not None:
+                has_table_heading = False
+                for _x0, _y0, _x1, _y1, btxt in page_blks:
+                    if not btxt:
+                        continue
+                    if _TABLE_HEADING_RE.search(btxt) and not _TABLE_PROSE_REF_RE.match(btxt.strip()):
+                        has_table_heading = True
+                        break
+                if not has_table_heading:
+                    if n_pages <= 2:
+                        try:
+                            if len(page.get_drawings()) < 3:
+                                continue
+                        except Exception:  # noqa: BLE001
+                            pass
+                    else:
+                        continue
+            elif n_pages > 2:
+                continue
+
+            if page_blks is not None:
+                captions: list[tuple[float, float, float, float, str]] = []
+                for x0, y0, x1, y1, text in page_blks:
+                    head = text.strip().replace("\n", " ")[:240]
+                    if not head or _TABLE_PROSE_REF_RE.match(head):
+                        continue
+                    m = _CAPTION_RE.search(head) or _CAPTION_LOOSE_RE.search(head)
+                    if m:
+                        captions.append((x0, y0, x1, y1, _norm_caption(m.group(1))))
+            else:
+                captions = _page_caption_candidates(page)
+
+            if not use_slow_native:
+                out.extend(_extract_fast_word_tables_on_page(page, p_index, sp, captions))
+                continue
             try:
                 tabs = page.find_tables()
             except Exception as exc:  # noqa: BLE001
@@ -339,6 +515,8 @@ def extract_pdfplumber_tables(
 def extract_text_layer_tables(
     pdf_doc: Any,
     pdf_path: Path | str,
+    *,
+    page_texts_by_page: dict[int, str] | None = None,
 ) -> list[ExtractedTable]:
     """Parse Frontiers-style ``TABLE N | title`` blocks from the text layer.
 
@@ -358,9 +536,14 @@ def extract_text_layer_tables(
     )
     for p_index in range(n_pages):
         try:
-            page = pdf_doc[p_index]
-            text = page.get_text("text") or ""
+            if page_texts_by_page is not None:
+                text = page_texts_by_page.get(p_index, "")
+            else:
+                page = pdf_doc[p_index]
+                text = page.get_text("text") or ""
         except Exception:  # noqa: BLE001
+            continue
+        if "table" not in text.lower():
             continue
         lines = text.splitlines()
         i = 0
@@ -489,26 +672,60 @@ def extract_pdf_tables(
     pdf_doc: Any,
     pdf_path: Path | str,
     *,
-    use_plumber_fallback: bool = True,
+    use_plumber_fallback: bool | None = None,
+    text_blocks: list[Any] | None = None,
 ) -> list[ExtractedTable]:
-    """Full PDF table path: native + optional pdfplumber gap-fill + text."""
-    native = extract_native_tables_with_captions(pdf_doc, pdf_path)
+    """Full PDF table path: PyMuPDF native + text-layer (+ opt-in pdfplumber gap-fill)."""
+    blocks_by_page: dict[int, list[tuple[float, float, float, float, str]]] | None = None
+    page_texts_by_page: dict[int, str] | None = None
+    if text_blocks is not None:
+        blocks_by_page = {}
+        tmp_texts: dict[int, list[str]] = {}
+        for b in text_blocks:
+            pi = int(getattr(b, "page", 0))
+            bb = getattr(b, "bbox", (0.0, 0.0, 0.0, 0.0))
+            txt = str(getattr(b, "text", "") or "")
+            blocks_by_page.setdefault(pi, []).append(
+                (float(bb[0]), float(bb[1]), float(bb[2]), float(bb[3]), txt)
+            )
+            if txt:
+                tmp_texts.setdefault(pi, []).append(txt)
+        page_texts_by_page = {pi: "\n".join(parts) for pi, parts in tmp_texts.items()}
+
+    native = extract_native_tables_with_captions(
+        pdf_doc, pdf_path, blocks_by_page=blocks_by_page
+    )
+    if use_plumber_fallback is None:
+        use_plumber_fallback = os_environ_flag("MANUSIFT_PDF_PLUMBER_FALLBACK") or os_environ_flag(
+            "MANUSIFT_PDF_PLUMBER_ALWAYS"
+        )
     if not use_plumber_fallback:
-        # Still attach text-layer tables.
-        native.extend(extract_text_layer_tables(pdf_doc, pdf_path))
+        # Still attach fast text-layer tables.
+        seen = {
+            (
+                t.source_index,
+                tuple(t.headers),
+                tuple(t.rows[0]) if t.rows else (),
+            )
+            for t in native
+        }
+        for t in extract_text_layer_tables(
+            pdf_doc, pdf_path, page_texts_by_page=page_texts_by_page
+        ):
+            key = (
+                t.source_index,
+                tuple(t.headers),
+                tuple(t.rows[0]) if t.rows else (),
+            )
+            if key not in seen:
+                native.append(t)
+                seen.add(key)
         return native
     # Skip pages that already have at least one native table
     pages_with = {t.source_index for t in native}
-    # Only run plumber on empty pages, or always if native totally empty
-    env_force = (
-        os_environ_flag("MANUSIFT_PDF_PLUMBER_ALWAYS")
-    )
-    if env_force:
-        skip: set[int] = set()
-    else:
-        skip = pages_with
+    env_force = os_environ_flag("MANUSIFT_PDF_PLUMBER_ALWAYS")
+    skip: set[int] = set() if env_force else pages_with
     plumber = extract_pdfplumber_tables(pdf_path, skip_pages=skip)
-    # Dedup: if plumber table looks identical to native (same page+headers+first row)
     seen = {
         (
             t.source_index,
@@ -527,8 +744,9 @@ def extract_pdf_tables(
             continue
         native.append(t)
         seen.add(key)
-    # Text-layer Frontiers tables (TABLE N | …).
-    for t in extract_text_layer_tables(pdf_doc, pdf_path):
+    for t in extract_text_layer_tables(
+        pdf_doc, pdf_path, page_texts_by_page=page_texts_by_page
+    ):
         key = (
             t.source_index,
             tuple(t.headers),

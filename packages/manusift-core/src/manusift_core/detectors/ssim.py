@@ -74,9 +74,9 @@ from __future__ import annotations
 import json
 
 import numpy as np
-from PIL import Image
 
 from ..contracts import Finding, ParsedDoc
+from ..runtime_cache import fast_ssim_gray, read_image_gray_cached
 from .base import DetectorResult
 
 
@@ -87,61 +87,21 @@ SSIM_WIN_SIZE: int = 7
 
 
 def _read_image_gray(path: str) -> np.ndarray | None:
-    """Read an image and
-    convert to a uint8
-    grayscale array."""
-    try:
-        img = Image.open(path)
-    except Exception:  # noqa: BLE001
+    """Read an image via OpenCV (using per-doc runtime cache when active)."""
+    if not path:
         return None
-    try:
-        return np.array(img.convert("L"))
-    except Exception:  # noqa: BLE001
-        return None
+    return read_image_gray_cached(path)
 
 
 def _ssim_one_pair(
     a: np.ndarray, b: np.ndarray
 ) -> float:
-    """Compute the SSIM score
-    between two equal-size
-    grayscale arrays. We
-    resize the larger image
-    to the smaller one's
-    dimensions before
-    comparing so a 200x200
-    image can be compared
-    against a 100x100 crop
-    of itself.
-    """
-    from skimage.metrics import structural_similarity
-    # skimage's default win_size is 7; comparing images
-    # smaller than that raises ValueError (seen on a
-    # sliver panel in fraud_web_v1 web_frontiers_01,
-    # which crashed the whole panel_duplicate detector).
-    # Degenerate slivers carry no similarity evidence.
+    """Fast OpenCV Gaussian SSIM (zero skimage import overhead)."""
+    if a is None or b is None:
+        return 0.0
     if min(a.shape[0], a.shape[1], b.shape[0], b.shape[1]) < 7:
         return 0.0
-    if a.shape != b.shape:
-        # Resize the larger
-        # to the smaller.
-        h = min(a.shape[0], b.shape[0])
-        w = min(a.shape[1], b.shape[1])
-        a_img = Image.fromarray(a).resize(
-            (w, h), Image.LANCZOS
-        )
-        b_img = Image.fromarray(b).resize(
-            (w, h), Image.LANCZOS
-        )
-        a = np.array(a_img)
-        b = np.array(b_img)
-    return float(
-        structural_similarity(
-            a,
-            b,
-            win_size=SSIM_WIN_SIZE,
-        )
-    )
+    return fast_ssim_gray(a, b)
 
 
 class SsimDuplicateDetector:

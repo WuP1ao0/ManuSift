@@ -9,30 +9,46 @@ six deterministic offline sub-probes:
 4. ``xl/calcChain.xml`` structural edit-order disorder (Data Colada #109 probe)
 5. Hidden / ``veryHidden`` worksheets, hidden rows/columns with numeric data, and comments
 6. Raw Excel replicate columns vs. reported ``Mean ± SD / SEM`` in PDF tables
+
+Uses bounded streaming OOXML (``zipfile`` + ``ET.iterparse``) so giant omics
+workbooks stay strictly within worksheet, cell, and wall-clock budgets.
 """
 from __future__ import annotations
 
 import math
+import posixpath
 import re
 import statistics
+import time
 import xml.etree.ElementTree as ET
 import zipfile
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import openpyxl
 from openpyxl.utils import column_index_from_string, get_column_letter
 
-from ..contracts import ExtractedTable, Finding, ParsedDoc, Severity
+from ..contracts import Finding, ParsedDoc, Severity
 from .base import DetectorResult
 
 
+MAX_WORKSHEETS_PER_WORKBOOK = 12
+MAX_CELLS_PER_WORKSHEET = 40_000
+WORKBOOK_BUDGET_SECONDS = 2.5
+MAX_CALC_CHAIN_ENTRIES = 100_000
+MAX_SHARED_STRINGS = 200_000
+MAX_SCAN_ROW = 2000
+MAX_SCAN_COL = 200
+
 _SUMMARY_LABEL_RE = re.compile(
-    r"\b(?:mean|avg|average|sd|s\.d\.|stdev|std|sem|s\.e\.m\.|p-?val(?:ue)?|sig|total|sum|summary|median)\b",
+    r"\b(?:header|summary|total|subtotal|grand\s*total|sum|mean|avg|average|"
+    r"median|sd|s\.d\.|stdev|std|sem|s\.e\.m\.|p-?val(?:ue)?|sig|"
+    r"note|notes|remark|remarks|comment|comments|footer)\b",
     re.IGNORECASE,
 )
 
 _CELL_REF_RE = re.compile(r"\$?([A-Z]{1,3})\$?(\d+)")
+_ABS_CELL_REF_RE = re.compile(r"(?<![A-Za-z0-9_])(\$?)([A-Z]{1,3})(\$?)(\d+)(?![A-Za-z0-9_(])")
 _RANGE_REF_RE = re.compile(r"\$?([A-Z]{1,3})\$?(\d+)\s*:\s*\$?([A-Z]{1,3})\$?(\d+)")
 _RAND_FUNC_RE = re.compile(r"\bRAND(?:BETWEEN|ARRAY)?\s*\(", re.IGNORECASE)
 _AGG_FUNC_RE = re.compile(
@@ -40,34 +56,85 @@ _AGG_FUNC_RE = re.compile(
     re.IGNORECASE,
 )
 
+_TRIVIAL_OVERRIDE_CONSTANTS: tuple[float, ...] = (0.0, 1.0, -1.0, 100.0)
+
 _BENIGN_CONSTANTS: set[float] = {
+    # Small integers, halves, quarters, percentages, pseudocounts
     0.0,
     1.0,
     2.0,
     3.0,
     4.0,
     5.0,
+    6.0,
+    7.0,
+    8.0,
+    9.0,
     10.0,
     12.0,
+    16.0,
+    20.0,
     24.0,
+    25.0,
+    30.0,
+    45.0,
+    50.0,
+    52.0,
     60.0,
+    90.0,
     100.0,
+    180.0,
+    360.0,
+    365.0,
+    365.25,
+    366.0,
     1000.0,
+    1024.0,
+    1440.0,
+    3600.0,
     10000.0,
+    86400.0,
     100000.0,
     1000000.0,
     1e9,
-    3600.0,
-    365.0,
     0.5,
+    0.25,
+    0.75,
+    0.2,
     0.1,
+    0.05,
+    0.025,
+    0.02,
     0.01,
     0.001,
+    1.5,
+    2.5,
     1e-6,
+    # Standard scientific / physical / statistical constants
     273.15,
     1.96,
-    2.0,
+    2.576,
+    1.645,
+    9.8,
+    9.81,
+    9.80665,
+    8.314,
+    8.3145,
 }
+
+# Approximate mathematical constants (pi, 2*pi, deg/rad, e, log/ln base conversions)
+_BENIGN_APPROX_CONSTANTS: tuple[tuple[float, float], ...] = (
+    (math.pi, 1e-2),
+    (2.0 * math.pi, 1e-2),
+    (180.0 / math.pi, 5e-2),
+    (math.pi / 180.0, 5e-4),
+    (math.e, 1e-2),
+    (math.log(10.0), 2e-3),       # ln(10) ≈ 2.302585
+    (math.log(2.0), 2e-3),        # ln(2) ≈ 0.693147
+    (math.log10(math.e), 2e-3),   # log10(e) ≈ 0.434294
+    (math.log2(10.0), 2e-3),      # log2(10) ≈ 3.321928
+    (math.log10(2.0), 2e-3),      # log10(2) ≈ 0.301030
+)
 
 _COMMENT_MANIP_RE = re.compile(
     r"\b(?:"
@@ -85,6 +152,12 @@ _MEAN_SD_CELL_RE = re.compile(
 )
 
 
+def _local_tag(tag: str) -> str:
+    if "}" in tag:
+        return tag.rsplit("}", 1)[1]
+    return tag
+
+
 def _is_numeric_value(val: Any) -> bool:
     if isinstance(val, bool) or val is None:
         return False
@@ -97,14 +170,21 @@ def _is_formula(val: Any) -> bool:
     return isinstance(val, str) and val.startswith("=") and len(val) > 1
 
 
+def _is_trivial_override_constant(val: float) -> bool:
+    return any(abs(val - c) <= 1e-9 for c in _TRIVIAL_OVERRIDE_CONSTANTS)
+
+
 def _is_benign_constant(val: float) -> bool:
     av = abs(val)
     for c in _BENIGN_CONSTANTS:
         if abs(av - c) <= 1e-9:
             return True
+    for approx_c, approx_tol in _BENIGN_APPROX_CONSTANTS:
+        if abs(av - approx_c) <= approx_tol:
+            return True
     if av > 0:
         log10 = math.log10(av)
-        if abs(log10 - round(log10)) <= 1e-9 and -9 <= round(log10) <= 9:
+        if abs(log10 - round(log10)) <= 1e-9 and -12 <= round(log10) <= 12:
             return True
     return False
 
@@ -113,6 +193,418 @@ def _decimal_places(num_str: str) -> int:
     if "." not in num_str:
         return 0
     return len(num_str.split(".", 1)[1])
+
+
+def _shift_formula_refs(formula: str, dr: int, dc: int) -> str:
+    """Shift relative A1 cell references in a shared Excel formula by (dr, dc)."""
+    if dr == 0 and dc == 0:
+        return formula
+
+    # Preserve quoted string literals verbatim while shifting cell references outside them.
+    parts = re.split(r'("[^"]*")', formula)
+    for idx in range(0, len(parts), 2):
+        seg = parts[idx]
+
+        def _repl(m: re.Match[str]) -> str:
+            c_abs, c_str, r_abs, r_str = m.group(1), m.group(2), m.group(3), m.group(4)
+            col_i = column_index_from_string(c_str)
+            row_i = int(r_str)
+            if not c_abs:
+                col_i = max(1, col_i + dc)
+            if not r_abs:
+                row_i = max(1, row_i + dr)
+            return f"{c_abs}{get_column_letter(col_i)}{r_abs}{row_i}"
+
+        parts[idx] = _ABS_CELL_REF_RE.sub(_repl, seg)
+    return "".join(parts)
+
+
+def _formula_pattern(formula: str, axis: str, pos: int) -> str:
+    """Normalize a formula into an axis-invariant structural pattern for sibling matching."""
+    expr = formula.strip().upper()
+    parts = re.split(r'("[^"]*")', expr)
+    for idx in range(0, len(parts), 2):
+        seg = parts[idx]
+
+        def _repl(m: re.Match[str]) -> str:
+            c_abs, c_str, r_abs, r_str = m.group(1), m.group(2), m.group(3), m.group(4)
+            if axis == "col":
+                if r_abs:
+                    return m.group(0)
+                rel_r = int(r_str) - pos
+                return f"{c_abs}{c_str}[R{rel_r:+d}]"
+            else:
+                if c_abs:
+                    return m.group(0)
+                rel_c = column_index_from_string(c_str) - pos
+                return f"[C{rel_c:+d}]{r_abs}{r_str}"
+
+        parts[idx] = _ABS_CELL_REF_RE.sub(_repl, seg)
+    return "".join(parts)
+
+
+def _strip_constant_from_formula(formula: str, op: str, num: float) -> str:
+    """Remove a specific (op, num) constant term from a formula for orthogonal sibling matching."""
+    op_esc = re.escape(op)
+    trail_re = re.compile(
+        rf"(?<![eE])\s*{op_esc}\s*(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![A-Za-z0-9_])"
+    )
+    dropped = [False]
+
+    def _drop_trail(m: re.Match[str]) -> str:
+        if dropped[0]:
+            return m.group(0)
+        try:
+            if abs(float(m.group(1)) - num) <= 1e-6:
+                dropped[0] = True
+                return ""
+        except ValueError:
+            pass
+        return m.group(0)
+
+    out = trail_re.sub(_drop_trail, formula)
+    if dropped[0]:
+        return out
+
+    lead_re = re.compile(
+        rf"(^[=(\s]*)(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\s*{op_esc}\s*(?=[A-Za-z(])"
+    )
+
+    def _drop_lead(m: re.Match[str]) -> str:
+        if dropped[0]:
+            return m.group(0)
+        try:
+            if abs(float(m.group(2)) - num) <= 1e-6:
+                dropped[0] = True
+                return m.group(1)
+        except ValueError:
+            pass
+        return m.group(0)
+
+    return lead_re.sub(_drop_lead, formula)
+
+
+@dataclass
+class _FastSheet:
+    name: str
+    sheet_state: str = "visible"
+    formulas: dict[tuple[int, int], str] = field(default_factory=dict)
+    values: dict[tuple[int, int], Any] = field(default_factory=dict)
+    comments: dict[tuple[int, int], str] = field(default_factory=dict)
+    hidden_rows: set[int] = field(default_factory=set)
+    hidden_cols: set[int] = field(default_factory=set)
+    max_row: int = 0
+    max_col: int = 0
+    cells_scanned: int = 0
+    truncated: bool = False
+
+
+def _resolve_ooxml_target(base_dir: str, target: str) -> str:
+    t = target.replace("\\", "/").strip()
+    if t.startswith("/"):
+        return t.lstrip("/")
+    return posixpath.normpath(posixpath.join(base_dir, t))
+
+
+def _load_shared_strings_bounded(
+    zf: zipfile.ZipFile,
+    names: set[str],
+    deadline: float,
+) -> list[str]:
+    if "xl/sharedStrings.xml" not in names:
+        return []
+    strings: list[str] = []
+    try:
+        with zf.open("xl/sharedStrings.xml") as fh:
+            for _event, elem in ET.iterparse(fh, events=("end",)):
+                if _local_tag(elem.tag) == "si":
+                    text_parts = [
+                        t.text or ""
+                        for t in elem.iter()
+                        if _local_tag(t.tag) == "t"
+                    ]
+                    strings.append("".join(text_parts))
+                    elem.clear()
+                    n_str = len(strings)
+                    if n_str >= MAX_SHARED_STRINGS:
+                        break
+                    if (n_str & 0x7FF) == 0 and time.perf_counter() >= deadline:
+                        break
+    except (ET.ParseError, KeyError, OSError, zipfile.BadZipFile):
+        pass
+    return strings
+
+
+def _load_sheet_comments(
+    zf: zipfile.ZipFile,
+    names: set[str],
+    sheet_target: str,
+) -> dict[tuple[int, int], str]:
+    comments: dict[tuple[int, int], str] = {}
+    sheet_dir = posixpath.dirname(sheet_target)
+    sheet_base = posixpath.basename(sheet_target)
+    rels_path = posixpath.join(sheet_dir, "_rels", f"{sheet_base}.rels")
+    if rels_path not in names:
+        return comments
+    comment_targets: list[str] = []
+    try:
+        rels_root = ET.fromstring(zf.read(rels_path))
+        for elem in rels_root.iter():
+            if _local_tag(elem.tag) != "Relationship":
+                continue
+            rtype = elem.attrib.get("Type", "")
+            tgt = elem.attrib.get("Target", "")
+            if tgt and rtype.endswith("/comments"):
+                resolved = _resolve_ooxml_target(sheet_dir, tgt)
+                if resolved in names:
+                    comment_targets.append(resolved)
+    except (ET.ParseError, KeyError, OSError, zipfile.BadZipFile):
+        return comments
+
+    for ct in comment_targets:
+        try:
+            c_root = ET.fromstring(zf.read(ct))
+            for elem in c_root.iter():
+                if _local_tag(elem.tag) != "comment":
+                    continue
+                ref = elem.attrib.get("ref", "")
+                m = _CELL_REF_RE.fullmatch(ref.upper())
+                if not m:
+                    continue
+                col_i = column_index_from_string(m.group(1))
+                row_i = int(m.group(2))
+                txt = "".join(
+                    t.text or ""
+                    for t in elem.iter()
+                    if _local_tag(t.tag) == "t"
+                ).strip()
+                if txt:
+                    comments[(row_i, col_i)] = txt
+        except (ET.ParseError, KeyError, OSError, zipfile.BadZipFile):
+            continue
+    return comments
+
+
+def _parse_xlsx_bounded(
+    path: Path,
+    deadline: float,
+) -> tuple[list[_FastSheet], dict[str, Any]]:
+    """Stream-parse an .xlsx/.xlsm archive within strict sheet, cell, and time budgets."""
+    sheets: list[_FastSheet] = []
+    meta: dict[str, Any] = {
+        "sheets_truncated": False,
+        "cells_truncated": False,
+        "budget_exceeded": False,
+        "total_cells_scanned": 0,
+    }
+    try:
+        with zipfile.ZipFile(path, "r") as zf:
+            names = set(zf.namelist())
+            if "xl/workbook.xml" not in names:
+                return sheets, meta
+
+            rels_map: dict[str, str] = {}
+            if "xl/_rels/workbook.xml.rels" in names:
+                try:
+                    rels_root = ET.fromstring(zf.read("xl/_rels/workbook.xml.rels"))
+                    for elem in rels_root.iter():
+                        if _local_tag(elem.tag) == "Relationship":
+                            rid = elem.attrib.get("Id")
+                            tgt = elem.attrib.get("Target")
+                            if rid and tgt:
+                                rels_map[rid] = _resolve_ooxml_target("xl", tgt)
+                except ET.ParseError:
+                    pass
+
+            sheet_specs: list[tuple[str, str, str]] = []
+            try:
+                wb_root = ET.fromstring(zf.read("xl/workbook.xml"))
+                for elem in wb_root.iter():
+                    if _local_tag(elem.tag) != "sheet":
+                        continue
+                    sname = elem.attrib.get("name") or f"Sheet{len(sheet_specs) + 1}"
+                    state = elem.attrib.get("state") or "visible"
+                    rid = ""
+                    for ak, av in elem.attrib.items():
+                        if _local_tag(ak) == "id":
+                            rid = av
+                            break
+                    target = rels_map.get(rid, "")
+                    if not target:
+                        sid = elem.attrib.get("sheetId", str(len(sheet_specs) + 1))
+                        cand = f"xl/worksheets/sheet{sid}.xml"
+                        if cand in names:
+                            target = cand
+                    if target in names:
+                        sheet_specs.append((sname, state, target))
+            except ET.ParseError:
+                return sheets, meta
+
+            if len(sheet_specs) > MAX_WORKSHEETS_PER_WORKBOOK:
+                meta["sheets_truncated"] = True
+                # Preserve hidden/veryHidden sheets within the 12-sheet cap while keeping order.
+                hidden_specs = [s for s in sheet_specs if s[1] in ("hidden", "veryHidden")]
+                visible_specs = [s for s in sheet_specs if s[1] not in ("hidden", "veryHidden")]
+                selected_set = set(
+                    (hidden_specs + visible_specs)[:MAX_WORKSHEETS_PER_WORKBOOK]
+                )
+                sheet_specs = [s for s in sheet_specs if s in selected_set][:MAX_WORKSHEETS_PER_WORKBOOK]
+
+            if time.perf_counter() >= deadline:
+                meta["budget_exceeded"] = True
+                return sheets, meta
+
+            shared_strings = _load_shared_strings_bounded(zf, names, deadline)
+            if time.perf_counter() >= deadline:
+                meta["budget_exceeded"] = True
+                return sheets, meta
+
+            for sname, state, target in sheet_specs:
+                if time.perf_counter() >= deadline:
+                    meta["budget_exceeded"] = True
+                    break
+
+                fs = _FastSheet(name=sname, sheet_state=state)
+                fs.comments = _load_sheet_comments(zf, names, target)
+                shared_masters: dict[str, tuple[int, int, str]] = {}
+                cur_row = 0
+                cur_col = 0
+                cells_seen = 0
+
+                try:
+                    with zf.open(target) as fh:
+                        for event, elem in ET.iterparse(fh, events=("start", "end")):
+                            tag = _local_tag(elem.tag)
+                            if event == "start":
+                                if tag == "row":
+                                    r_attr = elem.attrib.get("r")
+                                    if r_attr and r_attr.isdigit():
+                                        cur_row = int(r_attr)
+                                    else:
+                                        cur_row += 1
+                                    cur_col = 0
+                                    if elem.attrib.get("hidden") in ("1", "true", "TRUE"):
+                                        fs.hidden_rows.add(cur_row)
+                                    if (cur_row & 0xFF) == 0 and time.perf_counter() >= deadline:
+                                        meta["budget_exceeded"] = True
+                                        fs.truncated = True
+                                        break
+                                continue
+
+                            # event == "end"
+                            if tag == "col":
+                                if elem.attrib.get("hidden") in ("1", "true", "TRUE"):
+                                    try:
+                                        c_min = int(elem.attrib.get("min", "0"))
+                                        c_max = int(elem.attrib.get("max", "0"))
+                                    except ValueError:
+                                        c_min = c_max = 0
+                                    if c_min >= 1:
+                                        for ci in range(c_min, min(c_max, MAX_SCAN_COL) + 1):
+                                            fs.hidden_cols.add(ci)
+                                elem.clear()
+                            elif tag == "c":
+                                cells_seen += 1
+                                if cells_seen > MAX_CELLS_PER_WORKSHEET:
+                                    meta["cells_truncated"] = True
+                                    fs.truncated = True
+                                    elem.clear()
+                                    break
+                                if (cells_seen & 0x3FF) == 0 and time.perf_counter() >= deadline:
+                                    meta["budget_exceeded"] = True
+                                    fs.truncated = True
+                                    elem.clear()
+                                    break
+
+                                ref = elem.attrib.get("r", "")
+                                m = _CELL_REF_RE.fullmatch(ref.upper()) if ref else None
+                                if m:
+                                    col_i = column_index_from_string(m.group(1))
+                                    row_i = int(m.group(2))
+                                else:
+                                    row_i = max(1, cur_row)
+                                    col_i = cur_col + 1
+                                cur_col = col_i
+                                if row_i > fs.max_row:
+                                    fs.max_row = row_i
+                                if col_i > fs.max_col:
+                                    fs.max_col = col_i
+
+                                cell_type = elem.attrib.get("t", "")
+                                f_formula: str | None = None
+                                v_text: str | None = None
+                                inline_str: str | None = None
+
+                                for child in elem:
+                                    ctag = _local_tag(child.tag)
+                                    if ctag == "f":
+                                        ft = child.attrib.get("t", "")
+                                        si = child.attrib.get("si")
+                                        raw_ft = (child.text or "").strip()
+                                        if ft == "shared" and si is not None:
+                                            if raw_ft:
+                                                shared_masters[si] = (row_i, col_i, raw_ft)
+                                                f_formula = raw_ft if raw_ft.startswith("=") else f"={raw_ft}"
+                                            elif si in shared_masters:
+                                                r0, c0, base_f = shared_masters[si]
+                                                shifted = _shift_formula_refs(base_f, row_i - r0, col_i - c0)
+                                                f_formula = shifted if shifted.startswith("=") else f"={shifted}"
+                                        elif raw_ft:
+                                            f_formula = raw_ft if raw_ft.startswith("=") else f"={raw_ft}"
+                                    elif ctag == "v":
+                                        v_text = child.text
+                                    elif ctag == "is":
+                                        inline_str = "".join(
+                                            t.text or ""
+                                            for t in child.iter()
+                                            if _local_tag(t.tag) == "t"
+                                        )
+
+                                if row_i <= MAX_SCAN_ROW and col_i <= MAX_SCAN_COL:
+                                    if f_formula is not None:
+                                        fs.formulas[(row_i, col_i)] = f_formula
+
+                                    parsed_val: Any = None
+                                    if cell_type == "s":
+                                        if v_text is not None:
+                                            try:
+                                                sidx = int(v_text.strip())
+                                                if 0 <= sidx < len(shared_strings):
+                                                    parsed_val = shared_strings[sidx]
+                                            except ValueError:
+                                                pass
+                                    elif cell_type == "inlineStr":
+                                        parsed_val = inline_str
+                                    elif cell_type == "str":
+                                        parsed_val = v_text
+                                    elif cell_type in ("b", "e"):
+                                        parsed_val = None
+                                    elif v_text is not None:
+                                        vt = v_text.strip()
+                                        if vt:
+                                            try:
+                                                fv = float(vt)
+                                                if math.isfinite(fv):
+                                                    parsed_val = fv
+                                            except ValueError:
+                                                parsed_val = vt
+
+                                    if parsed_val is not None:
+                                        fs.values[(row_i, col_i)] = parsed_val
+
+                                elem.clear()
+                            elif tag == "row":
+                                elem.clear()
+                except (ET.ParseError, KeyError, OSError, zipfile.BadZipFile):
+                    pass
+
+                fs.cells_scanned = cells_seen
+                meta["total_cells_scanned"] += cells_seen
+                sheets.append(fs)
+    except (zipfile.BadZipFile, OSError):
+        pass
+
+    return sheets, meta
 
 
 _TOKEN_RE = re.compile(
@@ -360,31 +852,34 @@ class XlsxFormulaAndXmlDetector:
         findings: list[Finding] = []
         workbooks_scanned = 0
         raw_replicate_groups: list[dict[str, Any]] = []
+        budget_exceeded_count = 0
+        sheets_truncated_count = 0
+        cells_truncated_count = 0
 
         for path in xlsx_paths:
             workbooks_scanned += 1
-            wb_f = None
-            wb_v = None
-            try:
-                wb_f = openpyxl.load_workbook(path, data_only=False, read_only=False)
-                wb_v = openpyxl.load_workbook(path, data_only=True, read_only=False)
+            deadline = time.perf_counter() + WORKBOOK_BUDGET_SECONDS
+            sheets, parse_meta = _parse_xlsx_bounded(path, deadline)
+            if parse_meta.get("sheets_truncated"):
+                sheets_truncated_count += 1
+            if parse_meta.get("cells_truncated"):
+                cells_truncated_count += 1
+            if parse_meta.get("budget_exceeded"):
+                budget_exceeded_count += 1
 
-                for sheet_name in wb_f.sheetnames:
-                    ws_f = wb_f[sheet_name]
-                    ws_v = wb_v[sheet_name]
-                    findings.extend(self._probe_hidden_layers(doc, path, sheet_name, ws_v))
-                    findings.extend(self._probe_formula_overrides(doc, path, sheet_name, ws_f, ws_v))
-                    findings.extend(self._probe_fudge_factors(doc, path, sheet_name, ws_f))
-                    findings.extend(self._probe_cached_vs_eval(doc, path, sheet_name, ws_f, ws_v))
-                    findings.extend(self._probe_openpyxl_comments(doc, path, sheet_name, ws_f))
-                    raw_replicate_groups.extend(self._extract_raw_replicate_columns(path, sheet_name, ws_f, ws_v))
-            finally:
-                if wb_f is not None:
-                    wb_f.close()
-                if wb_v is not None:
-                    wb_v.close()
+            for sheet in sheets:
+                if time.perf_counter() >= deadline:
+                    budget_exceeded_count += 1
+                    break
+                findings.extend(self._probe_hidden_layers(doc, path, sheet))
+                findings.extend(self._probe_formula_overrides(doc, path, sheet, deadline))
+                findings.extend(self._probe_fudge_factors(doc, path, sheet, deadline))
+                findings.extend(self._probe_cached_vs_eval(doc, path, sheet, deadline))
+                findings.extend(self._probe_sheet_comments(doc, path, sheet))
+                raw_replicate_groups.extend(self._extract_raw_replicate_columns(path, sheet))
 
-            findings.extend(self._probe_zip_xml(doc, path))
+            if time.perf_counter() < deadline:
+                findings.extend(self._probe_zip_xml(doc, path, deadline))
 
         if raw_replicate_groups:
             findings.extend(self._probe_raw_vs_pdf_summary(doc, raw_replicate_groups))
@@ -396,6 +891,12 @@ class XlsxFormulaAndXmlDetector:
             stats={
                 "workbooks_scanned": workbooks_scanned,
                 "findings_emitted": len(findings),
+                "budget_exceeded": budget_exceeded_count > 0,
+                "sheets_truncated": sheets_truncated_count > 0,
+                "cells_truncated": cells_truncated_count > 0,
+                "budget_exceeded_workbooks": budget_exceeded_count,
+                "sheets_truncated_workbooks": sheets_truncated_count,
+                "cells_truncated_workbooks": cells_truncated_count,
             },
         )
 
@@ -438,57 +939,128 @@ class XlsxFormulaAndXmlDetector:
                 out.append(rp)
         return out
 
+    @staticmethod
+    def _contiguous_pattern_run(
+        pos: int,
+        patterns_by_pos: dict[int, str],
+        raw_by_pos: dict[int, str],
+    ) -> int:
+        """Count contiguous identical-pattern sibling formulas strictly bracketing ``pos``."""
+        if (pos - 1) not in patterns_by_pos or (pos + 1) not in patterns_by_pos:
+            return 0
+        target_pat = patterns_by_pos[pos - 1]
+        use_pat = patterns_by_pos[pos + 1] == target_pat
+        target_raw = raw_by_pos[pos - 1].strip().upper()
+        use_raw = (not use_pat) and (raw_by_pos[pos + 1].strip().upper() == target_raw)
+        if not (use_pat or use_raw):
+            return 0
+
+        def _matches(p: int) -> bool:
+            if p not in patterns_by_pos:
+                return False
+            if use_pat:
+                return patterns_by_pos[p] == target_pat
+            return raw_by_pos[p].strip().upper() == target_raw
+
+        before = 0
+        k = pos - 1
+        while _matches(k):
+            before += 1
+            k -= 1
+        after = 0
+        k = pos + 1
+        while _matches(k):
+            after += 1
+            k += 1
+        return before + after if (before >= 1 and after >= 1) else 0
+
     def _probe_formula_overrides(
         self,
         doc: ParsedDoc,
         path: Path,
-        sheet_name: str,
-        ws_f: Any,
-        ws_v: Any,
+        sheet: _FastSheet,
+        deadline: float,
     ) -> list[Finding]:
         findings: list[Finding] = []
-        max_r = min(ws_f.max_row or 0, 2000)
-        max_c = min(ws_f.max_column or 0, 200)
-        if max_r < 2 or max_c < 1:
+        if not sheet.formulas:
             return findings
 
+        sheet_name = sheet.name
         fname = path.name
         flagged_coords: set[str] = set()
+        literal_input_cols: set[int] = set()
 
-        for c in range(1, max_c + 1):
-            col_letter = get_column_letter(c)
-            formula_cells: list[tuple[int, str]] = []
-            literal_cells: list[tuple[int, float]] = []
-            for r in range(2, max_r + 1):
-                vf = ws_f.cell(r, c).value
-                vv = ws_v.cell(r, c).value
-                if _is_formula(vf):
-                    if vv is None or _is_numeric_value(vv):
-                        formula_cells.append((r, str(vf)))
-                elif _is_numeric_value(vf):
-                    literal_cells.append((r, float(vf)))
+        # Group occupied numeric/formula cells by column and by row (r >= 2).
+        col_formulas: dict[int, list[tuple[int, str]]] = {}
+        col_literals: dict[int, list[tuple[int, float]]] = {}
+        row_formulas: dict[int, list[tuple[int, str]]] = {}
+        row_literals: dict[int, list[tuple[int, float]]] = {}
 
-            total_num = len(formula_cells) + len(literal_cells)
-            if total_num < 4 or not literal_cells:
+        for (r, c), f_str in sheet.formulas.items():
+            if r < 2 or r > MAX_SCAN_ROW or c < 1 or c > MAX_SCAN_COL:
                 continue
-            formula_frac = len(formula_cells) / total_num
+            vv = sheet.values.get((r, c))
+            if vv is None or _is_numeric_value(vv):
+                col_formulas.setdefault(c, []).append((r, f_str))
+                if c >= 2:
+                    row_formulas.setdefault(r, []).append((c, f_str))
+
+        for (r, c), vv in sheet.values.items():
+            if r < 2 or r > MAX_SCAN_ROW or c < 1 or c > MAX_SCAN_COL:
+                continue
+            if (r, c) in sheet.formulas:
+                continue
+            if _is_numeric_value(vv):
+                fv = float(vv)
+                col_literals.setdefault(c, []).append((r, fv))
+                if c >= 2:
+                    row_literals.setdefault(r, []).append((c, fv))
+
+        all_cols = sorted(set(col_formulas.keys()) | set(col_literals.keys()))
+        for c in all_cols:
+            if time.perf_counter() >= deadline:
+                return findings
+            f_cells = sorted(col_formulas.get(c, []))
+            l_cells = sorted(col_literals.get(c, []))
+            total_num = len(f_cells) + len(l_cells)
+            if total_num >= 4 and (len(f_cells) / total_num) < 0.15:
+                literal_input_cols.add(c)
+            if total_num < 4 or not l_cells or not f_cells:
+                continue
+            formula_frac = len(f_cells) / total_num
             if formula_frac < 0.70:
                 continue
 
-            col_formula_rows = {r: f for r, f in formula_cells}
-            for r, lit_val in literal_cells:
+            col_letter = get_column_letter(c)
+            col_formula_rows = {r: f for r, f in f_cells}
+            col_patterns = {r: _formula_pattern(f, "col", r) for r, f in f_cells}
+            min_f_row = min(col_formula_rows)
+            max_f_row = max(col_formula_rows)
+
+            for r, lit_val in l_cells:
+                if _is_trivial_override_constant(lit_val):
+                    continue
+                # Skip boundary cells (not strictly interior between formulas in the column).
+                if r <= min_f_row or r >= max_f_row:
+                    continue
+                row_label = str(sheet.values.get((r, 1), "") or "")
+                left_label = str(sheet.values.get((r, c - 1), "") or "") if c > 1 else ""
+                if _SUMMARY_LABEL_RE.search(row_label) or (
+                    left_label and not _is_numeric_value(sheet.values.get((r, c - 1))) and _SUMMARY_LABEL_RE.search(left_label)
+                ):
+                    continue
+
                 coord = f"{col_letter}{r}"
                 if coord in flagged_coords:
                     continue
-                next_f = col_formula_rows.get(r + 1, "")
-                if next_f and re.search(rf"\$?{col_letter}\$?{r}\b", next_f, re.IGNORECASE) and r == min(
-                    [r0 for r0, _ in literal_cells] + [r0 for r0, _ in formula_cells]
-                ):
-                    continue
                 flagged_coords.add(coord)
-                row_label = str(ws_v.cell(r, 1).value or "")
-                is_summary = bool(_SUMMARY_LABEL_RE.search(row_label))
-                sev: Severity = "high" if (is_summary or len(literal_cells) <= 2) else "medium"
+
+                contig_run = self._contiguous_pattern_run(r, col_patterns, col_formula_rows)
+                is_high = (
+                    (contig_run >= 5)
+                    or (formula_frac >= 0.85 and total_num >= 6 and len(l_cells) <= 2)
+                )
+                sev: Severity = "high" if is_high else "medium"
                 findings.append(
                     Finding.make(
                         trace_id=doc.trace_id,
@@ -496,53 +1068,72 @@ class XlsxFormulaAndXmlDetector:
                         severity=sev,
                         title=f"Hardcoded value {lit_val:g} overrides formula column {col_letter} at {sheet_name}!{coord}",
                         evidence=(
-                            f"Column {col_letter} in '{sheet_name}' ({fname}) contains {len(formula_cells)}/{total_num} "
-                            f"({formula_frac * 100:.0f}%) formula cells, but cell {coord} holds hardcoded literal {lit_val:g}."
+                            f"Column {col_letter} in '{sheet_name}' ({fname}) contains {len(f_cells)}/{total_num} "
+                            f"({formula_frac * 100:.0f}%) formula cells, but interior cell {coord} holds hardcoded literal {lit_val:g}."
                         ),
                         location=f"{fname} :: {sheet_name}!{coord}",
                         raw={
                             "kind": "table_relation",
                             "check": "formula_hardcoded_override",
-                            "page": 0,
                             "file": fname,
                             "sheet": sheet_name,
                             "cell": coord,
                             "axis": "column",
                             "literal_value": lit_val,
-                            "formula_count": len(formula_cells),
+                            "formula_count": len(f_cells),
                             "total_numeric": total_num,
+                            "formula_density": round(formula_frac, 4),
+                            "contiguous_pattern_run": contig_run,
                         },
                     )
                 )
 
-        for r in range(2, max_r + 1):
-            formula_cells_r: list[tuple[int, str]] = []
-            literal_cells_r: list[tuple[int, float]] = []
-            for c in range(2, max_c + 1):
-                vf = ws_f.cell(r, c).value
-                vv = ws_v.cell(r, c).value
-                if _is_formula(vf):
-                    if vv is None or _is_numeric_value(vv):
-                        formula_cells_r.append((c, str(vf)))
-                elif _is_numeric_value(vf):
-                    literal_cells_r.append((c, float(vf)))
-
-            total_num = len(formula_cells_r) + len(literal_cells_r)
-            if total_num < 4 or not literal_cells_r:
+        all_rows = sorted(set(row_formulas.keys()) | set(row_literals.keys()))
+        for r in all_rows:
+            if time.perf_counter() >= deadline:
+                return findings
+            f_cells_r = sorted(row_formulas.get(r, []))
+            l_cells_r = sorted(row_literals.get(r, []))
+            total_num = len(f_cells_r) + len(l_cells_r)
+            if total_num < 4 or not l_cells_r or not f_cells_r:
                 continue
-            formula_frac = len(formula_cells_r) / total_num
+            formula_frac = len(f_cells_r) / total_num
             if formula_frac < 0.70:
                 continue
 
-            row_label = str(ws_v.cell(r, 1).value or "")
-            is_summary = bool(_SUMMARY_LABEL_RE.search(row_label))
-            for c, lit_val in literal_cells_r:
+            row_label = str(sheet.values.get((r, 1), "") or "")
+            if _SUMMARY_LABEL_RE.search(row_label):
+                continue
+
+            row_formula_cols = {c: f for c, f in f_cells_r}
+            row_patterns = {c: _formula_pattern(f, "row", c) for c, f in f_cells_r}
+            min_f_col = min(row_formula_cols)
+            max_f_col = max(row_formula_cols)
+
+            for c, lit_val in l_cells_r:
+                if c in literal_input_cols:
+                    continue
+                if _is_trivial_override_constant(lit_val):
+                    continue
+                # Skip boundary cells (not strictly interior between formulas in the row).
+                if c <= min_f_col or c >= max_f_col:
+                    continue
+                col_header = str(sheet.values.get((1, c), "") or "")
+                if _SUMMARY_LABEL_RE.search(col_header):
+                    continue
+
                 col_letter = get_column_letter(c)
                 coord = f"{col_letter}{r}"
                 if coord in flagged_coords:
                     continue
                 flagged_coords.add(coord)
-                sev_r: Severity = "high" if (is_summary or len(literal_cells_r) <= 2) else "medium"
+
+                contig_run = self._contiguous_pattern_run(c, row_patterns, row_formula_cols)
+                is_high = (
+                    (contig_run >= 5)
+                    or (formula_frac >= 0.85 and total_num >= 6 and len(l_cells_r) <= 2)
+                )
+                sev_r: Severity = "high" if is_high else "medium"
                 findings.append(
                     Finding.make(
                         trace_id=doc.trace_id,
@@ -551,21 +1142,22 @@ class XlsxFormulaAndXmlDetector:
                         title=f"Hardcoded value {lit_val:g} overrides formula row {r} at {sheet_name}!{coord}",
                         evidence=(
                             f"Row {r} ('{row_label[:40]}') in '{sheet_name}' ({fname}) contains "
-                            f"{len(formula_cells_r)}/{total_num} ({formula_frac * 100:.0f}%) formula cells, "
-                            f"but cell {coord} holds hardcoded literal {lit_val:g}."
+                            f"{len(f_cells_r)}/{total_num} ({formula_frac * 100:.0f}%) formula cells, "
+                            f"but interior cell {coord} holds hardcoded literal {lit_val:g}."
                         ),
                         location=f"{fname} :: {sheet_name}!{coord}",
                         raw={
                             "kind": "table_relation",
                             "check": "formula_hardcoded_override",
-                            "page": 0,
                             "file": fname,
                             "sheet": sheet_name,
                             "cell": coord,
                             "axis": "row",
                             "literal_value": lit_val,
-                            "formula_count": len(formula_cells_r),
+                            "formula_count": len(f_cells_r),
                             "total_numeric": total_num,
+                            "formula_density": round(formula_frac, 4),
+                            "contiguous_pattern_run": contig_run,
                         },
                     )
                 )
@@ -576,166 +1168,360 @@ class XlsxFormulaAndXmlDetector:
         self,
         doc: ParsedDoc,
         path: Path,
-        sheet_name: str,
-        ws_f: Any,
+        sheet: _FastSheet,
+        deadline: float,
     ) -> list[Finding]:
         findings: list[Finding] = []
-        max_r = min(ws_f.max_row or 0, 2000)
-        max_c = min(ws_f.max_column or 0, 200)
+        if not sheet.formulas:
+            return findings
+
+        sheet_name = sheet.name
         fname = path.name
+        arith_const_re = re.compile(
+            r"(?<![eE])([+\-*/])\s*(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![A-Za-z0-9_])"
+        )
+        lead_const_re = re.compile(
+            r"^[=(\s]*(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\s*([+\-*/])\s*(?=[A-Za-z(])"
+        )
 
-        arith_const_re = re.compile(r"([+\-*/])\s*(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![A-Za-z0-9_])")
-        lead_const_re = re.compile(r"^[=(\s]*(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\s*([+\-*/])\s*(?=[A-Za-z(])")
+        # First pass: classify every formula cell, counting total non-RNG formulas
+        # and per-constant occurrences along each column and row.
+        cell_info: dict[tuple[int, int], dict[str, Any]] = {}
+        col_formula_total: dict[int, int] = {}
+        row_formula_total: dict[int, int] = {}
+        col_const_counts: dict[tuple[int, str, float], int] = {}
+        row_const_counts: dict[tuple[int, str, float], int] = {}
+        row_formula_patterns: dict[int, list[tuple[str, set[tuple[str, float]]]]] = {}
 
-        for r in range(1, max_r + 1):
-            for c in range(1, max_c + 1):
-                val = ws_f.cell(r, c).value
-                if not _is_formula(val):
+        for idx, ((r, c), raw_f) in enumerate(sorted(sheet.formulas.items())):
+            if (idx & 0x3FF) == 0 and time.perf_counter() >= deadline:
+                return findings
+            formula = raw_f.strip()
+            if _RAND_FUNC_RE.search(formula):
+                cell_info[(r, c)] = {
+                    "formula": formula,
+                    "is_rng": True,
+                    "has_agg": False,
+                    "suspicious": [],
+                }
+                continue
+
+            has_agg = bool(_AGG_FUNC_RE.search(formula))
+            has_ref = bool(_CELL_REF_RE.search(formula))
+            if not (has_agg or has_ref):
+                continue
+
+            col_formula_total[c] = col_formula_total.get(c, 0) + 1
+            row_formula_total[r] = row_formula_total.get(r, 0) + 1
+
+            scrubbed = _CELL_REF_RE.sub("REF", formula)
+            suspicious_consts: list[tuple[str, float]] = []
+            seen_keys: set[tuple[str, float]] = set()
+            for m in arith_const_re.finditer(scrubbed):
+                op = m.group(1)
+                try:
+                    num = float(m.group(2))
+                except ValueError:
                     continue
-                formula = str(val).strip()
-                coord = f"{get_column_letter(c)}{r}"
-
-                if _RAND_FUNC_RE.search(formula):
-                    findings.append(
-                        Finding.make(
-                            trace_id=doc.trace_id,
-                            detector=self.name,
-                            severity="high",
-                            title=f"Random-number generator formula at {sheet_name}!{coord}",
-                            evidence=f"Cell {sheet_name}!{coord} ({fname}) uses volatile RNG formula '{formula}'.",
-                            location=f"{fname} :: {sheet_name}!{coord}",
-                            raw={
-                                "kind": "table_relation",
-                                "check": "fudge_factor_formula",
-                                "page": 0,
-                                "file": fname,
-                                "sheet": sheet_name,
-                                "cell": coord,
-                                "formula": formula,
-                                "reason": "rng_formula",
-                            },
-                        )
-                    )
-                    continue
-
-                has_agg = bool(_AGG_FUNC_RE.search(formula))
-                has_ref = bool(_CELL_REF_RE.search(formula))
-                if not (has_agg or has_ref):
-                    continue
-
-                scrubbed = _CELL_REF_RE.sub("REF", formula)
-                suspicious_consts: list[tuple[str, float]] = []
-                for m in arith_const_re.finditer(scrubbed):
-                    op = m.group(1)
-                    try:
-                        num = float(m.group(2))
-                    except ValueError:
-                        continue
-                    if not _is_benign_constant(num):
+                if not _is_benign_constant(num):
+                    k = (op, round(num, 6))
+                    if k not in seen_keys:
+                        seen_keys.add(k)
                         suspicious_consts.append((op, num))
-                for m in lead_const_re.finditer(scrubbed):
-                    op = m.group(2)
-                    try:
-                        num = float(m.group(1))
-                    except ValueError:
-                        continue
-                    if not _is_benign_constant(num):
+            for m in lead_const_re.finditer(scrubbed):
+                op = m.group(2)
+                try:
+                    num = float(m.group(1))
+                except ValueError:
+                    continue
+                if not _is_benign_constant(num):
+                    k = (op, round(num, 6))
+                    if k not in seen_keys:
+                        seen_keys.add(k)
                         suspicious_consts.append((op, num))
 
-                if suspicious_consts:
-                    op, num = suspicious_consts[0]
-                    sev: Severity = "high" if has_agg else "medium"
-                    findings.append(
-                        Finding.make(
-                            trace_id=doc.trace_id,
-                            detector=self.name,
-                            severity=sev,
-                            title=f"Suspicious hardcoded fudge-factor constant ({op}{num:g}) in formula at {sheet_name}!{coord}",
-                            evidence=(
-                                f"Formula '{formula}' at {sheet_name}!{coord} ({fname}) combines "
-                                f"{'an aggregation function' if has_agg else 'a cell reference'} with "
-                                f"non-standard constant {op}{num:g}."
-                            ),
-                            location=f"{fname} :: {sheet_name}!{coord}",
-                            raw={
-                                "kind": "table_relation",
-                                "check": "fudge_factor_formula",
-                                "page": 0,
-                                "file": fname,
-                                "sheet": sheet_name,
-                                "cell": coord,
-                                "formula": formula,
-                                "operator": op,
-                                "constant": num,
-                            },
-                        )
+            row_formula_patterns.setdefault(r, []).append(
+                (_formula_pattern(formula, "row", c), seen_keys)
+            )
+
+            if suspicious_consts:
+                cell_info[(r, c)] = {
+                    "formula": formula,
+                    "is_rng": False,
+                    "has_agg": has_agg,
+                    "suspicious": suspicious_consts,
+                }
+                for op, rnum in seen_keys:
+                    col_const_counts[(c, op, rnum)] = col_const_counts.get((c, op, rnum), 0) + 1
+                    row_const_counts[(r, op, rnum)] = row_const_counts.get((r, op, rnum), 0) + 1
+
+        sev_rank_map: dict[Severity, int] = {"low": 1, "medium": 2, "high": 3}
+        ortho_row_groups: dict[tuple[int, str, float], list[dict[str, Any]]] = {}
+
+        # Second pass: evaluate every suspicious constant in a cell independently and keep max severity.
+        for (r, c), info in sorted(cell_info.items()):
+            if time.perf_counter() >= deadline:
+                break
+            coord = f"{get_column_letter(c)}{r}"
+            formula = info["formula"]
+
+            if info["is_rng"]:
+                findings.append(
+                    Finding.make(
+                        trace_id=doc.trace_id,
+                        detector=self.name,
+                        severity="high",
+                        title=f"Random-number generator formula at {sheet_name}!{coord}",
+                        evidence=f"Cell {sheet_name}!{coord} ({fname}) uses volatile RNG formula '{formula}'.",
+                        location=f"{fname} :: {sheet_name}!{coord}",
+                        raw={
+                            "kind": "table_relation",
+                            "check": "fudge_factor_formula",
+                            "file": fname,
+                            "sheet": sheet_name,
+                            "cell": coord,
+                            "formula": formula,
+                            "reason": "rng_formula",
+                        },
                     )
+                )
+                continue
+
+            col_total = col_formula_total.get(c, 1)
+            row_total = row_formula_total.get(r, 1)
+            row_pat_entries = row_formula_patterns.get(r, [])
+
+            best_candidate: tuple[int, Severity, str, float, int, int, int, int, bool] | None = None
+            for op, num in info["suspicious"]:
+                rnum = round(num, 6)
+                ckey = (op, rnum)
+                same_col = col_const_counts.get((c, op, rnum), 1)
+                same_row = row_const_counts.get((r, op, rnum), 1)
+                col_other = max(0, col_total - same_col)
+                row_other = max(0, row_total - same_row)
+
+                col_frac = same_col / max(col_total, 1)
+                row_frac = same_row / max(row_total, 1)
+
+                col_is_minority = (col_other >= 4) and (col_frac <= (1.0 / 3.0) + 1e-9)
+                row_is_minority = (row_other >= 4) and (row_frac <= (1.0 / 3.0) + 1e-9)
+
+                # Uniform conversion requires >= 3 cells and >= 80% axis dominance so half-column
+                # group tampering (e.g. 5 of 10 rows) is not misclassified as unit conversion.
+                col_is_uniform = (same_col >= 3) and (col_other == 0 or col_frac >= 0.80)
+                row_is_uniform = (same_row >= 3) and (row_other == 0 or row_frac >= 0.80)
+
+                cand_sev: Severity | None
+                via_ortho_row = False
+                if col_is_uniform:
+                    # A 100% uniform column constant (col_other == 0) is a whole-column conversion
+                    # by construction and must never fire through orthogonal-row triage.
+                    if col_other == 0:
+                        cand_sev = None
+                    elif row_is_minority:
+                        # Only triage when >= 4 orthogonal row siblings share the target cell's
+                        # own row-axis pattern with the candidate constant removed.
+                        stripped_pat = _formula_pattern(
+                            _strip_constant_from_formula(formula, op, num), "row", c
+                        )
+                        matching_row_siblings = sum(
+                            1
+                            for pat, keys_in_cell in row_pat_entries
+                            if ckey not in keys_in_cell and pat == stripped_pat
+                        )
+                        if matching_row_siblings >= 4:
+                            cand_sev = "medium"
+                            via_ortho_row = True
+                        else:
+                            cand_sev = None
+                    else:
+                        cand_sev = None
+                elif row_is_uniform:
+                    # Row-uniform constants (e.g. 1 sample row fudged across 3 columns where each
+                    # column has clean siblings) triage as medium rather than skipping.
+                    cand_sev = "medium" if col_is_minority else None
+                elif col_is_minority or row_is_minority:
+                    cand_sev = "high"
+                else:
+                    cand_sev = "medium"
+
+                if cand_sev is None:
+                    continue
+                cand_rank = sev_rank_map[cand_sev]
+                if best_candidate is None or cand_rank > best_candidate[0]:
+                    best_candidate = (
+                        cand_rank,
+                        cand_sev,
+                        op,
+                        num,
+                        col_other,
+                        row_other,
+                        same_col,
+                        same_row,
+                        via_ortho_row,
+                    )
+
+            if best_candidate is None:
+                continue
+
+            _rank, sev, op, num, clean_col, clean_row, same_col, same_row, via_ortho_row = best_candidate
+            if via_ortho_row:
+                ortho_row_groups.setdefault((c, op, round(num, 6)), []).append(
+                    {
+                        "coord": coord,
+                        "formula": formula,
+                        "has_agg": bool(info["has_agg"]),
+                        "op": op,
+                        "num": num,
+                        "clean_col": clean_col,
+                        "clean_row": clean_row,
+                        "same_col": same_col,
+                        "same_row": same_row,
+                    }
+                )
+                continue
+
+            has_agg = bool(info["has_agg"])
+            findings.append(
+                Finding.make(
+                    trace_id=doc.trace_id,
+                    detector=self.name,
+                    severity=sev,
+                    title=f"Suspicious hardcoded fudge-factor constant ({op}{num:g}) in formula at {sheet_name}!{coord}",
+                    evidence=(
+                        f"Formula '{formula}' at {sheet_name}!{coord} ({fname}) combines "
+                        f"{'an aggregation function' if has_agg else 'a cell reference'} with "
+                        f"non-standard constant {op}{num:g} "
+                        f"(siblings without constant: col={clean_col}, row={clean_row})."
+                    ),
+                    location=f"{fname} :: {sheet_name}!{coord}",
+                    raw={
+                        "kind": "table_relation",
+                        "check": "fudge_factor_formula",
+                        "file": fname,
+                        "sheet": sheet_name,
+                        "cell": coord,
+                        "formula": formula,
+                        "operator": op,
+                        "constant": num,
+                        "clean_col_siblings": clean_col,
+                        "clean_row_siblings": clean_row,
+                        "same_col_constant_count": same_col,
+                        "same_row_constant_count": same_row,
+                    },
+                )
+            )
+
+        # Deduplicate orthogonal-row triage emissions to at most one finding per (sheet, column, constant).
+        for (c, _op, _rnum), group in sorted(ortho_row_groups.items()):
+            first = group[0]
+            cells_list = [item["coord"] for item in group]
+            col_letter = get_column_letter(c)
+            op = first["op"]
+            num = first["num"]
+            findings.append(
+                Finding.make(
+                    trace_id=doc.trace_id,
+                    detector=self.name,
+                    severity="medium",
+                    title=(
+                        f"Suspicious hardcoded fudge-factor constant ({op}{num:g}) in column {col_letter} "
+                        f"at {sheet_name}!{first['coord']}"
+                    ),
+                    evidence=(
+                        f"Column {col_letter} in '{sheet_name}' ({fname}) applies non-standard constant "
+                        f"{op}{num:g} across {len(cells_list)} cell(s) ({', '.join(cells_list[:8])}), "
+                        f"deviating from homogeneous row siblings without this constant "
+                        f"(siblings without constant: col={first['clean_col']}, row={first['clean_row']})."
+                    ),
+                    location=f"{fname} :: {sheet_name}!{first['coord']}",
+                    raw={
+                        "kind": "table_relation",
+                        "check": "fudge_factor_formula",
+                        "file": fname,
+                        "sheet": sheet_name,
+                        "column": col_letter,
+                        "cell": first["coord"],
+                        "cells": cells_list,
+                        "formula": first["formula"],
+                        "operator": op,
+                        "constant": num,
+                        "clean_col_siblings": first["clean_col"],
+                        "clean_row_siblings": first["clean_row"],
+                        "same_col_constant_count": first["same_col"],
+                        "same_row_constant_count": first["same_row"],
+                    },
+                )
+            )
         return findings
 
     def _probe_cached_vs_eval(
         self,
         doc: ParsedDoc,
         path: Path,
-        sheet_name: str,
-        ws_f: Any,
-        ws_v: Any,
+        sheet: _FastSheet,
+        deadline: float,
     ) -> list[Finding]:
         findings: list[Finding] = []
-        max_r = min(ws_f.max_row or 0, 2000)
-        max_c = min(ws_f.max_column or 0, 200)
-        fname = path.name
+        if not sheet.formulas:
+            return findings
 
-        cell_values: dict[tuple[int, int], float] = {}
-        for r in range(1, max_r + 1):
-            for c in range(1, max_c + 1):
-                vv = ws_v.cell(r, c).value
-                if _is_numeric_value(vv):
-                    cell_values[(r, c)] = float(vv)
+        sheet_name = sheet.name
+        fname = path.name
+        cell_values: dict[tuple[int, int], float] = {
+            coord: float(v)
+            for coord, v in sheet.values.items()
+            if _is_numeric_value(v)
+        }
+        if not cell_values:
+            return findings
 
         evaluator = _SimpleExcelEvaluator(cell_values)
-        for r in range(1, max_r + 1):
-            for c in range(1, max_c + 1):
-                vf = ws_f.cell(r, c).value
-                if not _is_formula(vf):
-                    continue
-                if (r, c) not in cell_values:
-                    continue
-                cached = cell_values[(r, c)]
-                computed = evaluator.evaluate(str(vf))
-                if computed is None:
-                    continue
-                abs_diff = abs(computed - cached)
-                rel_diff = abs_diff / max(abs(computed), abs(cached), 1e-12)
-                if rel_diff > 1e-3 and abs_diff > 1e-5:
-                    coord = f"{get_column_letter(c)}{r}"
-                    findings.append(
-                        Finding.make(
-                            trace_id=doc.trace_id,
-                            detector=self.name,
-                            severity="high",
-                            title=f"Cached value ({cached:g}) disagrees with evaluated formula ({computed:g}) at {sheet_name}!{coord}",
-                            evidence=(
-                                f"Cell {sheet_name}!{coord} ({fname}) stores cached XML value {cached:g}, "
-                                f"but formula '{vf}' evaluates to {computed:g} (rel diff {rel_diff * 100:.2f}%)."
-                            ),
-                            location=f"{fname} :: {sheet_name}!{coord}",
-                            raw={
-                                "kind": "table_relation",
-                                "check": "cached_vs_evaluated_mismatch",
-                                "page": 0,
-                                "file": fname,
-                                "sheet": sheet_name,
-                                "cell": coord,
-                                "formula": str(vf),
-                                "cached_value": cached,
-                                "computed_value": round(computed, 8),
-                                "rel_diff": round(rel_diff, 6),
-                            },
-                        )
+        for idx, ((r, c), vf) in enumerate(sorted(sheet.formulas.items())):
+            if (idx & 0x3FF) == 0 and time.perf_counter() >= deadline:
+                break
+            if (r, c) not in cell_values:
+                continue
+            cached = cell_values[(r, c)]
+            computed = evaluator.evaluate(vf)
+            if computed is None:
+                continue
+            abs_diff = abs(computed - cached)
+            rel_diff = abs_diff / max(abs(computed), abs(cached), 1e-12)
+            if rel_diff > 1e-3 and abs_diff > 1e-5:
+                coord = f"{get_column_letter(c)}{r}"
+                findings.append(
+                    Finding.make(
+                        trace_id=doc.trace_id,
+                        detector=self.name,
+                        severity="high",
+                        title=f"Cached value ({cached:g}) disagrees with evaluated formula ({computed:g}) at {sheet_name}!{coord}",
+                        evidence=(
+                            f"Cell {sheet_name}!{coord} ({fname}) stores cached XML value {cached:g}, "
+                            f"but formula '{vf}' evaluates to {computed:g} (rel diff {rel_diff * 100:.2f}%)."
+                        ),
+                        location=f"{fname} :: {sheet_name}!{coord}",
+                        raw={
+                            "kind": "table_relation",
+                            "check": "cached_vs_evaluated_mismatch",
+                            "file": fname,
+                            "sheet": sheet_name,
+                            "cell": coord,
+                            "formula": vf,
+                            "cached_value": cached,
+                            "computed_value": round(computed, 8),
+                            "rel_diff": round(rel_diff, 6),
+                        },
                     )
+                )
         return findings
 
-    def _probe_zip_xml(self, doc: ParsedDoc, path: Path) -> list[Finding]:
+    def _probe_zip_xml(
+        self,
+        doc: ParsedDoc,
+        path: Path,
+        deadline: float,
+    ) -> list[Finding]:
         findings: list[Finding] = []
         fname = path.name
         try:
@@ -746,7 +1532,7 @@ class XlsxFormulaAndXmlDetector:
                     try:
                         wb_root = ET.fromstring(zf.read("xl/workbook.xml"))
                         for elem in wb_root.iter():
-                            if elem.tag.endswith("}sheet") or elem.tag == "sheet":
+                            if _local_tag(elem.tag) == "sheet":
                                 sid = elem.attrib.get("sheetId")
                                 sname = elem.attrib.get("name")
                                 if sid and sname:
@@ -754,28 +1540,37 @@ class XlsxFormulaAndXmlDetector:
                     except ET.ParseError:
                         pass
 
-                if "xl/calcChain.xml" in names:
+                if "xl/calcChain.xml" in names and time.perf_counter() < deadline:
                     try:
-                        cc_root = ET.fromstring(zf.read("xl/calcChain.xml"))
                         entries_by_col: dict[tuple[str, str], list[tuple[int, int, str]]] = {}
                         current_sid = "1"
                         seq_idx = 0
-                        for elem in cc_root.iter():
-                            if not (elem.tag.endswith("}c") or elem.tag == "c"):
-                                continue
-                            ref = elem.attrib.get("r", "")
-                            sid = elem.attrib.get("i")
-                            if sid:
-                                current_sid = str(sid)
-                            m = _CELL_REF_RE.fullmatch(ref.upper())
-                            if not m:
-                                continue
-                            col_str = m.group(1)
-                            row_num = int(m.group(2))
-                            entries_by_col.setdefault((current_sid, col_str), []).append((seq_idx, row_num, ref.upper()))
-                            seq_idx += 1
+                        with zf.open("xl/calcChain.xml") as fh:
+                            for _event, elem in ET.iterparse(fh, events=("end",)):
+                                if _local_tag(elem.tag) != "c":
+                                    continue
+                                ref = elem.attrib.get("r", "")
+                                sid = elem.attrib.get("i")
+                                if sid:
+                                    current_sid = str(sid)
+                                m = _CELL_REF_RE.fullmatch(ref.upper())
+                                elem.clear()
+                                if not m:
+                                    continue
+                                col_str = m.group(1)
+                                row_num = int(m.group(2))
+                                entries_by_col.setdefault((current_sid, col_str), []).append(
+                                    (seq_idx, row_num, ref.upper())
+                                )
+                                seq_idx += 1
+                                if seq_idx >= MAX_CALC_CHAIN_ENTRIES:
+                                    break
+                                if (seq_idx & 0xFFF) == 0 and time.perf_counter() >= deadline:
+                                    break
 
                         for (sid, col_str), items in sorted(entries_by_col.items()):
+                            if time.perf_counter() >= deadline:
+                                break
                             if len(items) < 10:
                                 continue
                             chain_rank = {row_num: rank for rank, (_seq, row_num, _ref) in enumerate(items)}
@@ -789,8 +1584,12 @@ class XlsxFormulaAndXmlDetector:
                             asc_ranks = [chain_rank[r] for r in sorted_rows]
                             desc_ranks = [m_len - 1 - rk for rk in asc_ranks]
 
-                            asc_mono = sum(1 for i in range(m_len - 1) if asc_ranks[i + 1] > asc_ranks[i]) / (m_len - 1)
-                            desc_mono = sum(1 for i in range(m_len - 1) if desc_ranks[i + 1] > desc_ranks[i]) / (m_len - 1)
+                            asc_mono = sum(
+                                1 for i in range(m_len - 1) if asc_ranks[i + 1] > asc_ranks[i]
+                            ) / (m_len - 1)
+                            desc_mono = sum(
+                                1 for i in range(m_len - 1) if desc_ranks[i + 1] > desc_ranks[i]
+                            ) / (m_len - 1)
 
                             if asc_mono >= desc_mono:
                                 mono_frac = asc_mono
@@ -815,7 +1614,11 @@ class XlsxFormulaAndXmlDetector:
                                 sname = sheet_id_map.get(sid, f"Sheet{sid}")
                                 max_jump = max(j for _, j in jumped)
                                 jumped_refs = [f"{col_str}{r}" for r, _ in jumped]
-                                sev_cc: Severity = "high" if (max_jump >= 8 or len(jumped) <= 2) else "medium"
+                                # Excel routinely reorders calcChain.xml during normal edits/sorting ->
+                                # preserve as a corroborating triage clue, NEVER standalone high.
+                                sev_cc: Severity = (
+                                    "medium" if (max_jump >= 8 or len(jumped) <= 2) else "low"
+                                )
                                 findings.append(
                                     Finding.make(
                                         trace_id=doc.trace_id,
@@ -835,7 +1638,6 @@ class XlsxFormulaAndXmlDetector:
                                         raw={
                                             "kind": "table_relation",
                                             "check": "calc_chain_disorder",
-                                            "page": 0,
                                             "file": fname,
                                             "sheet": sname,
                                             "column": col_str,
@@ -851,11 +1653,13 @@ class XlsxFormulaAndXmlDetector:
 
                 # Check XML comments that openpyxl might miss (e.g., threadedComments)
                 for member in sorted(names):
+                    if time.perf_counter() >= deadline:
+                        break
                     if re.match(r"xl/threadedComments/threadedComment\d+\.xml$", member):
                         try:
                             c_root = ET.fromstring(zf.read(member))
                             for elem in c_root.iter():
-                                if elem.tag.endswith("}text") and (elem.text or "").strip():
+                                if _local_tag(elem.tag) == "text" and (elem.text or "").strip():
                                     txt = elem.text.strip()
                                     is_manip = bool(_COMMENT_MANIP_RE.search(txt))
                                     findings.append(
@@ -873,7 +1677,6 @@ class XlsxFormulaAndXmlDetector:
                                             raw={
                                                 "kind": "table_relation",
                                                 "check": "workbook_comment",
-                                                "page": 0,
                                                 "file": fname,
                                                 "comment": txt[:240],
                                                 "manipulation_keyword": is_manip,
@@ -890,21 +1693,15 @@ class XlsxFormulaAndXmlDetector:
         self,
         doc: ParsedDoc,
         path: Path,
-        sheet_name: str,
-        ws_v: Any,
+        sheet: _FastSheet,
     ) -> list[Finding]:
         findings: list[Finding] = []
         fname = path.name
-        max_r = min(ws_v.max_row or 0, 2000)
-        max_c = min(ws_v.max_column or 0, 200)
+        sheet_name = sheet.name
+        state = sheet.sheet_state
 
-        state = getattr(ws_v, "sheet_state", "visible")
         if state in ("hidden", "veryHidden"):
-            num_count = 0
-            for r in range(1, max_r + 1):
-                for c in range(1, max_c + 1):
-                    if _is_numeric_value(ws_v.cell(r, c).value):
-                        num_count += 1
+            num_count = sum(1 for v in sheet.values.values() if _is_numeric_value(v))
             if num_count >= 3:
                 sev: Severity = "high" if state == "veryHidden" else "medium"
                 findings.append(
@@ -921,7 +1718,6 @@ class XlsxFormulaAndXmlDetector:
                         raw={
                             "kind": "table_relation",
                             "check": "hidden_worksheet",
-                            "page": 0,
                             "file": fname,
                             "sheet": sheet_name,
                             "sheet_state": state,
@@ -931,153 +1727,129 @@ class XlsxFormulaAndXmlDetector:
                 )
             return findings
 
-        hidden_rows_with_num: list[int] = []
-        for r_idx, rdim in ws_v.row_dimensions.items():
-            if getattr(rdim, "hidden", False) and 1 <= int(r_idx) <= max_r:
-                if any(_is_numeric_value(ws_v.cell(int(r_idx), c).value) for c in range(1, max_c + 1)):
-                    hidden_rows_with_num.append(int(r_idx))
-        if hidden_rows_with_num:
-            hidden_rows_with_num.sort()
-            findings.append(
-                Finding.make(
-                    trace_id=doc.trace_id,
-                    detector=self.name,
-                    severity="medium",
-                    title=f"Hidden row(s) containing numeric data in '{sheet_name}' ({len(hidden_rows_with_num)} rows)",
-                    evidence=(
-                        f"Worksheet '{sheet_name}' ({fname}) has {len(hidden_rows_with_num)} hidden row(s) "
-                        f"with numeric values (rows: {hidden_rows_with_num[:10]})."
-                    ),
-                    location=f"{fname} :: {sheet_name} (rows {hidden_rows_with_num[0]}..{hidden_rows_with_num[-1]})",
-                    raw={
-                        "kind": "table_relation",
-                        "check": "hidden_rows",
-                        "page": 0,
-                        "file": fname,
-                        "sheet": sheet_name,
-                        "hidden_rows": hidden_rows_with_num[:50],
-                    },
-                )
-            )
-
-        hidden_col_indices: set[int] = set()
-        for col_key, cdim in ws_v.column_dimensions.items():
-            if not getattr(cdim, "hidden", False):
-                continue
-            c_min = getattr(cdim, "min", None)
-            c_max = getattr(cdim, "max", None)
-            if c_min is not None and c_max is not None:
-                for ci in range(int(c_min), min(int(c_max), max_c) + 1):
-                    hidden_col_indices.add(ci)
-            elif isinstance(col_key, str) and col_key.isalpha():
-                ci = column_index_from_string(col_key)
-                if ci <= max_c:
-                    hidden_col_indices.add(ci)
-
-        hidden_cols_with_num: list[str] = []
-        for ci in sorted(hidden_col_indices):
-            if any(_is_numeric_value(ws_v.cell(r, ci).value) for r in range(1, max_r + 1)):
-                hidden_cols_with_num.append(get_column_letter(ci))
-        if hidden_cols_with_num:
-            findings.append(
-                Finding.make(
-                    trace_id=doc.trace_id,
-                    detector=self.name,
-                    severity="medium",
-                    title=f"Hidden column(s) containing numeric data in '{sheet_name}' ({', '.join(hidden_cols_with_num[:6])})",
-                    evidence=(
-                        f"Worksheet '{sheet_name}' ({fname}) has {len(hidden_cols_with_num)} hidden column(s) "
-                        f"with numeric values (columns: {', '.join(hidden_cols_with_num[:10])})."
-                    ),
-                    location=f"{fname} :: {sheet_name} (cols {', '.join(hidden_cols_with_num[:5])})",
-                    raw={
-                        "kind": "table_relation",
-                        "check": "hidden_columns",
-                        "page": 0,
-                        "file": fname,
-                        "sheet": sheet_name,
-                        "hidden_columns": hidden_cols_with_num[:50],
-                    },
-                )
-            )
-
-        return findings
-
-    def _probe_openpyxl_comments(
-        self,
-        doc: ParsedDoc,
-        path: Path,
-        sheet_name: str,
-        ws_f: Any,
-    ) -> list[Finding]:
-        findings: list[Finding] = []
-        fname = path.name
-        max_r = min(ws_f.max_row or 0, 2000)
-        max_c = min(ws_f.max_column or 0, 200)
-        for r in range(1, max_r + 1):
-            for c in range(1, max_c + 1):
-                comment = ws_f.cell(r, c).comment
-                if comment is None:
-                    continue
-                txt = str(getattr(comment, "text", "") or "").strip()
-                if not txt:
-                    continue
-                coord = f"{get_column_letter(c)}{r}"
-                is_manip = bool(_COMMENT_MANIP_RE.search(txt))
+        if sheet.hidden_rows:
+            rows_with_num = {
+                r for (r, _c), v in sheet.values.items()
+                if r in sheet.hidden_rows and _is_numeric_value(v)
+            }
+            if rows_with_num:
+                hidden_rows_with_num = sorted(rows_with_num)
                 findings.append(
                     Finding.make(
                         trace_id=doc.trace_id,
                         detector=self.name,
-                        severity="medium" if is_manip else "low",
-                        title=(
-                            f"Cell comment at {sheet_name}!{coord} contains manipulation keywords"
-                            if is_manip
-                            else f"Non-empty cell comment at {sheet_name}!{coord}"
+                        severity="medium",
+                        title=f"Hidden row(s) containing numeric data in '{sheet_name}' ({len(hidden_rows_with_num)} rows)",
+                        evidence=(
+                            f"Worksheet '{sheet_name}' ({fname}) has {len(hidden_rows_with_num)} hidden row(s) "
+                            f"with numeric values (rows: {hidden_rows_with_num[:10]})."
                         ),
-                        evidence=f"Comment at {sheet_name}!{coord} ({fname}): \"{txt[:200]}\"",
-                        location=f"{fname} :: {sheet_name}!{coord}",
+                        location=f"{fname} :: {sheet_name} (rows {hidden_rows_with_num[0]}..{hidden_rows_with_num[-1]})",
                         raw={
                             "kind": "table_relation",
-                            "check": "workbook_comment",
-                            "page": 0,
+                            "check": "hidden_rows",
                             "file": fname,
                             "sheet": sheet_name,
-                            "cell": coord,
-                            "comment": txt[:240],
-                            "manipulation_keyword": is_manip,
+                            "hidden_rows": hidden_rows_with_num[:50],
                         },
                     )
                 )
+
+        if sheet.hidden_cols:
+            cols_with_num = {
+                c for (_r, c), v in sheet.values.items()
+                if c in sheet.hidden_cols and _is_numeric_value(v)
+            }
+            if cols_with_num:
+                hidden_cols_with_num = [get_column_letter(ci) for ci in sorted(cols_with_num)]
+                findings.append(
+                    Finding.make(
+                        trace_id=doc.trace_id,
+                        detector=self.name,
+                        severity="medium",
+                        title=f"Hidden column(s) containing numeric data in '{sheet_name}' ({', '.join(hidden_cols_with_num[:6])})",
+                        evidence=(
+                            f"Worksheet '{sheet_name}' ({fname}) has {len(hidden_cols_with_num)} hidden column(s) "
+                            f"with numeric values (columns: {', '.join(hidden_cols_with_num[:10])})."
+                        ),
+                        location=f"{fname} :: {sheet_name} (cols {', '.join(hidden_cols_with_num[:5])})",
+                        raw={
+                            "kind": "table_relation",
+                            "check": "hidden_columns",
+                            "file": fname,
+                            "sheet": sheet_name,
+                            "hidden_columns": hidden_cols_with_num[:50],
+                        },
+                    )
+                )
+
+        return findings
+
+    def _probe_sheet_comments(
+        self,
+        doc: ParsedDoc,
+        path: Path,
+        sheet: _FastSheet,
+    ) -> list[Finding]:
+        findings: list[Finding] = []
+        fname = path.name
+        sheet_name = sheet.name
+        for (r, c), txt in sorted(sheet.comments.items()):
+            if not txt:
+                continue
+            coord = f"{get_column_letter(c)}{r}"
+            is_manip = bool(_COMMENT_MANIP_RE.search(txt))
+            findings.append(
+                Finding.make(
+                    trace_id=doc.trace_id,
+                    detector=self.name,
+                    severity="medium" if is_manip else "low",
+                    title=(
+                        f"Cell comment at {sheet_name}!{coord} contains manipulation keywords"
+                        if is_manip
+                        else f"Non-empty cell comment at {sheet_name}!{coord}"
+                    ),
+                    evidence=f"Comment at {sheet_name}!{coord} ({fname}): \"{txt[:200]}\"",
+                    location=f"{fname} :: {sheet_name}!{coord}",
+                    raw={
+                        "kind": "table_relation",
+                        "check": "workbook_comment",
+                        "file": fname,
+                        "sheet": sheet_name,
+                        "cell": coord,
+                        "comment": txt[:240],
+                        "manipulation_keyword": is_manip,
+                    },
+                )
+            )
         return findings
 
     @staticmethod
     def _extract_raw_replicate_columns(
         path: Path,
-        sheet_name: str,
-        ws_f: Any,
-        ws_v: Any,
+        sheet: _FastSheet,
     ) -> list[dict[str, Any]]:
-        if getattr(ws_v, "sheet_state", "visible") != "visible":
+        if sheet.sheet_state != "visible":
             return []
-        max_r = min(ws_v.max_row or 0, 500)
-        max_c = min(ws_v.max_column or 0, 100)
+        max_r = min(sheet.max_row, 500)
+        max_c = min(sheet.max_col, 100)
         if max_r < 4 or max_c < 1:
             return []
 
         groups: list[dict[str, Any]] = []
         for c in range(1, max_c + 1):
-            header = str(ws_v.cell(1, c).value or "").strip()
+            header = str(sheet.values.get((1, c), "") or "").strip()
             if not header or len(header) < 2 or _SUMMARY_LABEL_RE.fullmatch(header):
                 continue
             vals: list[float] = []
             for r in range(2, max_r + 1):
-                row_lbl = str(ws_v.cell(r, 1).value or "").strip()
+                row_lbl = str(sheet.values.get((r, 1), "") or "").strip()
                 if c > 1 and _SUMMARY_LABEL_RE.search(row_lbl):
                     break
-                vf = ws_f.cell(r, c).value
-                vv = ws_v.cell(r, c).value
-                if _is_formula(vf) and _AGG_FUNC_RE.search(str(vf)):
+                vf = sheet.formulas.get((r, c))
+                if vf and _AGG_FUNC_RE.search(vf):
                     break
+                vv = sheet.values.get((r, c))
                 if _is_numeric_value(vv):
                     vals.append(float(vv))
             if len(vals) >= 3:
@@ -1088,7 +1860,7 @@ class XlsxFormulaAndXmlDetector:
                 groups.append(
                     {
                         "file": path.name,
-                        "sheet": sheet_name,
+                        "sheet": sheet.name,
                         "column": get_column_letter(c),
                         "label": header,
                         "norm_label": re.sub(r"\s+", " ", header).strip().lower(),
@@ -1158,11 +1930,13 @@ class XlsxFormulaAndXmlDetector:
                     sd_bad = sd_err > (slack_s + 0.05 * max(abs(best_spread), 1e-6))
 
                     if mean_bad or sd_bad:
+                        # PDF table extraction rounding, unit conversions, and partial sheet
+                        # matching routinely disagree with raw replicate means -> cap at medium.
                         findings.append(
                             Finding.make(
                                 trace_id=doc.trace_id,
                                 detector=self.name,
-                                severity="high",
+                                severity="medium",
                                 title=(
                                     f"Raw Excel replicates for '{matched_group['label']}' disagree with "
                                     f"reported PDF summary ({m_str} ± {s_str})"

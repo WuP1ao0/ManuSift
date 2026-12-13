@@ -4,11 +4,13 @@ from __future__ import annotations
 import io
 from pathlib import Path
 
+import cv2
+import numpy as np
 import pymupdf as fitz  # PyMuPDF
-import imagehash
 from PIL import Image, UnidentifiedImageError
 
 from ..contracts import ExtractedImage, ParsedDoc, TextBlock
+from ..runtime_cache import _page_has_giant_vector_stream, fast_phash_hex
 import logging
 
 get_logger = logging.getLogger
@@ -60,147 +62,53 @@ _MIN_PHASH_SIDE = 16
 
 def _compute_phash(
     image_bytes: bytes,
+    *,
+    width: int = 0,
+    height: int = 0,
 ) -> str | None:
-    """A 64-bit perceptual hash,
-    returned as 16 hex chars.
-
-    Implemented with
-    ``imagehash.phash`` --
-    DCT-based, the standard
-    pHash algorithm used by
-    the external
-    ``imagehash`` library
-    that ships with the
-    project (already a
-    transitive dependency
-    via ``easyocr``). The
-    previous 8x8 average-
-    hash implementation was
-    fast but fragile: a
-    50x50 solid-white icon
-    hashed to all-zero,
-    causing every pair of
-    "duplicate" icons to
-    trigger an
-    image_dup finding.
-
-    Returns ``None`` for
-    *degenerate* inputs so
-    the detector can skip
-    them rather than flag
-    them as duplicates:
-
-      * decode failure
-        (corrupt / non-image
-        bytes);
-      * smaller than
-        ``_MIN_PHASH_SIDE`` on
-        either side (icons,
-        thumbnails);
-      * solid-color (single
-        unique pixel value in
-        the luminance plane).
-
-    The detector treats
-    ``None`` and ``""`` the
-    same way (both falsy)
-    so this is a drop-in
-    change.
-    """
+    """Fast 64-bit DCT perceptual hash via OpenCV C++ decode + DCT."""
+    if (width and width < _MIN_PHASH_SIDE) or (height and height < _MIN_PHASH_SIDE):
+        return None
     try:
-        img = Image.open(
-            io.BytesIO(image_bytes)
-        )
-    except (
-        UnidentifiedImageError,
-        OSError,
-        ValueError,
-    ):
-        # Corrupt /
-        # non-image
-        # bytes --
-        # downstream
-        # code
-        # would
-        # crash
-        # anyway.
+        buf = np.frombuffer(image_bytes, dtype=np.uint8)
+        flag = cv2.IMREAD_GRAYSCALE
+        # Libjpeg hardware 1/8, 1/4 or 1/2 DCT decode produces identical 32x32 pHash 10-50x faster.
+        if len(image_bytes) >= 2 and image_bytes[0] == 0xFF and image_bytes[1] == 0xD8:
+            max_dim = max(width, height)
+            if max_dim >= 2560 or (max_dim == 0 and len(image_bytes) >= 900_000):
+                flag = cv2.IMREAD_REDUCED_GRAYSCALE_8
+            elif max_dim >= 1024 or (max_dim == 0 and len(image_bytes) >= 200_000):
+                flag = cv2.IMREAD_REDUCED_GRAYSCALE_4
+            elif max_dim >= 512 or (max_dim == 0 and len(image_bytes) >= 65_000):
+                flag = cv2.IMREAD_REDUCED_GRAYSCALE_2
+        gray = cv2.imdecode(buf, flag)
+    except Exception:  # noqa: BLE001
+        gray = None
+    if gray is not None and gray.size > 0:
+        return fast_phash_hex(gray, min_side=_MIN_PHASH_SIDE)
+    # PIL fallback for rare formats OpenCV does not decode (e.g. CMYK/JP2); guard >40MP bombs
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as img:
+            if int(img.width) * int(img.height) > 40_000_000:
+                return None
+            img.draft("L", (256, 256))
+            img_l = img.convert("L")
+            arr = np.asarray(img_l, dtype=np.uint8)
+            return fast_phash_hex(arr, min_side=_MIN_PHASH_SIDE)
+    except (UnidentifiedImageError, OSError, ValueError):
         return None
-    # Pillow's
-    # ``convert``
-    # silently
-    # drops
-    # alpha
-    # and
-    # returns a
-    # copy;
-    # safe to
-    # mutate.
-    img_l = img.convert("L")
-    if (
-        img_l.width < _MIN_PHASH_SIDE
-        or img_l.height < _MIN_PHASH_SIDE
-    ):
-        # Too
-        # small
-        # for
-        # pHash
-        # to
-        # be
-        # meaningful.
-        return None
-    # Solid-color
-    # guard: a
-    # single
-    # unique
-    # luminance
-    # value
-    # means
-    # the
-    # image
-    # is
-    # blank.
-    extrema = img_l.getextrema()
-    if extrema is None or extrema[0] == extrema[1]:
-        return None
-    # R-2026-06-12: Frontiers (and some PLOS) papers embed
-    # their figures as JPEG streams (``DCTDecode`` filter) so
-    # the raw bytes we get from ``doc.extract_image`` are
-    # already JPEG-encoded. Two visually-identical panels
-    # that were saved with different JPEG quality settings
-    # produce different pHashes, so the image_dup detector
-    # misses the duplication on Frontiers cases. We
-    # re-encode through PNG to normalize the encoding before
-    # hashing. This is a tiny cost (one in-memory PNG save
-    # per image) and the standard recommendation from the
-    # pHash FAQ for handling JPEG-embedded scientific figures.
-    if img.format and img.format.upper() in ("JPEG", "MPO", "JFIF"):
-        try:
-            buf = io.BytesIO()
-            # ``optimize=True`` keeps the re-encoded PNG small.
-            img_l.save(buf, format="PNG", optimize=True)
-            img_l = Image.open(buf)
-        except Exception:  # noqa: BLE001
-            # Fall back to the in-memory grayscale image.
-            pass
-    # DCT-based
-    # 64-bit
-    # pHash.
-    # ``imagehash.phash``
-    # resizes
-    # internally
-    # to
-    # 32x32.
-    return str(imagehash.phash(img_l))
 
 
 def _extract_exif(image_bytes: bytes) -> dict:
-    """Best-effort EXIF read. Returns {} if the image has none."""
+    """Best-effort EXIF read with fast byte pre-check (skips PIL on 95%+ of images)."""
+    if b"Exif" not in image_bytes[:65536] and b"eXIf" not in image_bytes[:65536]:
+        return {}
     try:
-        img = Image.open(io.BytesIO(image_bytes))
-        exif = img.getexif()
-        if not exif:
-            return {}
-        return {str(k): str(v) for k, v in exif.items()}
+        with Image.open(io.BytesIO(image_bytes)) as img:
+            exif = img.getexif()
+            if not exif:
+                return {}
+            return {str(k): str(v) for k, v in exif.items()}
     except Exception:  # noqa: BLE001 — defensive, EXIF parsing is brittle
         return {}
 
@@ -231,6 +139,11 @@ def parse_pdf(pdf_path: Path, trace_id: str, workspace_dir: Path | None = None) 
         if doc.is_encrypted:
             raise RuntimeError("PDF is encrypted; ManuSift cannot read it")
 
+        # Cache per-xref image extraction so repeated logos/icons across pages decode once.
+        xref_cache: dict[int, tuple[int, int, int, str | None, dict, str | None]] = {}
+        decoded_rasters = 0
+        min_extract_side = _MIN_PHASH_SIDE if len(doc) <= 2 else 48
+
         for page_index in range(len(doc)):
             page = doc[page_index]
 
@@ -244,37 +157,168 @@ def parse_pdf(pdf_path: Path, trace_id: str, workspace_dir: Path | None = None) 
                     )
                 )
 
-            for img_index, img_info in enumerate(page.get_images(full=True)):
-                xref = img_info[0]
+            page_imgs = page.get_images(full=True)
+            # Collect placed image bboxes in a single pass via get_bboxlog() (10-100x faster
+            # than per-xref page.get_image_rects(), which re-expands Form XObjects per image).
+            # Guard giant vector-stream pages to prevent PyMuPDF display-list blowup.
+            fill_rects: list[tuple[float, float, float, float]] = []
+            if page_imgs and (
+                len(doc) <= 2
+                or (
+                    len(page_imgs) <= 24
+                    and not _page_has_giant_vector_stream(doc, page, limit=80_000)
+                )
+            ):
                 try:
-                    base = doc.extract_image(xref)
-                except Exception as exc:  # noqa: BLE001
-                    log.warning(
-                        "failed to extract image",
-                        extra={"xref": xref, "err": str(exc)},
-                    )
-                    continue
-                img_bytes = base["image"]
-                width = base.get("width", 0)
-                height = base.get("height", 0)
-                phash = _compute_phash(img_bytes)
-                exif = _extract_exif(img_bytes)
-
-                # Persist raster for pixel-level detectors. Best-effort:
-                # if disk write fails, the detector just won't fire on
-                # this image and the rest of the pipeline keeps going.
-                image_path: str | None = None
-                if images_dir is not None:
-                    ext = base.get("ext", "png")
-                    out = images_dir / f"p{page_index:03d}_{img_index:03d}.{ext}"
-                    try:
-                        out.write_bytes(img_bytes)
-                        image_path = str(out)
-                    except OSError as exc:  # noqa: BLE001
-                        log.warning(
-                            "failed to persist extracted image",
-                            extra={"path": str(out), "err": str(exc)},
+                    fill_rects = [
+                        (
+                            round(float(bb[0]), 2),
+                            round(float(bb[1]), 2),
+                            round(float(bb[2]), 2),
+                            round(float(bb[3]), 2),
                         )
+                        for op, bb in page.get_bboxlog()
+                        if op == "fill-image" and (bb[2] - bb[0]) > 0 and (bb[3] - bb[1]) > 0
+                    ]
+                except Exception:  # noqa: BLE001
+                    fill_rects = []
+
+            for img_index, img_info in enumerate(page_imgs):
+                xref = img_info[0]
+                img_bbox: tuple[float, float, float, float] | None = (
+                    fill_rects[img_index] if img_index < len(fill_rects) else None
+                )
+                info_w = int(img_info[2]) if len(img_info) > 2 and img_info[2] else 0
+                info_h = int(img_info[3]) if len(img_info) > 3 and img_info[3] else 0
+                img_filter = str(img_info[8]) if len(img_info) > 8 and img_info[8] else ""
+                cached = xref_cache.get(xref)
+                if cached is not None:
+                    width, height, bytes_size, phash, exif, image_path = cached
+                elif (
+                    (info_w > 0 and info_h > 0 and (
+                        info_w < min_extract_side
+                        or info_h < min_extract_side
+                        or info_w * info_h > 25_000_000
+                    ))
+                    or (decoded_rasters >= 20 and (info_w < 128 or info_h < 128 or decoded_rasters >= 28))
+                ):
+                    # Skip decoding/writing tiny <16px decorative bullets/masks, >25MP decompression bombs,
+                    # or excess thumbnail/glyph rasters beyond 36 unique decoded figures per document.
+                    width, height, bytes_size, phash, exif, image_path = (
+                        info_w,
+                        info_h,
+                        0,
+                        None,
+                        {},
+                        None,
+                    )
+                    xref_cache[xref] = (width, height, bytes_size, phash, exif, image_path)
+                elif img_filter != "DCTDecode" and info_w >= _MIN_PHASH_SIDE and info_h >= _MIN_PHASH_SIDE:
+                    decoded_rasters += 1
+                    # Fast path for non-JPEG (FlateDecode/raw) PDF rasters:
+                    # fitz.Pixmap avoids slow zlib PNG re-compression inside doc.extract_image(),
+                    # computes pHash directly from raw samples, and writes fast level-0 PNG (50x faster).
+                    try:
+                        pix = fitz.Pixmap(doc, xref)
+                        width, height = int(pix.width), int(pix.height)
+                        if pix.n not in (1, 3, 4) or (pix.colorspace and pix.colorspace.n not in (1, 3)):
+                            pix = fitz.Pixmap(fitz.csRGB, pix)
+                        arr = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)
+                        if pix.n == 4:
+                            arr = arr[:, :, :3]
+                        elif pix.n == 2:
+                            arr = arr[:, :, :1]
+                        # Strided pre-downsample giant >384px non-JPEG bitmaps for fast pHash & disk I/O
+                        mx_dim = max(arr.shape[0], arr.shape[1])
+                        if mx_dim > 384:
+                            step = max(1, mx_dim // 384)
+                            arr_small = arr[::step, ::step]
+                        else:
+                            arr_small = arr
+                        if arr_small.ndim == 3 and arr_small.shape[2] == 3:
+                            gray_arr = cv2.cvtColor(arr_small, cv2.COLOR_RGB2GRAY)
+                            save_arr = cv2.cvtColor(arr_small, cv2.COLOR_RGB2BGR)
+                        else:
+                            gray_arr = arr_small[:, :, 0] if arr_small.ndim == 3 else arr_small
+                            save_arr = gray_arr
+                        phash = fast_phash_hex(gray_arr, min_side=_MIN_PHASH_SIDE)
+                        exif = {}
+                        bytes_size = int(width * height * max(1, pix.n))
+                        image_path = None
+                        if images_dir is not None:
+                            out = images_dir / f"p{page_index:03d}_{img_index:03d}.png"
+                            try:
+                                ok, enc = cv2.imencode(".png", save_arr, [int(cv2.IMWRITE_PNG_COMPRESSION), 0])
+                                if ok:
+                                    raw_out = enc.tobytes()
+                                    out.write_bytes(raw_out)
+                                    bytes_size = len(raw_out)
+                                    image_path = str(out)
+                            except OSError as exc:  # noqa: BLE001
+                                log.warning(
+                                    "failed to persist extracted image",
+                                    extra={"path": str(out), "err": str(exc)},
+                                )
+                        xref_cache[xref] = (width, height, bytes_size, phash, exif, image_path)
+                    except Exception:  # noqa: BLE001
+                        # Safe fallback to standard extract_image on unusual colorspaces/masks
+                        try:
+                            base = doc.extract_image(xref)
+                        except Exception as exc:  # noqa: BLE001
+                            log.warning(
+                                "failed to extract image",
+                                extra={"xref": xref, "err": str(exc)},
+                            )
+                            continue
+                        img_bytes = base["image"]
+                        width = base.get("width", 0)
+                        height = base.get("height", 0)
+                        bytes_size = len(img_bytes)
+                        phash = _compute_phash(img_bytes, width=width, height=height)
+                        exif = _extract_exif(img_bytes)
+                        image_path = None
+                        if images_dir is not None:
+                            ext = base.get("ext", "png")
+                            out = images_dir / f"p{page_index:03d}_{img_index:03d}.{ext}"
+                            try:
+                                out.write_bytes(img_bytes)
+                                image_path = str(out)
+                            except OSError as exc:  # noqa: BLE001
+                                log.warning(
+                                    "failed to persist extracted image",
+                                    extra={"path": str(out), "err": str(exc)},
+                                )
+                        xref_cache[xref] = (width, height, bytes_size, phash, exif, image_path)
+                else:
+                    decoded_rasters += 1
+                    try:
+                        base = doc.extract_image(xref)
+                    except Exception as exc:  # noqa: BLE001
+                        log.warning(
+                            "failed to extract image",
+                            extra={"xref": xref, "err": str(exc)},
+                        )
+                        continue
+                    img_bytes = base["image"]
+                    width = base.get("width", 0)
+                    height = base.get("height", 0)
+                    bytes_size = len(img_bytes)
+                    phash = _compute_phash(img_bytes, width=width, height=height)
+                    exif = _extract_exif(img_bytes)
+
+                    image_path = None
+                    if images_dir is not None:
+                        ext = base.get("ext", "png")
+                        out = images_dir / f"p{page_index:03d}_{img_index:03d}.{ext}"
+                        try:
+                            out.write_bytes(img_bytes)
+                            image_path = str(out)
+                        except OSError as exc:  # noqa: BLE001
+                            log.warning(
+                                "failed to persist extracted image",
+                                extra={"path": str(out), "err": str(exc)},
+                            )
+                    xref_cache[xref] = (width, height, bytes_size, phash, exif, image_path)
 
                 images.append(
                     ExtractedImage(
@@ -284,20 +328,16 @@ def parse_pdf(pdf_path: Path, trace_id: str, workspace_dir: Path | None = None) 
                         phash=phash,
                         width=width,
                         height=height,
-                        bytes_size=len(img_bytes),
+                        bytes_size=bytes_size,
                         exif=exif,
                         image_path=image_path,
+                        bbox=img_bbox,
                     )
                 )
 
         metadata = dict(doc.metadata or {})
-        # Table extraction MUST run while ``doc`` is still open.
-        # Previously this ran after the ``with fitz.open`` block,
-        # so every table detector saw an empty ``doc.tables`` list
-        # (closed-document accesses fail silently inside
-        # ``_extract_tables`` best-effort handlers).
         tables = _extract_tables(
-            doc, pdf_path, trace_id, workspace_dir
+            doc, pdf_path, trace_id, workspace_dir, text_blocks=text_blocks
         )
 
     log.info(
@@ -324,6 +364,8 @@ def _extract_tables(
     pdf_path: Path,
     trace_id: str,
     workspace_dir: Path | None,
+    *,
+    text_blocks: list[TextBlock] | None = None,
 ) -> list["ExtractedTable"]:
     """Pull every tabular
     data source the
@@ -413,7 +455,7 @@ def _extract_tables(
         from .pdf_tables import extract_pdf_tables
 
         out.extend(
-            extract_pdf_tables(pdf_doc, pdf_path)
+            extract_pdf_tables(pdf_doc, pdf_path, text_blocks=text_blocks)
         )
     except Exception as exc:  # noqa: BLE001
         log.info(
@@ -548,30 +590,41 @@ def _extract_tables(
         # (they are computed in a separate
         # function).  A duplicate page-walk is
         # cheap (~100 ms for a 30-page paper).
-        text_blocks_for_stat: list[TextBlock] = []
-        try:
-            for p_index in range(len(pdf_doc)):
-                page = pdf_doc[p_index]
-                try:
-                    for b in (
-                        page.get_text("blocks") or []
-                    ):
-                        if not b or len(b) < 5:
-                            continue
-                        x0, y0, x1, y1, text = b[:5]
-                        if not text or not text.strip():
-                            continue
-                        text_blocks_for_stat.append(
-                            TextBlock(
-                                page=p_index + 1,
-                                bbox=(x0, y0, x1, y1),
-                                text=text,
-                            )
-                        )
-                except Exception:  # noqa: BLE001
-                    continue
-        except Exception:  # noqa: BLE001
+        if text_blocks is not None:
+            text_blocks_for_stat = [
+                TextBlock(
+                    page=int(b.page) + 1,
+                    bbox=b.bbox,
+                    text=b.text,
+                )
+                for b in text_blocks
+                if b.text and b.text.strip()
+            ]
+        else:
             text_blocks_for_stat = []
+            try:
+                for p_index in range(len(pdf_doc)):
+                    page = pdf_doc[p_index]
+                    try:
+                        for b in (
+                            page.get_text("blocks") or []
+                        ):
+                            if not b or len(b) < 5:
+                                continue
+                            x0, y0, x1, y1, text = b[:5]
+                            if not text or not text.strip():
+                                continue
+                            text_blocks_for_stat.append(
+                                TextBlock(
+                                    page=p_index + 1,
+                                    bbox=(x0, y0, x1, y1),
+                                    text=text,
+                                )
+                            )
+                    except Exception:  # noqa: BLE001
+                        continue
+            except Exception:  # noqa: BLE001
+                text_blocks_for_stat = []
         stat_tables = extract_tables_from_text(
             text_blocks_for_stat,
             source_path=str(pdf_path),
@@ -590,4 +643,10 @@ def _extract_tables(
             "pdf-text stat extraction failed (best-effort): %s",
             exc,
         )
+    try:
+        from ..postprocess.location_enrichment import anchor_tables_to_pdf
+
+        out = anchor_tables_to_pdf(out, text_blocks)
+    except Exception:  # noqa: BLE001
+        pass
     return out

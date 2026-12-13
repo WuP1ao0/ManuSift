@@ -95,6 +95,7 @@ _HAS_NUMPY = find_spec("numpy") is not None
 _HAS_CV2 = find_spec("cv2") is not None
 
 from ..contracts import Finding, ParsedDoc
+from ..runtime_cache import read_scaled_gray_cached
 from .base import DetectorResult
 
 
@@ -288,21 +289,13 @@ def _find_bars(
 
 
 def _extract_chart(path: str) -> dict[str, Any]:
-    """Run the bar-extraction
-    pipeline on a single
-    image. Returns a dict
-    with the bar count,
-    baseline position, and
-    the bar values in pixel
-    units (height of the
-    bar in pixels above the
-    baseline)."""
     cv2 = _load_cv2()
     if cv2 is None or not _HAS_NUMPY:
         return {"bars": [], "baseline": None}
-    gray = _read_image_gray(path)
-    if gray is None:
+    scaled = read_scaled_gray_cached(path, max_side=320)
+    if scaled is None:
         return {"bars": [], "baseline": None}
+    gray, _ = scaled
     h, w = gray.shape
     _, binary = cv2.threshold(
         gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU
@@ -439,10 +432,22 @@ class ChartDataExtractorDetector:
                 findings=findings,
                 ok=True,
             )
+        seen_paths: set[str] = set()
+        chart_cands: list[tuple[int, Any]] = []
         for i, img in enumerate(doc.images):
             path = img.image_path
-            if not path:
+            if not path or path in seen_paths:
                 continue
+            seen_paths.add(path)
+            chart_cands.append((i, img))
+        if len(chart_cands) > 6:
+            chart_cands.sort(
+                key=lambda item: -(int(item[1].width or 0) * int(item[1].height or 0) or int(item[1].bytes_size or 0))
+            )
+            chart_cands = chart_cands[:6]
+
+        for i, img in chart_cands:
+            path = img.image_path
             data = _extract_chart(path)
             # Normalize bars to a plain list of floats. OpenCV /
             # numpy may return a 0-d or scalar int32 for empty /

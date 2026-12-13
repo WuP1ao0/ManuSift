@@ -67,7 +67,9 @@ import csv
 import hashlib
 import io
 import logging
+import math
 import re
+import time
 import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any, Iterable
@@ -93,6 +95,86 @@ SUPPORTED_EXTENSIONS: frozenset[str] = frozenset(
 )
 ARCHIVE_EXTENSIONS: frozenset[str] = frozenset({".zip"})
 MAX_ARCHIVE_MEMBER_BYTES = 25 * 1024 * 1024
+
+# Companion spreadsheet ingestion caps (giant-workbook stability & latency budgets).
+MAX_SHEETS_PER_WORKBOOK = 16
+MAX_ROWS_PER_SHEET = 2_000
+MAX_EMPTY_ROW_PROBE = 5_000
+EMPTY_ROW_PROBE_SECONDS = 0.15
+MAX_COLS_PER_SHEET = 64
+MAX_TOTAL_CELLS_PER_FILE = 150_000
+MAX_SECONDS_PER_WORKBOOK = 3.0
+MAX_FULL_DOM_BYTES = 2_500_000
+MAX_FULL_DOM_CELLS = 50_000
+MAX_FULL_DOM_UNCOMPRESSED_XML_BYTES = 4_000_000
+MAX_CSV_BYTES = 25 * 1024 * 1024
+
+_DIM_REF_RE = re.compile(
+    rb'dimension\s+ref="([A-Za-z]+)(\d+)(?::([A-Za-z]+)(\d+))?"'
+)
+_GBK_COMMON_PAIR_RE = re.compile(rb"[\xb0-\xf7][\xa1-\xfe]")
+
+
+def _cell_is_numeric_like(s: str) -> bool:
+    t = s.strip()
+    if not t:
+        return False
+    cleaned = t.replace(",", "").replace("$", "").replace("\u20ac", "").rstrip("%").strip()
+    if not cleaned:
+        return False
+    try:
+        float(cleaned)
+        return True
+    except ValueError:
+        return False
+
+
+def _row_is_header_like(cells: list[str]) -> bool:
+    """True when strictly more than half of non-empty cells are non-numeric labels."""
+    non_empty = [c.strip() for c in cells if c.strip()]
+    if not non_empty:
+        return False
+    label_cnt = sum(1 for c in non_empty if not _cell_is_numeric_like(c))
+    return label_cnt * 2 > len(non_empty)
+
+
+def _is_single_cell_banner(cells: list[str]) -> str | None:
+    """Return stripped banner text if row has exactly 1 non-empty non-numeric cell."""
+    non_empty = [c.strip() for c in cells if c.strip()]
+    if len(non_empty) != 1:
+        return None
+    text = non_empty[0]
+    if _cell_is_numeric_like(text):
+        return None
+    return text
+
+
+def _effective_row_width(cells: list[str]) -> int:
+    w = len(cells)
+    while w > 0 and not cells[w - 1].strip():
+        w -= 1
+    return w
+
+
+def _decode_csv_bytes(raw: bytes) -> tuple[str, str]:
+    """Decode CSV/TSV bytes with fallback: utf-8-sig -> gb18030(CJK) -> cp1252 -> gb18030 -> latin-1."""
+    try:
+        return raw.decode("utf-8-sig"), "utf-8-sig"
+    except UnicodeDecodeError:
+        pass
+    if _GBK_COMMON_PAIR_RE.search(raw):
+        try:
+            text = raw.decode("gb18030")
+            if any("\u4e00" <= ch <= "\u9fff" for ch in text):
+                return text, "gb18030"
+        except UnicodeDecodeError:
+            pass
+    for enc in ("cp1252", "gb18030", "latin-1"):
+        try:
+            return raw.decode(enc), enc
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("latin-1", errors="replace"), "latin-1"
 
 
 _EXCEL_DEC_ZERO_RE = re.compile(r"\.(0+)(#*)")
@@ -135,6 +217,25 @@ def _format_excel_number(value: int | float, number_format: str) -> str:
     return s
 
 
+def _raw_value_text(value: object) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return str(value)
+    if isinstance(value, (int, float)):
+        if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
+            return str(value)
+        return str(value)
+    return str(value)
+
+
+def _row_has_non_empty_value(raw_row: Iterable[object]) -> bool:
+    for v in raw_row:
+        if v is not None and _raw_value_text(v).strip():
+            return True
+    return False
+
+
 def _cell_text(cell: object) -> str:
     value = getattr(cell, "value", None)
     if value is None:
@@ -142,13 +243,74 @@ def _cell_text(cell: object) -> str:
     if isinstance(value, bool):
         return str(value)
     if isinstance(value, (int, float)):
-        import math
-
         if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
             return str(value)
         fmt = str(getattr(cell, "number_format", "") or "")
         return _format_excel_number(value, fmt)
     return str(value)
+
+
+def _col_letters_to_index(letters: bytes) -> int:
+    idx = 0
+    for ch in letters.upper():
+        if 65 <= ch <= 90:
+            idx = idx * 26 + (ch - 64)
+    return idx
+
+
+def _should_use_read_only_xlsx(path: Path) -> bool:
+    """Return True when an .xlsx/.xlsm should be streamed with ``read_only=True``.
+
+    Full-DOM openpyxl loading (needed for fill highlights & multi-fig bbox scan)
+    is strictly gated to small workbooks (compressed <= 2.5 MB, uncompressed
+    sheet XML <= 4 MB, estimated cells <= 50,000, sheets <= 16). Giant omics
+    workbooks fall back to fast streaming so ingestion never blows up latency.
+    """
+    try:
+        if path.stat().st_size > MAX_FULL_DOM_BYTES:
+            return True
+    except OSError:
+        return True
+    try:
+        with zipfile.ZipFile(path, "r") as zf:
+            infos = zf.infolist()
+            sheet_infos = [
+                info
+                for info in infos
+                if info.filename.startswith("xl/worksheets/sheet")
+                and info.filename.endswith(".xml")
+            ]
+            if len(sheet_infos) > MAX_SHEETS_PER_WORKBOOK:
+                return True
+            if sum(info.file_size for info in sheet_infos) > MAX_FULL_DOM_UNCOMPRESSED_XML_BYTES:
+                return True
+            for info in infos:
+                if (
+                    info.filename == "xl/sharedStrings.xml"
+                    and info.file_size > MAX_FULL_DOM_UNCOMPRESSED_XML_BYTES
+                ):
+                    return True
+            est_cells = 0
+            for info in sheet_infos:
+                try:
+                    with zf.open(info, "r") as fh:
+                        head = fh.read(2048)
+                except Exception:  # noqa: BLE001
+                    continue
+                m = _DIM_REF_RE.search(head)
+                if m:
+                    c1 = _col_letters_to_index(m.group(1))
+                    r1 = int(m.group(2))
+                    c2 = _col_letters_to_index(m.group(3)) if m.group(3) else c1
+                    r2 = int(m.group(4)) if m.group(4) else r1
+                    rows_n = max(0, r2 - r1 + 1)
+                    cols_n = max(0, c2 - c1 + 1)
+                    est_cells += rows_n * cols_n
+                    if est_cells > MAX_FULL_DOM_CELLS:
+                        return True
+    except (zipfile.BadZipFile, OSError):
+        return True
+    return False
 
 
 def _cell_fill(cell: object) -> str | None:
@@ -303,57 +465,94 @@ def parse_xlsx(
         raise FileNotFoundError(str(p))
     out: list[ExtractedTable] = []
     sp = source_path or str(p)
-    # ``data_only=True``
-    # means we read
-    # computed values
-    # (i.e. what
-    # Excel would show
-    # the user, not the
-    # raw formulas). For
-    # Benford-style
-    # analysis this is
-    # what we want;
-    # raw formulas
-    # would have to be
-    # re-evaluated.
-    # Note: we do NOT use
-    # ``read_only=True``
-    # because the
-    # fig-boundary
-    # detector needs
-    # ``ws.max_row`` /
-    # ``ws.max_column`` /
-    # ``ws.cell(r, c).value``
-    # which are not
-    # available on
-    # ``ReadOnlyWorksheet``.
+    t_start = time.perf_counter()
+    deadline = t_start + MAX_SECONDS_PER_WORKBOOK
+    remaining_cells = MAX_TOTAL_CELLS_PER_FILE
+    use_read_only = _should_use_read_only_xlsx(p)
+
     wb = openpyxl.load_workbook(
-        str(p), data_only=True
+        str(p),
+        read_only=use_read_only,
+        data_only=True,
     )
+    sheets_total = 0
+    sheets_parsed = 0
+    workbook_deadline_hit = False
     try:
-        for s_index, sheet_name in enumerate(wb.sheetnames):
+        all_sheet_names = list(wb.sheetnames)
+        sheets_total = len(all_sheet_names)
+        sheet_names = all_sheet_names[:MAX_SHEETS_PER_WORKBOOK]
+        for s_index, sheet_name in enumerate(sheet_names):
+            if time.perf_counter() >= deadline:
+                workbook_deadline_hit = True
+                log.info(
+                    "xlsx parse cap reached for %s at sheet %d/%d (remaining_cells=%d, elapsed=%.2fs)",
+                    p.name,
+                    s_index,
+                    sheets_total,
+                    remaining_cells,
+                    time.perf_counter() - t_start,
+                )
+                break
+            if remaining_cells <= 0:
+                log.info(
+                    "xlsx parse cap reached for %s at sheet %d/%d (remaining_cells=%d, elapsed=%.2fs)",
+                    p.name,
+                    s_index,
+                    sheets_total,
+                    remaining_cells,
+                    time.perf_counter() - t_start,
+                )
+                break
             ws = wb[sheet_name]
             try:
-                sheet_tables = _parse_xlsx_sheet(
-                    ws, sp, sheet_name, s_index
-                )
+                if use_read_only:
+                    sheet_tables, cells_used = _parse_xlsx_sheet_streaming(
+                        ws,
+                        sp,
+                        sheet_name,
+                        s_index,
+                        remaining_cells=remaining_cells,
+                        deadline=deadline,
+                    )
+                else:
+                    sheet_tables, cells_used = _parse_xlsx_sheet(
+                        ws,
+                        sp,
+                        sheet_name,
+                        s_index,
+                        remaining_cells=remaining_cells,
+                        deadline=deadline,
+                    )
             except Exception as exc:  # noqa: BLE001
-                # Malformed sheet -- skip and
-                # continue. Other sheets in
-                # the workbook may still be
-                # useful. The bare exception
-                # is logged by the caller
-                # via the trace logger.
-                import logging
-                logging.getLogger(__name__).info(
+                log.info(
                     "xlsx sheet %r failed: %s",
                     sheet_name,
                     exc,
                 )
                 continue
+            sheets_parsed += 1
+            remaining_cells = max(0, remaining_cells - cells_used)
+            for t in sheet_tables:
+                if t.truncation_info.get("deadline_hit"):
+                    workbook_deadline_hit = True
             out.extend(sheet_tables)
     finally:
         wb.close()
+
+    truncated_sheets = sheets_parsed < sheets_total
+    for t in out:
+        info = t.truncation_info
+        if use_read_only:
+            info["streamed_no_highlights"] = True
+            info["fig_split_skipped"] = True
+        if truncated_sheets:
+            info["truncated_sheets"] = True
+        if workbook_deadline_hit:
+            info["deadline_hit"] = True
+        if info:
+            info["sheets_total"] = sheets_total
+            info["sheets_parsed"] = sheets_parsed
     # Stamp figure key from filename when sheet-level fig headers
     # were not detected (Nature Source_Data_Fig3.xlsx style).
     file_fig = _fig_name_from_path(sp)
@@ -389,12 +588,167 @@ def _fig_name_from_path(path: str) -> str:
     return ""
 
 
+def _parse_xlsx_sheet_streaming(
+    ws: Any,
+    sp: str,
+    sheet_name: str,
+    s_index: int,
+    *,
+    remaining_cells: int = MAX_TOTAL_CELLS_PER_FILE,
+    deadline: float | None = None,
+) -> tuple[list[ExtractedTable], int]:
+    """Stream one worksheet in ``read_only=True, values_only=True`` mode with strict caps.
+
+    Preserves full non-empty column width (up to ``MAX_COLS_PER_SHEET``), detects
+    single-cell title banners (promoting the following wider row to ``headers``
+    and recording the banner text as ``fig_name``), and populates ``truncation_info``.
+    """
+    if remaining_cells <= 0:
+        return [], 0
+    headers: list[str] = []
+    rows: list[list[str]] = []
+    header_found = False
+    banner_candidate: str | None = None
+    synthetic_headers = False
+    fig_name = ""
+    cells_used = 0
+    max_width = 0
+    truncated_rows = False
+    truncated_cols = False
+    deadline_hit = False
+
+    ws_max_col = getattr(ws, "max_column", None)
+    if isinstance(ws_max_col, int) and ws_max_col > MAX_COLS_PER_SHEET:
+        truncated_cols = True
+        effective_max_col = MAX_COLS_PER_SHEET
+    elif isinstance(ws_max_col, int) and ws_max_col > 0:
+        effective_max_col = ws_max_col
+    else:
+        effective_max_col = MAX_COLS_PER_SHEET + 1
+
+    max_scan_rows = MAX_ROWS_PER_SHEET + 12
+    probe_max_row = max_scan_rows + MAX_EMPTY_ROW_PROBE
+    rows_beyond_window_unverified = False
+    probe_deadline: float | None = None
+    for i, raw_row in enumerate(
+        ws.iter_rows(
+            max_row=probe_max_row + 1,
+            max_col=effective_max_col,
+            values_only=True,
+        )
+    ):
+        if i >= max_scan_rows:
+            if _row_has_non_empty_value(raw_row):
+                truncated_rows = True
+                break
+            if i >= probe_max_row:
+                rows_beyond_window_unverified = True
+                break
+            if probe_deadline is None:
+                now = time.perf_counter()
+                probe_deadline = (
+                    min(now + EMPTY_ROW_PROBE_SECONDS, deadline)
+                    if deadline is not None
+                    else now + EMPTY_ROW_PROBE_SECONDS
+                )
+            if ((i - max_scan_rows) % 200 == 199) and time.perf_counter() >= probe_deadline:
+                rows_beyond_window_unverified = True
+                break
+            continue
+        if deadline is not None and i > 0 and (i % 200 == 0) and time.perf_counter() >= deadline:
+            deadline_hit = True
+            truncated_rows = True
+            break
+        raw_cells = [_raw_value_text(v) for v in raw_row]
+        if len(raw_cells) > MAX_COLS_PER_SHEET:
+            if any(c.strip() for c in raw_cells[MAX_COLS_PER_SHEET:]):
+                truncated_cols = True
+            raw_cells = raw_cells[:MAX_COLS_PER_SHEET]
+        row_w = _effective_row_width(raw_cells)
+        if row_w == 0:
+            if not header_found and i >= 9:
+                return [], cells_used
+            continue
+        cells = raw_cells[:row_w]
+        if not header_found:
+            headers = cells
+            header_found = True
+            banner_candidate = _is_single_cell_banner(cells)
+            max_width = max(max_width, row_w)
+            cells_used += row_w
+            continue
+        if banner_candidate is not None and not rows:
+            non_empty_cnt = sum(1 for c in cells if c.strip())
+            if non_empty_cnt >= 2:
+                fig_name = banner_candidate
+                banner_candidate = None
+                if _row_is_header_like(cells):
+                    headers = cells
+                    max_width = max(max_width, row_w)
+                    cells_used += row_w
+                    continue
+                synthetic_headers = True
+                headers = [f"col_{k + 1}" for k in range(row_w)]
+            else:
+                banner_candidate = None
+        if len(rows) >= MAX_ROWS_PER_SHEET or cells_used >= remaining_cells:
+            truncated_rows = True
+            break
+        rows.append(cells)
+        max_width = max(max_width, row_w)
+        cells_used += max(row_w, max_width)
+    if not rows or not any(h.strip() for h in headers):
+        return [], cells_used
+
+    target_width = min(max_width, MAX_COLS_PER_SHEET)
+    norm_headers = (
+        [f"col_{k + 1}" for k in range(target_width)]
+        if synthetic_headers
+        else (headers + [""] * target_width)[:target_width]
+    )
+    norm_rows = [
+        (r + [""] * target_width)[:target_width] if len(r) != target_width else r
+        for r in rows
+    ]
+    trunc_info: dict[str, Any] = {
+        "streamed_no_highlights": True,
+        "fig_split_skipped": True,
+    }
+    if truncated_rows:
+        trunc_info["truncated_rows"] = True
+    elif rows_beyond_window_unverified:
+        trunc_info["rows_beyond_window_unverified"] = True
+    if truncated_cols:
+        trunc_info["truncated_cols"] = True
+    if deadline_hit:
+        trunc_info["deadline_hit"] = True
+
+    return [
+        ExtractedTable(
+            table_id=_short_id(sp, sheet_name, str(s_index), fig_name),
+            source_kind="xlsx",
+            source_path=sp,
+            sheet_name=sheet_name,
+            source_index=s_index,
+            headers=norm_headers,
+            rows=norm_rows,
+            fig_name=fig_name,
+            bbox=None,
+            highlighted_cells=[],
+            truncation_info=trunc_info,
+        )
+    ], cells_used
+
+
 def _parse_xlsx_sheet(
     ws: Any,
     sp: str,
     sheet_name: str,
     s_index: int,
-) -> list[ExtractedTable]:
+    *,
+    remaining_cells: int = MAX_TOTAL_CELLS_PER_FILE,
+    deadline: float | None = None,
+) -> tuple[list[ExtractedTable], int]:
     """Parse one xlsx worksheet into one or more ``ExtractedTable``.
 
     R-2026-06-19 (Phase C):
@@ -424,9 +778,15 @@ def _parse_xlsx_sheet(
     arithmetic).
     """
     out: list[ExtractedTable] = []
-    from .xlsx_figs import detect_xlsx_figs
+    if remaining_cells <= 0:
+        return out, 0
+    bboxes: list[dict[str, Any]] = []
+    max_r = getattr(ws, "max_row", 0) or 0
+    max_c = getattr(ws, "max_column", 0) or 0
+    if max_r <= MAX_ROWS_PER_SHEET * 2 and max_c <= MAX_COLS_PER_SHEET * 2:
+        from .xlsx_figs import detect_xlsx_figs
 
-    bboxes = detect_xlsx_figs(ws)
+        bboxes = detect_xlsx_figs(ws)
     if not bboxes:
         # No fig headers --
         # emit the sheet as
@@ -434,10 +794,16 @@ def _parse_xlsx_sheet(
         # behavior, preserves
         # the single-table
         # case).
-        _append_sheet_as_one_table(
-            ws, sp, sheet_name, s_index, out
+        used = _append_sheet_as_one_table(
+            ws,
+            sp,
+            sheet_name,
+            s_index,
+            out,
+            remaining_cells=remaining_cells,
+            deadline=deadline,
         )
-        return out
+        return out, used
 
     if len(bboxes) == 1:
         # One fig header but
@@ -452,7 +818,7 @@ def _parse_xlsx_sheet(
         # still mention the
         # fig.
         bb = bboxes[0]
-        _append_sheet_as_one_table(
+        used = _append_sheet_as_one_table(
             ws,
             sp,
             sheet_name,
@@ -465,8 +831,10 @@ def _parse_xlsx_sheet(
                 "left": bb["left"],
                 "right": bb["right"],
             },
+            remaining_cells=remaining_cells,
+            deadline=deadline,
         )
-        return out
+        return out, used
 
     # Multi-fig sheet:
     # emit one
@@ -474,63 +842,42 @@ def _parse_xlsx_sheet(
     # per fig, each
     # bounded to its
     # (rows, cols) bbox.
+    total_used = 0
     for bb in bboxes:
-        # Extract the header
-        # row: the row
-        # containing the
-        # fig name is the
-        # header, but
-        # ``bbox.top`` ==
-        # ``header_row`` so
-        # the first row of
-        # the bbox is the
-        # header. The data
-        # rows are
-        # ``top+1..bottom``.
+        if total_used >= remaining_cells:
+            break
+        if deadline is not None and time.perf_counter() >= deadline:
+            break
         headers: list[str] = []
         rows: list[list[str]] = []
         highlighted_cells: list[dict[str, object]] = []
-        for r in range(bb["top"], bb["bottom"] + 1):
+        orig_right = int(bb["right"])
+        orig_bottom = int(bb["bottom"])
+        col_right = min(orig_right, int(bb["left"]) + MAX_COLS_PER_SHEET - 1)
+        row_bottom = min(orig_bottom, int(bb["top"]) + MAX_ROWS_PER_SHEET)
+        bb_truncated_cols = col_right < orig_right
+        bb_truncated_rows = row_bottom < orig_bottom
+        bb_deadline_hit = False
+        for r_idx, r in enumerate(range(int(bb["top"]), row_bottom + 1)):
+            if deadline is not None and r_idx > 0 and (r_idx % 200 == 0) and time.perf_counter() >= deadline:
+                bb_deadline_hit = True
+                bb_truncated_rows = True
+                break
             row_cells: list[str] = []
             row_highlights: list[dict[str, object]] = []
-            for c in range(bb["left"], bb["right"] + 1):
+            for c in range(int(bb["left"]), col_right + 1):
                 cell = ws.cell(row=r + 1, column=c + 1)
                 value = _cell_text(cell)
                 row_cells.append(value)
                 entry = _highlight_entry(
                     cell,
                     row=len(rows),
-                    col=c - bb["left"],
+                    col=c - int(bb["left"]),
                     value=value,
                 )
                 if entry is not None:
                     row_highlights.append(entry)
-            if r == bb["top"]:
-                # If the
-                # first
-                # row
-                # looks
-                # like a
-                # header
-                # (mostly
-                # text,
-                # not
-                # numbers),
-                # use it
-                # as the
-                # table
-                # header.
-                # Otherwise
-                # use
-                # generic
-                # col_n
-                # headers
-                # so the
-                # detector
-                # can
-                # still
-                # reference
-                # columns.
+            if r == int(bb["top"]):
                 non_empty = [
                     c for c in row_cells if c.strip()
                 ]
@@ -546,32 +893,25 @@ def _parse_xlsx_sheet(
                     ]
                     rows.append(row_cells)
                     highlighted_cells.extend(row_highlights)
+                total_used += len(row_cells)
             else:
-                # Skip
-                # fully
-                # empty
-                # rows.
                 if not any(c.strip() for c in row_cells):
                     continue
+                if len(rows) >= MAX_ROWS_PER_SHEET or total_used >= remaining_cells:
+                    bb_truncated_rows = True
+                    break
                 rows.append(row_cells)
                 highlighted_cells.extend(row_highlights)
-        # Skip
-        # bboxes
-        # that
-        # produced
-        # zero
-        # data
-        # rows
-        # (e.g.
-        # a
-        # header-only
-        # column
-        # that's
-        # just
-        # a
-        # legend).
+                total_used += len(row_cells)
         if not rows:
             continue
+        bb_trunc_info: dict[str, Any] = {}
+        if bb_truncated_rows:
+            bb_trunc_info["truncated_rows"] = True
+        if bb_truncated_cols:
+            bb_trunc_info["truncated_cols"] = True
+        if bb_deadline_hit:
+            bb_trunc_info["deadline_hit"] = True
         out.append(
             ExtractedTable(
                 table_id=_short_id(
@@ -586,14 +926,15 @@ def _parse_xlsx_sheet(
                 fig_name=bb["name"],
                 bbox={
                     "top": bb["top"],
-                    "bottom": bb["bottom"],
+                    "bottom": row_bottom,
                     "left": bb["left"],
-                    "right": bb["right"],
+                    "right": col_right,
                 },
                 highlighted_cells=highlighted_cells,
+                truncation_info=bb_trunc_info,
             )
         )
-    return out
+    return out, total_used
 
 
 def _append_sheet_as_one_table(
@@ -605,44 +946,93 @@ def _append_sheet_as_one_table(
     *,
     fig_name: str = "",
     bbox: dict[str, int] | None = None,
-) -> None:
-    """Append the whole sheet as one ``ExtractedTable`` (legacy / single-fig path).
-
-    R-2026-06-19 (Phase C):
-    preserves the original
-    ``parse_xlsx`` behavior
-    for sheets with zero or
-    one detected fig --
-    one ``ExtractedTable``
-    covering the entire
-    sheet. When ``fig_name``
-    is non-empty (one fig
-    header detected) the
-    table is tagged with
-    the fig name + bbox
-    so detector titles can
-    still say "Fig.1
-    column X" instead of
-    "Table 1 column X".
-    """
+    remaining_cells: int = MAX_TOTAL_CELLS_PER_FILE,
+    deadline: float | None = None,
+) -> int:
+    """Append the whole sheet as one ``ExtractedTable`` (legacy / single-fig path)."""
+    if remaining_cells <= 0:
+        return 0
     headers: list[str] = []
     rows: list[list[str]] = []
     highlighted_cells: list[dict[str, object]] = []
     header_found = False
-    for i, row in enumerate(ws.iter_rows()):
-        cells = [_cell_text(cell) for cell in row]
+    banner_candidate: str | None = None
+    synthetic_headers = False
+    eff_fig_name = fig_name
+    cells_used = 0
+    max_width = 0
+    truncated_rows = False
+    truncated_cols = False
+    deadline_hit = False
+
+    ws_max_row = getattr(ws, "max_row", None)
+    ws_max_col = getattr(ws, "max_column", None)
+    if isinstance(ws_max_col, int) and ws_max_col > MAX_COLS_PER_SHEET:
+        truncated_cols = True
+    max_scan_rows = MAX_ROWS_PER_SHEET + 12
+    iter_max_row = (
+        min(int(ws_max_row), max_scan_rows)
+        if isinstance(ws_max_row, int) and ws_max_row > 0
+        else max_scan_rows + 1
+    )
+    iter_max_col = (
+        min(int(ws_max_col), MAX_COLS_PER_SHEET)
+        if isinstance(ws_max_col, int) and ws_max_col > 0
+        else MAX_COLS_PER_SHEET
+    )
+    scanned_rows = 0
+    rows_beyond_window_unverified = False
+    for i, row in enumerate(
+        ws.iter_rows(
+            max_row=iter_max_row,
+            max_col=iter_max_col,
+        )
+    ):
+        if i >= max_scan_rows:
+            if any(_cell_text(cell).strip() for cell in row):
+                truncated_rows = True
+            else:
+                rows_beyond_window_unverified = True
+            break
+        scanned_rows = i + 1
+        if deadline is not None and i > 0 and (i % 200 == 0) and time.perf_counter() >= deadline:
+            deadline_hit = True
+            truncated_rows = True
+            break
+        raw_cells = [_cell_text(cell) for cell in row]
+        row_w = _effective_row_width(raw_cells)
+        if row_w == 0:
+            if not header_found and i >= 9:
+                return cells_used
+            continue
+        cells = raw_cells[:row_w]
         if not header_found:
-            if any(c.strip() for c in cells):
-                headers = cells
-                header_found = True
-                continue
-            if i >= 9:
-                return
+            headers = cells
+            header_found = True
+            banner_candidate = _is_single_cell_banner(cells)
+            max_width = max(max_width, row_w)
+            cells_used += row_w
             continue
-        if not any(c.strip() for c in cells):
-            continue
+        if banner_candidate is not None and not rows:
+            non_empty_cnt = sum(1 for c in cells if c.strip())
+            if non_empty_cnt >= 2:
+                if not eff_fig_name:
+                    eff_fig_name = banner_candidate
+                banner_candidate = None
+                if _row_is_header_like(cells):
+                    headers = cells
+                    max_width = max(max_width, row_w)
+                    cells_used += row_w
+                    continue
+                synthetic_headers = True
+                headers = [f"col_{k + 1}" for k in range(row_w)]
+            else:
+                banner_candidate = None
+        if len(rows) >= MAX_ROWS_PER_SHEET or cells_used >= remaining_cells:
+            truncated_rows = True
+            break
         table_row = len(rows)
-        for j, cell in enumerate(row):
+        for j, cell in enumerate(row[:row_w]):
             entry = _highlight_entry(
                 cell,
                 row=table_row,
@@ -652,26 +1042,80 @@ def _append_sheet_as_one_table(
             if entry is not None:
                 highlighted_cells.append(entry)
         rows.append(cells)
+        max_width = max(max_width, row_w)
+        cells_used += max(row_w, max_width)
+    if (
+        not truncated_rows
+        and not deadline_hit
+        and isinstance(ws_max_row, int)
+        and ws_max_row > scanned_rows
+        and scanned_rows >= max_scan_rows
+    ):
+        probe_end_row = min(int(ws_max_row), scanned_rows + MAX_EMPTY_ROW_PROBE)
+        now = time.perf_counter()
+        probe_deadline = (
+            min(now + EMPTY_ROW_PROBE_SECONDS, deadline)
+            if deadline is not None
+            else now + EMPTY_ROW_PROBE_SECONDS
+        )
+        probe_timed_out = False
+        for p_idx, raw_row in enumerate(
+            ws.iter_rows(
+                min_row=scanned_rows + 1,
+                max_row=probe_end_row,
+                max_col=iter_max_col,
+                values_only=True,
+            )
+        ):
+            if _row_has_non_empty_value(raw_row):
+                truncated_rows = True
+                break
+            if (p_idx % 200 == 199) and time.perf_counter() >= probe_deadline:
+                probe_timed_out = True
+                break
+        if not truncated_rows and (probe_timed_out or int(ws_max_row) > probe_end_row):
+            rows_beyond_window_unverified = True
     if not rows:
-        return
+        return cells_used
     if not any(h.strip() for h in headers):
-        return
+        return cells_used
+    target_width = min(max_width, MAX_COLS_PER_SHEET)
+    norm_headers = (
+        [f"col_{k + 1}" for k in range(target_width)]
+        if synthetic_headers
+        else (headers + [""] * target_width)[:target_width]
+    )
+    norm_rows = [
+        (r + [""] * target_width)[:target_width] if len(r) != target_width else r
+        for r in rows
+    ]
+    trunc_info: dict[str, Any] = {}
+    if truncated_rows:
+        trunc_info["truncated_rows"] = True
+    elif rows_beyond_window_unverified:
+        trunc_info["rows_beyond_window_unverified"] = True
+    if truncated_cols:
+        trunc_info["truncated_cols"] = True
+    if deadline_hit:
+        trunc_info["deadline_hit"] = True
     out.append(
         ExtractedTable(
             table_id=_short_id(
-                sp, sheet_name, str(s_index), fig_name,
+                sp, sheet_name, str(s_index), eff_fig_name,
             ),
             source_kind="xlsx",
             source_path=sp,
             sheet_name=sheet_name,
             source_index=s_index,
-            headers=headers,
-            rows=rows,
-            fig_name=fig_name,
+            headers=norm_headers,
+            rows=norm_rows,
+            fig_name=eff_fig_name,
             bbox=bbox,
             highlighted_cells=highlighted_cells,
+            truncation_info=trunc_info,
         )
     )
+    return cells_used
 
 
 def self_str_is_label(s: str) -> bool:
@@ -742,92 +1186,126 @@ def parse_csv(
     if not p.exists():
         raise FileNotFoundError(str(p))
     sp = source_path or str(p)
-    with open(p, "r", encoding="utf-8-sig", newline="") as f:
-        sample = f.read(8192)
-        f.seek(0)
-        resolved_delimiter: str | None = delimiter
-        if resolved_delimiter is None:
-            try:
-                dialect = csv.Sniffer().sniff(
-                    sample, delimiters=",;\t|"
-                )
-                resolved_delimiter = dialect.delimiter
-            except csv.Error:
-                resolved_delimiter = ","
-        # Validate
-        # the
-        # sniffer's
-        # choice:
-        # if
-        # the
-        # first
-        # row
-        # parses
-        # as
-        # exactly
-        # one
-        # cell
-        # while
-        # the
-        # delimiter
-        # appears
-        # in
-        # the
-        # raw
-        # sample,
-        # the
-        # sniffer
-        # is
-        # wrong.
-        if delimiter is None:
-            first_guess = next(
-                csv.reader(
-                    io.StringIO(sample),
-                    delimiter=resolved_delimiter,
-                ),
-                None,
+    truncated_bytes = False
+    with open(p, "rb") as bf:
+        raw_bytes = bf.read(MAX_CSV_BYTES + 1)
+    if len(raw_bytes) > MAX_CSV_BYTES:
+        truncated_bytes = True
+        raw_bytes = raw_bytes[:MAX_CSV_BYTES]
+        last_nl = raw_bytes.rfind(b"\n")
+        if last_nl > 0:
+            raw_bytes = raw_bytes[:last_nl]
+    decoded_text, _encoding = _decode_csv_bytes(raw_bytes)
+
+    f = io.StringIO(decoded_text, newline="")
+    sample = f.read(8192)
+    f.seek(0)
+    resolved_delimiter: str | None = delimiter
+    if resolved_delimiter is None:
+        try:
+            dialect = csv.Sniffer().sniff(
+                sample, delimiters=",;\t|"
             )
-            if (
-                first_guess is not None
-                and len(first_guess) == 1
-                and resolved_delimiter in sample
-            ):
-                # Try
-                # the
-                # other
-                # common
-                # delimiters.
-                for alt in (",", "\t", ";", "|"):
-                    if alt == resolved_delimiter:
-                        continue
-                    alt_guess = next(
-                        csv.reader(
-                            io.StringIO(sample),
-                            delimiter=alt,
-                        ),
-                        None,
-                    )
-                    if (
-                        alt_guess is not None
-                        and len(alt_guess) > 1
-                    ):
-                        resolved_delimiter = alt
-                        break
-        reader = csv.reader(
-            f, delimiter=resolved_delimiter
+            resolved_delimiter = dialect.delimiter
+        except csv.Error:
+            resolved_delimiter = ","
+    if delimiter is None:
+        first_guess = next(
+            csv.reader(
+                io.StringIO(sample),
+                delimiter=resolved_delimiter,
+            ),
+            None,
         )
-        rows_iter = list(reader)
-    if not rows_iter:
+        if (
+            first_guess is not None
+            and len(first_guess) == 1
+            and resolved_delimiter in sample
+        ):
+            for alt in (",", "\t", ";", "|"):
+                if alt == resolved_delimiter:
+                    continue
+                alt_guess = next(
+                    csv.reader(
+                        io.StringIO(sample),
+                        delimiter=alt,
+                    ),
+                    None,
+                )
+                if (
+                    alt_guess is not None
+                    and len(alt_guess) > 1
+                ):
+                    resolved_delimiter = alt
+                    break
+    t_start = time.perf_counter()
+    deadline = t_start + MAX_SECONDS_PER_WORKBOOK
+    reader = csv.reader(
+        f, delimiter=resolved_delimiter
+    )
+    first_row = next(reader, None)
+    if first_row is None:
         return []
-    headers = rows_iter[0]
+    truncated_cols = len(first_row) > MAX_COLS_PER_SHEET
+    truncated_rows = truncated_bytes
+    deadline_hit = False
+    headers = [(h or "").strip() for h in first_row[:MAX_COLS_PER_SHEET]]
+    banner_candidate = _is_single_cell_banner(headers)
+    synthetic_headers = False
+    fig_name = ""
     rows: list[list[str]] = []
-    for r in rows_iter[1:]:
-        cells = [(c or "").strip() for c in r]
-        if not any(cells):
+    max_width = _effective_row_width(headers)
+    total_cells = max_width
+    for idx, r in enumerate(reader):
+        if idx > 0 and (idx % 200 == 0) and time.perf_counter() >= deadline:
+            deadline_hit = True
+            truncated_rows = True
+            break
+        if len(r) > MAX_COLS_PER_SHEET:
+            truncated_cols = True
+        cells = [(c or "").strip() for c in r[:MAX_COLS_PER_SHEET]]
+        row_w = _effective_row_width(cells)
+        if row_w == 0:
             continue
+        cells = cells[:row_w]
+        if banner_candidate is not None and not rows:
+            if sum(1 for c in cells if c.strip()) >= 2:
+                fig_name = banner_candidate
+                banner_candidate = None
+                if _row_is_header_like(cells):
+                    headers = cells
+                    max_width = max(max_width, row_w)
+                    total_cells += row_w
+                    continue
+                synthetic_headers = True
+                headers = [f"col_{k + 1}" for k in range(row_w)]
+            else:
+                banner_candidate = None
+        if len(rows) >= MAX_ROWS_PER_SHEET or total_cells >= MAX_TOTAL_CELLS_PER_FILE:
+            truncated_rows = True
+            break
         rows.append(cells)
+        max_width = max(max_width, row_w)
+        total_cells += max(row_w, max_width)
     if not rows:
         return []
+    target_width = min(max_width, MAX_COLS_PER_SHEET)
+    norm_headers = (
+        [f"col_{k + 1}" for k in range(target_width)]
+        if synthetic_headers
+        else (headers + [""] * target_width)[:target_width]
+    )
+    norm_rows = [
+        (r + [""] * target_width)[:target_width] if len(r) != target_width else r
+        for r in rows
+    ]
+    trunc_info: dict[str, Any] = {}
+    if truncated_rows:
+        trunc_info["truncated_rows"] = True
+    if truncated_cols:
+        trunc_info["truncated_cols"] = True
+    if deadline_hit:
+        trunc_info["deadline_hit"] = True
     return [
         ExtractedTable(
             table_id=_short_id(sp, "", "0"),
@@ -835,8 +1313,10 @@ def parse_csv(
             source_path=sp,
             sheet_name="",
             source_index=0,
-            headers=[h.strip() for h in headers],
-            rows=rows,
+            headers=norm_headers,
+            rows=norm_rows,
+            fig_name=fig_name,
+            truncation_info=trunc_info,
         )
     ]
 
@@ -868,20 +1348,41 @@ def parse_json_table(
     p = Path(path)
     if not p.exists():
         raise FileNotFoundError(str(p))
+    try:
+        if p.stat().st_size > MAX_ARCHIVE_MEMBER_BYTES:
+            log.info("json table skipped as too large: %s", p.name)
+            return []
+    except OSError:
+        return []
     sp = source_path or str(p)
     payload = json.loads(p.read_text(encoding="utf-8"))
-    headers = payload.get("headers") or []
+    raw_headers = payload.get("headers") or []
+    truncated_cols = len(raw_headers) > MAX_COLS_PER_SHEET
+    truncated_rows = False
+    headers = [str(h) for h in raw_headers[:MAX_COLS_PER_SHEET]]
     rows_raw = payload.get("rows") or []
     rows: list[list[str]] = []
+    total_cells = len(headers)
     for r in rows_raw:
         if not isinstance(r, list):
             continue
-        cells = ["" if c is None else str(c) for c in r]
+        if len(r) > MAX_COLS_PER_SHEET:
+            truncated_cols = True
+        cells = ["" if c is None else str(c) for c in r[:MAX_COLS_PER_SHEET]]
         if not any(c.strip() for c in cells):
             continue
+        if len(rows) >= MAX_ROWS_PER_SHEET or total_cells >= MAX_TOTAL_CELLS_PER_FILE:
+            truncated_rows = True
+            break
         rows.append(cells)
+        total_cells += len(cells)
     if not rows:
         return []
+    trunc_info: dict[str, Any] = {}
+    if truncated_rows:
+        trunc_info["truncated_rows"] = True
+    if truncated_cols:
+        trunc_info["truncated_cols"] = True
     return [
         ExtractedTable(
             table_id=_short_id(sp, "", "0"),
@@ -889,8 +1390,9 @@ def parse_json_table(
             source_path=sp,
             sheet_name="",
             source_index=0,
-            headers=[str(h) for h in headers],
+            headers=headers,
             rows=rows,
+            truncation_info=trunc_info,
         )
     ]
 

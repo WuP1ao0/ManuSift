@@ -103,6 +103,9 @@ class ExtractedImage:
     # that need pixel access (ELA, copy-move) don't have to re-decode.
     # Optional for backward compat with synthetic/test records.
     image_path: str | None = None
+    # Bounding box on the PDF page in PDF point coordinates (x0, y0, x1, y1).
+    # Optional for backward compat with synthetic/test records.
+    bbox: tuple[float, float, float, float] | None = None
 
 
 @dataclass(frozen=True)
@@ -306,6 +309,14 @@ class ExtractedTable:
     # 0-based relative to ``rows`` / ``headers`` plus 1-based
     # source spreadsheet coordinates for audit traceability.
     highlighted_cells: list[dict[str, Any]] = field(default_factory=list)
+    # 0-based PDF page index anchored to this table (equals ``source_index``
+    # for PDF-native tables, or resolved via Fig/Table caption matching for
+    # companion Excel/CSV sheets).
+    pdf_page: int | None = None
+    # Optional truncation/streaming metadata populated when ingest budgets cap
+    # rows/cols/sheets/highlights so EvidenceCoverage never endorses silently
+    # truncated spreadsheets as full coverage.
+    truncation_info: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

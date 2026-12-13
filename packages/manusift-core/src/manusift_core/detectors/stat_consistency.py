@@ -277,13 +277,16 @@ class GrimTestDetector:
             if not headers or not rows:
                 continue
             n_col = _find_n_column(headers, -1)
+            # P2.1: Always scan header-bound group columns ("Control (n=24)" with
+            # inline "k (p%)" or "Mean ± SD" cells), even when no standalone N column exists!
+            if getattr(table, "source_kind", "") != "pdf_text_stat":
+                findings.extend(
+                    self._scan_header_bound_group_columns(
+                        doc, t_idx, table, headers, rows
+                    )
+                )
             if n_col is None:
-                # No N column in this
-                # table -- we cannot
-                # run any check that
-                # requires a sample
-                # size.  Skip the
-                # table entirely.
+                # No standalone N column in this table -- skip column-paired checks.
                 continue
             # Pull the N values
             # once per table -- we
@@ -513,11 +516,14 @@ class GrimTestDetector:
                         "implied_count": expected_count,
                         "expected": expected_val,
                     }
+                    is_text_stat = getattr(table, "source_kind", "") == "pdf_text_stat"
                     findings.append(
                         Finding.make(
                             trace_id=doc.trace_id,
                             detector=self.name,
-                            severity="high" if is_pct else "low",
+                            # Suppress prose-regex pdf_text_stat to low (prone to cross-sentence
+                            # N/percentage pairing FPs); reserve high for real structured tables.
+                            severity=("low" if is_text_stat else ("high" if is_pct else "low")),
                             title=(
                                 f"Table {t_idx + 1} "
                                 f"column '{header}' "
@@ -801,6 +807,205 @@ class GrimTestDetector:
                         raw=grimmer_payload,
                     )
                 )
+        return out
+
+    # ---- (e) P2.1: Header-bound structured group columns ("Group A (n = 24)") ----
+    def _scan_header_bound_group_columns(
+        self,
+        doc: ParsedDoc,
+        t_idx: int,
+        table: Any,
+        headers: list[str],
+        rows: list[list[str]],
+    ) -> list[Finding]:
+        from ..stats_algo import (
+            grim_consistent,
+            grimmer_exact_consistent,
+            grimmer_sd_max,
+        )
+
+        out: list[Finding] = []
+        n_re = re.compile(r"(?:\(\s*[nN]\s*=\s*(\d{1,4})\s*\)|\b[nN]\s*=\s*(\d{1,4})\b)")
+        k_pct_re = re.compile(r"^\s*(\d{1,4})\s*\(\s*(\d{1,3}(?:\.\d{1,2})?)\s*%\s*\)\s*$")
+        k_num_paren_re = re.compile(r"^\s*(\d{1,4})\s*\(\s*(\d{1,3}(?:\.\d{1,2})?)\s*\)\s*$")
+        mean_sd_re = re.compile(r"^\s*(-?\d+\.\d+)\s*(?:±|\+/-)\s*(\d+\.\d+)\s*$")
+
+        scale_bounds = _detect_discrete_scale_bounds(doc, table, headers)
+        page_0idx = getattr(table, "pdf_page", None)
+        if page_0idx is None and getattr(table, "source_kind", "") in ("pdf_native", "pdf_plumber", "pdf_text_table"):
+            page_0idx = int(getattr(table, "source_index", 0))
+
+        for c_idx, header in enumerate(headers):
+            h_str = str(header or "")
+            m_n = n_re.search(h_str)
+            if not m_n:
+                continue
+            n_val = int(m_n.group(1) or m_n.group(2))
+            if n_val < 3 or n_val > 5000:
+                continue
+            h_has_pct = ("%" in h_str) or ("percent" in h_str.lower())
+
+            # Pass 1: inline k (p%) exact arithmetic verification
+            pct_mismatches: list[dict[str, Any]] = []
+            for r_idx, row in enumerate(rows):
+                if c_idx >= len(row):
+                    continue
+                cell = str(row[c_idx] or "").strip()
+                mk = k_pct_re.match(cell) or (k_num_paren_re.match(cell) if h_has_pct else None)
+                if mk:
+                    k_val = int(mk.group(1))
+                    p_str = mk.group(2)
+                    p_val = _safe_float(p_str)
+                    if p_val is None or p_val > 100.0:
+                        continue
+                    dec_p = _decimal_places(p_str)
+                    tol = 0.5 * (10.0 ** (-dec_p)) + 0.05
+                    if k_val > n_val:
+                        payload: dict[str, Any] = {
+                            "check": "header_bound_count_exceeds_n",
+                            "table": t_idx + 1,
+                            "table_id": getattr(table, "table_id", ""),
+                            "column": h_str,
+                            "row_index": r_idx,
+                            "k": k_val,
+                            "n": n_val,
+                            "reported": float(k_val),
+                            "expected": float(n_val),
+                        }
+                        if page_0idx is not None:
+                            payload["page"] = int(page_0idx)
+                        out.append(
+                            Finding.make(
+                                trace_id=doc.trace_id,
+                                detector=self.name,
+                                severity="medium",
+                                title=(
+                                    f"Table {t_idx + 1} column '{h_str}' row {r_idx + 1}: "
+                                    f"count {k_val} exceeds group sample size N={n_val}"
+                                ),
+                                location=f"table {t_idx + 1}, column {c_idx + 1}, row {r_idx + 1}",
+                                evidence=json.dumps(payload),
+                                raw=payload,
+                            )
+                        )
+                        continue
+                    expected_pct = 100.0 * k_val / float(n_val)
+                    diff = abs(expected_pct - p_val)
+                    # Require >1.5pp mismatch (beyond rounding) to avoid minor denominator drops
+                    if diff > max(tol, 1.5):
+                        pct_mismatches.append(
+                            {
+                                "row_index": r_idx,
+                                "k": k_val,
+                                "p_rep": p_val,
+                                "p_exp": round(expected_pct, 2),
+                                "diff": round(diff, 2),
+                                "cell": cell,
+                            }
+                        )
+
+                # Pass 2: inline Mean ± SD GRIMMER check when discrete scale context is explicit
+                if scale_bounds is not None and 2 <= n_val <= 200:
+                    mm = mean_sd_re.match(cell)
+                    if mm:
+                        lo_b, hi_b = scale_bounds
+                        m_s, sd_s = mm.group(1), mm.group(2)
+                        mean_v, sd_v = _safe_float(m_s), _safe_float(sd_s)
+                        if mean_v is None or sd_v is None or sd_v < 0 or not (lo_b <= mean_v <= hi_b):
+                            continue
+                        dec_m, dec_s = _decimal_places(m_s), _decimal_places(sd_s)
+                        if not grim_consistent(mean_v, n_val, decimals=dec_m):
+                            continue
+                        half_m = 0.5 * (10.0 ** (-dec_m))
+                        bound = max(
+                            grimmer_sd_max(mean_v - half_m, n_val, lo_b, hi_b),
+                            grimmer_sd_max(mean_v + half_m, n_val, lo_b, hi_b),
+                        )
+                        slack = 0.5 * (10.0 ** (-dec_s))
+                        exceeds = sd_v > bound + slack
+                        exact_ok = grimmer_exact_consistent(
+                            mean_v,
+                            sd_v,
+                            n_val,
+                            decimals_mean=dec_m,
+                            decimals_sd=dec_s,
+                            lo=int(lo_b),
+                            hi=int(hi_b),
+                        )
+                        if exceeds or not exact_ok:
+                            gp: dict[str, Any] = {
+                                "check": "header_bound_grimmer",
+                                "table": t_idx + 1,
+                                "table_id": getattr(table, "table_id", ""),
+                                "column": h_str,
+                                "row_index": r_idx,
+                                "reported_mean": mean_v,
+                                "reported_sd": sd_v,
+                                "reported": sd_v,
+                                "expected": bound,
+                                "n": n_val,
+                                "scale_lo": lo_b,
+                                "scale_hi": hi_b,
+                            }
+                            if page_0idx is not None:
+                                gp["page"] = int(page_0idx)
+                            out.append(
+                                Finding.make(
+                                    trace_id=doc.trace_id,
+                                    detector=self.name,
+                                    severity="medium",
+                                    title=(
+                                        f"Table {t_idx + 1} column '{h_str}' row {r_idx + 1}: "
+                                        f"inline {cell} fails GRIMMER at N={n_val}"
+                                    ),
+                                    location=f"table {t_idx + 1}, column {c_idx + 1}, row {r_idx + 1}",
+                                    evidence=json.dumps(gp),
+                                    raw=gp,
+                                )
+                            )
+
+            # Emit header-bound k/N percentage inconsistencies only when >=2 rows disagree
+            # AND do not share a single alternative subgroup denominator N_alt < N.
+            if len(pct_mismatches) >= 2:
+                implied_ns = [
+                    round(m["k"] * 100.0 / m["p_rep"])
+                    for m in pct_mismatches
+                    if m["p_rep"] > 0.5 and m["k"] > 0
+                ]
+                shared_alt_denom = (
+                    len(implied_ns) >= 2
+                    and max(implied_ns) - min(implied_ns) <= 2
+                    and max(implied_ns) < n_val
+                )
+                if not shared_alt_denom:
+                    first_m = pct_mismatches[0]
+                    pp: dict[str, Any] = {
+                        "check": "header_bound_k_pct_mismatch",
+                        "table": t_idx + 1,
+                        "table_id": getattr(table, "table_id", ""),
+                        "column": h_str,
+                        "n": n_val,
+                        "mismatch_count": len(pct_mismatches),
+                        "reported": first_m["p_rep"],
+                        "expected": first_m["p_exp"],
+                        "examples": pct_mismatches[:4],
+                    }
+                    if page_0idx is not None:
+                        pp["page"] = int(page_0idx)
+                    out.append(
+                        Finding.make(
+                            trace_id=doc.trace_id,
+                            detector=self.name,
+                            severity="medium",
+                            title=(
+                                f"Table {t_idx + 1} column '{h_str}': "
+                                f"{len(pct_mismatches)} inline k (%) cells disagree with N={n_val}"
+                            ),
+                            location=f"table {t_idx + 1}, column {c_idx + 1}",
+                            evidence=json.dumps(pp),
+                            raw=pp,
+                        )
+                    )
         return out
 
 
@@ -1164,10 +1369,10 @@ def _regularized_incomplete_beta(
     # ``x`` below 0.5 -- the
     # continued fraction is
     # more accurate there.
-    if x > 0.5:
-        return 1.0 - _regularized_incomplete_beta(
+    if x > (a + 1.0) / (a + b + 2.0):
+        return max(0.0, min(1.0, 1.0 - _regularized_incomplete_beta(
             1.0 - x, b, a
-        )
+        )))
     # Continued fraction
     # from Numerical Recipes.
     qab = a + b

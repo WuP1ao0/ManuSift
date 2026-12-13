@@ -476,13 +476,6 @@ class SpriteLiteDetector:
 # ---------- 3. correlation matrix PSD ----------
 
 
-def _is_corr_like_header(h: str) -> bool:
-    t = (h or "").lower()
-    return bool(
-        re.search(r"corr|pearson|spearman|r\b|matrix|covar", t)
-    )
-
-
 _DASH_CELLS = {"", "-", "–", "—", "--", "−", "n/a", "na"}
 
 
@@ -569,8 +562,15 @@ def _parse_square_grid(
     else:
         return None
 
-    min_dec = min(decs) if decs else 2
-    return mat, max(0, min(6, min_dec))
+    if not decs:
+        est_dec = 2
+    else:
+        s_decs = sorted(decs)
+        # Upper-quartile decimal precision preserves true rounding scale (e.g. d=2)
+        # even when trailing zeros are stripped (e.g. "0.5" or "0").
+        q75 = s_decs[int(0.75 * (len(s_decs) - 1))]
+        est_dec = max(1, min(6, q75)) if max(s_decs) > 0 else 0
+    return mat, est_dec
 
 
 def _table_to_float_matrix(
@@ -635,11 +635,7 @@ class CorrelationMatrixPSDDetector:
         for t_idx, table in enumerate(tables):
             headers = list(getattr(table, "headers", None) or [])
             rows = list(getattr(table, "rows", None) or [])
-            fig = str(getattr(table, "fig_name", "") or "")
             sheet = str(getattr(table, "sheet_name", "") or "")
-            label_blob = " ".join(
-                [fig, sheet, " ".join(str(h) for h in headers)]
-            )
             parsed = _table_to_float_matrix(headers, rows)
             if parsed is None:
                 continue
@@ -647,28 +643,36 @@ class CorrelationMatrixPSDDetector:
             n = len(mat)
             if n < 3 or n > 40:
                 continue
-            # Require corr-like context OR diagonal ~1 (correlation matrix)
+            # Verify correlation-matrix structure: unit diagonal (|d - 1| < 0.02)
+            # and off-diagonal correlations in [-1.001, 1.001] (symmetry already
+            # enforced in _parse_square_grid and _min_eigenvalue).
             diag = [mat[i][i] for i in range(n)]
-            diag_ok = all(abs(d - 1.0) < 0.05 for d in diag) or all(
-                abs(d - 1.0) < 0.15 for d in diag
-            )
-            corrish = _is_corr_like_header(label_blob) or diag_ok
-            if not corrish:
+            if not all(abs(d - 1.0) < 0.02 for d in diag):
                 continue
-            # Values should look like correlations if we use diag~1 path
-            flat = [v for row in mat for v in row]
-            if any(abs(v) > 1.05 for v in flat) and not _is_corr_like_header(
-                label_blob
-            ):
+            off_diag_ok = all(
+                -1.001 <= mat[i][j] <= 1.001
+                for i in range(n)
+                for j in range(n)
+                if i != j
+            )
+            if not off_diag_ok:
                 continue
             min_ev = _min_eigenvalue(mat)
             if min_ev is None:
                 continue
-            # Rounding-aware Weyl perturbation tolerance
-            tol = max(0.01, 0.5 * (10.0 ** (-dec)) * math.sqrt(n))
-            if min_ev >= -tol:
+            # Weyl's eigenvalue perturbation bound for decimal rounding to d places:
+            # |E_ij| <= 0.5 * 10^-d => ||E||_2 <= ||E||_F < 0.5 * p * 10^-d.
+            rounding_bound = 0.5 * n * (10.0 ** (-dec))
+            noise_floor = max(1e-3, rounding_bound)
+            tol = max(noise_floor, min(0.5, max(0.05, 1.5 * rounding_bound)))
+            if min_ev >= -noise_floor:
                 continue
-            severity = "high" if min_ev < -max(0.05, 2.0 * tol) else "medium"
+            if min_ev < -tol:
+                severity = "high"
+            elif min_ev < -0.03:
+                severity = "medium"
+            else:
+                severity = "low"
             findings.append(
                 Finding.make(
                     trace_id=doc.trace_id,
@@ -687,6 +691,8 @@ class CorrelationMatrixPSDDetector:
                             "n": n,
                             "min_eigenvalue": min_ev,
                             "weyl_tolerance": tol,
+                            "weyl_rounding_bound": rounding_bound,
+                            "noise_floor": noise_floor,
                             "decimals": dec,
                             "variables": names[:20],
                             "diag": diag,
@@ -700,6 +706,9 @@ class CorrelationMatrixPSDDetector:
                         "reported": min_ev,
                         "expected": 0.0,
                         "weyl_tolerance": tol,
+                        "weyl_rounding_bound": rounding_bound,
+                        "noise_floor": noise_floor,
+                        "decimals": dec,
                         "pubpeer_pattern": "stat_impossible_corr_matrix",
                     },
                 )

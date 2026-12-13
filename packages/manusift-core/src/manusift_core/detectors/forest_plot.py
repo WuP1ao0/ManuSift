@@ -60,6 +60,7 @@ _HAS_NUMPY = find_spec("numpy") is not None
 _HAS_CV2 = find_spec("cv2") is not None
 
 from ..contracts import Finding, ParsedDoc
+from ..runtime_cache import read_scaled_gray_cached
 from .base import DetectorResult
 
 
@@ -169,16 +170,15 @@ def _load_cv2() -> Any | None:
 
 
 def _read_image_gray(path: str) -> Any | None:
-    """Read an image as a grayscale numpy array (None on any
-    failure)."""
+    """Read a downscaled grayscale numpy array via shared runtime cache (avoids 145MP PIL bombs)."""
+    scaled = read_scaled_gray_cached(path, max_side=512)
+    if scaled is not None:
+        return scaled[0]
     np = _load_numpy()
     if np is None:
         return None
     try:
         img = Image.open(path)
-    except Exception:  # noqa: BLE001
-        return None
-    try:
         return np.array(img.convert("L"))
     except Exception:  # noqa: BLE001
         return None
@@ -403,17 +403,19 @@ class ForestPlotDetector:
             segments: list[tuple[int, int, int]] = []
 
             page_imgs = images_by_page.get(page) or []
-            best_vis_score = (-1, -1)
-            for img in page_imgs:
-                cand_null, cand_segs = _analyze_geometry(img.image_path)
-                vis_score = (
-                    int(cand_null is not None) + int(_evenly_spaced(cand_segs)),
-                    len(cand_segs),
-                )
-                if vis_score > best_vis_score:
-                    best_vis_score = vis_score
-                    null_x = cand_null
-                    segments = cand_segs
+            # Skip expensive Canny/HoughLinesP geometry scan on pages with zero forest/CI cues
+            if signals["keywords"] or signals["numeric_column"]:
+                best_vis_score = (-1, -1)
+                for img in page_imgs:
+                    cand_null, cand_segs = _analyze_geometry(img.image_path)
+                    vis_score = (
+                        int(cand_null is not None) + int(_evenly_spaced(cand_segs)),
+                        len(cand_segs),
+                    )
+                    if vis_score > best_vis_score:
+                        best_vis_score = vis_score
+                        null_x = cand_null
+                        segments = cand_segs
 
             signals["null_line"] = null_x is not None
             signals["ci_segments"] = _evenly_spaced(segments)
@@ -554,11 +556,15 @@ class ForestPlotDetector:
         for i, (est, lo, hi) in enumerate(triples):
             if lo <= est <= hi and lo <= hi:
                 continue
+            # Low-confidence non-visual matches or extreme scale mismatches (e.g. count + integer range)
+            # are usually table/prose layout artifacts rather than true forest plot CI violations.
+            scale_ratio = abs(est) / max(abs(lo), abs(hi), 1e-6)
+            sev = "high" if (confidence >= 0.75 and scale_ratio <= 10.0) else "medium"
             out.append(
                 Finding.make(
                     trace_id=doc.trace_id,
                     detector=self.name,
-                    severity="high",
+                    severity=sev,
                     title=(
                         f"Forest plot row {i + 1} on page {page}: "
                         f"estimate {est} outside printed CI "

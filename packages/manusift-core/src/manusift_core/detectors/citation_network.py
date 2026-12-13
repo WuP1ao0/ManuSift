@@ -67,8 +67,10 @@ import os
 import re
 import time
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import httpx
+if TYPE_CHECKING:
+    import httpx
 
 from ..config import Settings, get_settings
 from ..remote_retry import RemoteServiceError, classify_status, remote_call
@@ -513,6 +515,8 @@ def _query_crossref(
         params = {"query": query, "rows": 3, "mailto": settings.crossref_email}
     else:
         params = {"query": query, "rows": 3}
+    import httpx
+
     own = False
     try:
         if client is None:
@@ -695,7 +699,7 @@ class CitationNetworkDetector:
             else:
                 try:
                     item = _query_crossref(query, settings)
-                except (RemoteServiceError, httpx.HTTPError) as exc:
+                except Exception as exc:  # noqa: BLE001 — catches RemoteServiceError, httpx.HTTPError
                     item = None
                     network_error = str(exc)
                 # NEVER cache None or transient network errors to disk.

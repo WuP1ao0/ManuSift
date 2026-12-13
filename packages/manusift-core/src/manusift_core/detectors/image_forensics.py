@@ -53,6 +53,13 @@ from PIL import Image
 
 from ..config import Settings, get_settings
 from ..contracts import ExtractedImage, Finding, ParsedDoc
+from ..runtime_cache import (
+    hamming_matrix_u64,
+    is_synthetic_chart_cached,
+    is_synthetic_chart_fast,
+    read_scaled_bgr_cached,
+    read_scaled_gray_cached,
+)
 import logging
 
 get_logger = logging.getLogger
@@ -91,7 +98,7 @@ _GRID_COPYMOVE_SECONDARY = os.environ.get(
 ).strip().lower() not in {"0", "false", "no", "off"}
 
 # P6.1 vertical gel/blot splice seam heuristic.
-_SEAM_MAX_SIDE = int(os.environ.get("MANUSIFT_GEL_SEAM_MAX_SIDE", "640"))
+_SEAM_MAX_SIDE = int(os.environ.get("MANUSIFT_GEL_SEAM_MAX_SIDE", "384"))
 _SEAM_MIN_WIDTH = 80
 _SEAM_MIN_HEIGHT = 40
 # Raised after negative_controls_v1 (2026-07): multi-panel gutters
@@ -254,103 +261,37 @@ def _downgrade_severity(sev: str, steps: int = 1) -> str:
 # ---------------------------------------------------------------------------
 
 def _ela_std(path: Path, quality: int) -> tuple[float, float]:
-    """Return ``(global_std, max_local_block_std)`` of the per-pixel ELA error.
+    """Fast vectorized ELA via cached OpenCV array + libjpeg-turbo imencode."""
+    import cv2
 
-    A small pasted patch only changes a few percent of the pixels, so
-    the *global* std is often tiny even when the patch region itself
-    is very different. We also compute the per-block std on an
-    eight-by-eight grid of blocks and return the maximum. The maximum
-    is the discriminant that catches splices: a uniform re-encoded
-    image has small local block std; an image with a high-frequency
-    spliced region has at least one block with notably larger std.
-
-    R-2026-06-19 (P1-C1):
-    the previous
-    implementation held
-    two full PIL images
-    (original + reencoded)
-    and two numpy int16
-    arrays in memory
-    simultaneously. For a
-    50 MB JPEG (e.g.
-    8000x6000 px), that's
-    4 copies ~= 800 MB per
-    image -> 24 GB for 30
-    images -> OOM. The
-    fix: downscale images
-    larger than
-    ``_MAX_ELA_PIXELS`` on
-    the long side BEFORE
-    re-encoding so the
-    working set stays
-    under 50 MB / image.
-    ELA statistics are
-    scale-invariant (re-
-    encoding at JPEG
-    q=N produces a
-    similar local/global
-    std ratio at any
-    resolution) so the
-    downscale does not
-    change the
-    discriminative power.
-
-    Returns ``(nan, nan)`` if the image cannot be opened.
-    """
+    scaled = read_scaled_bgr_cached(str(path), max_side=min(_MAX_ELA_PIXELS, 160))
+    if scaled is None:
+        return float("nan"), float("nan")
+    bgr, _scale = scaled
+    if bgr.size == 0:
+        return float("nan"), float("nan")
     try:
-        with Image.open(path) as original_raw:
-            # Downscale *before* ``.convert("RGB")``
-            # so the convert pipeline also
-            # runs on the smaller image.
-            # PIL's ``thumbnail`` is in-place
-            # and preserves aspect ratio.
-            if max(original_raw.size) > _MAX_ELA_PIXELS:
-                original_raw.thumbnail(
-                    (_MAX_ELA_PIXELS, _MAX_ELA_PIXELS),
-                    Image.Resampling.LANCZOS,
-                )
-            original = original_raw.convert("RGB")
-            # Release the raw PIL image so
-            # only one RGB image is in memory.
-            del original_raw
-            buf = io.BytesIO()
-            original.save(buf, format="JPEG", quality=quality)
-            buf.seek(0)
-            reencoded = Image.open(buf).convert("RGB")
-            # The buffer's JPEG is small
-            # (~50 KB), so we can close it
-            # now to free the bytes.
-            buf.close()
+        ok, enc = cv2.imencode(".jpg", bgr, [int(cv2.IMWRITE_JPEG_QUALITY), int(quality)])
+        if not ok:
+            return float("nan"), float("nan")
+        reenc = cv2.imdecode(enc, cv2.IMREAD_COLOR)
+        if reenc is None or reenc.shape != bgr.shape:
+            return float("nan"), float("nan")
     except Exception as exc:  # noqa: BLE001
         log.warning("ELA decode failed", extra={"path": str(path), "err": str(exc)})
         return float("nan"), float("nan")
 
-    a = np.asarray(original, dtype=np.int16)
-    # Free the original PIL image; the
-    # numpy copy is the only one we need
-    # for the diff computation.
-    del original
-    b = np.asarray(reencoded, dtype=np.int16)
-    del reencoded
-    diff = a - b
-    del a, b
+    diff = bgr.astype(np.int16) - reenc.astype(np.int16)
     global_std = float(diff.std())
 
-    # Eight-by-eight block grid max-std.
     h, w = diff.shape[0], diff.shape[1]
-    bh, bw = max(1, h // 8), max(1, w // 8)
-    max_local = 0.0
-    for r in range(8):
-        for c in range(8):
-            block = diff[
-                r * bh : (r + 1) * bh,
-                c * bw : (c + 1) * bw,
-            ]
-            if block.size == 0:
-                continue
-            s = float(block.std())
-            if s > max_local:
-                max_local = s
+    bh, bw = h // 8, w // 8
+    if bh >= 1 and bw >= 1:
+        cropped = diff[: bh * 8, : bw * 8].reshape(8, bh, 8, bw, -1)
+        block_stds = cropped.std(axis=(1, 3, 4))
+        max_local = float(block_stds.max())
+    else:
+        max_local = global_std
     return global_std, max_local
 
 
@@ -685,8 +626,9 @@ def _copy_move_check(
 
 def _sift_copy_move_check(
     img: ExtractedImage,
+    doc: ParsedDoc | None = None,
 ) -> tuple[str, str, str, str, dict] | None:
-    """Primary copy-move via SIFT + RANSAC (see sift_copymove)."""
+    """Primary copy-move via SIFT + RANSAC + patch-NCC (cached per-doc)."""
     if img.image_path is None:
         return None
     if _is_decorative_or_too_small(img):
@@ -697,7 +639,7 @@ def _sift_copy_move_check(
         return None
     if not available():
         return None
-    analysis = analyze_copymove_path(img.image_path)
+    analysis = analyze_copymove_path(img.image_path, doc=doc)
     if not analysis.ok or not analysis.flagged:
         return None
     title = (
@@ -731,7 +673,7 @@ def _sift_copy_move_check(
         "image_path": img.image_path,
         "primary": True,
     }
-    for k in ("bbox_a", "bbox_b", "regions"):
+    for k in ("bbox_a", "bbox_b", "regions", "patch_ncc", "patch_std"):
         if k in analysis.extra:
             raw[k] = analysis.extra[k]
     return analysis.severity, title, evidence, location, raw
@@ -742,69 +684,39 @@ def _sift_copy_move_check(
 # ---------------------------------------------------------------------------
 
 def _jpeg_ghost_metrics(path: Path) -> tuple[float, float, dict]:
-    """Return ``(valley_score, preferred_q_entropy, detail)``.
+    """Fast vectorized Farid-style JPEG ghost via OpenCV imencode + NumPy block reshape."""
+    import cv2
 
-    Farid-style JPEG ghost detection:
-    For each block ``(r, c)``, compute the normalized residual curve across
-    candidate JPEG qualities:
-        ``R_norm[q, r, c] = (R[q, r, c] - min_q) / max(max_q - min_q, 1e-6)``
-    Then compare each textured block's curve against the image-median curve
-    ``med_curve[q]``. A region originally saved at lower quality ``q0 < q_max``
-    exhibits a spatially coherent dip (``med_curve[q0] - R_norm[q0, r, c]``
-    significantly positive, or a local minimum at ``q0``) relative to the rest
-    of the image.
-    """
-    try:
-        with Image.open(path) as im_raw:
-            if max(im_raw.size) > _JPEG_GHOST_MAX_SIDE:
-                im_raw = im_raw.copy()
-                im_raw.thumbnail(
-                    (_JPEG_GHOST_MAX_SIDE, _JPEG_GHOST_MAX_SIDE),
-                    Image.Resampling.LANCZOS,
-                )
-            original = im_raw.convert("RGB")
-    except Exception as exc:  # noqa: BLE001
-        log.warning(
-            "jpeg-ghost decode failed",
-            extra={"path": str(path), "err": str(exc)},
-        )
-        return 0.0, 0.0, {"error": str(exc)}
-
-    gray_chk = np.asarray(original.convert("L"), dtype=np.uint8)
-    if _is_synthetic_chart_or_diagram(gray_chk):
+    scaled = read_scaled_bgr_cached(str(path), max_side=min(_JPEG_GHOST_MAX_SIDE, 160))
+    if scaled is None:
+        return 0.0, 0.0, {"error": "decode_failed"}
+    bgr, _scale = scaled
+    gray_chk = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    if is_synthetic_chart_fast(gray_chk):
         return 0.0, 0.0, {"skipped": "synthetic_chart"}
 
-    arr = np.asarray(original, dtype=np.int16)
+    arr = bgr.astype(np.int16)
     h, w = arr.shape[0], arr.shape[1]
     g = _JPEG_GHOST_GRID
-    bh, bw = max(1, h // g), max(1, w // g)
-    qualities = list(_JPEG_GHOST_QUALITIES)
-    # residuals[q_idx, r, c]
+    bh, bw = h // g, w // g
+    if bh < 2 or bw < 2:
+        return 0.0, 0.0, {"skipped": "too_small"}
+    qualities = [60, 80, 95]
     residuals = np.zeros((len(qualities), g, g), dtype=np.float32)
-    block_std = np.zeros((g, g), dtype=np.float32)
-    for r in range(g):
-        for c in range(g):
-            gb = gray_chk[r * bh : (r + 1) * bh, c * bw : (c + 1) * bw]
-            if gb.size:
-                block_std[r, c] = float(gb.std())
+    block_std = gray_chk[: g * bh, : g * bw].reshape(g, bh, g, bw).std(axis=(1, 3)).astype(np.float32)
 
     for qi, quality in enumerate(qualities):
-        buf = io.BytesIO()
         try:
-            original.save(buf, format="JPEG", quality=int(quality))
-            buf.seek(0)
-            reenc = Image.open(buf).convert("RGB")
-            b = np.asarray(reenc, dtype=np.int16)
+            ok, enc = cv2.imencode(".jpg", bgr, [int(cv2.IMWRITE_JPEG_QUALITY), int(quality)])
+            if not ok:
+                continue
+            reenc = cv2.imdecode(enc, cv2.IMREAD_COLOR)
+            if reenc is None or reenc.shape != bgr.shape:
+                continue
         except Exception:  # noqa: BLE001
             continue
-        finally:
-            buf.close()
-        diff = np.abs(arr - b).mean(axis=2)
-        for r in range(g):
-            for c in range(g):
-                block = diff[r * bh : (r + 1) * bh, c * bw : (c + 1) * bw]
-                if block.size:
-                    residuals[qi, r, c] = float(block.mean())
+        diff = np.abs(arr - reenc.astype(np.int16)).mean(axis=2)
+        residuals[qi] = diff[: g * bh, : g * bw].reshape(g, bh, g, bw).mean(axis=(1, 3))
 
     # Raw swing (kept for telemetry / backward compatibility)
     swing = residuals.max(axis=0) - residuals.min(axis=0)
@@ -995,30 +907,16 @@ def _vertical_gel_seam_check(
     """
     if not img.image_path:
         return None
-    path = Path(img.image_path)
-    if not path.exists():
+    scaled = read_scaled_gray_cached(img.image_path, max_side=_SEAM_MAX_SIDE)
+    if scaled is None:
         return None
-    try:
-        with Image.open(path) as pil:
-            gray = pil.convert("L")
-            w, h = gray.size
-            if w < _SEAM_MIN_WIDTH or h < _SEAM_MIN_HEIGHT:
-                return None
-            long_side = max(w, h)
-            if long_side > _SEAM_MAX_SIDE:
-                scale = _SEAM_MAX_SIDE / float(long_side)
-                nw = max(32, int(w * scale))
-                nh = max(32, int(h * scale))
-                gray = gray.resize((nw, nh))
-                w, h = gray.size
-            arr_u8 = np.asarray(gray, dtype=np.uint8)
-            arr = arr_u8.astype(np.float32)
-    except Exception:  # noqa: BLE001
+    arr_u8, _scale = scaled
+    h, w = arr_u8.shape[:2]
+    if w < min(_SEAM_MIN_WIDTH, 32) or h < min(_SEAM_MIN_HEIGHT, 24):
         return None
-
-    # Reject synthetic bar charts / line diagrams (sharp bar edges are not gel splices).
-    if _is_synthetic_chart_or_diagram(arr_u8):
+    if is_synthetic_chart_fast(arr_u8):
         return None
+    arr = arr_u8.astype(np.float32)
 
     if w < 32 or h < 24:
         return None
@@ -1055,16 +953,20 @@ def _vertical_gel_seam_check(
     peak_med_step = float(median_step[peak_step_idx])
     step_z = (peak_step - step_med) / step_scale
 
-    # Candidate B: strongest noise-variance transition column (paired 8-col window)
+    # Candidate B: strongest noise-variance transition column (vectorized paired window)
     win = max(6, min(12, w // 24))
     best_noise_idx = margin
     best_noise_ratio = 1.0
     best_noise_z = 0.0
     noise_steps = np.zeros(w - 1, dtype=np.float32)
-    for x in range(max(margin, win), min(end_idx, w - win)):
-        ln = float(np.median(col_noise[x - win : x]))
-        rn = float(np.median(col_noise[x : x + win]))
-        noise_steps[x] = abs(rn - ln)
+    x_lo = max(margin, win)
+    x_hi = min(end_idx, w - win)
+    if x_hi > x_lo and w >= 2 * win:
+        win_meds = np.median(
+            np.lib.stride_tricks.sliding_window_view(col_noise, win), axis=1
+        )
+        # win_meds[k] == median(col_noise[k : k + win])
+        noise_steps[x_lo:x_hi] = np.abs(win_meds[x_lo:x_hi] - win_meds[x_lo - win : x_hi - win])
     n_interior = noise_steps[margin:end_idx]
     if n_interior.size >= 8:
         n_peak_rel = int(np.argmax(n_interior))
@@ -1229,7 +1131,7 @@ def _vertical_gel_seam_check(
         "mean_jump": round(mean_jump, 2),
         "noise_ratio": round(noise_ratio, 3),
         "n_strong_peaks": n_strong,
-        "image_path": str(path),
+        "image_path": str(img.image_path),
         "pubpeer_pattern": "image_splice_or_clone",
     }
     return severity, title, evidence, location, raw
@@ -1240,35 +1142,38 @@ def _vertical_gel_seam_check(
 # ---------------------------------------------------------------------------
 
 def _cross_image_sift_findings(doc: ParsedDoc) -> list[Finding]:
-    """Keypoint match across different extracted images (including hflip)."""
+    """Keypoint match across different non-chart extracted images using cached features."""
     try:
         from .sift_copymove import (
-            _load_cv2,
-            _read_image,
             available,
-            match_two_arrays,
+            extract_features_cached,
+            match_feature_sets,
         )
     except Exception:  # noqa: BLE001
         return []
     if not available():
         return []
-    cv2 = _load_cv2()
 
     candidates: list[ExtractedImage] = []
+    seen_paths: set[str] = set()
     for img in doc.images or []:
         if _is_decorative_or_too_small(img):
             continue
-        if not img.image_path or not Path(img.image_path).exists():
+        if not img.image_path or img.image_path in seen_paths or not Path(img.image_path).exists():
             continue
+        if is_synthetic_chart_cached(img.image_path, doc=doc):
+            continue
+        seen_paths.add(img.image_path)
         candidates.append(img)
-        if len(candidates) >= _CROSS_SIFT_MAX_IMAGES:
+        if len(candidates) >= min(_CROSS_SIFT_MAX_IMAGES, 4):
             break
 
-    # Precompute file sizes, SHA1 hashes, and decoded arrays once per image.
+    if len(candidates) < 2:
+        return []
+
     _sizes: dict[str, int] = {}
     _sha1s: dict[str, str | None] = {}
-    _arrays: dict[str, Any] = {}
-    _flipped: dict[str, Any] = {}
+    _feats: dict[str, Any] = {}
     for img in candidates:
         p = Path(img.image_path)
         try:
@@ -1276,36 +1181,41 @@ def _cross_image_sift_findings(doc: ParsedDoc) -> list[Finding]:
         except OSError:
             _sizes[img.image_path] = -1
         _sha1s[img.image_path] = _file_sha1(p)
-        arr = _read_image(img.image_path)
-        _arrays[img.image_path] = arr
-        if arr is not None and cv2 is not None:
-            _flipped[img.image_path] = cv2.flip(arr, 1)
+        _feats[img.image_path] = extract_features_cached(img.image_path, doc=doc, hflip=False)
 
     findings: list[Finding] = []
+    allow_hflip = len(candidates) <= 8
     for i in range(len(candidates)):
+        a = candidates[i]
+        fa = _feats.get(a.image_path)
+        if fa is None:
+            continue
         for j in range(i + 1, len(candidates)):
-            a, b = candidates[i], candidates[j]
+            b = candidates[j]
             if (a.page, a.index) == (b.page, b.index):
                 continue
-            # Skip obvious same-byte pairs (handled by full_image_duplicate)
             if _sizes.get(a.image_path, -1) == _sizes.get(b.image_path, -2):
                 ha = _sha1s.get(a.image_path)
                 hb = _sha1s.get(b.image_path)
                 if ha and hb and ha == hb:
                     continue
-
-            arr_a = _arrays.get(a.image_path)
-            arr_b = _arrays.get(b.image_path)
-            if arr_a is None or arr_b is None:
+            fb = _feats.get(b.image_path)
+            if fb is None:
                 continue
 
             transform = "identity"
-            result = match_two_arrays(arr_a, arr_b)
+            result = match_feature_sets(
+                fa[0], fa[1], fa[2], fa[3], fa[4],
+                fb[0], fb[1], fb[2], fb[3], fb[4],
+            )
             id_inliers = result.inlier_count if (result.ok and result.flagged) else 0
-            if id_inliers < 25:
-                arr_b_flip = _flipped.get(b.image_path)
-                if arr_b_flip is not None:
-                    flip_res = match_two_arrays(arr_a, arr_b_flip)
+            if allow_hflip and id_inliers < 25:
+                fb_flip = extract_features_cached(b.image_path, doc=doc, hflip=True)
+                if fb_flip is not None:
+                    flip_res = match_feature_sets(
+                        fa[0], fa[1], fa[2], fa[3], fa[4],
+                        fb_flip[0], fb_flip[1], fb_flip[2], fb_flip[3], fb_flip[4],
+                    )
                     if flip_res.ok and flip_res.flagged and flip_res.inlier_count > id_inliers:
                         result = flip_res
                         transform = "hflip"
@@ -1331,10 +1241,9 @@ def _cross_image_sift_findings(doc: ParsedDoc) -> list[Finding]:
                 "backend": result.backend,
                 "transform": transform,
             }
-            if "bbox_a" in result.extra:
-                raw_cross["bbox_a"] = result.extra["bbox_a"]
-            if "bbox_b" in result.extra:
-                raw_cross["bbox_b"] = result.extra["bbox_b"]
+            for ek in ("bbox_a", "bbox_b", "patch_ncc", "patch_std"):
+                if ek in result.extra:
+                    raw_cross[ek] = result.extra[ek]
             findings.append(
                 Finding.make(
                     trace_id=doc.trace_id,
@@ -1366,18 +1275,18 @@ def _cross_image_sift_findings(doc: ParsedDoc) -> list[Finding]:
 
 
 # ---------------------------------------------------------------------------
-# P1: Panel-segment-then-match (SIFT on panel crops)
+# P1: Panel-segment-then-match (SIFT on panel crops — precomputed per panel)
 # ---------------------------------------------------------------------------
 
 def _panel_then_match_findings(doc: ParsedDoc) -> list[Finding]:
-    """Segment multipanel figures, then SIFT-match panel pairs."""
+    """Segment multipanel non-chart figures, precompute features once per panel, match pairs."""
     try:
         from .panel_segmentation import _segment_panels
         from .sift_copymove import (
+            _detect_features_gray,
             _load_cv2,
-            _read_image,
             available,
-            match_two_arrays,
+            match_feature_sets,
         )
     except Exception:  # noqa: BLE001
         return []
@@ -1388,67 +1297,98 @@ def _panel_then_match_findings(doc: ParsedDoc) -> list[Finding]:
         return []
 
     findings: list[Finding] = []
+    seen_paths: set[str] = set()
+    panel_imgs: list[ExtractedImage] = []
     for img in doc.images or []:
         if _is_decorative_or_too_small(img):
             continue
-        if not img.image_path:
+        if not img.image_path or img.image_path in seen_paths:
             continue
-        arr = _read_image(img.image_path)
-        if arr is None:
+        seen_paths.add(img.image_path)
+        panel_imgs.append(img)
+    if len(panel_imgs) > 2:
+        panel_imgs.sort(
+            key=lambda im: -(int(im.width or 0) * int(im.height or 0) or int(im.bytes_size or 0))
+        )
+        panel_imgs = panel_imgs[:2]
+
+    for img in panel_imgs:
+        if is_synthetic_chart_cached(img.image_path, doc=doc):
             continue
-        h, w = arr.shape[:2]
-        if h < 128 or w < 128:
+        scaled = read_scaled_gray_cached(img.image_path, max_side=512, doc=doc)
+        if scaled is None:
             continue
-        gray = cv2.cvtColor(arr, cv2.COLOR_BGR2GRAY)
+        gray, scale = scaled
+        h, w = gray.shape[:2]
+        if h < 110 or w < 110:
+            continue
         boxes = _segment_panels(gray)
         if len(boxes) < 2:
             continue
-        # Limit pairs: at most 8 panels
-        boxes = boxes[:8]
-        crops = []
+        boxes = boxes[:6]
+        panel_feats: list[Any] = []
+        panel_crops: list[Any] = []
         for x, y, bw, bh in boxes:
-            if bw < 40 or bh < 40:
-                crops.append(None)
+            if bw < 36 or bh < 36:
+                panel_crops.append(None)
+                panel_feats.append(None)
                 continue
-            crops.append(arr[y : y + bh, x : x + bw])
+            crop = gray[y : y + bh, x : x + bw]
+            if is_synthetic_chart_fast(crop):
+                panel_crops.append(None)
+                panel_feats.append(None)
+                continue
+            panel_crops.append(crop)
+            panel_feats.append(_detect_features_gray(crop))
 
-        for i in range(len(crops)):
-            for j in range(i + 1, len(crops)):
-                if crops[i] is None or crops[j] is None:
+        for i in range(len(panel_feats)):
+            fi = panel_feats[i]
+            if fi is None:
+                continue
+            for j in range(i + 1, len(panel_feats)):
+                fj = panel_feats[j]
+                if fj is None:
                     continue
-                # Skip heavily overlapping boxes (same panel split)
                 xa, ya, wa, ha = boxes[i]
                 xb, yb, wb, hb = boxes[j]
-                inter_x = max(
-                    0, min(xa + wa, xb + wb) - max(xa, xb)
-                )
-                inter_y = max(
-                    0, min(ya + ha, yb + hb) - max(ya, yb)
-                )
+                inter_x = max(0, min(xa + wa, xb + wb) - max(xa, xb))
+                inter_y = max(0, min(ya + ha, yb + hb) - max(ya, yb))
                 inter = inter_x * inter_y
                 union = wa * ha + wb * hb - inter
                 if union > 0 and inter / union > 0.4:
                     continue
                 transform = "identity"
-                m = match_two_arrays(crops[i], crops[j])
-                id_inliers = m.inlier_count if (m.ok and m.flagged) else 0
-                if id_inliers < 25:
-                    m_flip = match_two_arrays(crops[i], cv2.flip(crops[j], 1))
-                    if m_flip.ok and m_flip.flagged and m_flip.inlier_count > id_inliers:
-                        m = m_flip
-                        transform = "hflip"
+                m = match_feature_sets(
+                    fi[0], fi[1], fi[2], panel_crops[i], scale,
+                    fj[0], fj[1], fj[2], panel_crops[j], scale,
+                )
                 if not m.ok or not m.flagged:
                     continue
-                t_note = " (hflip)" if transform == "hflip" else ""
+                inv = (1.0 / scale) if scale > 0 else 1.0
+                box_a_orig = [int(round(v * inv)) for v in boxes[i]]
+                box_b_orig = [int(round(v * inv)) for v in boxes[j]]
+                raw_p: dict[str, Any] = {
+                    "kind": "panel_sift_match",
+                    "page": img.page,
+                    "index": img.index,
+                    "panel_a": box_a_orig,
+                    "panel_b": box_b_orig,
+                    "match_count": m.match_count,
+                    "inlier_count": m.inlier_count,
+                    "ransac_model": m.ransac_model,
+                    "backend": m.backend,
+                    "transform": transform,
+                    "image_path": img.image_path,
+                }
+                for ek in ("patch_ncc", "patch_std"):
+                    if ek in m.extra:
+                        raw_p[ek] = m.extra[ek]
                 findings.append(
                     Finding.make(
                         trace_id=doc.trace_id,
                         detector=ImageForensicsDetector.name,
                         severity=m.severity,
-                        title=(
-                            f"Panel-to-panel SIFT match{t_note} "
-                            f"({m.inlier_count} inliers)"
-                        ),
+                        title=f"Panel-to-panel SIFT match ({m.inlier_count} inliers)",
                         evidence=(
                             f"After panel segmentation, panels "
                             f"{i + 1} and {j + 1} share "
@@ -1459,21 +1399,9 @@ def _panel_then_match_findings(doc: ParsedDoc) -> list[Finding]:
                         ),
                         location=(
                             f"Page {img.page + 1} / image {img.index} "
-                            f"panels {boxes[i]} vs {boxes[j]}"
+                            f"panels {box_a_orig} vs {box_b_orig}"
                         ),
-                        raw={
-                            "kind": "panel_sift_match",
-                            "page": img.page,
-                            "index": img.index,
-                            "panel_a": list(boxes[i]),
-                            "panel_b": list(boxes[j]),
-                            "match_count": m.match_count,
-                            "inlier_count": m.inlier_count,
-                            "ransac_model": m.ransac_model,
-                            "backend": m.backend,
-                            "transform": transform,
-                            "image_path": img.image_path,
-                        },
+                        raw=raw_p,
                     )
                 )
                 if len(findings) >= 12:
@@ -1553,58 +1481,38 @@ def _rotated_cell_hashes(cell: Image.Image) -> dict[int, str]:
 
 def _texture_cells(
     img: ExtractedImage,
-) -> list[tuple[int, int, bytes, str, dict[int, str], float]]:
-    """Return high-information grid-cell fingerprints for one image."""
-    if img.image_path is None:
+) -> list[tuple[int, int, bytes, int, tuple[int, int, int], float]]:
+    """Fast NumPy/OpenCV grid-cell fingerprints returning uint64 average hashes."""
+    import cv2
+
+    if img.image_path is None or _is_decorative_or_too_small(img):
         return []
-    if _is_decorative_or_too_small(img):
+    if is_synthetic_chart_cached(img.image_path):
         return []
-    path = Path(img.image_path)
-    if not path.exists():
+    scaled = read_scaled_gray_cached(img.image_path, max_side=256)
+    if scaled is None:
         return []
-    try:
-        with Image.open(path) as im:
-            im = im.convert("L").resize((256, 256))
-            w, h = im.size
-            cell_w = w // _TEXTURE_GRID
-            cell_h = h // _TEXTURE_GRID
-            cells: list[tuple[int, int, bytes, str, dict[int, str], float]] = []
-            for r in range(_TEXTURE_GRID):
-                for c in range(_TEXTURE_GRID):
-                    cell = im.crop(
-                        (
-                            c * cell_w,
-                            r * cell_h,
-                            (c + 1) * cell_w,
-                            (r + 1) * cell_h,
-                        )
-                    ).resize(
-                        (
-                            _TEXTURE_CELL_SIDE,
-                            _TEXTURE_CELL_SIDE,
-                        )
-                    )
-                    arr = np.asarray(cell, dtype=np.uint8)
-                    std = float(arr.std())
-                    if std < _TEXTURE_MIN_STD:
-                        continue
-                    cells.append(
-                        (
-                            r,
-                            c,
-                            arr.tobytes(),
-                            _cell_phash(cell),
-                            _rotated_cell_hashes(cell),
-                            std,
-                        )
-                    )
-            return cells
-    except Exception as exc:  # noqa: BLE001
-        log.warning(
-            "texture-overlap decode failed",
-            extra={"path": str(path), "err": str(exc)},
-        )
-        return []
+    gray, _ = scaled
+    im256 = cv2.resize(gray, (256, 256), interpolation=cv2.INTER_AREA)
+    cell_w = 256 // _TEXTURE_GRID
+    cell_h = 256 // _TEXTURE_GRID
+    cells: list[tuple[int, int, bytes, int, tuple[int, int, int], float]] = []
+    for r in range(_TEXTURE_GRID):
+        for c in range(_TEXTURE_GRID):
+            sub = im256[r * cell_h : (r + 1) * cell_h, c * cell_w : (c + 1) * cell_w]
+            arr = cv2.resize(sub, (_TEXTURE_CELL_SIDE, _TEXTURE_CELL_SIDE), interpolation=cv2.INTER_AREA)
+            std = float(arr.std())
+            if std < _TEXTURE_MIN_STD:
+                continue
+            small8 = cv2.resize(arr, (8, 8), interpolation=cv2.INTER_AREA)
+            mean8 = float(small8.mean())
+            b0 = (small8 > mean8)
+            h0 = int.from_bytes(np.packbits(b0.ravel()).tobytes(), "big")
+            h90 = int.from_bytes(np.packbits(np.rot90(b0, 1).ravel()).tobytes(), "big")
+            h180 = int.from_bytes(np.packbits(np.rot90(b0, 2).ravel()).tobytes(), "big")
+            h270 = int.from_bytes(np.packbits(np.rot90(b0, 3).ravel()).tobytes(), "big")
+            cells.append((r, c, arr.tobytes(), h0, (h90, h180, h270), std))
+    return cells
 
 
 def _file_sha1(path: Path, max_bytes: int = 8_000_000) -> str | None:
@@ -1766,89 +1674,67 @@ def _texture_overlap_findings(
             reg["rotation_degrees"] = int(rotation_degrees)
         bucket["regions"].append(reg)
 
+    seen_fp: dict[bytes, tuple[ExtractedImage, int, int, float]] = {}
+    all_cells: list[tuple[ExtractedImage, int, int, int, tuple[int, int, int], float]] = []
+    seen_img_paths: set[str] = set()
     for img in doc.images:
-        if _is_decorative_or_too_small(img):
+        if _is_decorative_or_too_small(img) or not img.image_path:
             continue
-        for row, col, fp, ahash, rotated_hashes, std in _texture_cells(img):
-            prev = seen.get(fp)
+        if img.image_path in seen_img_paths:
+            continue
+        seen_img_paths.add(img.image_path)
+        for row, col, fp, h0, rot_h, std in _texture_cells(img):
+            prev = seen_fp.get(fp)
             if prev is None:
-                seen[fp] = (img, row, col, ahash, rotated_hashes, std)
+                seen_fp[fp] = (img, row, col, std)
             else:
-                other, other_row, other_col, _other_hash, _other_rotated_hashes, other_std = prev
-                if (other.page, other.index) == (img.page, img.index):
-                    continue
-                _record(
-                    "texture_overlap",
-                    other,
-                    other_row,
-                    other_col,
-                    other_std,
-                    img,
-                    row,
-                    col,
-                    std,
-                    distance=0,
-                )
-                continue
-            for (
-                other,
-                other_row,
-                other_col,
-                other_hash,
-                other_rotated_hashes,
-                other_std,
-            ) in near_seen:
-                if (other.page, other.index) == (img.page, img.index):
-                    continue
-                rotation_match = next(
-                    (
-                        degrees
-                        for degrees, rotated_hash in other_rotated_hashes.items()
-                        if rotated_hash == ahash
-                    ),
-                    None,
-                )
-                if rotation_match is None:
-                    rotation_match = next(
-                        (
-                            degrees
-                            for degrees, rotated_hash in rotated_hashes.items()
-                            if rotated_hash == other_hash
-                        ),
-                        None,
-                    )
-                if rotation_match is not None:
+                other, other_row, other_col, other_std = prev
+                if (other.page, other.index) != (img.page, img.index):
                     _record(
-                        "rotated_texture_overlap",
-                        other,
-                        other_row,
-                        other_col,
-                        other_std,
-                        img,
-                        row,
-                        col,
-                        std,
-                        distance=0,
-                        rotation_degrees=rotation_match,
+                        "texture_overlap",
+                        other, other_row, other_col, other_std,
+                        img, row, col, std, distance=0,
                     )
-                    break
-                distance = bin(int(ahash, 16) ^ int(other_hash, 16)).count("1")
-                if distance > _TEXTURE_NEAR_HASH_DISTANCE:
+                    continue
+            all_cells.append((img, row, col, h0, rot_h, std))
+
+    if len(all_cells) >= 2:
+        max_cells = min(len(all_cells), 256)
+        sub_cells = all_cells[:max_cells]
+        hashes = np.array([c[3] for c in sub_cells], dtype=np.uint64)
+        rot_index: dict[int, list[tuple[int, int]]] = {}
+        for idx, c in enumerate(sub_cells):
+            for deg, rh in zip((90, 180, 270), c[4]):
+                rot_index.setdefault(rh, []).append((idx, deg))
+        dist_mat = hamming_matrix_u64(hashes)
+        np.fill_diagonal(dist_mat, 99)
+        for idx, (img, row, col, h0, _rot, std) in enumerate(sub_cells):
+            rot_hits = rot_index.get(h0)
+            if rot_hits:
+                for oidx, deg in rot_hits:
+                    if oidx >= idx:
+                        continue
+                    other, orow, ocol, _oh, _or, ostd = sub_cells[oidx]
+                    if (other.page, other.index) != (img.page, img.index):
+                        _record(
+                            "rotated_texture_overlap",
+                            other, orow, ocol, ostd,
+                            img, row, col, std, distance=0, rotation_degrees=deg,
+                        )
+                        break
+            row_d = dist_mat[idx, :idx]
+            near_idxs = np.flatnonzero(row_d <= _TEXTURE_NEAR_HASH_DISTANCE)
+            for oidx_np in near_idxs:
+                oidx = int(oidx_np)
+                other, orow, ocol, _oh, _or, ostd = sub_cells[oidx]
+                if (other.page, other.index) == (img.page, img.index):
                     continue
                 _record(
                     "near_texture_overlap",
-                    other,
-                    other_row,
-                    other_col,
-                    other_std,
-                    img,
-                    row,
-                    col,
-                    std,
-                    distance=distance,
+                    other, orow, ocol, ostd,
+                    img, row, col, std, distance=int(row_d[oidx]),
                 )
                 break
-            near_seen.append((img, row, col, ahash, rotated_hashes, std))
 
     # Build at most 1 consolidated finding per (image_pair, kind), skipping
     # near_texture_overlap when exact texture_overlap already covers that pair.
@@ -1994,13 +1880,32 @@ class ImageForensicsDetector:
             sift_live = False
         grid_secondary = bool(_GRID_COPYMOVE_SECONDARY and sift_live)
 
+        # Deduplicate paths and prioritize up to 12 largest non-chart photographic figures
+        # so multi-page thumbnail sheets never blow up runtime.
+        unique_imgs: list[ExtractedImage] = []
+        seen_img_paths: set[str] = set()
         for img in doc.images:
             if _is_decorative_or_too_small(img):
                 n_skipped += 1
                 continue
+            if img.image_path:
+                if img.image_path in seen_img_paths:
+                    continue
+                seen_img_paths.add(img.image_path)
+            unique_imgs.append(img)
+        if len(unique_imgs) > 4:
+            unique_imgs.sort(
+                key=lambda im: -(int(im.width or 0) * int(im.height or 0) or int(im.bytes_size or 0))
+            )
+            unique_imgs = unique_imgs[:4]
 
-            # P0 primary: SIFT-CMFD
-            sift_cm = _sift_copy_move_check(img)
+        for img_rank, img in enumerate(unique_imgs):
+            if img.image_path and is_synthetic_chart_cached(img.image_path, doc=doc):
+                n_skipped += 1
+                continue
+
+            # P0 primary: SIFT-CMFD (cached per-doc)
+            sift_cm = _sift_copy_move_check(img, doc=doc)
             sift_flagged = False
             if sift_cm is not None:
                 sift_flagged = True
@@ -2017,8 +1922,8 @@ class ImageForensicsDetector:
                     )
                 )
 
-            # P0: JPEG ghost (JPEG only)
-            ghost = _jpeg_ghost_check(img)
+            # P0: JPEG ghost (JPEG only, top-3 largest figures)
+            ghost = _jpeg_ghost_check(img) if img_rank < 3 else None
             if ghost is not None:
                 sev, title, ev, loc, raw = ghost
                 findings.append(
@@ -2033,8 +1938,8 @@ class ImageForensicsDetector:
                     )
                 )
 
-            # Secondary: ELA
-            ela = _ela_check(img, settings)
+            # Secondary: ELA (top-3 largest figures)
+            ela = _ela_check(img, settings) if img_rank < 3 else None
             if ela is not None:
                 sev, title, ev, loc, raw = ela
                 findings.append(
@@ -2049,26 +1954,27 @@ class ImageForensicsDetector:
                     )
                 )
 
-            # Secondary: grid aHash (label secondary; demote if SIFT already hit)
-            cm = _copy_move_check(
-                img,
-                settings,
-                secondary=grid_secondary,
-                sift_already_flagged=sift_flagged,
-            )
-            if cm is not None:
-                sev, title, ev, loc, raw = cm
-                findings.append(
-                    Finding.make(
-                        trace_id=doc.trace_id,
-                        detector=self.name,
-                        severity=sev,
-                        title=title,
-                        evidence=ev,
-                        location=loc,
-                        raw=raw,
-                    )
+            # Secondary: grid aHash (only run when SIFT primary path is unavailable)
+            if not grid_secondary:
+                cm = _copy_move_check(
+                    img,
+                    settings,
+                    secondary=False,
+                    sift_already_flagged=sift_flagged,
                 )
+                if cm is not None:
+                    sev, title, ev, loc, raw = cm
+                    findings.append(
+                        Finding.make(
+                            trace_id=doc.trace_id,
+                            detector=self.name,
+                            severity=sev,
+                            title=title,
+                            evidence=ev,
+                            location=loc,
+                            raw=raw,
+                        )
+                    )
 
             # P6.1: vertical gel/blot splice seam (screening-level)
             seam = _vertical_gel_seam_check(img)

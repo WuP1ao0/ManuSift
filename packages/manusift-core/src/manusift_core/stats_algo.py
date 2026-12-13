@@ -670,8 +670,8 @@ def _reg_inc_beta(x: float, a: float, b: float) -> float:
         return 0.0
     if x >= 1:
         return 1.0
-    if x > 0.5:
-        return 1.0 - _reg_inc_beta(1.0 - x, b, a)
+    if x > (a + 1.0) / (a + b + 2.0):
+        return max(0.0, min(1.0, 1.0 - _reg_inc_beta(1.0 - x, b, a)))
     qab = a + b
     qap = a + 1.0
     qam = a - 1.0
@@ -707,9 +707,9 @@ def _reg_inc_beta(x: float, a: float, b: float) -> float:
     try:
         lbeta = math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b)
         front = math.exp(lbeta + a * math.log(x) + b * math.log(1 - x))
-        return front * h / a
+        return max(0.0, min(1.0, front * h / a))
     except (ValueError, OverflowError):
-        return 1.0
+        return 0.0
 
 
 def _chi2_survival(x: float, df: float) -> float:
@@ -993,8 +993,11 @@ def extract_statcheck_hits(text: str) -> list[dict[str, Any]]:
         )
 
     for m in _RE_CHI2.finditer(text):
+        # Never assume df=1 when degrees of freedom are omitted (causes systematic FPs on multi-df chi2 tests).
+        if not m.group(1):
+            continue
         try:
-            df = float(m.group(1) or 1)
+            df = float(m.group(1))
             cval = float(m.group(3))
         except ValueError:
             continue

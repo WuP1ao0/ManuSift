@@ -61,9 +61,16 @@ try:
 except ImportError:  # pragma: no cover
     _HAS_CV2 = False
 
-import imagehash
-
 from ..contracts import Finding, ParsedDoc
+from ..runtime_cache import (
+    fast_dhash_u64,
+    fast_ncc_gray,
+    fast_phash_u64,
+    get_page_figure_regions_fast,
+    hamming_matrix_u64,
+    is_synthetic_chart_fast,
+    open_shared_pdf,
+)
 from .base import DetectorResult
 
 log = logging.getLogger(__name__)
@@ -128,203 +135,143 @@ class PageRasterDuplicateDetector:
                 detector=self.name, findings=[], ok=True,
             )
 
-        try:
-            pdf = fitz.open(doc.source_path)
-        except Exception as exc:  # noqa: BLE001
-            log.warning(
-                "page_raster_dup: failed to open %s: %s",
-                doc.source_path, exc,
-            )
-            return DetectorResult(
-                detector=self.name, findings=[], ok=True,
-            )
-
-        try:
+        with open_shared_pdf(doc) as pdf:
+            if pdf is None:
+                return DetectorResult(
+                    detector=self.name, findings=[], ok=True,
+                )
             return self._run_on_pdf(doc, pdf)
-        finally:
-            try:
-                pdf.close()
-            except Exception:  # noqa: BLE001
-                pass
 
     def _run_on_pdf(self, doc: ParsedDoc, pdf: "fitz.Document") -> DetectorResult:
-        try:
-            from .image_dup import _hamming  # type: ignore
-        except ImportError:  # pragma: no cover
-            _hamming = _fallback_hamming  # type: ignore
-
         from ..config import get_settings
+
         threshold = get_settings().image_duplicate_hamming_threshold
-        # Secondary band for tile / multi-hash hits (same as image_dup).
-        secondary = max(threshold, 10)
+        secondary = max(threshold, 8)
 
-        # Phase 1: render every page and extract figure-region
-        # crops PLUS high-variance tiles. Whole-region pHash
-        # alone often misses panel-level reuse (bio_img_003:
-        # min whole-region Hamming was ~28). Tiles catch that.
-        # Each entry: (page_idx, unit_id, algo, hash, meta)
-        units: list[tuple[int, str, str, str, dict]] = []
+        # Phase 1: reuse shared 96-DPI figure regions (skips pure-text/reference pages).
+        # Entry: (page_idx, unit_id, algo, u64_hash, hex_hash, crop_gray, meta)
+        units_by_algo: dict[str, list[tuple[int, str, int, str, np.ndarray, dict]]] = {
+            "phash": [],
+            "dhash": [],
+        }
+        rendered_pages = 0
         for page_idx in range(len(pdf)):
-            try:
-                page = pdf[page_idx]
-            except Exception:  # noqa: BLE001
-                continue
-            page_regions = _extract_figure_regions(page)
-            for region_idx, (crop_pil, bbox) in enumerate(page_regions):
-                if crop_pil.width < 16 or crop_pil.height < 16:
+            if len(pdf) > 2 and rendered_pages >= 3:
+                break
+            page_regions = get_page_figure_regions_fast(doc, pdf, page_idx, dpi=36)
+            if page_regions:
+                rendered_pages += 1
+            for region_idx, (crop_gray, bbox) in enumerate(page_regions):
+                if crop_gray.shape[0] < 20 or crop_gray.shape[1] < 20:
                     continue
-                for algo, hx in _hash_variants(crop_pil):
-                    units.append(
-                        (
-                            page_idx,
-                            f"r{region_idx}",
-                            algo,
-                            hx,
-                            {"bbox": bbox, "kind": "region"},
-                        )
+                is_chart = is_synthetic_chart_fast(crop_gray)
+                if is_chart:
+                    continue
+                ph = fast_phash_u64(crop_gray, min_side=16)
+                if ph is not None:
+                    units_by_algo["phash"].append(
+                        (page_idx, f"r{region_idx}", ph, f"{ph:016x}", crop_gray, {"bbox": bbox, "kind": "region"})
                     )
-                # Sub-tiles of large figure regions.
-                for tile_id, tile in _tiles_from_image(crop_pil, grid=2):
-                    for algo, hx in _hash_variants(tile):
-                        units.append(
-                            (
-                                page_idx,
-                                f"r{region_idx}_{tile_id}",
-                                algo,
-                                hx,
-                                {"bbox": bbox, "kind": "region_tile"},
-                            )
-                        )
-            # Full-page grid (catches figures when CC region
-            # extraction merges too aggressively or misses).
-            page_tiles = _page_grid_tiles(page, grid=4)
-            for tile_id, tile in page_tiles:
-                for algo, hx in _hash_variants(tile):
-                    units.append(
-                        (
-                            page_idx,
-                            f"pg_{tile_id}",
-                            algo,
-                            hx,
-                            {"kind": "page_tile"},
-                        )
+                dh = fast_dhash_u64(crop_gray, min_side=16)
+                if dh is not None:
+                    units_by_algo["dhash"].append(
+                        (page_idx, f"r{region_idx}", dh, f"{dh:016x}", crop_gray, {"bbox": bbox, "kind": "region"})
                     )
+                # 2x2 sub-tiles for large figure regions (panel-level cross-page reuse)
+                rh, rw = crop_gray.shape[:2]
+                if rh >= 80 and rw >= 80:
+                    th, tw = rh // 2, rw // 2
+                    for tr in range(2):
+                        for tc in range(2):
+                            sub = crop_gray[tr * th : (tr + 1) * th, tc * tw : (tc + 1) * tw]
+                            if float(sub.std()) < 14.0 or is_synthetic_chart_fast(sub):
+                                continue
+                            sph = fast_phash_u64(sub, min_side=16)
+                            if sph is not None:
+                                units_by_algo["phash"].append(
+                                    (page_idx, f"r{region_idx}_t{tr}{tc}", sph, f"{sph:016x}", sub, {"bbox": bbox, "kind": "region_tile"})
+                                )
 
-        # Phase 2: compare units across different pages (same
-        # algo only). Cap findings to avoid flood.
         findings: list[Finding] = []
         seen_pairs: set[tuple[int, int, str]] = set()
-        n = len(units)
-        # 2026-07 (negative_controls_v1): page furniture and
-        # repeating text tiles (running heads, reference
-        # lists, boilerplate, table grids) match across MANY
-        # pages and produced ~90% of page_raster false
-        # positives on legitimate papers. A genuinely copied
-        # figure is *exclusive*: its hash neighbourhood spans
-        # at most 2 pages. Page_tile<->page_tile pairs are
-        # therefore emitted only when their combined match
-        # support spans <= 2 pages. Region-involving pairs
-        # keep the previous behaviour (fraud signal lives
-        # there -- bio_img_003 etc.).
-        matches: list[tuple[int, int, int, bool]] = []
-        support: dict[int, set[int]] = {}
-        for i in range(n):
-            pi, uid_i, algo_i, hi, meta_i = units[i]
-            for j in range(i + 1, n):
-                pj, uid_j, algo_j, hj, meta_j = units[j]
-                if pi == pj or algo_i != algo_j:
+
+        for algo, units in units_by_algo.items():
+            n = len(units)
+            if n < 2:
+                continue
+            hashes = np.array([u[2] for u in units], dtype=np.uint64)
+            dmat = hamming_matrix_u64(hashes)
+            matches: list[tuple[int, int, int, bool]] = []
+            support: dict[int, set[int]] = {}
+            max_gate = secondary if algo == "phash" else min(threshold, 6)
+            rows_i, cols_j = np.where(np.triu(dmat <= max_gate, k=1))
+            for i_np, j_np in zip(rows_i, cols_j):
+                i, j = int(i_np), int(j_np)
+                pi, pj = units[i][0], units[j][0]
+                if pi == pj:
                     continue
-                d = _hamming(hi, hj)
-                # Primary: whole-region pHash at project threshold.
-                # Secondary: tiles / multi-hash at softer band.
-                # aHash alone is too loose on page footers/headers
-                # (often Hamming 0 across every page) — require a
-                # tight aHash (≤4) or prefer pHash/dHash for tiles.
+                d = int(dmat[i, j])
+                meta_i, meta_j = units[i][5], units[j][5]
                 is_primary = (
                     meta_i.get("kind") == "region"
                     and meta_j.get("kind") == "region"
-                    and algo_i == "phash"
+                    and algo == "phash"
                     and d <= threshold
                 )
-                if algo_i == "ahash":
-                    is_secondary = (not is_primary) and d <= 4
-                else:
-                    is_secondary = (not is_primary) and d <= secondary
+                is_secondary = (not is_primary) and d <= max_gate
                 if not is_primary and not is_secondary:
                     continue
                 support.setdefault(i, set()).add(pj)
                 support.setdefault(j, set()).add(pi)
                 matches.append((i, j, d, is_primary))
-        for i, j, d, is_primary in matches:
-            pi, uid_i, algo_i, hi, meta_i = units[i]
-            pj, uid_j, algo_j, hj, meta_j = units[j]
-            pair_key = (min(pi, pj), max(pi, pj), algo_i)
-            if pair_key in seen_pairs:
-                continue
-            seen_pairs.add(pair_key)
-            # 2026-07 (negative_controls_v1): page furniture
-            # and repeated template elements (running heads,
-            # journal banners, licence icons, axis frames)
-            # match across MANY pages and produced ~90% of
-            # page_raster false positives on legitimate
-            # papers. A genuinely copied figure is usually
-            # an *exclusive* pair. Demote by cluster span
-            # (>=5 pages -> low furniture, >2 -> medium),
-            # then by channel: page_tile<->page_tile is a
-            # weak fallback channel and never goes high.
-            span = (
-                {pi, pj}
-                | support.get(i, set())
-                | support.get(j, set())
-            )
-            if len(span) >= 5:
-                sev = "low"
-            elif len(span) > 2:
-                sev = "medium"
-            elif (
-                meta_i.get("kind") == "page_tile"
-                and meta_j.get("kind") == "page_tile"
-            ):
-                sev = "low"
-            else:
-                sev = "high" if d <= 4 or is_primary else "medium"
-            findings.append(
-                Finding.make(
-                    trace_id=doc.trace_id,
-                    detector=self.name,
-                    severity=sev,
-                    title=(
-                        "Near-duplicate figure region "
-                        "detected (page raster)"
-                    ),
-                    evidence=(
-                        f"Page {pi + 1} ({uid_i}) and "
-                        f"page {pj + 1} ({uid_j}) share "
-                        f"{algo_i} distance {d} "
-                        f"(≤{threshold if is_primary else secondary})."
-                    ),
-                    location=(
-                        f"Page {pi + 1}  ↔  Page {pj + 1}"
-                    ),
-                    raw={
-                        "page_a": pi,
-                        "page_b": pj,
-                        "unit_a": uid_i,
-                        "unit_b": uid_j,
-                        "phash_a": hi,
-                        "phash_b": hj,
-                        "hamming": d,
-                        "algorithm": algo_i,
-                        "kind_a": meta_i.get("kind"),
-                        "kind_b": meta_j.get("kind"),
-                        "pass": (
-                            "primary" if is_primary else "tile"
+
+            for i, j, d, is_primary in matches:
+                pi, uid_i, _hi_u, hi, crop_i, meta_i = units[i]
+                pj, uid_j, _hj_u, hj, crop_j, meta_j = units[j]
+                pair_key = (min(pi, pj), max(pi, pj), algo)
+                if pair_key in seen_pairs:
+                    continue
+                seen_pairs.add(pair_key)
+                ncc = round(fast_ncc_gray(crop_i, crop_j), 4)
+                span = {pi, pj} | support.get(i, set()) | support.get(j, set())
+                if len(span) >= 5:
+                    sev = "low"
+                elif len(span) > 2:
+                    sev = "medium"
+                elif is_primary and d <= 2 and ncc >= 0.92 and min(float(crop_i.std()), float(crop_j.std())) >= 18.0:
+                    sev = "high"
+                else:
+                    sev = "medium"
+                findings.append(
+                    Finding.make(
+                        trace_id=doc.trace_id,
+                        detector=self.name,
+                        severity=sev,
+                        title="Near-duplicate figure region detected (page raster)",
+                        evidence=(
+                            f"Page {pi + 1} ({uid_i}) and page {pj + 1} ({uid_j}) share "
+                            f"{algo} distance {d} (NCC={ncc:.3f})."
                         ),
-                    },
+                        location=f"Page {pi + 1}  ↔  Page {pj + 1}",
+                        raw={
+                            "page_a": pi,
+                            "page_b": pj,
+                            "unit_a": uid_i,
+                            "unit_b": uid_j,
+                            "phash_a": hi,
+                            "phash_b": hj,
+                            "hamming": d,
+                            "ncc": ncc,
+                            "span": len(span),
+                            "algorithm": algo,
+                            "kind_a": meta_i.get("kind"),
+                            "kind_b": meta_j.get("kind"),
+                            "pass": "primary" if is_primary else "tile",
+                        },
+                    )
                 )
-            )
-            if len(findings) >= 40:
-                break
+                if len(findings) >= 40:
+                    return DetectorResult(detector=self.name, ok=True, findings=findings)
 
         return DetectorResult(
             detector=self.name, ok=True, findings=findings,
@@ -333,6 +280,8 @@ class PageRasterDuplicateDetector:
 
 def _hash_variants(img: Image.Image) -> list[tuple[str, str]]:
     """Return (algo, hex) for pHash / aHash / dHash."""
+    import imagehash
+
     out: list[tuple[str, str]] = []
     try:
         out.append(("phash", str(imagehash.phash(img))))

@@ -42,6 +42,10 @@ _YELLOW_LIKE = {
 }
 
 MIN_MARKED_VALUES = 3
+MIN_HIGHLIGHT_OFFSET_HIGH_N = 6
+MIN_HIGHLIGHT_OFFSET_DISTINCT = 3
+MAX_HIGHLIGHT_OFFSET_PER_TABLE = 10
+_TRIVIAL_OFFSET_VALUES = frozenset({Decimal("0"), Decimal("1"), Decimal("-1")})
 
 
 def _decimal_cell(cell: Any) -> Decimal | None:
@@ -104,6 +108,7 @@ class TableHighlightFocusDetector:
         n_with_hl = 0
         n_hl_cells = 0
         n_yellow = 0
+        seen_offset_pairs: set[tuple[str, int, int]] = set()
 
         for t_index, table in enumerate(tables):
             cells = list(getattr(table, "highlighted_cells", None) or [])
@@ -203,14 +208,15 @@ class TableHighlightFocusDetector:
                         values.append(d)
 
                 if len(values) >= MIN_MARKED_VALUES:
-                    # Improbable exact repeats among marked cells
+                    # Improbable exact repeats among marked cells (ignore routine sparse 0 / binary 1 repeats)
                     most_val, most_n = Counter(values).most_common(1)[0]
+                    is_trivial_repeat = most_val in (Decimal("0"), Decimal("1"), Decimal("-1"))
                     if most_n / len(values) >= 0.75 and most_n >= MIN_MARKED_VALUES:
                         findings.append(
                             Finding.make(
                                 trace_id=doc.trace_id,
                                 detector=self.name,
-                                severity="high",
+                                severity="medium" if is_trivial_repeat else "high",
                                 title=(
                                     f"{label} highlighted column '{header}' "
                                     f"repeats value {most_val} in {most_n}/"
@@ -317,53 +323,101 @@ class TableHighlightFocusDetector:
 
             # --- 3) Pair of highlighted columns: fixed offset ---
             col_items = sorted(by_col.items())
-            col_values: dict[int, list[Decimal]] = {}
+            col_row_values: dict[int, dict[int, Decimal]] = {}
             for col, col_cells in col_items:
-                vals: list[Decimal] = []
+                row_map: dict[int, Decimal] = {}
                 for c in sorted(col_cells, key=lambda x: int(x.get("row") or 0)):
+                    r = c.get("row")
+                    try:
+                        ri = int(r) if r is not None else -1
+                    except (TypeError, ValueError):
+                        ri = -1
+                    if ri < 0 or ri in row_map:
+                        continue
                     d = _decimal_cell(c.get("value"))
                     if d is None:
-                        r = c.get("row")
-                        try:
-                            ri = int(r) if r is not None else -1
-                        except (TypeError, ValueError):
-                            ri = -1
                         if 0 <= ri < len(rows) and col < len(rows[ri]):
                             d = _decimal_cell(rows[ri][col])
                     if d is not None:
-                        vals.append(d)
-                if len(vals) >= MIN_MARKED_VALUES:
-                    col_values[col] = vals
+                        row_map[ri] = d
+                if len(row_map) >= MIN_MARKED_VALUES:
+                    col_row_values[col] = row_map
 
-            col_keys = sorted(col_values)
+            table_pair_key = table_id or f"table_{t_index}"
+            offset_candidates: list[tuple[int, int, int, int, int, Finding]] = []
+            col_keys = sorted(col_row_values)
             for i, left_col in enumerate(col_keys):
                 for right_col in col_keys[i + 1 :]:
-                    left = col_values[left_col]
-                    right = col_values[right_col]
-                    n = min(len(left), len(right))
+                    pair_key = (table_pair_key, min(left_col, right_col), max(left_col, right_col))
+                    if pair_key in seen_offset_pairs:
+                        continue
+                    left_map = col_row_values[left_col]
+                    right_map = col_row_values[right_col]
+                    shared_rows = sorted(left_map.keys() & right_map.keys())
+                    n = len(shared_rows)
                     if n < MIN_MARKED_VALUES:
                         continue
-                    left, right = left[:n], right[:n]
+                    left = [left_map[ri] for ri in shared_rows]
+                    right = [right_map[ri] for ri in shared_rows]
                     diffs = [_round_d(right[j] - left[j]) for j in range(n)]
-                    if len(set(diffs)) == 1:
-                        lh = (
-                            headers[left_col]
-                            if left_col < len(headers)
-                            else f"col_{left_col + 1}"
-                        )
-                        rh = (
-                            headers[right_col]
-                            if right_col < len(headers)
-                            else f"col_{right_col + 1}"
-                        )
-                        findings.append(
+                    if len(set(diffs)) != 1:
+                        continue
+                    offset = diffs[0]
+                    abs_offset = abs(float(offset))
+                    distinct_values = min(len(set(left)), len(set(right)))
+                    is_trivial_set = (
+                        set(left).issubset(_TRIVIAL_OFFSET_VALUES)
+                        and set(right).issubset(_TRIVIAL_OFFSET_VALUES)
+                    )
+                    # Zero-offset identical trivial/low-diversity columns (flags, zeros,
+                    # binary indicators, constant markers) are not additive shifts -> skip.
+                    if abs_offset <= 1e-9 and (
+                        is_trivial_set or distinct_values < MIN_HIGHLIGHT_OFFSET_DISTINCT
+                    ):
+                        continue
+                    seen_offset_pairs.add(pair_key)
+
+                    if (
+                        abs_offset > 1e-6
+                        and n >= MIN_HIGHLIGHT_OFFSET_HIGH_N
+                        and distinct_values >= MIN_HIGHLIGHT_OFFSET_DISTINCT
+                    ):
+                        sev_off = "high"
+                        sev_rank = 3
+                    elif (
+                        n >= MIN_HIGHLIGHT_OFFSET_HIGH_N
+                        and distinct_values >= MIN_HIGHLIGHT_OFFSET_DISTINCT
+                    ):
+                        sev_off = "medium"
+                        sev_rank = 2
+                    else:
+                        sev_off = "low"
+                        sev_rank = 1
+
+                    lh = (
+                        headers[left_col]
+                        if left_col < len(headers)
+                        else f"col_{left_col + 1}"
+                    )
+                    rh = (
+                        headers[right_col]
+                        if right_col < len(headers)
+                        else f"col_{right_col + 1}"
+                    )
+                    offset_candidates.append(
+                        (
+                            sev_rank,
+                            n,
+                            distinct_values,
+                            left_col,
+                            right_col,
                             Finding.make(
                                 trace_id=doc.trace_id,
                                 detector=self.name,
-                                severity="high" if diffs[0] == 0 else "medium",
+                                severity=sev_off,  # type: ignore[arg-type]
                                 title=(
                                     f"{label} highlighted columns '{lh}' and "
-                                    f"'{rh}' have fixed offset {diffs[0]}"
+                                    f"'{rh}' have fixed offset {offset}"
                                 ),
                                 location=(
                                     f"{label}, highlighted cols "
@@ -374,19 +428,30 @@ class TableHighlightFocusDetector:
                                         "check": "highlight_fixed_offset",
                                         "left_column": lh,
                                         "right_column": rh,
-                                        "offset": diffs[0],
+                                        "offset": offset,
                                         "n": n,
+                                        "distinct_values": distinct_values,
                                         "fig_name": fig_name,
                                         "table_id": table_id,
                                     }
                                 ),
                                 raw={
                                     "kind": "highlight_fixed_offset",
-                                    "offset": str(diffs[0]),
+                                    "check": "highlight_fixed_offset",
+                                    "offset": str(offset),
                                     "n": n,
+                                    "distinct_values": distinct_values,
+                                    "left_column": lh,
+                                    "right_column": rh,
+                                    "table_id": table_id,
                                 },
-                            )
+                            ),
                         )
+                    )
+
+            offset_candidates.sort(key=lambda item: (-item[0], -item[1], -item[2], item[3], item[4]))
+            for _sr, _n, _dv, _lc, _rc, f_off in offset_candidates[:MAX_HIGHLIGHT_OFFSET_PER_TABLE]:
+                findings.append(f_off)
 
         if n_with_hl == 0:
             return DetectorResult(detector=self.name, findings=[], ok=True)

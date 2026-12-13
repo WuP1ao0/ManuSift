@@ -32,6 +32,18 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { ManuSiftApiClient } from "../lib/api";
+import {
+  localizeEvidenceKind,
+  localizeFindingDetail,
+  localizeFindingTitle,
+  localizeLocation,
+  localizeTechToken,
+} from "../lib/forensicTranslate";
+import {
+  getDetectorLabel,
+  getSeverityLabel,
+  getUiCopy,
+} from "../lib/i18n";
 import { formatPageLabel, normalizeFindingPage } from "../lib/pages";
 import type {
   ArtifactRef,
@@ -40,12 +52,14 @@ import type {
   ImagePairEvidence,
   ImageRegionEvidence,
   Severity,
+  UiLanguage,
 } from "../lib/types";
 
 export interface ImageForensicsCanvasProps {
   api: ManuSiftApiClient;
   finding: CalibratedFinding;
   onJumpToPage?: (page: number) => void;
+  language?: UiLanguage;
 }
 
 type PairMode = "side_by_side" | "blink_diff" | "abs_diff" | "overlay";
@@ -66,6 +80,7 @@ interface LoadedImageState {
     data: Uint8ClampedArray;
   } | null;
   error: string | null;
+  errorRelPath?: string | null;
 }
 
 interface DiffComputation {
@@ -100,21 +115,14 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-function formatMetricLabel(key: string): string {
-  const known: Record<string, string> = {
-    ela_global_std: "ELA Global Std",
-    ela_max_local_std: "ELA Max Local Std",
-    ghost_strength: "JPEG Ghost Strength",
-    anomalous_block_count: "Anomalous Blocks",
-    risk_score: "Risk Score",
-    threshold: "Threshold",
-  };
+function formatMetricLabel(key: string, language: UiLanguage): string {
+  const known = getUiCopy(language).imageInspector.metricLabels as Readonly<
+    Record<string, string>
+  >;
   if (known[key]) {
     return known[key];
   }
-  return key
-    .replace(/_/g, " ")
-    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+  return localizeTechToken(key, language);
 }
 
 function formatMetricValue(key: string, value: number): string {
@@ -219,7 +227,7 @@ function useLoadedArtifactImage(
             img.onerror = () => {
               img.onload = null;
               img.onerror = null;
-              reject(new Error(`Failed to decode image artifact (${relPath})`));
+              reject({ __decodeRelPath: relPath });
             };
             img.src = objectUrl;
           }),
@@ -234,19 +242,31 @@ function useLoadedArtifactImage(
           image: img,
           pixelBuffer,
           error: null,
+          errorRelPath: null,
         });
       })
       .catch((cause: unknown) => {
         if (cancelled) {
           return;
         }
+        const isDecodeSentinel =
+          typeof cause === "object" &&
+          cause !== null &&
+          "__decodeRelPath" in cause &&
+          typeof (cause as { __decodeRelPath?: unknown }).__decodeRelPath ===
+            "string";
         const message =
-          cause instanceof Error ? cause.message : "Failed to load artifact";
+          !isDecodeSentinel && cause instanceof Error && cause.message
+            ? cause.message
+            : null;
         setState({
           status: "error",
           image: null,
           pixelBuffer: null,
           error: message,
+          errorRelPath: isDecodeSentinel
+            ? (cause as { __decodeRelPath: string }).__decodeRelPath
+            : null,
         });
       });
 
@@ -321,9 +341,9 @@ function drawCheckerboard(
   height: number,
 ): void {
   const tile = 16;
-  ctx.fillStyle = "#161a24";
+  ctx.fillStyle = "#171717";
   ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = "#1c2230";
+  ctx.fillStyle = "#262626";
   for (let y = 0; y < height; y += tile) {
     for (let x = ((y / tile) % 2) * tile; x < width; x += tile * 2) {
       ctx.fillRect(x, y, tile, tile);
@@ -386,12 +406,15 @@ function drawBBoxOverlay(
   }
 
   ctx.save();
-  ctx.fillStyle = "rgba(225, 29, 72, 0.14)";
+  ctx.fillStyle =
+    color === "#fbbf24"
+      ? "rgba(251, 191, 36, 0.12)"
+      : "rgba(248, 113, 113, 0.12)";
   ctx.fillRect(x, y, w, h);
 
-  // Dark outer halo for legibility over bright paper scans
+  // Neutral charcoal outer halo for legibility over bright paper scans
   ctx.lineWidth = 3.5;
-  ctx.strokeStyle = "rgba(15, 23, 42, 0.85)";
+  ctx.strokeStyle = "rgba(23, 23, 23, 0.88)";
   ctx.strokeRect(x, y, w, h);
 
   ctx.lineWidth = 1.75;
@@ -406,12 +429,12 @@ function drawBBoxOverlay(
   const pillW = textW + 10;
   const pillH = 18;
   const pillY = Math.max(4, y - pillH - 2);
-  ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+  ctx.fillStyle = "rgba(23, 23, 23, 0.92)";
   ctx.fillRect(x, pillY, pillW, pillH);
   ctx.strokeStyle = color;
   ctx.lineWidth = 1;
   ctx.strokeRect(x, pillY, pillW, pillH);
-  ctx.fillStyle = "#f8fafc";
+  ctx.fillStyle = "#f5f5f5";
   ctx.fillText(label, x + 5, pillY + 13);
   ctx.restore();
 }
@@ -430,7 +453,7 @@ function drawCrosshair(
     return;
   }
   ctx.save();
-  ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+  ctx.strokeStyle = "rgba(245, 245, 245, 0.72)";
   ctx.lineWidth = 1;
   ctx.setLineDash([4, 4]);
   ctx.beginPath();
@@ -446,7 +469,7 @@ function drawCrosshair(
   ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = 2;
   ctx.stroke();
-  ctx.strokeStyle = "#0284c7";
+  ctx.strokeStyle = "#a3a3a3";
   ctx.lineWidth = 1;
   ctx.stroke();
   ctx.restore();
@@ -671,27 +694,32 @@ function severityBadgeVariant(
 function CalibrationPill({
   original,
   finalSeverity,
+  language,
 }: {
   original: Severity | null | undefined;
   finalSeverity: Severity;
+  language: UiLanguage;
 }): React.JSX.Element {
+  const copy = getUiCopy(language).imageInspector;
+  const finalLabel = getSeverityLabel(finalSeverity, language);
   if (!original) {
     return (
       <Badge variant={severityBadgeVariant(finalSeverity)}>
-        {finalSeverity}
+        {finalLabel}
       </Badge>
     );
   }
+  const originalLabel = getSeverityLabel(original, language);
   const changed = original !== finalSeverity;
   const label = changed
-    ? `Calibrated from ${original} to ${finalSeverity}`
-    : `Calibration confirmed ${finalSeverity}`;
+    ? copy.calibratedFromTo(originalLabel, finalLabel)
+    : copy.calibrationConfirmed(finalLabel);
 
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <span
-          className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/70 px-2 py-0.5 text-[11px]"
+          className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px]"
           title={label}
         >
           <span
@@ -700,13 +728,13 @@ function CalibrationPill({
               changed && "line-through",
             )}
           >
-            {original}
+            {originalLabel}
           </span>
           <span className="text-muted-foreground/70" aria-hidden>
             →
           </span>
           <Badge variant={severityBadgeVariant(finalSeverity)}>
-            {finalSeverity}
+            {finalLabel}
           </Badge>
         </span>
       </TooltipTrigger>
@@ -725,7 +753,7 @@ function TelemetryChip({
   mono?: boolean;
 }): React.JSX.Element {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-border bg-background px-2 py-0.5 text-[11.5px] leading-tight">
+    <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-border bg-muted px-2 py-0.5 text-[11.5px] leading-tight">
       <span className="font-medium text-muted-foreground">{label}</span>
       <span
         className={cn(
@@ -755,9 +783,10 @@ interface InteractiveViewportProps {
   overlayImage?: HTMLImageElement | null;
   overlayOpacity?: number;
   customSourceCanvas?: HTMLCanvasElement | null;
-  cornerBadge?: { text: string; className: string };
+  cornerBadge?: { text: string; className: string; dotClassName?: string };
   onRetry?: () => void;
   height?: number;
+  language: UiLanguage;
 }
 
 function InteractiveViewport({
@@ -779,7 +808,9 @@ function InteractiveViewport({
   cornerBadge,
   onRetry,
   height = 360,
+  language,
 }: InteractiveViewportProps): React.JSX.Element {
+  const copy = getUiCopy(language).imageInspector;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const dragRef = useRef<{
@@ -1017,11 +1048,11 @@ function InteractiveViewport({
   };
 
   return (
-    <div className="flex min-w-0 flex-col overflow-hidden rounded-md border border-border bg-[#161a24]">
-      <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/70 px-2.5 py-1.5 text-xs">
+    <div className="flex min-w-0 flex-col overflow-hidden rounded-md border border-border bg-darkroom-bg">
+      <div className="flex items-center justify-between gap-2 border-b border-border bg-muted px-2.5 py-1.5 text-xs">
         <span className="inline-flex min-w-0 items-center gap-1.5 truncate font-semibold text-foreground">
           <span
-            className={cn("size-2 shrink-0 rounded-full", accentDotClass)}
+            className={cn("size-1.5 shrink-0 rounded-full", accentDotClass)}
             aria-hidden
           />
           <span className="truncate">{label}</span>
@@ -1041,7 +1072,7 @@ function InteractiveViewport({
         onPointerCancel={handlePointerUp}
         onPointerLeave={handlePointerLeave}
         className={cn(
-          "relative w-full touch-none select-none",
+          "relative w-full touch-none select-none bg-darkroom-bg",
           activeSource
             ? dragging
               ? "cursor-grabbing"
@@ -1055,42 +1086,54 @@ function InteractiveViewport({
         {cornerBadge ? (
           <div
             className={cn(
-              "pointer-events-none absolute top-2.5 left-2.5 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold tracking-[0.04em] tabular-nums shadow-md",
+              "pointer-events-none absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold tracking-[0.04em] tabular-nums",
               cornerBadge.className,
             )}
           >
-            {cornerBadge.text}
+            {cornerBadge.dotClassName ? (
+              <span
+                className={cn(
+                  "size-1.5 shrink-0 rounded-full",
+                  cornerBadge.dotClassName,
+                )}
+                aria-hidden
+              />
+            ) : null}
+            <span>{cornerBadge.text}</span>
           </div>
         ) : null}
 
         {!customSourceCanvas && imageState.status === "loading" ? (
-          <div className="absolute inset-0 flex items-center justify-center gap-2 bg-[#12161f]/75 text-xs text-slate-200">
-            <RefreshCw className="size-3.5 animate-spin" aria-hidden />
-            <span>Loading authenticated CAS artifact…</span>
+          <div className="absolute inset-0 flex items-center justify-center gap-2 bg-darkroom-bg/85 text-xs text-darkroom-foreground">
+            <RefreshCw className="size-3.5 animate-spin text-darkroom-muted" aria-hidden />
+            <span>{copy.loadingArtifact}</span>
           </div>
         ) : null}
 
         {!customSourceCanvas && imageState.status === "empty" ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 p-4 text-center text-slate-200">
-            <AlertTriangle className="size-5 text-amber-400" aria-hidden />
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-darkroom-bg/92 p-4 text-center text-darkroom-foreground">
+            <AlertTriangle className="size-5 text-[#f87171]" aria-hidden />
             <div className="text-[13px] font-semibold">
-              Artifact image unavailable
+              {copy.artifactUnavailableTitle}
             </div>
-            <div className="max-w-[280px] text-xs text-slate-400">
-              No extracted CAS raster was attached for this panel. Use the page
-              jump control to inspect the rendered PDF page directly.
+            <div className="max-w-[280px] text-xs text-darkroom-muted">
+              {copy.artifactUnavailableHint}
             </div>
           </div>
         ) : null}
 
         {!customSourceCanvas && imageState.status === "error" ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#1e0f12]/85 p-4 text-center text-red-200">
-            <AlertTriangle className="size-5" aria-hidden />
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-darkroom-bg/92 p-4 text-center text-darkroom-foreground">
+            <AlertTriangle className="size-5 text-[#f87171]" aria-hidden />
             <div className="text-[13px] font-semibold">
-              Failed to load image artifact
+              {copy.artifactLoadFailedTitle}
             </div>
-            <div className="max-w-[320px] font-mono text-[11.5px] break-words text-rose-300">
-              {imageState.error}
+            <div className="max-w-[320px] font-mono text-[11.5px] break-words text-darkroom-muted">
+              {imageState.error
+                ? imageState.error
+                : imageState.errorRelPath
+                  ? `${copy.artifactLoadFailedFallback} (${imageState.errorRelPath})`
+                  : copy.artifactLoadFailedFallback}
             </div>
             {onRetry ? (
               <Button
@@ -1100,7 +1143,7 @@ function InteractiveViewport({
                 onClick={onRetry}
               >
                 <RefreshCw aria-hidden />
-                Retry
+                {copy.retry}
               </Button>
             ) : null}
           </div>
@@ -1119,12 +1162,15 @@ function ImagePairView({
   finding,
   evidence,
   onJumpToPage,
+  language,
 }: {
   api: ManuSiftApiClient;
   finding: CalibratedFinding;
   evidence: ImagePairEvidence;
   onJumpToPage?: (page: number) => void;
+  language: UiLanguage;
 }): React.JSX.Element {
+  const copy = getUiCopy(language).imageInspector;
   const [mode, setMode] = useState<PairMode>("side_by_side");
   const [camera, setCamera] = useState<CameraState>(DEFAULT_CAMERA);
   const [showCoords, setShowCoords] = useState<boolean>(true);
@@ -1385,39 +1431,58 @@ function ImagePairView({
 
   const pageA = normalizeFindingPage(evidence.page_a, finding, "a");
   const pageB = normalizeFindingPage(evidence.page_b, finding, "b");
+  const pageALabel = pageA != null ? formatPageLabel(pageA, language) : null;
+  const pageBLabel = pageB != null ? formatPageLabel(pageB, language) : null;
 
   const panelALabel =
-    pageA != null
-      ? `Panel A · ${formatPageLabel(pageA)}${
-          evidence.image_index_a != null ? ` · Img #${evidence.image_index_a}` : ""
+    pageALabel != null
+      ? `${copy.panelA} · ${pageALabel}${
+          evidence.image_index_a != null
+            ? ` · ${copy.imgPrefix(evidence.image_index_a)}`
+            : ""
         }`
-      : `Panel A${
-          evidence.image_index_a != null ? ` · Img #${evidence.image_index_a}` : ""
+      : `${copy.panelA}${
+          evidence.image_index_a != null
+            ? ` · ${copy.imgPrefix(evidence.image_index_a)}`
+            : ""
         }`;
 
   const panelBLabel =
-    pageB != null
-      ? `Panel B · ${formatPageLabel(pageB)}${
-          evidence.image_index_b != null ? ` · Img #${evidence.image_index_b}` : ""
+    pageBLabel != null
+      ? `${copy.panelB} · ${pageBLabel}${
+          evidence.image_index_b != null
+            ? ` · ${copy.imgPrefix(evidence.image_index_b)}`
+            : ""
         }`
-      : `Panel B${
-          evidence.image_index_b != null ? ` · Img #${evidence.image_index_b}` : ""
+      : `${copy.panelB}${
+          evidence.image_index_b != null
+            ? ` · ${copy.imgPrefix(evidence.image_index_b)}`
+            : ""
         }`;
 
   const bboxesA = useMemo(
     () =>
       evidence.bbox_a
-        ? [{ bbox: evidence.bbox_a, label: "Region A", color: "#38bdf8" }]
+        ? [{ bbox: evidence.bbox_a, label: copy.regionA, color: "#f87171" }]
         : [],
-    [evidence.bbox_a],
+    [evidence.bbox_a, copy.regionA],
   );
   const bboxesB = useMemo(
     () =>
       evidence.bbox_b
-        ? [{ bbox: evidence.bbox_b, label: "Region B", color: "#fb7185" }]
+        ? [{ bbox: evidence.bbox_b, label: copy.regionB, color: "#fbbf24" }]
         : [],
-    [evidence.bbox_b],
+    [evidence.bbox_b, copy.regionB],
   );
+
+  const detectorLabel = getDetectorLabel(finding.detector, language);
+  const localizedTitle = localizeFindingTitle(finding.title, language);
+  const localizedDetail = finding.evidence_summary
+    ? localizeFindingDetail(finding.evidence_summary, language)
+    : "";
+  const localizedLocation = finding.location
+    ? localizeLocation(finding.location, language)
+    : "";
 
   const hasAnyArtifact =
     Boolean(evidence.left_artifact) ||
@@ -1425,55 +1490,81 @@ function ImagePairView({
     Boolean(evidence.overlay_artifact);
 
   return (
-    <Card className="gap-3 p-3.5">
+    <Card className="gap-3 border-border bg-card p-3.5 shadow-none">
       <div className="flex flex-wrap items-start justify-between gap-2.5 border-b border-border pb-2.5">
         <div className="flex min-w-[260px] flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <CalibrationPill
               original={finding.original_severity}
               finalSeverity={finding.severity}
+              language={language}
             />
-            <Badge variant="secondary" className="font-mono font-medium">
-              {finding.detector}
-            </Badge>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Badge
+                  variant="secondary"
+                  className="font-medium"
+                  title={finding.detector}
+                >
+                  {detectorLabel}
+                </Badge>
+              </TooltipTrigger>
+              <TooltipContent className="font-mono text-[11px]">
+                {finding.detector}
+              </TooltipContent>
+            </Tooltip>
             <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
               {finding.finding_id}
             </span>
           </div>
-          <h3 className="m-0 font-serif text-[15.5px] leading-snug font-semibold text-foreground">
-            {finding.title}
+          <h3
+            className="m-0 font-serif text-[15.5px] leading-snug font-semibold text-foreground"
+            title={
+              language === "zh" && localizedTitle !== finding.title
+                ? finding.title
+                : undefined
+            }
+          >
+            {localizedTitle}
           </h3>
-          {finding.evidence_summary ? (
-            <p className="m-0 text-xs leading-relaxed text-muted-foreground">
-              {finding.evidence_summary}
+          {localizedDetail ? (
+            <p
+              className="m-0 text-xs leading-relaxed text-muted-foreground"
+              title={
+                language === "zh" && localizedDetail !== finding.evidence_summary
+                  ? finding.evidence_summary
+                  : undefined
+              }
+            >
+              {localizedDetail}
             </p>
           ) : null}
         </div>
 
         {onJumpToPage && (pageA != null || pageB != null) ? (
           <div className="flex flex-none flex-wrap items-center gap-1.5">
-            {pageA != null ? (
+            {pageA != null && pageALabel != null ? (
               <Button
                 type="button"
                 variant="outline"
                 size="xs"
                 onClick={() => onJumpToPage(pageA)}
-                title={`Jump to ${formatPageLabel(pageA)}`}
+                title={copy.jumpToPageTitle(pageALabel)}
               >
                 <ExternalLink aria-hidden />
-                Jump to Page A ({formatPageLabel(pageA)})
+                {copy.jumpToPageA(pageALabel)}
               </Button>
             ) : null}
-            {pageB != null ? (
+            {pageB != null && pageBLabel != null ? (
               <Button
                 type="button"
                 variant="outline"
                 size="xs"
                 onClick={() => onJumpToPage(pageB)}
-                title={`Jump to ${formatPageLabel(pageB)}`}
+                title={copy.jumpToPageTitle(pageBLabel)}
               >
                 <ExternalLink aria-hidden />
-                Jump to Page B ({formatPageLabel(pageB)})
+                {copy.jumpToPageB(pageBLabel)}
               </Button>
             ) : null}
           </div>
@@ -1482,37 +1573,43 @@ function ImagePairView({
 
       {/* Forensic Telemetry Chips */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <TelemetryChip label="Algorithm" value={evidence.algorithm} />
-        {pageA != null ? (
+        <TelemetryChip
+          label={copy.algorithm}
+          value={localizeTechToken(evidence.algorithm, language)}
+        />
+        {pageALabel != null ? (
           <TelemetryChip
-            label="Panel A"
-            value={`${formatPageLabel(pageA)}${
+            label={copy.panelA}
+            value={`${pageALabel}${
               evidence.image_index_a != null ? ` / #${evidence.image_index_a}` : ""
             }`}
           />
         ) : null}
-        {pageB != null ? (
+        {pageBLabel != null ? (
           <TelemetryChip
-            label="Panel B"
-            value={`${formatPageLabel(pageB)}${
+            label={copy.panelB}
+            value={`${pageBLabel}${
               evidence.image_index_b != null ? ` / #${evidence.image_index_b}` : ""
             }`}
           />
         ) : null}
         {evidence.hamming_distance != null ? (
           <TelemetryChip
-            label="Hamming"
+            label={copy.hamming}
             value={String(evidence.hamming_distance)}
           />
         ) : null}
         {evidence.match_count != null ? (
-          <TelemetryChip label="Matches" value={String(evidence.match_count)} />
+          <TelemetryChip label={copy.matches} value={String(evidence.match_count)} />
         ) : null}
         {evidence.inlier_count != null ? (
-          <TelemetryChip label="Inliers" value={String(evidence.inlier_count)} />
+          <TelemetryChip label={copy.inliers} value={String(evidence.inlier_count)} />
         ) : null}
         {evidence.ransac_model ? (
-          <TelemetryChip label="RANSAC" value={evidence.ransac_model} />
+          <TelemetryChip
+            label={copy.ransac}
+            value={localizeTechToken(evidence.ransac_model, language)}
+          />
         ) : null}
       </div>
 
@@ -1521,70 +1618,76 @@ function ImagePairView({
         <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-input bg-muted/50 px-5 py-7 text-center">
           <AlertTriangle className="size-5 text-sev-medium" aria-hidden />
           <div className="text-[13px] font-semibold text-foreground">
-            Extracted image pair artifacts not attached
+            {copy.missingPairTitle}
           </div>
-          <div className="max-w-[460px] text-xs text-muted-foreground">
-            This finding references{" "}
-            <span className="font-mono text-foreground">
-              {finding.location || "image pair"}
-            </span>{" "}
-            without cached CAS raster blobs. Use the page jump buttons above to
-            inspect the source PDF pages directly.
+          <div
+            className="max-w-[460px] text-xs text-muted-foreground"
+            title={
+              language === "zh" &&
+              finding.location &&
+              localizedLocation !== finding.location
+                ? finding.location
+                : undefined
+            }
+          >
+            {copy.missingPairHint(
+              localizedLocation || copy.missingPairLocationFallback,
+            )}
           </div>
         </div>
       ) : (
         <>
           {/* Mode Switcher + Camera Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-border bg-muted/60 px-2 py-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-border bg-card px-2 py-1.5">
             {/* 3 Primary Inspection Modes (+ optional backend overlay) */}
             <div
-              className="flex flex-wrap items-center gap-1"
+              className="inline-flex flex-wrap items-center gap-0.5 rounded-md border border-border bg-muted p-0.5"
               role="tablist"
-              aria-label="Inspection mode"
+              aria-label={copy.inspectionModeAria}
             >
               <Button
                 type="button"
                 role="tab"
                 aria-selected={mode === "side_by_side"}
-                variant={mode === "side_by_side" ? "default" : "outline"}
+                variant={mode === "side_by_side" ? "default" : "ghost"}
                 size="xs"
                 onClick={() => setMode("side_by_side")}
               >
                 <Columns2 aria-hidden />
-                Side-by-Side Sync
+                {copy.modeSideBySide}
               </Button>
               <Button
                 type="button"
                 role="tab"
                 aria-selected={mode === "blink_diff"}
-                variant={mode === "blink_diff" ? "default" : "outline"}
+                variant={mode === "blink_diff" ? "default" : "ghost"}
                 size="xs"
                 onClick={() => setMode("blink_diff")}
               >
                 <Layers aria-hidden />
-                Blink-Diff
+                {copy.modeBlinkDiff}
               </Button>
               <Button
                 type="button"
                 role="tab"
                 aria-selected={mode === "abs_diff"}
-                variant={mode === "abs_diff" ? "default" : "outline"}
+                variant={mode === "abs_diff" ? "default" : "ghost"}
                 size="xs"
                 onClick={() => setMode("abs_diff")}
               >
                 <Sparkles aria-hidden />
-                Pixel |A−B| Diff
+                {copy.modeAbsDiff}
               </Button>
               {evidence.overlay_artifact ? (
                 <Button
                   type="button"
                   role="tab"
                   aria-selected={mode === "overlay"}
-                  variant={mode === "overlay" ? "default" : "outline"}
+                  variant={mode === "overlay" ? "default" : "ghost"}
                   size="xs"
                   onClick={() => setMode("overlay")}
                 >
-                  Match Overlay
+                  {copy.modeOverlay}
                 </Button>
               ) : null}
             </div>
@@ -1599,12 +1702,12 @@ function ImagePairView({
                     size="icon-xs"
                     onClick={() => zoomStep(1 / 1.25)}
                     disabled={camera.zoom <= MIN_ZOOM + 0.01}
-                    aria-label="Zoom out"
+                    aria-label={copy.zoomOut}
                   >
                     <ZoomOut aria-hidden />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Zoom out</TooltipContent>
+                <TooltipContent>{copy.zoomOut}</TooltipContent>
               </Tooltip>
 
               <span className="min-w-11 text-center font-mono text-[11.5px] font-semibold text-foreground tabular-nums">
@@ -1619,12 +1722,12 @@ function ImagePairView({
                     size="icon-xs"
                     onClick={() => zoomStep(1.25)}
                     disabled={camera.zoom >= MAX_ZOOM - 0.01}
-                    aria-label="Zoom in"
+                    aria-label={copy.zoomIn}
                   >
                     <ZoomIn aria-hidden />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Zoom in</TooltipContent>
+                <TooltipContent>{copy.zoomIn}</TooltipContent>
               </Tooltip>
 
               <Tooltip>
@@ -1636,10 +1739,10 @@ function ImagePairView({
                     onClick={resetView}
                   >
                     <RotateCcw aria-hidden />
-                    Reset View
+                    {copy.resetView}
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Reset zoom and pan</TooltipContent>
+                <TooltipContent>{copy.resetViewTooltip}</TooltipContent>
               </Tooltip>
 
               <Separator orientation="vertical" className="mx-0.5 h-4" />
@@ -1654,10 +1757,10 @@ function ImagePairView({
                     onClick={() => setShowCoords((v) => !v)}
                   >
                     <Crosshair aria-hidden />
-                    Coords
+                    {copy.coords}
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Toggle pixel coordinate &amp; RGB readout</TooltipContent>
+                <TooltipContent>{copy.coordsTooltip}</TooltipContent>
               </Tooltip>
 
               {evidence.bbox_a || evidence.bbox_b ? (
@@ -1671,10 +1774,10 @@ function ImagePairView({
                       onClick={() => setShowAnnotations((v) => !v)}
                     >
                       {showAnnotations ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
-                      Boxes
+                      {copy.boxes}
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent>Toggle bounding boxes</TooltipContent>
+                  <TooltipContent>{copy.boxesTooltip}</TooltipContent>
                 </Tooltip>
               ) : null}
 
@@ -1689,12 +1792,10 @@ function ImagePairView({
                       onClick={() => setShowFilters((v) => !v)}
                     >
                       <Sliders aria-hidden />
-                      Enhance
+                      {copy.enhance}
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent>
-                    Toggle contrast, brightness, and grayscale boost
-                  </TooltipContent>
+                  <TooltipContent>{copy.enhanceTooltip}</TooltipContent>
                 </Tooltip>
               ) : null}
             </div>
@@ -1713,7 +1814,7 @@ function ImagePairView({
                   disabled={!bothLoaded}
                 >
                   {blinkPlaying ? <Pause aria-hidden /> : <Play aria-hidden />}
-                  {blinkPlaying ? "Pause Blink" : "Play Blink"}
+                  {blinkPlaying ? copy.pauseBlink : copy.playBlink}
                 </Button>
                 <div className="inline-flex items-center gap-1">
                   <Button
@@ -1726,7 +1827,7 @@ function ImagePairView({
                       setBlinkFrame("A");
                     }}
                   >
-                    Frame A
+                    {copy.frameA}
                   </Button>
                   <Button
                     type="button"
@@ -1738,11 +1839,11 @@ function ImagePairView({
                       setBlinkFrame("B");
                     }}
                   >
-                    Frame B
+                    {copy.frameB}
                   </Button>
                 </div>
                 <label className="ml-1 inline-flex items-center gap-1.5">
-                  <span className="text-muted-foreground">Interval</span>
+                  <span className="text-muted-foreground">{copy.blinkInterval}</span>
                   <input
                     type="range"
                     min={250}
@@ -1751,7 +1852,7 @@ function ImagePairView({
                     value={blinkIntervalMs}
                     onChange={(e) => setBlinkIntervalMs(Number(e.target.value))}
                     className="h-1.5 w-24 cursor-pointer accent-primary"
-                    aria-label="Blink interval in milliseconds"
+                    aria-label={copy.blinkIntervalAria}
                   />
                   <span className="min-w-12 font-mono text-[11.5px] text-foreground tabular-nums">
                     {blinkIntervalMs}ms
@@ -1760,16 +1861,17 @@ function ImagePairView({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-muted-foreground">Align B:</span>
+                <span className="text-muted-foreground">{copy.alignB}</span>
                 <TransformBSelector
                   value={transformB}
                   onChange={setTransformB}
+                  language={language}
                 />
                 <Badge
                   variant={spaceHeld ? "default" : "outline"}
                   className="font-mono text-[10.5px] font-medium"
                 >
-                  Hold Space to flip
+                  {copy.holdSpaceToFlip}
                 </Badge>
               </div>
             </div>
@@ -1781,7 +1883,7 @@ function ImagePairView({
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 {mode === "abs_diff" ? (
                   <label className="inline-flex items-center gap-1.5">
-                    <span className="text-muted-foreground">Gain</span>
+                    <span className="text-muted-foreground">{copy.gain}</span>
                     <input
                       type="range"
                       min={1}
@@ -1790,7 +1892,7 @@ function ImagePairView({
                       value={diffGain}
                       onChange={(e) => setDiffGain(Number(e.target.value))}
                       className="h-1.5 w-20 cursor-pointer accent-primary"
-                      aria-label="Pixel difference gain"
+                      aria-label={copy.gainAria}
                     />
                     <span className="min-w-8 font-mono text-[11.5px] text-foreground tabular-nums">
                       {diffGain.toFixed(1)}×
@@ -1799,7 +1901,7 @@ function ImagePairView({
                 ) : null}
 
                 <label className="inline-flex items-center gap-1.5">
-                  <span className="text-muted-foreground">Brightness</span>
+                  <span className="text-muted-foreground">{copy.brightness}</span>
                   <input
                     type="range"
                     min={50}
@@ -1808,7 +1910,7 @@ function ImagePairView({
                     value={brightness}
                     onChange={(e) => setBrightness(Number(e.target.value))}
                     className="h-1.5 w-20 cursor-pointer accent-primary"
-                    aria-label="Brightness boost"
+                    aria-label={copy.brightnessAria}
                   />
                   <span className="min-w-9 font-mono text-[11.5px] text-foreground tabular-nums">
                     {brightness}%
@@ -1816,7 +1918,7 @@ function ImagePairView({
                 </label>
 
                 <label className="inline-flex items-center gap-1.5">
-                  <span className="text-muted-foreground">Contrast</span>
+                  <span className="text-muted-foreground">{copy.contrast}</span>
                   <input
                     type="range"
                     min={50}
@@ -1825,7 +1927,7 @@ function ImagePairView({
                     value={contrast}
                     onChange={(e) => setContrast(Number(e.target.value))}
                     className="h-1.5 w-20 cursor-pointer accent-primary"
-                    aria-label="Contrast boost"
+                    aria-label={copy.contrastAria}
                   />
                   <span className="min-w-9 font-mono text-[11.5px] text-foreground tabular-nums">
                     {contrast}%
@@ -1837,9 +1939,9 @@ function ImagePairView({
                     size="sm"
                     checked={grayscale}
                     onCheckedChange={setGrayscale}
-                    aria-label="Grayscale"
+                    aria-label={copy.grayscale}
                   />
-                  <span className="text-foreground">Grayscale</span>
+                  <span className="text-foreground">{copy.grayscale}</span>
                 </label>
 
                 {mode === "abs_diff" ? (
@@ -1848,9 +1950,9 @@ function ImagePairView({
                       size="sm"
                       checked={falseColor}
                       onCheckedChange={setFalseColor}
-                      aria-label="Heatmap Tint"
+                      aria-label={copy.heatmapTint}
                     />
-                    <span className="text-foreground">Heatmap Tint</span>
+                    <span className="text-foreground">{copy.heatmapTint}</span>
                   </label>
                 ) : null}
               </div>
@@ -1858,10 +1960,11 @@ function ImagePairView({
               <div className="flex flex-wrap items-center gap-1.5">
                 {mode === "abs_diff" ? (
                   <>
-                    <span className="text-muted-foreground">Align B:</span>
+                    <span className="text-muted-foreground">{copy.alignB}</span>
                     <TransformBSelector
                       value={transformB}
                       onChange={setTransformB}
+                      language={language}
                     />
                   </>
                 ) : null}
@@ -1871,7 +1974,7 @@ function ImagePairView({
                   size="xs"
                   onClick={resetEnhancements}
                 >
-                  Reset Boost
+                  {copy.resetBoost}
                 </Button>
               </div>
             </div>
@@ -1882,7 +1985,7 @@ function ImagePairView({
             <div className="grid grid-cols-2 gap-2.5">
               <InteractiveViewport
                 label={panelALabel}
-                accentDotClass="bg-sky-400"
+                accentDotClass="bg-[#f87171]"
                 imageState={leftState}
                 camera={camera}
                 onCameraChange={setCamera}
@@ -1894,10 +1997,11 @@ function ImagePairView({
                 filterCss={filterCss}
                 onRetry={() => setRetryNonce((n) => n + 1)}
                 height={360}
+                language={language}
               />
               <InteractiveViewport
                 label={panelBLabel}
-                accentDotClass="bg-rose-400"
+                accentDotClass="bg-[#fbbf24]"
                 imageState={rightState}
                 camera={camera}
                 onCameraChange={setCamera}
@@ -1910,19 +2014,18 @@ function ImagePairView({
                 transform={transformB}
                 onRetry={() => setRetryNonce((n) => n + 1)}
                 height={360}
+                language={language}
               />
             </div>
           ) : null}
 
           {mode === "blink_diff" ? (
             <InteractiveViewport
-              label={
-                activeBlinkFrame === "A"
-                  ? `Blink Comparator — Showing ${panelALabel}`
-                  : `Blink Comparator — Showing ${panelBLabel}`
-              }
+              label={copy.blinkComparatorShowing(
+                activeBlinkFrame === "A" ? panelALabel : panelBLabel,
+              )}
               accentDotClass={
-                activeBlinkFrame === "A" ? "bg-sky-400" : "bg-rose-400"
+                activeBlinkFrame === "A" ? "bg-[#f87171]" : "bg-[#fbbf24]"
               }
               imageState={activeBlinkFrame === "A" ? leftState : rightState}
               camera={camera}
@@ -1935,26 +2038,30 @@ function ImagePairView({
               filterCss={filterCss}
               transform={activeBlinkFrame === "B" ? transformB : "none"}
               cornerBadge={{
-                text: `FRAME ${activeBlinkFrame}${
-                  spaceHeld ? " (SPACE)" : blinkPlaying ? " · AUTO" : " · MANUAL"
-                }`,
+                text: copy.frameBadge(
+                  activeBlinkFrame,
+                  spaceHeld ? "space" : blinkPlaying ? "auto" : "manual",
+                ),
                 className:
-                  activeBlinkFrame === "A"
-                    ? "bg-[#17557a]/92 text-white"
-                    : "bg-[#b42318]/92 text-white",
+                  "bg-darkroom-surface/92 text-darkroom-foreground border border-darkroom-border",
+                dotClassName:
+                  activeBlinkFrame === "A" ? "bg-[#f87171]" : "bg-[#fbbf24]",
               }}
               onRetry={() => setRetryNonce((n) => n + 1)}
               height={410}
+              language={language}
             />
           ) : null}
 
           {mode === "abs_diff" ? (
             <div className="flex flex-col gap-2">
               <InteractiveViewport
-                label={`Pixel Abs-Diff |A − B| × ${diffGain.toFixed(1)}${
-                  grayscale ? " (Grayscale)" : ""
-                }${falseColor ? " (Heatmap)" : ""}`}
-                accentDotClass="bg-amber-500"
+                label={copy.absDiffLabel(
+                  diffGain.toFixed(1),
+                  grayscale,
+                  falseColor,
+                )}
+                accentDotClass="bg-foreground-secondary"
                 imageState={
                   leftState.status !== "loaded" ? leftState : rightState
                 }
@@ -1970,38 +2077,40 @@ function ImagePairView({
                   diffComputation
                     ? {
                         text: `|A−B| ×${diffGain.toFixed(1)} · MAD ${diffComputation.meanAbsDiff.toFixed(1)}`,
-                        className: "bg-slate-900/90 text-amber-300",
+                        className:
+                          "bg-darkroom-surface/92 text-darkroom-foreground border border-darkroom-border",
                       }
                     : undefined
                 }
                 onRetry={() => setRetryNonce((n) => n + 1)}
                 height={410}
+                language={language}
               />
               {diffComputation ? (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <TelemetryChip
-                    label="Mean |A−B|"
+                    label={copy.meanAbsDiff}
                     value={`${diffComputation.meanAbsDiff.toFixed(2)} / 255`}
                   />
                   <TelemetryChip
-                    label="Identical Pixels (Δ≤2)"
+                    label={copy.identicalPixels}
                     value={`${diffComputation.identicalPct.toFixed(1)}%`}
                   />
                   <TelemetryChip
-                    label="PSNR"
+                    label={copy.psnr}
                     value={
                       diffComputation.psnrDb !== null
                         ? `${diffComputation.psnrDb.toFixed(2)} dB`
-                        : "∞ dB (exact)"
+                        : copy.psnrExact
                     }
                   />
                   <TelemetryChip
-                    label="Diff Grid"
+                    label={copy.diffGrid}
                     value={`${diffComputation.width}×${diffComputation.height}`}
                   />
                   {diffComputation.resampledBFrom ? (
                     <TelemetryChip
-                      label="Resampled B"
+                      label={copy.resampledB}
                       value={`${diffComputation.resampledBFrom.width}×${diffComputation.resampledBFrom.height} → ${diffComputation.width}×${diffComputation.height}`}
                     />
                   ) : null}
@@ -2012,8 +2121,8 @@ function ImagePairView({
 
           {mode === "overlay" && evidence.overlay_artifact ? (
             <InteractiveViewport
-              label="Backend Match Overlay Artifact"
-              accentDotClass="bg-purple-500"
+              label={copy.backendOverlayLabel}
+              accentDotClass="bg-foreground-secondary"
               imageState={overlayState}
               camera={camera}
               onCameraChange={setCamera}
@@ -2024,12 +2133,13 @@ function ImagePairView({
               filterCss={filterCss}
               onRetry={() => setRetryNonce((n) => n + 1)}
               height={410}
+              language={language}
             />
           ) : null}
 
           {/* Live Pixel Coordinate & RGB Telemetry HUD */}
           {showCoords ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/60 px-2.5 py-1.5 font-mono text-[11.5px] text-foreground tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted px-2.5 py-1.5 font-mono text-[11.5px] text-foreground tabular-nums">
               {hoverSample ? (
                 <>
                   <span>
@@ -2040,7 +2150,7 @@ function ImagePairView({
                     <span>
                       A({hoverSample.pxA}, {hoverSample.pyA})
                       {hoverSample.rgbA
-                        ? ` rgb(${hoverSample.rgbA.join(",")}) Y=${rgbToLuma(hoverSample.rgbA)}`
+                        ? ` RGB(${hoverSample.rgbA.join(",")}) Y=${rgbToLuma(hoverSample.rgbA)}`
                         : ""}
                     </span>
                   ) : null}
@@ -2048,7 +2158,7 @@ function ImagePairView({
                     <span>
                       B({hoverSample.pxB}, {hoverSample.pyB})
                       {hoverSample.rgbB
-                        ? ` rgb(${hoverSample.rgbB.join(",")}) Y=${rgbToLuma(hoverSample.rgbB)}`
+                        ? ` RGB(${hoverSample.rgbB.join(",")}) Y=${rgbToLuma(hoverSample.rgbB)}`
                         : ""}
                     </span>
                   ) : null}
@@ -2067,9 +2177,7 @@ function ImagePairView({
                 </>
               ) : (
                 <span className="text-muted-foreground">
-                  Hover over canvas for synced pixel coordinates &amp; RGB
-                  readout · Scroll to zoom ({MIN_ZOOM}×–{MAX_ZOOM}×) · Drag to
-                  pan
+                  {copy.hoverHintPair(MIN_ZOOM, MAX_ZOOM)}
                 </span>
               )}
             </div>
@@ -2083,10 +2191,13 @@ function ImagePairView({
 function TransformBSelector({
   value,
   onChange,
+  language,
 }: {
   value: TransformB;
   onChange: (next: TransformB) => void;
+  language: UiLanguage;
 }): React.JSX.Element {
+  const copy = getUiCopy(language).imageInspector;
   return (
     <div className="inline-flex items-center gap-1">
       <Tooltip>
@@ -2097,11 +2208,12 @@ function TransformBSelector({
             size="xs"
             aria-pressed={value === "none"}
             onClick={() => onChange("none")}
+            aria-label={copy.orientationOriginal}
           >
             0°
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Original orientation</TooltipContent>
+        <TooltipContent>{copy.orientationOriginal}</TooltipContent>
       </Tooltip>
       <Tooltip>
         <TooltipTrigger asChild>
@@ -2111,12 +2223,12 @@ function TransformBSelector({
             size="icon-xs"
             aria-pressed={value === "flip_h"}
             onClick={() => onChange(value === "flip_h" ? "none" : "flip_h")}
-            aria-label="Flip Panel B horizontally"
+            aria-label={copy.flipHorizontalTooltip}
           >
             <FlipHorizontal2 aria-hidden />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Flip Panel B horizontally</TooltipContent>
+        <TooltipContent>{copy.flipHorizontalTooltip}</TooltipContent>
       </Tooltip>
       <Tooltip>
         <TooltipTrigger asChild>
@@ -2126,12 +2238,12 @@ function TransformBSelector({
             size="icon-xs"
             aria-pressed={value === "flip_v"}
             onClick={() => onChange(value === "flip_v" ? "none" : "flip_v")}
-            aria-label="Flip Panel B vertically"
+            aria-label={copy.flipVerticalTooltip}
           >
             <FlipVertical2 aria-hidden />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Flip Panel B vertically</TooltipContent>
+        <TooltipContent>{copy.flipVerticalTooltip}</TooltipContent>
       </Tooltip>
       <Tooltip>
         <TooltipTrigger asChild>
@@ -2141,13 +2253,13 @@ function TransformBSelector({
             size="xs"
             aria-pressed={value === "rot_180"}
             onClick={() => onChange(value === "rot_180" ? "none" : "rot_180")}
-            aria-label="Rotate Panel B 180 degrees"
+            aria-label={copy.rotate180Tooltip}
           >
             <RotateCw aria-hidden />
             180°
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Rotate Panel B 180°</TooltipContent>
+        <TooltipContent>{copy.rotate180Tooltip}</TooltipContent>
       </Tooltip>
     </div>
   );
@@ -2162,12 +2274,15 @@ function ImageRegionView({
   finding,
   evidence,
   onJumpToPage,
+  language,
 }: {
   api: ManuSiftApiClient;
   finding: CalibratedFinding;
   evidence: ImageRegionEvidence;
   onJumpToPage?: (page: number) => void;
+  language: UiLanguage;
 }): React.JSX.Element {
+  const copy = getUiCopy(language).imageInspector;
   const [camera, setCamera] = useState<CameraState>(DEFAULT_CAMERA);
   const [showCoords, setShowCoords] = useState<boolean>(true);
   const [showRegions, setShowRegions] = useState<boolean>(true);
@@ -2213,7 +2328,7 @@ function ImageRegionView({
       regions.map((bbox, idx) => ({
         bbox,
         label: `R${idx + 1}`,
-        color: "#f43f5e",
+        color: "#f87171",
       })),
     [regions],
   );
@@ -2254,72 +2369,115 @@ function ImageRegionView({
   }, []);
 
   const normalizedPage = normalizeFindingPage(evidence.page, finding, "single");
+  const normalizedPageLabel =
+    normalizedPage != null ? formatPageLabel(normalizedPage, language) : null;
+  const localizedSubKind = localizeTechToken(evidence.sub_kind, language);
+  const detectorLabel = getDetectorLabel(finding.detector, language);
+  const localizedTitle = localizeFindingTitle(finding.title, language);
+  const localizedDetail = finding.evidence_summary
+    ? localizeFindingDetail(finding.evidence_summary, language)
+    : "";
+  const localizedLocation = finding.location
+    ? localizeLocation(finding.location, language)
+    : "";
 
   const titleLabel =
-    normalizedPage != null
-      ? `${evidence.sub_kind} · ${formatPageLabel(normalizedPage)}${
-          evidence.image_index != null ? ` · Img #${evidence.image_index}` : ""
+    normalizedPageLabel != null
+      ? `${localizedSubKind} · ${normalizedPageLabel}${
+          evidence.image_index != null
+            ? ` · ${copy.imgPrefix(evidence.image_index)}`
+            : ""
         }`
-      : evidence.sub_kind;
+      : localizedSubKind;
 
   return (
-    <Card className="gap-3 p-3.5">
+    <Card className="gap-3 border-border bg-card p-3.5 shadow-none">
       <div className="flex flex-wrap items-start justify-between gap-2.5 border-b border-border pb-2.5">
         <div className="flex min-w-[260px] flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <CalibrationPill
               original={finding.original_severity}
               finalSeverity={finding.severity}
+              language={language}
             />
-            <Badge variant="secondary" className="font-mono font-medium">
-              {finding.detector}
-            </Badge>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Badge
+                  variant="secondary"
+                  className="font-medium"
+                  title={finding.detector}
+                >
+                  {detectorLabel}
+                </Badge>
+              </TooltipTrigger>
+              <TooltipContent className="font-mono text-[11px]">
+                {finding.detector}
+              </TooltipContent>
+            </Tooltip>
             <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
               {finding.finding_id}
             </span>
           </div>
-          <h3 className="m-0 font-serif text-[15.5px] leading-snug font-semibold text-foreground">
-            {finding.title}
+          <h3
+            className="m-0 font-serif text-[15.5px] leading-snug font-semibold text-foreground"
+            title={
+              language === "zh" && localizedTitle !== finding.title
+                ? finding.title
+                : undefined
+            }
+          >
+            {localizedTitle}
           </h3>
-          {finding.evidence_summary ? (
-            <p className="m-0 text-xs leading-relaxed text-muted-foreground">
-              {finding.evidence_summary}
+          {localizedDetail ? (
+            <p
+              className="m-0 text-xs leading-relaxed text-muted-foreground"
+              title={
+                language === "zh" && localizedDetail !== finding.evidence_summary
+                  ? finding.evidence_summary
+                  : undefined
+              }
+            >
+              {localizedDetail}
             </p>
           ) : null}
         </div>
 
-        {onJumpToPage && normalizedPage != null ? (
+        {onJumpToPage && normalizedPage != null && normalizedPageLabel != null ? (
           <Button
             type="button"
             variant="outline"
             size="xs"
             className="flex-none"
             onClick={() => onJumpToPage(normalizedPage)}
+            title={copy.jumpToPageTitle(normalizedPageLabel)}
           >
             <ExternalLink aria-hidden />
-            Jump to {formatPageLabel(normalizedPage)}
+            {copy.jumpToPage(normalizedPageLabel)}
           </Button>
         ) : null}
       </div>
 
       {/* Forensic Telemetry & Metrics Strip */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <TelemetryChip label="Analysis" value={evidence.sub_kind} />
-        {normalizedPage != null ? (
+        <TelemetryChip label={copy.analysis} value={localizedSubKind} />
+        {normalizedPageLabel != null ? (
           <TelemetryChip
-            label="Source"
-            value={`${formatPageLabel(normalizedPage)}${
+            label={copy.source}
+            value={`${normalizedPageLabel}${
               evidence.image_index != null ? ` / #${evidence.image_index}` : ""
             }`}
           />
         ) : null}
         {regions.length > 0 ? (
-          <TelemetryChip label="Flagged Regions" value={String(regions.length)} />
+          <TelemetryChip
+            label={copy.flaggedRegions}
+            value={String(regions.length)}
+          />
         ) : null}
         {metricEntries.map(([key, val]) => (
           <TelemetryChip
             key={key}
-            label={formatMetricLabel(key)}
+            label={formatMetricLabel(key, language)}
             value={formatMetricValue(key, val)}
           />
         ))}
@@ -2330,26 +2488,31 @@ function ImageRegionView({
         <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-input bg-muted/50 px-5 py-7 text-center">
           <AlertTriangle className="size-5 text-sev-medium" aria-hidden />
           <div className="text-[13px] font-semibold text-foreground">
-            Extracted figure artifact not attached
+            {copy.missingRegionTitle}
           </div>
-          <div className="max-w-[460px] text-xs text-muted-foreground">
-            Forensic metrics above were computed for{" "}
-            <span className="font-mono text-foreground">
-              {finding.location || "this figure"}
-            </span>
-            .
-            {onJumpToPage && normalizedPage != null
-              ? " Use Jump to Page to inspect the rendered PDF page."
-              : ""}
+          <div
+            className="max-w-[460px] text-xs text-muted-foreground"
+            title={
+              language === "zh" &&
+              finding.location &&
+              localizedLocation !== finding.location
+                ? finding.location
+                : undefined
+            }
+          >
+            {copy.missingRegionHint(
+              localizedLocation || copy.missingRegionLocationFallback,
+              Boolean(onJumpToPage && normalizedPage != null),
+            )}
           </div>
         </div>
       ) : (
         <>
           {/* Controls Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-border bg-muted/60 px-2 py-1.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-border bg-muted px-2 py-1.5 text-xs">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
               <label className="inline-flex items-center gap-1.5">
-                <span className="text-muted-foreground">Brightness</span>
+                <span className="text-muted-foreground">{copy.brightness}</span>
                 <input
                   type="range"
                   min={50}
@@ -2358,7 +2521,7 @@ function ImageRegionView({
                   value={brightness}
                   onChange={(e) => setBrightness(Number(e.target.value))}
                   className="h-1.5 w-20 cursor-pointer accent-primary"
-                  aria-label="Brightness boost"
+                  aria-label={copy.brightnessAria}
                 />
                 <span className="min-w-9 font-mono text-[11.5px] text-foreground tabular-nums">
                   {brightness}%
@@ -2366,7 +2529,7 @@ function ImageRegionView({
               </label>
 
               <label className="inline-flex items-center gap-1.5">
-                <span className="text-muted-foreground">Contrast</span>
+                <span className="text-muted-foreground">{copy.contrast}</span>
                 <input
                   type="range"
                   min={50}
@@ -2375,7 +2538,7 @@ function ImageRegionView({
                   value={contrast}
                   onChange={(e) => setContrast(Number(e.target.value))}
                   className="h-1.5 w-20 cursor-pointer accent-primary"
-                  aria-label="Contrast boost"
+                  aria-label={copy.contrastAria}
                 />
                 <span className="min-w-9 font-mono text-[11.5px] text-foreground tabular-nums">
                   {contrast}%
@@ -2387,9 +2550,9 @@ function ImageRegionView({
                   size="sm"
                   checked={grayscale}
                   onCheckedChange={setGrayscale}
-                  aria-label="Grayscale"
+                  aria-label={copy.grayscale}
                 />
-                <span className="text-foreground">Gray</span>
+                <span className="text-foreground">{copy.grayShort}</span>
               </label>
 
               <label className="inline-flex cursor-pointer items-center gap-1.5">
@@ -2397,9 +2560,9 @@ function ImageRegionView({
                   size="sm"
                   checked={invert}
                   onCheckedChange={setInvert}
-                  aria-label="Invert colors"
+                  aria-label={copy.invertAria}
                 />
-                <span className="text-foreground">Invert</span>
+                <span className="text-foreground">{copy.invert}</span>
               </label>
 
               {evidence.heatmap_artifact ? (
@@ -2411,7 +2574,7 @@ function ImageRegionView({
                     aria-pressed={showHeatmap}
                     onClick={() => setShowHeatmap((v) => !v)}
                   >
-                    Heatmap
+                    {copy.heatmap}
                   </Button>
                   {showHeatmap ? (
                     <input
@@ -2424,7 +2587,7 @@ function ImageRegionView({
                         setHeatmapOpacity(Number(e.target.value))
                       }
                       className="h-1.5 w-16 cursor-pointer accent-primary"
-                      aria-label="Heatmap overlay opacity"
+                      aria-label={copy.heatmapOpacityAria}
                     />
                   ) : null}
                 </div>
@@ -2440,12 +2603,12 @@ function ImageRegionView({
                     size="icon-xs"
                     onClick={() => zoomStep(1 / 1.25)}
                     disabled={camera.zoom <= MIN_ZOOM + 0.01}
-                    aria-label="Zoom out"
+                    aria-label={copy.zoomOut}
                   >
                     <ZoomOut aria-hidden />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Zoom out</TooltipContent>
+                <TooltipContent>{copy.zoomOut}</TooltipContent>
               </Tooltip>
 
               <span className="min-w-11 text-center font-mono text-[11.5px] font-semibold text-foreground tabular-nums">
@@ -2460,48 +2623,63 @@ function ImageRegionView({
                     size="icon-xs"
                     onClick={() => zoomStep(1.25)}
                     disabled={camera.zoom >= MAX_ZOOM - 0.01}
-                    aria-label="Zoom in"
+                    aria-label={copy.zoomIn}
                   >
                     <ZoomIn aria-hidden />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Zoom in</TooltipContent>
+                <TooltipContent>{copy.zoomIn}</TooltipContent>
               </Tooltip>
 
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => setCamera(DEFAULT_CAMERA)}
-              >
-                <RotateCcw aria-hidden />
-                Reset View
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={() => setCamera(DEFAULT_CAMERA)}
+                  >
+                    <RotateCcw aria-hidden />
+                    {copy.resetView}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{copy.resetViewTooltip}</TooltipContent>
+              </Tooltip>
 
               <Separator orientation="vertical" className="mx-0.5 h-4" />
 
-              <Button
-                type="button"
-                variant={showCoords ? "default" : "outline"}
-                size="xs"
-                aria-pressed={showCoords}
-                onClick={() => setShowCoords((v) => !v)}
-              >
-                <Crosshair aria-hidden />
-                Coords
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant={showCoords ? "default" : "outline"}
+                    size="xs"
+                    aria-pressed={showCoords}
+                    onClick={() => setShowCoords((v) => !v)}
+                  >
+                    <Crosshair aria-hidden />
+                    {copy.coords}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{copy.coordsTooltip}</TooltipContent>
+              </Tooltip>
 
               {regions.length > 0 ? (
-                <Button
-                  type="button"
-                  variant={showRegions ? "default" : "outline"}
-                  size="xs"
-                  aria-pressed={showRegions}
-                  onClick={() => setShowRegions((v) => !v)}
-                >
-                  {showRegions ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
-                  Regions ({regions.length})
-                </Button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant={showRegions ? "default" : "outline"}
+                      size="xs"
+                      aria-pressed={showRegions}
+                      onClick={() => setShowRegions((v) => !v)}
+                    >
+                      {showRegions ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
+                      {copy.regionsButton(regions.length)}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{copy.boxesTooltip}</TooltipContent>
+                </Tooltip>
               ) : null}
             </div>
           </div>
@@ -2509,7 +2687,7 @@ function ImageRegionView({
           {/* Interactive Single Canvas */}
           <InteractiveViewport
             label={titleLabel}
-            accentDotClass="bg-rose-500"
+            accentDotClass="bg-[#f87171]"
             imageState={artifactState}
             camera={camera}
             onCameraChange={setCamera}
@@ -2523,27 +2701,27 @@ function ImageRegionView({
             overlayOpacity={heatmapOpacity}
             onRetry={() => setRetryNonce((n) => n + 1)}
             height={420}
+            language={language}
           />
 
           {/* Pixel Coordinate HUD */}
           {showCoords ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/60 px-2.5 py-1.5 font-mono text-[11.5px] text-foreground tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted px-2.5 py-1.5 font-mono text-[11.5px] text-foreground tabular-nums">
               {hoverReadout ? (
                 <>
                   <span>
-                    Pixel: ({hoverReadout.px}, {hoverReadout.py})
+                    {copy.pixelLabel}: ({hoverReadout.px}, {hoverReadout.py})
                   </span>
                   {hoverReadout.rgb ? (
                     <span>
-                      RGB({hoverReadout.rgb.join(", ")}) · Luma{" "}
+                      RGB({hoverReadout.rgb.join(", ")}) · {copy.lumaLabel}{" "}
                       {rgbToLuma(hoverReadout.rgb)}
                     </span>
                   ) : null}
                 </>
               ) : (
                 <span className="text-muted-foreground">
-                  Hover over image for pixel coordinates &amp; RGB · Scroll to
-                  zoom ({MIN_ZOOM}×–{MAX_ZOOM}×) · Drag to pan
+                  {copy.hoverHintSingle(MIN_ZOOM, MAX_ZOOM)}
                 </span>
               )}
             </div>
@@ -2562,7 +2740,15 @@ export function ImageForensicsCanvas({
   api,
   finding,
   onJumpToPage,
+  language = "en",
 }: ImageForensicsCanvasProps): React.JSX.Element {
+  const copy = getUiCopy(language).imageInspector;
+  const fallbackDetectorLabel = getDetectorLabel(finding.detector, language);
+  const fallbackTitle = localizeFindingTitle(finding.title, language);
+  const fallbackDetail = finding.evidence_summary
+    ? localizeFindingDetail(finding.evidence_summary, language)
+    : "";
+
   return (
     <TooltipProvider delayDuration={300}>
       {finding.evidence.kind === "image_pair" ? (
@@ -2571,6 +2757,7 @@ export function ImageForensicsCanvas({
           finding={finding}
           evidence={finding.evidence}
           onJumpToPage={onJumpToPage}
+          language={language}
         />
       ) : finding.evidence.kind === "image_region" ? (
         <ImageRegionView
@@ -2578,27 +2765,58 @@ export function ImageForensicsCanvas({
           finding={finding}
           evidence={finding.evidence}
           onJumpToPage={onJumpToPage}
+          language={language}
         />
       ) : (
-        <Card className="gap-2 p-3.5">
+        <Card className="gap-2 border-border bg-card p-3.5 shadow-none">
           <div className="flex flex-wrap items-center gap-1.5">
             <CalibrationPill
               original={finding.original_severity}
               finalSeverity={finding.severity}
+              language={language}
             />
-            <Badge variant="secondary" className="font-mono font-medium">
-              {finding.detector}
-            </Badge>
-            <span className="font-mono text-xs text-muted-foreground">
-              evidence.kind = {finding.evidence.kind}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Badge
+                  variant="secondary"
+                  className="font-medium"
+                  title={finding.detector}
+                >
+                  {fallbackDetectorLabel}
+                </Badge>
+              </TooltipTrigger>
+              <TooltipContent className="font-mono text-[11px]">
+                {finding.detector}
+              </TooltipContent>
+            </Tooltip>
+            <span
+              className="font-mono text-xs text-muted-foreground"
+              title={finding.evidence.kind}
+            >
+              {localizeEvidenceKind(finding.evidence.kind, language)}
             </span>
           </div>
-          <div className="text-[13.5px] font-semibold text-foreground">
-            {finding.title}
+          <div
+            className="text-[13.5px] font-semibold text-foreground"
+            title={
+              language === "zh" && fallbackTitle !== finding.title
+                ? finding.title
+                : undefined
+            }
+          >
+            {fallbackTitle}
           </div>
-          <p className="m-0 text-xs text-muted-foreground">
-            {finding.evidence_summary ||
-              "This finding does not carry visual image-forensics artifacts."}
+          <p
+            className="m-0 text-xs text-muted-foreground"
+            title={
+              language === "zh" &&
+              fallbackDetail &&
+              fallbackDetail !== finding.evidence_summary
+                ? finding.evidence_summary
+                : undefined
+            }
+          >
+            {fallbackDetail || copy.nonVisualFallback}
           </p>
         </Card>
       )}

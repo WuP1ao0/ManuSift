@@ -7,12 +7,9 @@ import {
   MessageSquare,
   Plus,
   RefreshCw,
-  ShieldAlert,
   ShieldCheck,
-  ShieldQuestion,
   TriangleAlert,
 } from "lucide-react";
-import { Badge, badgeVariants } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Collapsible,
@@ -33,12 +30,18 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
+  formatShortDate,
   getDetectorLabel,
   getSeverityLabel,
   getUiCopy,
   getVerdictLabel,
-  type UiCopy,
 } from "@/lib/i18n";
+import {
+  localizeEvidenceKind,
+  localizeFindingTitle,
+  localizeIssueTitle,
+  localizeLocation,
+} from "@/lib/forensicTranslate";
 import { cn } from "@/lib/utils";
 import type {
   AggregatedIssue,
@@ -74,32 +77,16 @@ const SEVERITY_RANK: Record<Severity, number> = {
   info: 3,
 };
 
-type SeverityBadgeVariant = "sevHigh" | "sevMedium" | "sevLow" | "sevInfo";
-type VerdictBadgeVariant = "verdictClean" | "verdictSuspect" | "verdictFlagged";
-
-function severityBadgeVariant(severity: Severity): SeverityBadgeVariant {
+function severityDotClass(severity: Severity): string {
   switch (severity) {
     case "high":
-      return "sevHigh";
+      return "bg-sev-high";
     case "medium":
-      return "sevMedium";
+      return "bg-sev-medium";
     case "low":
-      return "sevLow";
+      return "bg-sev-low";
     case "info":
-      return "sevInfo";
-  }
-}
-
-function severityLeftBorderClass(severity: Severity): string {
-  switch (severity) {
-    case "high":
-      return "border-l-sev-high";
-    case "medium":
-      return "border-l-sev-medium";
-    case "low":
-      return "border-l-sev-low";
-    case "info":
-      return "border-l-sev-info";
+      return "bg-sev-info";
   }
 }
 
@@ -108,31 +95,25 @@ function basename(path: string, fallback: string): string {
   return parts.length > 0 ? parts[parts.length - 1] : fallback;
 }
 
-function formatJobTime(
-  epoch: number | null | undefined,
-  lang: UiLanguage,
-): string {
-  if (epoch == null || !Number.isFinite(epoch) || epoch <= 0) {
+function localizeStage(stage: string, lang: UiLanguage): string {
+  const raw = (stage || "").trim();
+  if (!raw) {
     return "";
   }
-  const ms = epoch > 1e12 ? epoch : epoch * 1000;
-  const date = new Date(ms);
-  if (Number.isNaN(date.getTime())) {
-    return "";
+  const key = raw.toLowerCase();
+  const stageMap: Readonly<Record<string, { readonly zh: string; readonly en: string }>> = {
+    queued: { zh: "排队中", en: "Queued" },
+    starting: { zh: "启动中", en: "Starting" },
+    ingest: { zh: "解析文档", en: "Parsing PDF" },
+    done: { zh: "已完成", en: "Done" },
+    failed: { zh: "失败", en: "Failed" },
+    cancelled: { zh: "已取消", en: "Cancelled" },
+    interrupted: { zh: "已中断", en: "Interrupted" },
+  };
+  if (stageMap[key]) {
+    return stageMap[key][lang];
   }
-  const locale = lang === "zh" ? "zh-CN" : "en-US";
-  const now = new Date();
-  const sameDay =
-    date.getFullYear() === now.getFullYear() &&
-    date.getMonth() === now.getMonth() &&
-    date.getDate() === now.getDate();
-  if (sameDay) {
-    return date.toLocaleTimeString(locale, {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  }
-  return date.toLocaleDateString(locale, { month: "short", day: "numeric" });
+  return getDetectorLabel(raw, lang);
 }
 
 function formatMs(ms: number): string {
@@ -152,42 +133,29 @@ function scorePct(score: number): number {
   return Math.min(100, Math.max(0, score * 100));
 }
 
-function formatEvidenceKind(kind: string, copy: UiCopy): string {
-  const map = copy.drawer.modality as Record<string, string>;
-  return map[kind] ?? kind;
-}
-
 function verdictConfig(
   verdict: ScreenResult["verdict"],
   lang: UiLanguage,
 ): {
   label: string;
-  variant: VerdictBadgeVariant;
-  barClass: string;
-  Icon: typeof ShieldCheck;
+  dotClass: string;
 } {
   const label = getVerdictLabel(verdict, lang);
   switch (verdict) {
     case "clean":
       return {
         label,
-        variant: "verdictClean",
-        barClass: "bg-verdict-clean",
-        Icon: ShieldCheck,
+        dotClass: "bg-verdict-clean",
       };
     case "suspect":
       return {
         label,
-        variant: "verdictSuspect",
-        barClass: "bg-verdict-suspect",
-        Icon: ShieldQuestion,
+        dotClass: "bg-verdict-suspect",
       };
     case "flagged":
       return {
         label,
-        variant: "verdictFlagged",
-        barClass: "bg-verdict-flagged",
-        Icon: ShieldAlert,
+        dotClass: "bg-verdict-flagged",
       };
   }
 }
@@ -195,7 +163,6 @@ function verdictConfig(
 interface JobBadgeSpec {
   label: string;
   dotClass: string;
-  variant: VerdictBadgeVariant | SeverityBadgeVariant;
   spinning: boolean;
 }
 
@@ -206,7 +173,6 @@ function jobBadgeSpec(job: JobSummary, lang: UiLanguage): JobBadgeSpec {
       return {
         label: getVerdictLabel("flagged", lang),
         dotClass: "bg-verdict-flagged",
-        variant: "verdictFlagged",
         spinning: false,
       };
     }
@@ -214,14 +180,12 @@ function jobBadgeSpec(job: JobSummary, lang: UiLanguage): JobBadgeSpec {
       return {
         label: getVerdictLabel("suspect", lang),
         dotClass: "bg-verdict-suspect",
-        variant: "verdictSuspect",
         spinning: false,
       };
     }
     return {
       label: getVerdictLabel("clean", lang),
       dotClass: "bg-verdict-clean",
-      variant: "verdictClean",
       spinning: false,
     };
   }
@@ -231,8 +195,7 @@ function jobBadgeSpec(job: JobSummary, lang: UiLanguage): JobBadgeSpec {
         job.status === "running"
           ? copy.rail.statusRunning
           : copy.rail.statusQueued,
-      dotClass: "text-primary",
-      variant: "sevLow",
+      dotClass: "text-foreground-secondary",
       spinning: true,
     };
   }
@@ -240,14 +203,12 @@ function jobBadgeSpec(job: JobSummary, lang: UiLanguage): JobBadgeSpec {
     return {
       label: copy.rail.statusFailed,
       dotClass: "bg-sev-high",
-      variant: "sevHigh",
       spinning: false,
     };
   }
   return {
     label: copy.rail.statusCancelled,
     dotClass: "bg-muted-foreground/50",
-    variant: "sevInfo",
     spinning: false,
   };
 }
@@ -442,9 +403,9 @@ export function LeftCaseRail({
             size="sm"
             data-testid="new-screening-btn"
             onClick={onNewScreening}
-            className="h-8 w-full justify-start rounded-md border-border bg-background px-2.5 text-[12.5px] font-medium text-foreground shadow-2xs hover:bg-accent/70"
+            className="h-8 w-full justify-start rounded-md border border-border bg-background px-2.5 text-[12.5px] font-medium text-foreground shadow-none hover:bg-accent"
           >
-            <Plus className="size-3.5 shrink-0 text-primary" aria-hidden />
+            <Plus className="size-3.5 shrink-0 text-foreground-secondary" aria-hidden />
             <span>{copy.rail.newScreening}</span>
           </Button>
         </div>
@@ -473,7 +434,7 @@ export function LeftCaseRail({
                     <ChevronRight className="size-3 shrink-0" aria-hidden />
                   )}
                   <span>{copy.rail.casesHeading}</span>
-                  <span className="inline-flex h-4 min-w-[18px] items-center justify-center rounded-full bg-border/80 px-1.5 font-mono text-[10px] font-semibold tracking-normal text-foreground/80 normal-case tabular-nums">
+                  <span className="inline-flex h-4 min-w-[18px] items-center justify-center rounded-full bg-secondary px-1.5 font-mono text-[10px] font-semibold tracking-normal text-foreground-secondary normal-case tabular-nums">
                     {jobs.length}
                   </span>
                 </button>
@@ -536,10 +497,11 @@ export function LeftCaseRail({
                     const isActive = job.job_id === activeJobId;
                     const badge = jobBadgeSpec(job, language);
                     const filename = basename(job.pdf_path, job.job_id);
-                    const timestamp = formatJobTime(
-                      job.finished_at ?? job.updated_at ?? job.created_at,
-                      language,
-                    );
+                    const epoch =
+                      job.finished_at ?? job.updated_at ?? job.created_at;
+                    const timestamp =
+                      epoch != null ? formatShortDate(epoch, language) : "";
+                    const localizedStage = localizeStage(job.stage, language);
 
                     return (
                       <button
@@ -552,19 +514,12 @@ export function LeftCaseRail({
                         onClick={() => onSelectJob(job)}
                         title={`${job.pdf_path || job.job_id} (${badge.label})`}
                         className={cn(
-                          "relative flex w-full cursor-pointer flex-col gap-1 overflow-hidden rounded-md border px-2.5 py-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+                          "relative flex w-full cursor-pointer flex-col gap-1 overflow-hidden rounded-md px-2.5 py-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring",
                           isActive
-                            ? "border-border bg-background shadow-2xs"
-                            : "border-transparent bg-transparent hover:border-border/70 hover:bg-accent/90",
+                            ? "bg-selection text-foreground"
+                            : "bg-transparent hover:bg-accent",
                         )}
                       >
-                        {isActive ? (
-                          <span
-                            aria-hidden
-                            className="absolute top-1.5 bottom-1.5 left-0 w-[2.5px] rounded-r-full bg-primary"
-                          />
-                        ) : null}
-
                         <span className="flex w-full min-w-0 items-center gap-1.5">
                           {badge.spinning ? (
                             <Loader2
@@ -586,27 +541,24 @@ export function LeftCaseRail({
                           <span
                             className={cn(
                               "min-w-0 flex-1 truncate text-[12px] text-foreground",
-                              isActive ? "font-semibold" : "font-medium",
+                              isActive ? "font-medium" : "font-normal",
                             )}
                           >
                             {filename}
                           </span>
-                          <Badge
-                            variant={badge.variant}
-                            className="px-1.5 py-0 text-[9.5px] leading-4"
-                          >
+                          <span className="shrink-0 text-[10.5px] font-medium text-foreground-secondary">
                             {badge.label}
-                          </Badge>
+                          </span>
                         </span>
 
                         <span className="flex items-center justify-between gap-1.5 pl-3 text-[10.5px] text-muted-foreground">
                           <span className="truncate font-mono tabular-nums">
                             {badge.spinning && job.progress_pct > 0
-                              ? `${Math.round(job.progress_pct)}% · ${job.stage}`
+                              ? `${Math.round(job.progress_pct)}% · ${localizedStage}`
                               : `${job.issue_count} ${copy.rail.issuesUnit} / ${job.finding_count} ${copy.rail.findingsUnit}`}
                           </span>
                           {timestamp ? (
-                            <span className="shrink-0 font-mono text-[10px] text-muted-foreground/75 tabular-nums">
+                            <span className="shrink-0 font-mono text-[10px] text-muted-foreground tabular-nums">
                               {timestamp}
                             </span>
                           ) : null}
@@ -645,7 +597,7 @@ export function LeftCaseRail({
                       <ChevronRight className="size-3 shrink-0" aria-hidden />
                     )}
                     <span>{copy.rail.triageHeading}</span>
-                    <span className="inline-flex h-4 min-w-[18px] items-center justify-center rounded-full bg-border/80 px-1.5 font-mono text-[10px] font-semibold tracking-normal text-foreground/80 normal-case tabular-nums">
+                    <span className="inline-flex h-4 min-w-[18px] items-center justify-center rounded-full bg-secondary px-1.5 font-mono text-[10px] font-semibold tracking-normal text-foreground-secondary normal-case tabular-nums">
                       {filtersActive
                         ? `${visibleIssues.length}/${activeResult.issue_count}`
                         : activeResult.issue_count}
@@ -668,7 +620,6 @@ export function LeftCaseRail({
                       activeResult.verdict,
                       language,
                     );
-                    const VerdictIcon = verdict.Icon;
                     const pct = scorePct(activeResult.score);
                     const clampedScore = Math.min(
                       1,
@@ -679,17 +630,24 @@ export function LeftCaseRail({
                           : 0,
                       ),
                     );
+                    const meterFillClass =
+                      clampedScore >= 0.7 ? "bg-sev-high" : "bg-foreground";
                     return (
-                      <div className="flex flex-col gap-1.5 rounded-md border border-border bg-background p-2">
+                      <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-background p-2.5">
                         <div className="flex items-center justify-between gap-1.5">
-                          <Badge
-                            variant={verdict.variant}
+                          <span
                             data-verdict={activeResult.verdict}
-                            className="px-2 py-0.5 text-[10.5px]"
+                            className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-foreground"
                           >
-                            <VerdictIcon className="size-3" aria-hidden />
-                            {verdict.label}
-                          </Badge>
+                            <span
+                              aria-hidden
+                              className={cn(
+                                "size-1.5 shrink-0 rounded-full",
+                                verdict.dotClass,
+                              )}
+                            />
+                            <span>{verdict.label}</span>
+                          </span>
 
                           <span
                             className="font-mono text-xs font-semibold text-foreground tabular-nums"
@@ -711,7 +669,7 @@ export function LeftCaseRail({
                           <div
                             className={cn(
                               "h-full rounded-full transition-[width] duration-200",
-                              verdict.barClass,
+                              meterFillClass,
                             )}
                             style={{ width: `${pct}%` }}
                           />
@@ -723,7 +681,7 @@ export function LeftCaseRail({
                             {formatMs(activeResult.total_ms)}
                           </span>
                           {activeResult.cache_hit ? (
-                            <span className="font-semibold text-sev-low">
+                            <span className="font-medium text-foreground-secondary">
                               {copy.rail.cached}
                             </span>
                           ) : null}
@@ -753,14 +711,23 @@ export function LeftCaseRail({
                                 : `${active ? "Hide" : "Show"} ${sevLabel} issues`
                             }
                             className={cn(
-                              badgeVariants({
-                                variant: severityBadgeVariant(severity),
-                              }),
-                              "cursor-pointer px-1.5 py-0 text-[10px] leading-4.5 tabular-nums transition-opacity",
-                              active ? "opacity-100" : "opacity-35 line-through",
+                              "inline-flex cursor-pointer items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10.5px] leading-4 font-medium tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+                              active
+                                ? "border-border bg-selection text-foreground"
+                                : "border-border bg-background text-muted-foreground opacity-55 line-through hover:bg-accent hover:text-foreground",
                             )}
                           >
-                            {sevLabel} {severityCounts[severity]}
+                            <span
+                              aria-hidden
+                              className={cn(
+                                "size-1.5 shrink-0 rounded-full",
+                                severityDotClass(severity),
+                              )}
+                            />
+                            <span>{sevLabel}</span>
+                            <span className="font-mono text-[10px] text-foreground-secondary">
+                              {severityCounts[severity]}
+                            </span>
                           </button>
                         );
                       })}
@@ -771,7 +738,7 @@ export function LeftCaseRail({
                         <SelectTrigger
                           size="xs"
                           aria-label={copy.rail.filterKindAria}
-                          className="min-w-0 flex-1 border-border bg-background text-[11px]"
+                          className="min-w-0 flex-1 border-border bg-background text-[11px] text-foreground"
                         >
                           <SelectValue
                             placeholder={copy.rail.allEvidenceKinds}
@@ -783,7 +750,7 @@ export function LeftCaseRail({
                           </SelectItem>
                           {kindOptions.map((kind) => (
                             <SelectItem key={kind} value={kind}>
-                              {formatEvidenceKind(kind, copy)}
+                              {localizeEvidenceKind(kind, language)}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -795,7 +762,7 @@ export function LeftCaseRail({
                           variant="ghost"
                           size="xs"
                           onClick={clearFilters}
-                          className="h-6 shrink-0 px-1.5 text-[11px] text-primary"
+                          className="h-6 shrink-0 px-1.5 text-[11px] text-foreground-secondary hover:text-foreground"
                         >
                           {copy.rail.resetFilters}
                         </Button>
@@ -807,11 +774,11 @@ export function LeftCaseRail({
                     <div
                       role="alert"
                       aria-label={copy.rail.detectorErrorsTitle}
-                      className="rounded-md border border-sev-medium-border bg-sev-medium-bg p-2 text-[11px]"
+                      className="rounded-md border border-border bg-muted p-2 text-[11px]"
                     >
-                      <div className="flex items-center gap-1.5 font-semibold text-sev-medium">
+                      <div className="flex items-center gap-1.5 font-semibold text-foreground">
                         <TriangleAlert
-                          className="size-3.5 shrink-0"
+                          className="size-3.5 shrink-0 text-sev-medium"
                           aria-hidden
                         />
                         <span>
@@ -819,7 +786,7 @@ export function LeftCaseRail({
                           {detectorErrors.length})
                         </span>
                       </div>
-                      <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-4 font-mono text-[10px] text-foreground/80">
+                      <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-4 font-mono text-[10px] text-foreground-secondary">
                         {detectorErrors.map(([detector, message]) => {
                           const detLabel = getDetectorLabel(detector, language);
                           return (
@@ -828,8 +795,9 @@ export function LeftCaseRail({
                               title={`${detLabel} (${detector}): ${message}`}
                               className="break-words"
                             >
-                              <strong className="font-semibold">
-                                {detLabel}:
+                              <strong className="font-semibold text-foreground">
+                                {detLabel}
+                                {language === "zh" ? "：" : ":"}
                               </strong>{" "}
                               {message}
                             </li>
@@ -876,6 +844,14 @@ export function LeftCaseRail({
                           issue.primary_detector,
                           language,
                         );
+                        const localizedIssueTitle = localizeIssueTitle(
+                          issue.title,
+                          language,
+                        );
+                        const localizedIssueKind = localizeEvidenceKind(
+                          issue.kind,
+                          language,
+                        );
 
                         return (
                           <article
@@ -885,13 +861,10 @@ export function LeftCaseRail({
                             data-severity={issue.severity}
                             data-selected={isSelected ? "true" : "false"}
                             className={cn(
-                              "rounded-md border border-l-[3px] p-1.5 transition-colors",
+                              "rounded-md border p-2 transition-colors",
                               isSelected
-                                ? "border-primary/70 border-l-primary bg-sev-low-bg/75 shadow-2xs"
-                                : cn(
-                                    "border-border bg-background hover:border-input",
-                                    severityLeftBorderClass(issue.severity),
-                                  ),
+                                ? "border-foreground/40 bg-selection/60"
+                                : "border-border bg-background hover:bg-accent",
                             )}
                           >
                             <div className="flex items-start gap-1">
@@ -902,8 +875,17 @@ export function LeftCaseRail({
                                 aria-expanded={isExpanded}
                                 aria-label={
                                   language === "zh"
-                                    ? `${isExpanded ? "收起" : "展开"}「${issue.title}」的关联发现`
-                                    : `${isExpanded ? "Collapse" : "Expand"} member findings for ${issue.title}`
+                                    ? `${isExpanded ? "收起" : "展开"}「${localizedIssueTitle}」的关联发现`
+                                    : `${isExpanded ? "Collapse" : "Expand"} member findings for ${localizedIssueTitle}`
+                                }
+                                title={
+                                  language === "zh"
+                                    ? isExpanded
+                                      ? "收起关联发现"
+                                      : "展开关联发现"
+                                    : isExpanded
+                                      ? "Collapse member findings"
+                                      : "Expand member findings"
                                 }
                                 onClick={() =>
                                   toggleIssueExpanded(issue.issue_id)
@@ -929,27 +911,37 @@ export function LeftCaseRail({
                                 onClick={() => onSelectIssue(issue)}
                                 className="min-w-0 flex-1 cursor-pointer text-left text-foreground focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-ring"
                               >
-                                <span className="flex flex-wrap items-center gap-1">
-                                  <Badge
-                                    variant={severityBadgeVariant(
-                                      issue.severity,
+                                <span className="flex flex-wrap items-center gap-1.5">
+                                  <span
+                                    aria-hidden
+                                    className={cn(
+                                      "size-1.5 shrink-0 rounded-full",
+                                      severityDotClass(issue.severity),
                                     )}
-                                    className="px-1.5 py-0 text-[9.5px] leading-4"
-                                  >
+                                  />
+                                  <span className="text-[10.5px] font-medium text-foreground-secondary">
                                     {getSeverityLabel(issue.severity, language)}
-                                  </Badge>
+                                  </span>
                                   <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
                                     ×{issue.member_count}
                                   </span>
                                 </span>
 
-                                <span className="mt-1 block text-[12px] leading-snug font-semibold break-words text-foreground">
-                                  {issue.title}
+                                <span
+                                  className="mt-1 block text-[12px] leading-snug font-semibold break-words text-foreground"
+                                  title={
+                                    language === "zh" &&
+                                    localizedIssueTitle !== issue.title
+                                      ? issue.title
+                                      : undefined
+                                  }
+                                >
+                                  {localizedIssueTitle}
                                 </span>
 
                                 <span
                                   className="mt-0.5 block truncate text-[10.5px] text-muted-foreground"
-                                  title={`${primaryDetectorLabel} (${issue.primary_detector}) · ${formatEvidenceKind(issue.kind, copy)}`}
+                                  title={`${primaryDetectorLabel} (${issue.primary_detector}) · ${localizedIssueKind}`}
                                 >
                                   {primaryDetectorLabel}
                                 </span>
@@ -962,9 +954,13 @@ export function LeftCaseRail({
                                     variant="ghost"
                                     size="icon-xs"
                                     data-testid="ask-issue-btn"
-                                    aria-label={`${copy.rail.askAboutIssue}: ${issue.title}`}
+                                    aria-label={
+                                      language === "zh"
+                                        ? `${copy.rail.askAboutIssue}：${localizedIssueTitle}`
+                                        : `${copy.rail.askAboutIssue}: ${localizedIssueTitle}`
+                                    }
                                     onClick={() => onAskAboutIssue(issue)}
-                                    className="size-5.5 shrink-0 text-muted-foreground hover:text-primary"
+                                    className="size-5.5 shrink-0 text-muted-foreground hover:text-foreground"
                                   >
                                     <MessageSquare
                                       className="size-3"
@@ -989,6 +985,21 @@ export function LeftCaseRail({
                                         finding.detector,
                                         language,
                                       );
+                                    const localizedFindingTitle =
+                                      localizeFindingTitle(
+                                        finding.title,
+                                        language,
+                                      );
+                                    const localizedFindingLoc =
+                                      localizeLocation(
+                                        finding.location,
+                                        language,
+                                      );
+                                    const localizedFindingKind =
+                                      localizeEvidenceKind(
+                                        finding.evidence.kind,
+                                        language,
+                                      );
                                     return (
                                       <button
                                         key={finding.finding_id}
@@ -1005,37 +1016,51 @@ export function LeftCaseRail({
                                         className={cn(
                                           "block w-full cursor-pointer rounded-[5px] border px-2 py-1 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring",
                                           isFindingSelected
-                                            ? "border-ring bg-sev-low-bg/85"
-                                            : "border-border bg-muted/50 hover:border-input hover:bg-accent/80",
+                                            ? "border-foreground/40 bg-selection/60"
+                                            : "border-border bg-muted hover:bg-accent",
                                         )}
                                       >
-                                        <span className="flex flex-wrap items-center gap-1">
-                                          <Badge
-                                            variant={severityBadgeVariant(
-                                              finding.severity,
+                                        <span className="flex flex-wrap items-center gap-1.5">
+                                          <span
+                                            aria-hidden
+                                            className={cn(
+                                              "size-1.5 shrink-0 rounded-full",
+                                              severityDotClass(
+                                                finding.severity,
+                                              ),
                                             )}
-                                            className="px-1.5 py-0 text-[9px] leading-3.5"
-                                          >
+                                          />
+                                          <span className="text-[10px] font-medium text-foreground-secondary">
                                             {getSeverityLabel(
                                               finding.severity,
                                               language,
                                             )}
-                                          </Badge>
+                                          </span>
                                           <span className="text-[9.5px] text-muted-foreground">
-                                            {formatEvidenceKind(
-                                              finding.evidence.kind,
-                                              copy,
-                                            )}
+                                            {localizedFindingKind}
                                           </span>
                                         </span>
-                                        <span className="mt-0.5 block text-[11px] leading-snug font-medium break-words text-foreground">
-                                          {finding.title}
+                                        <span
+                                          className="mt-0.5 block text-[11px] leading-snug font-medium break-words text-foreground"
+                                          title={
+                                            language === "zh" &&
+                                            localizedFindingTitle !==
+                                              finding.title
+                                              ? finding.title
+                                              : undefined
+                                          }
+                                        >
+                                          {localizedFindingTitle}
                                         </span>
                                         <span
-                                          className="mt-0.5 block truncate font-mono text-[10px] text-muted-foreground/80"
-                                          title={`${finding.location || finding.finding_id} · ${findingDetectorLabel} (${finding.detector})`}
+                                          className="mt-0.5 block truncate font-mono text-[10px] text-muted-foreground"
+                                          title={
+                                            localizedFindingLoc
+                                              ? `${localizedFindingLoc}${language === "zh" && finding.location && localizedFindingLoc !== finding.location ? ` (${finding.location})` : ""} · ${findingDetectorLabel} (${finding.detector})`
+                                              : `${finding.finding_id} · ${findingDetectorLabel} (${finding.detector})`
+                                          }
                                         >
-                                          {finding.location ||
+                                          {localizedFindingLoc ||
                                             findingDetectorLabel}
                                         </span>
                                       </button>
@@ -1048,7 +1073,7 @@ export function LeftCaseRail({
                                         ? `有 ${issue.member_count} 条关联发现暂不可用。`
                                         : "暂无关联发现。"
                                       : issue.member_count > 0
-                                        ? `${issue.member_count} member finding(s) unavailable.`
+                                        ? `${issue.member_count} member ${issue.member_count === 1 ? "finding" : "findings"} unavailable.`
                                         : "No member findings."}
                                   </p>
                                 )}

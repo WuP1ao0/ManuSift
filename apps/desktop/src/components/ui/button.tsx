@@ -4,19 +4,20 @@ import { Slot } from "radix-ui";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md text-[13px] font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[2px] focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md text-[13px] font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[2px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-[#1e6a99]",
+        default:
+          "bg-primary text-primary-foreground hover:bg-[#2b2b2b] disabled:bg-disabled-fill disabled:text-primary-foreground disabled:opacity-100",
         destructive:
-          "border border-sev-high-border bg-sev-high-bg text-sev-high hover:bg-[#fee4e2]",
+          "border border-border bg-muted text-destructive hover:bg-accent",
         outline:
-          "border border-input bg-background text-foreground shadow-2xs hover:bg-accent hover:text-accent-foreground",
+          "border border-border bg-background text-foreground hover:bg-muted",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-[#e9ebef]",
+          "border border-input bg-secondary text-secondary-foreground hover:bg-selection disabled:border-disabled-border disabled:bg-disabled-bg disabled:text-disabled-foreground disabled:opacity-100",
         ghost:
-          "text-[#374151] hover:bg-accent hover:text-accent-foreground data-[active=true]:border data-[active=true]:border-border data-[active=true]:bg-secondary data-[active=true]:text-foreground",
+          "text-foreground-secondary hover:bg-accent hover:text-foreground data-[active=true]:border data-[active=true]:border-border data-[active=true]:bg-selection data-[active=true]:text-foreground",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

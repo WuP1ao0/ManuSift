@@ -14,7 +14,7 @@
  *     from a capitalized `"Page N"` location string (e.g. `"Page 1 / image 0 ->
  *     Page 1 / image 1"` -> `page: 1` on a 1-page PDF).
  */
-import type { CalibratedFinding } from "./types";
+import type { CalibratedFinding, UiLanguage } from "./types";
 
 export const SI_PAGE_BASE = 1000;
 
@@ -22,11 +22,15 @@ export function isSiPage(page: number): boolean {
   return page >= SI_PAGE_BASE;
 }
 
-export function formatPageLabel(page: number): string {
+export function formatPageLabel(page: number, lang: UiLanguage = "en"): string {
   if (isSiPage(page)) {
-    return `SI p.${(page % SI_PAGE_BASE) + 1}`;
+    const siPageNumber = page - 999;
+    return lang === "zh"
+      ? `补充材料第 ${siPageNumber} 页`
+      : `SI Page ${siPageNumber}`;
   }
-  return `Page ${Math.max(0, page) + 1}`;
+  const pageNumber = Math.max(0, page) + 1;
+  return lang === "zh" ? `第 ${pageNumber} 页` : `Page ${pageNumber}`;
 }
 
 export function clampPageIndex(page: number, pageCount?: number | null): number {

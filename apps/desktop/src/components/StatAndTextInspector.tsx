@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from "react";
 import {
-  AlertTriangle,
   Calculator,
   Check,
   Copy,
@@ -9,7 +8,6 @@ import {
   FileText,
   Info,
   Quote,
-  ShieldAlert,
   Tag,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +29,18 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import {
+  localizeEvidenceKind,
+  localizeFindingDetail,
+  localizeFindingTitle,
+  localizeLocation,
+  localizeTechToken,
+} from "../lib/forensicTranslate";
+import {
+  getDetectorLabel,
+  getSeverityLabel,
+  getUiCopy,
+} from "../lib/i18n";
+import {
   extractPrimaryFindingPage,
   formatPageLabel,
   normalizeFindingPage,
@@ -42,107 +52,150 @@ import type {
   Severity,
   StatCheckEvidence,
   TextSpanEvidence,
+  UiLanguage,
 } from "../lib/types";
 
 export interface StatAndTextInspectorProps {
   finding: CalibratedFinding;
   onJumpToPage?: (page: number) => void;
   onVerifyStat?: (finding: CalibratedFinding) => void;
+  language?: UiLanguage;
+}
+
+interface BilingualText {
+  readonly zh: string;
+  readonly en: string;
 }
 
 interface MetadataAnomalyMatch {
-  label: string;
+  label: BilingualText;
   category: "editor" | "anomaly";
   tier: "high" | "medium";
-  reason: string;
+  reason: BilingualText;
   regex: RegExp;
 }
 
 const METADATA_PATTERNS: readonly MetadataAnomalyMatch[] = [
   {
-    label: "Adobe Photoshop",
+    label: { zh: "Adobe Photoshop", en: "Adobe Photoshop" },
     category: "editor",
     tier: "high",
-    reason: "Raster photo-manipulation editor detected in figure/PDF provenance.",
+    reason: {
+      zh: "在图像或 PDF 溯源元数据中检测到光栅图像编辑软件（Adobe Photoshop）。",
+      en: "Raster photo-manipulation editor detected in figure/PDF provenance.",
+    },
     regex: /adobe\s+photoshop|photoshop/i,
   },
   {
-    label: "GIMP",
+    label: { zh: "GIMP", en: "GIMP" },
     category: "editor",
     tier: "high",
-    reason: "Raster image editor detected in provenance metadata.",
+    reason: {
+      zh: "在溯源元数据中检测到光栅图像编辑软件（GIMP）。",
+      en: "Raster image editor detected in provenance metadata.",
+    },
     regex: /\bgimp\b/i,
   },
   {
-    label: "Affinity Photo",
+    label: { zh: "Affinity Photo", en: "Affinity Photo" },
     category: "editor",
     tier: "high",
-    reason: "Raster photo editor detected in provenance metadata.",
+    reason: {
+      zh: "在溯源元数据中检测到光栅图像编辑软件（Affinity Photo）。",
+      en: "Raster photo editor detected in provenance metadata.",
+    },
     regex: /affinity\s+photo/i,
   },
   {
-    label: "PaintShop Pro",
+    label: { zh: "PaintShop Pro", en: "PaintShop Pro" },
     category: "editor",
     tier: "high",
-    reason: "Raster image editor detected in provenance metadata.",
+    reason: {
+      zh: "在溯源元数据中检测到光栅图像编辑软件（PaintShop Pro）。",
+      en: "Raster image editor detected in provenance metadata.",
+    },
     regex: /paint\s*shop/i,
   },
   {
-    label: "AI Image Generator",
+    label: { zh: "AI 图像生成工具", en: "AI Image Generator" },
     category: "editor",
     tier: "high",
-    reason: "Generative AI tool signature detected in metadata.",
+    reason: {
+      zh: "在元数据中检测到生成式 AI 图像工具特征。",
+      en: "Generative AI tool signature detected in metadata.",
+    },
     regex: /midjourney|dall-?e|stable\s*diffusion|firefly|comfyui|automatic1111/i,
   },
   {
-    label: "Inverted Peer-Review Timeline",
+    label: { zh: "审稿时间线倒置", en: "Inverted Peer-Review Timeline" },
     category: "anomaly",
     tier: "high",
-    reason: "Peer-review milestone ordering is inverted or chronologically impossible.",
+    reason: {
+      zh: "同行评审关键时间节点顺序倒置或存在时间逻辑矛盾。",
+      en: "Peer-review milestone ordering is inverted or chronologically impossible.",
+    },
     regex:
       /inverted\s*(?:peer[- ]?review\s*)?timeline|timeline\s*invert|accepted\s*(?:before|prior\s*to)\s*received|published\s*(?:before|prior\s*to)\s*(?:accepted|received)|received\s*after\s*accepted|peer[- ]?review\s*timeline/i,
   },
   {
-    label: "Backdated / Anomalous Date",
+    label: { zh: "日期倒签/异常", en: "Backdated / Anomalous Date" },
     category: "anomaly",
     tier: "high",
-    reason: "Document creation or modification timestamp shows backdating or date inconsistency.",
+    reason: {
+      zh: "文档创建时间或修改时间戳存在倒签或日期不一致。",
+      en: "Document creation or modification timestamp shows backdating or date inconsistency.",
+    },
     regex:
       /backdat(?:ed|ing)?|creation\s*date.*after|mod\s*date.*before|future\s*date|timestamp\s*(?:mismatch|anomal|inconsisten)|date\s*mismatch/i,
   },
   {
-    label: "BioRender",
+    label: { zh: "BioRender", en: "BioRender" },
     category: "editor",
     tier: "medium",
-    reason: "Illustration platform (BioRender) signature detected in figure/PDF metadata.",
+    reason: {
+      zh: "在图像或 PDF 元数据中检测到科研绘图平台（BioRender）特征。",
+      en: "Illustration platform (BioRender) signature detected in figure/PDF metadata.",
+    },
     regex: /\bbiorender\b/i,
   },
   {
-    label: "XMP Edit History",
+    label: { zh: "XMP 编辑历史", en: "XMP Edit History" },
     category: "anomaly",
     tier: "medium",
-    reason: "Embedded XMP edit history or authoring provenance entries detected.",
+    reason: {
+      zh: "检测到嵌入的 XMP 编辑历史或制作溯源记录。",
+      en: "Embedded XMP edit history or authoring provenance entries detected.",
+    },
     regex: /\bxmp\b|xmp:creatortool|xmpmm:history|stevt:|photoshop:history|xmp\s+history/i,
   },
   {
-    label: "CorelDRAW",
+    label: { zh: "CorelDRAW", en: "CorelDRAW" },
     category: "editor",
     tier: "medium",
-    reason: "Graphics editing suite detected in document metadata.",
+    reason: {
+      zh: "在文档元数据中检测到图形编辑套件（CorelDRAW）。",
+      en: "Graphics editing suite detected in document metadata.",
+    },
     regex: /corel\s*draw|corel\s*photo/i,
   },
   {
-    label: "Adobe Illustrator",
+    label: { zh: "Adobe Illustrator", en: "Adobe Illustrator" },
     category: "editor",
     tier: "medium",
-    reason: "Vector/figure editing tool detected in provenance metadata.",
+    reason: {
+      zh: "在溯源元数据中检测到矢量/图像编辑工具（Adobe Illustrator）。",
+      en: "Vector/figure editing tool detected in provenance metadata.",
+    },
     regex: /adobe\s+illustrator/i,
   },
   {
-    label: "Canva",
+    label: { zh: "Canva", en: "Canva" },
     category: "editor",
     tier: "medium",
-    reason: "Graphic design software detected in document metadata.",
+    reason: {
+      zh: "在文档元数据中检测到平面设计软件（Canva）。",
+      en: "Graphic design software detected in document metadata.",
+    },
     regex: /\bcanva\b/i,
   },
 ];
@@ -162,27 +215,96 @@ function severityBadgeVariant(
   }
 }
 
-function humanizeCode(raw: string): string {
-  const known: Record<string, string> = {
-    stat_pvalue: "p-Value Consistency",
-    stat_grim: "GRIM Granularity Test",
-    stat_grimmer: "GRIMMER SD Test",
-    stat_sprite: "SPRITE Distribution",
-    figure_grim: "Figure GRIM Check",
-    figure_stat_text: "Figure Stat Text Check",
-    text_tortured_phrases: "Tortured Phrase",
-    text_patterns: "Text Pattern Anomaly",
-    paper_mill_template: "Paper-Mill Template",
-    paper_mill_authorship: "Paper-Mill Authorship",
-    cited_retraction: "Cited Retracted Paper",
-    data_availability_concern: "Data Availability Concern",
-  };
-  if (known[raw]) {
-    return known[raw];
+function severityDotClass(severity: Severity): string {
+  switch (severity) {
+    case "high":
+      return "bg-sev-high";
+    case "medium":
+      return "bg-sev-medium";
+    case "low":
+      return "bg-sev-low";
+    default:
+      return "bg-sev-info";
   }
-  return raw
-    .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+const EXTRA_INSPECTOR_TOKENS: Readonly<Record<string, BilingualText>> = {
+  stat_grimmer: { zh: "GRIMMER 标准差检验", en: "GRIMMER SD Test" },
+  t_test: { zh: "t 检验", en: "t-test" },
+  f_test: { zh: "F 检验", en: "F-test" },
+  z_test: { zh: "z 检验", en: "z-test" },
+  r_test: { zh: "相关系数 r 检验", en: "Correlation r-test" },
+  chi2: { zh: "χ² 检验", en: "Chi-Square Test" },
+  chi_square: { zh: "χ² 检验", en: "Chi-Square Test" },
+  anova: { zh: "方差分析 (ANOVA)", en: "ANOVA" },
+  correlation: { zh: "相关性检验", en: "Correlation" },
+  test_statistic: { zh: "检验统计量", en: "Test Statistic" },
+  stat_value: { zh: "统计量数值", en: "Statistic Value" },
+  df: { zh: "自由度 (df)", en: "df" },
+  df1: { zh: "分子自由度 (df1)", en: "df1" },
+  df2: { zh: "分母自由度 (df2)", en: "df2" },
+  reported_p: { zh: "报告 p 值", en: "Reported p-value" },
+  recomputed_p: { zh: "复算 p 值", en: "Recomputed p-value" },
+  reported_value: { zh: "报告值", en: "Reported Value" },
+  recomputed_value: { zh: "复算值", en: "Recomputed Value" },
+  decision_error: { zh: "判定错误", en: "Decision Error" },
+  delta: { zh: "差值 (Δ)", en: "Delta" },
+  abs_delta: { zh: "绝对差值 (|Δ|)", en: "Abs Delta" },
+  sample_n: { zh: "样本量 (N)", en: "Sample Size (N)" },
+  n: { zh: "样本量 (N)", en: "N" },
+  mean: { zh: "均值", en: "Mean" },
+  sd: { zh: "标准差 (SD)", en: "SD" },
+  page: { zh: "页码", en: "Page" },
+  pages: { zh: "页码列表", en: "Pages" },
+  count: { zh: "计数", en: "Count" },
+  total: { zh: "总数", en: "Total" },
+  score: { zh: "评分", en: "Score" },
+  confidence: { zh: "置信度", en: "Confidence" },
+  similarity: { zh: "相似度", en: "Similarity" },
+  distance: { zh: "距离", en: "Distance" },
+  phrase: { zh: "短语", en: "Phrase" },
+  matched_phrase: { zh: "命中短语", en: "Matched Phrase" },
+  pattern: { zh: "模式", en: "Pattern" },
+  source_file: { zh: "源文件", en: "Source File" },
+  file: { zh: "文件", en: "File" },
+  location: { zh: "位置", en: "Location" },
+  severity: { zh: "严重度", en: "Severity" },
+  status: { zh: "状态", en: "Status" },
+  reason: { zh: "原因", en: "Reason" },
+  detail: { zh: "详情", en: "Detail" },
+  summary: { zh: "摘要", en: "Summary" },
+  producer: { zh: "生成程序 (Producer)", en: "Producer" },
+  creator: { zh: "创建程序 (Creator)", en: "Creator" },
+  creation_date: { zh: "创建日期", en: "Creation Date" },
+  mod_date: { zh: "修改日期", en: "Modification Date" },
+  author: { zh: "作者", en: "Author" },
+  title: { zh: "标题", en: "Title" },
+  revisions: { zh: "修订次数", en: "Revisions" },
+  eof_count: { zh: "%%EOF 计数", en: "%%EOF Count" },
+  cell_line: { zh: "细胞系", en: "Cell Line" },
+  primer: { zh: "引物序列", en: "Primer" },
+  sequence: { zh: "核酸序列", en: "Sequence" },
+  retracted_doi: { zh: "撤稿文献 DOI", en: "Retracted DOI" },
+  table_id: { zh: "表格 ID", en: "Table ID" },
+  sheet: { zh: "工作表", en: "Sheet" },
+  cell: { zh: "单元格", en: "Cell" },
+  formula: { zh: "公式", en: "Formula" },
+  rows: { zh: "行数", en: "Rows" },
+  columns: { zh: "列数", en: "Columns" },
+  expected: { zh: "期望值", en: "Expected" },
+  observed: { zh: "观测值", en: "Observed" },
+};
+
+function localizeCodeLabel(raw: string, language: UiLanguage): string {
+  const key = (raw ?? "").trim().toLowerCase();
+  if (!key) {
+    return "";
+  }
+  const extra = EXTRA_INSPECTOR_TOKENS[key];
+  if (extra) {
+    return extra[language];
+  }
+  return localizeTechToken(raw, language);
 }
 
 function formatNumericValue(value: number | null | undefined): string {
@@ -223,7 +345,6 @@ function escapeRegExp(input: string): string {
 function renderHighlightedText(
   text: string,
   pattern: string | RegExp | null | undefined,
-  severity: Severity,
 ): React.ReactNode {
   if (!pattern) {
     return text;
@@ -247,10 +368,7 @@ function renderHighlightedText(
     return text;
   }
 
-  const markClass =
-    severity === "high"
-      ? "rounded-[4px] border border-sev-high-border bg-sev-high-bg px-1 py-0 font-semibold text-sev-high"
-      : "rounded-[4px] border border-sev-medium-border bg-sev-medium-bg px-1 py-0 font-semibold text-sev-medium";
+  const markClass = "rounded bg-selection px-1 font-medium text-foreground";
 
   return parts.map((part, idx) => {
     if (idx % 2 === 1) {
@@ -267,25 +385,31 @@ function renderHighlightedText(
 function CalibrationBadge({
   original,
   finalSeverity,
+  language,
 }: {
   original: Severity | null | undefined;
   finalSeverity: Severity;
+  language: UiLanguage;
 }): React.JSX.Element {
+  const copy = getUiCopy(language).statInspector;
+  const finalLabel = getSeverityLabel(finalSeverity, language);
+
   if (!original) {
     return (
       <Badge variant={severityBadgeVariant(finalSeverity)}>
-        {finalSeverity}
+        {finalLabel}
       </Badge>
     );
   }
+  const origLabel = getSeverityLabel(original, language);
   const changed = original !== finalSeverity;
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/70 py-0.5 pr-1 pl-2 text-[11px]"
+      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted py-0.5 pr-1 pl-2 text-[11px]"
       title={
         changed
-          ? `Calibrated from ${original} to ${finalSeverity}`
-          : `Confirmed severity: ${finalSeverity}`
+          ? copy.calibratedFromTo(origLabel, finalLabel)
+          : copy.confirmedSeverity(finalLabel)
       }
     >
       <span
@@ -294,13 +418,13 @@ function CalibrationBadge({
           changed && "line-through",
         )}
       >
-        {original}
+        {origLabel}
       </span>
       <span className="text-muted-foreground/70" aria-hidden>
         →
       </span>
       <Badge variant={severityBadgeVariant(finalSeverity)} className="py-0 text-[10.5px]">
-        {finalSeverity}
+        {finalLabel}
       </Badge>
     </span>
   );
@@ -310,15 +434,23 @@ function InspectorHeader({
   finding,
   kindLabel,
   page,
+  language,
   onJumpToPage,
   extraAction,
 }: {
   finding: CalibratedFinding;
   kindLabel: string;
   page: number | null;
+  language: UiLanguage;
   onJumpToPage?: (page: number) => void;
   extraAction?: React.ReactNode;
 }): React.JSX.Element {
+  const copy = getUiCopy(language).statInspector;
+  const localizedTitle = localizeFindingTitle(finding.title, language);
+  const localizedLocation = finding.location
+    ? localizeLocation(finding.location, language)
+    : "";
+
   return (
     <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2.5 p-0">
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -326,9 +458,14 @@ function InspectorHeader({
           <CalibrationBadge
             original={finding.original_severity}
             finalSeverity={finding.severity}
+            language={language}
           />
-          <Badge variant="outline" className="font-mono text-[10.5px] font-medium">
-            {finding.detector}
+          <Badge
+            variant="outline"
+            className="font-mono text-[10.5px] font-medium"
+            title={language === "zh" ? finding.detector : undefined}
+          >
+            {getDetectorLabel(finding.detector, language)}
           </Badge>
           <Badge variant="secondary" className="text-[10.5px]">
             {kindLabel}
@@ -338,15 +475,22 @@ function InspectorHeader({
           </span>
         </div>
 
-        <CardTitle className="font-serif text-[15.5px] font-semibold leading-snug text-foreground">
-          {finding.title}
+        <CardTitle
+          className="font-serif text-[15.5px] font-semibold leading-snug text-foreground"
+          title={language === "zh" ? finding.title : undefined}
+        >
+          {localizedTitle}
         </CardTitle>
 
         {finding.location ? (
           <div className="text-xs text-muted-foreground">
-            Location:{" "}
-            <span className="font-mono text-[11.5px] text-foreground/85">
-              {finding.location}
+            {copy.locationLabel}
+            {language === "zh" ? "：" : ": "}
+            <span
+              className="font-mono text-[11.5px] text-foreground/85"
+              title={language === "zh" ? finding.location : undefined}
+            >
+              {localizedLocation}
             </span>
           </div>
         ) : null}
@@ -362,7 +506,7 @@ function InspectorHeader({
             onClick={() => onJumpToPage(page)}
           >
             <ExternalLink className="size-3" aria-hidden />
-            Jump to {formatPageLabel(page)}
+            {copy.jumpToPage(formatPageLabel(page, language))}
           </Button>
         ) : null}
       </div>
@@ -374,12 +518,14 @@ function InspectorHeader({
 /* 1. StatCheckCard                                                   */
 /* ------------------------------------------------------------------ */
 
-type StatCheckEvidenceWithOptionalDecisionError = StatCheckEvidence & {
+type StatCheckEvidenceWithOptionalFields = StatCheckEvidence & {
   decision_error?: boolean | null;
   decision_error_at_0_05?: boolean | null;
+  test_statistic?: number | string | null;
+  df?: number | string | null;
 };
 
-function analyzeStatCheck(evidence: StatCheckEvidenceWithOptionalDecisionError): {
+function analyzeStatCheck(evidence: StatCheckEvidenceWithOptionalFields): {
   absDelta: number | null;
   signedDelta: number | null;
   isPValueTest: boolean;
@@ -452,19 +598,23 @@ function analyzeStatCheck(evidence: StatCheckEvidenceWithOptionalDecisionError):
 function StatCheckCard({
   finding,
   evidence,
+  language,
   onJumpToPage,
   onVerifyStat,
 }: {
   finding: CalibratedFinding;
   evidence: StatCheckEvidence;
+  language: UiLanguage;
   onJumpToPage?: (page: number) => void;
   onVerifyStat?: (finding: CalibratedFinding) => void;
 }): React.JSX.Element {
+  const copy = getUiCopy(language).statInspector;
+  const extEvidence = evidence as StatCheckEvidenceWithOptionalFields;
   const [copied, setCopied] = useState(false);
   const page =
     normalizeFindingPage(evidence.page, finding, "single") ??
     extractPrimaryFindingPage(finding);
-  const analysis = useMemo(() => analyzeStatCheck(evidence), [evidence]);
+  const analysis = useMemo(() => analyzeStatCheck(extEvidence), [extEvidence]);
   const hasDecisionError =
     analysis.alphaReversal !== null || analysis.explicitDecisionError;
 
@@ -507,12 +657,17 @@ function StatCheckCard({
     Boolean(finding.evidence_summary) &&
     finding.evidence_summary.trim() !== (evidence.reported_text || "").trim();
 
+  const localizedTestType = localizeCodeLabel(evidence.test_type, language);
+  const formattedReported = formatNumericValue(evidence.reported_value);
+  const formattedRecomputed = formatNumericValue(evidence.recomputed_value);
+
   return (
-    <Card className="gap-3 border-border bg-background p-3.5 shadow-2xs">
+    <Card className="gap-3 border-border bg-card p-3.5 shadow-none">
       <InspectorHeader
         finding={finding}
-        kindLabel={humanizeCode(evidence.test_type)}
+        kindLabel={localizedTestType}
         page={page}
+        language={language}
         onJumpToPage={onJumpToPage}
         extraAction={
           onVerifyStat ? (
@@ -523,7 +678,7 @@ function StatCheckCard({
               onClick={() => onVerifyStat(finding)}
             >
               <Calculator className="size-3" aria-hidden />
-              Verify in Agent
+              {copy.verifyInAgent}
             </Button>
           ) : null
         }
@@ -536,24 +691,31 @@ function StatCheckCard({
         {hasDecisionError ? (
           <div
             role="alert"
-            className="flex items-start gap-2.5 rounded-md border border-sev-high-border bg-sev-high-bg px-3 py-2.5 text-sev-high"
+            className="flex items-start gap-2.5 rounded-md border border-border bg-muted px-3 py-2.5 text-foreground"
           >
-            <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <span
+              className="mt-1.5 size-1.5 shrink-0 rounded-full bg-sev-high"
+              aria-hidden
+            />
             <div className="flex flex-col gap-0.5 text-xs leading-relaxed">
               <div className="flex flex-wrap items-center gap-1.5">
-                <strong className="font-semibold">
-                  Significance Reversal at α = 0.05 (Decision Error)
+                <strong className="font-semibold text-foreground">
+                  {copy.significanceReversalTitle}
                 </strong>
                 <Badge variant="sevHigh" className="px-1.5 py-0 text-[10px]">
-                  decision_error
+                  {copy.decisionErrorBadge}
                 </Badge>
               </div>
-              <span className="text-sev-high/90">
+              <span className="text-foreground-secondary">
                 {analysis.alphaReversal?.direction === "claimed_sig_actually_nonsig"
-                  ? `Paper reports a statistically significant result (p = ${formatNumericValue(evidence.reported_value)} < 0.05), whereas recomputation yields a non-significant value (p = ${formatNumericValue(evidence.recomputed_value)} ≥ 0.05).`
-                  : analysis.alphaReversal?.direction === "claimed_nonsig_actually_sig"
-                    ? `Paper reports a non-significant result (p = ${formatNumericValue(evidence.reported_value)} ≥ 0.05), whereas recomputation yields a significant value (p = ${formatNumericValue(evidence.recomputed_value)} < 0.05).`
-                    : `Reported statistic (${formatNumericValue(evidence.reported_value)}) and recomputed value (${formatNumericValue(evidence.recomputed_value)}) cross the α = 0.05 significance threshold.`}
+                  ? copy.reversalClaimedSig(formattedReported, formattedRecomputed)
+                  : analysis.alphaReversal?.direction ===
+                      "claimed_nonsig_actually_sig"
+                    ? copy.reversalClaimedNonSig(
+                        formattedReported,
+                        formattedRecomputed,
+                      )
+                    : copy.reversalGeneric(formattedReported, formattedRecomputed)}
               </span>
             </div>
           </div>
@@ -561,39 +723,36 @@ function StatCheckCard({
 
         {/* Side-by-Side Comparison Boxes: Reported vs Recomputed vs Delta/n */}
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <div className="flex flex-col gap-1 rounded-md border border-border bg-muted/40 px-3 py-2.5">
+          <div className="flex flex-col gap-1 rounded-md border border-border bg-muted px-3 py-2.5">
             <span className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
-              Reported Value
+              {copy.reportedLabel}
             </span>
             <span className="font-mono text-xl font-bold leading-tight text-foreground tabular-nums">
-              {formatNumericValue(evidence.reported_value)}
+              {formattedReported}
             </span>
             {analysis.isPValueTest && evidence.reported_value != null ? (
               <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
                 {evidence.reported_value < 0.05
-                  ? "p < 0.05 (significant)"
-                  : "p ≥ 0.05 (n.s.)"}
+                  ? copy.significantTag
+                  : copy.nonSignificantTag}
               </span>
             ) : null}
           </div>
 
-          <div
-            className={cn(
-              "flex flex-col gap-1 rounded-md border px-3 py-2.5",
-              hasDecisionError
-                ? "border-sev-high-border bg-sev-high-bg"
-                : analysis.absDelta !== null && analysis.absDelta > 0
-                  ? "border-sev-medium-border bg-sev-medium-bg"
-                  : "border-border bg-muted/40",
-            )}
-          >
-            <span
-              className={cn(
-                "text-[10.5px] font-semibold uppercase tracking-[0.05em]",
-                hasDecisionError ? "text-sev-high" : "text-muted-foreground",
-              )}
-            >
-              Recomputed Value
+          <div className="flex flex-col gap-1 rounded-md border border-border bg-muted px-3 py-2.5">
+            <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+              {hasDecisionError ? (
+                <span
+                  className="size-1.5 shrink-0 rounded-full bg-sev-high"
+                  aria-hidden
+                />
+              ) : analysis.absDelta !== null && analysis.absDelta > 0 ? (
+                <span
+                  className="size-1.5 shrink-0 rounded-full bg-sev-medium"
+                  aria-hidden
+                />
+              ) : null}
+              {copy.recomputedLabel}
             </span>
             <span
               className={cn(
@@ -605,26 +764,21 @@ function StatCheckCard({
                     : "text-foreground",
               )}
             >
-              {formatNumericValue(evidence.recomputed_value)}
+              {formattedRecomputed}
             </span>
             {analysis.isPValueTest && evidence.recomputed_value != null ? (
-              <span
-                className={cn(
-                  "font-mono text-[11px] tabular-nums",
-                  hasDecisionError ? "text-sev-high" : "text-muted-foreground",
-                )}
-              >
+              <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
                 {evidence.recomputed_value < 0.05
-                  ? "p < 0.05 (significant)"
-                  : "p ≥ 0.05 (n.s.)"}
+                  ? copy.significantTag
+                  : copy.nonSignificantTag}
               </span>
             ) : null}
           </div>
 
-          <div className="flex flex-col justify-between gap-2 rounded-md border border-border bg-background px-3 py-2.5">
+          <div className="flex flex-col justify-between gap-2 rounded-md border border-border bg-card px-3 py-2.5">
             <div className="flex flex-col gap-0.5">
               <span className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
-                Discrepancy |Δ|
+                {copy.discrepancyLabel}
               </span>
               <span className="font-mono text-base font-bold text-foreground tabular-nums">
                 {analysis.absDelta !== null
@@ -633,7 +787,7 @@ function StatCheckCard({
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-xs">
-              <span className="text-muted-foreground">Sample Size</span>
+              <span className="text-muted-foreground">{copy.sampleSizeLabel}</span>
               <span className="font-mono font-semibold text-foreground tabular-nums">
                 {evidence.sample_n != null ? `n = ${evidence.sample_n}` : "—"}
               </span>
@@ -645,33 +799,33 @@ function StatCheckCard({
         {analysis.isPValueTest &&
         evidence.reported_value != null &&
         evidence.recomputed_value != null ? (
-          <div className="flex flex-col gap-2 rounded-md border border-border bg-background px-3 py-2.5">
+          <div className="flex flex-col gap-2 rounded-md border border-border bg-card px-3 py-2.5">
             <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
               <span>p = 0</span>
               <span className="font-semibold text-foreground/85">
-                α = 0.05 threshold
+                {copy.alphaThresholdLabel}
               </span>
               <span>p = {scaleMax}</span>
             </div>
-            <div className="relative h-4 rounded-full border border-border bg-secondary">
+            <div className="relative h-4 rounded-full border border-border bg-muted">
               {/* Significant zone [0, 0.05] */}
               <div
-                className="absolute inset-y-0 left-0 rounded-l-full border-r-2 border-dashed border-sev-high bg-sev-low-bg"
+                className="absolute inset-y-0 left-0 rounded-l-full border-r-2 border-dashed border-sev-high bg-secondary/80"
                 style={{ width: `${(0.05 / scaleMax) * 100}%` }}
               />
               {/* Reported marker */}
               <div
-                title={`Reported: ${formatNumericValue(evidence.reported_value)}`}
-                className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-primary shadow-xs"
+                title={copy.reportedMarkerTooltip(formattedReported)}
+                className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-primary"
                 style={{
                   left: `${Math.min(100, (evidence.reported_value / scaleMax) * 100)}%`,
                 }}
               />
               {/* Recomputed marker */}
               <div
-                title={`Recomputed: ${formatNumericValue(evidence.recomputed_value)}`}
+                title={copy.recomputedMarkerTooltip(formattedRecomputed)}
                 className={cn(
-                  "absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[2px] border-2 border-background shadow-xs",
+                  "absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[2px] border-2 border-card",
                   hasDecisionError ? "bg-sev-high" : "bg-sev-medium",
                 )}
                 style={{
@@ -681,17 +835,17 @@ function StatCheckCard({
             </div>
             <div className="flex flex-wrap items-center gap-3.5 font-mono text-[11px] text-muted-foreground tabular-nums">
               <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block size-2 rounded-full bg-primary" />
-                Reported ({formatNumericValue(evidence.reported_value)})
+                <span className="inline-block size-1.5 rounded-full bg-primary" />
+                {copy.reportedLegend(formattedReported)}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span
                   className={cn(
-                    "inline-block size-2 rounded-[2px]",
+                    "inline-block size-1.5 rounded-full",
                     hasDecisionError ? "bg-sev-high" : "bg-sev-medium",
                   )}
                 />
-                Recomputed ({formatNumericValue(evidence.recomputed_value)})
+                {copy.recomputedLegend(formattedRecomputed)}
               </span>
             </div>
           </div>
@@ -703,29 +857,54 @@ function StatCheckCard({
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className="w-[36%] border-r border-border bg-muted">
-                  Metric
+                  {copy.metricHeader}
                 </TableHead>
-                <TableHead className="bg-muted">Value</TableHead>
+                <TableHead className="bg-muted">{copy.valueHeader}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               <TableRow>
                 <TableCell className="border-r border-border font-medium text-muted-foreground">
-                  Test Type
+                  {copy.testTypeLabel}
                 </TableCell>
-                <TableCell className="font-mono text-foreground">
-                  {humanizeCode(evidence.test_type)}{" "}
-                  <span className="text-muted-foreground">
-                    ({evidence.test_type})
-                  </span>
+                <TableCell
+                  className="font-mono text-foreground"
+                  title={evidence.test_type}
+                >
+                  {localizedTestType}
                 </TableCell>
               </TableRow>
+              {extEvidence.test_statistic !== null &&
+              extEvidence.test_statistic !== undefined ? (
+                <TableRow>
+                  <TableCell className="border-r border-border font-medium text-muted-foreground">
+                    {copy.testStatisticLabel}
+                  </TableCell>
+                  <TableCell className="font-mono text-foreground tabular-nums">
+                    {typeof extEvidence.test_statistic === "number"
+                      ? formatNumericValue(extEvidence.test_statistic)
+                      : extEvidence.test_statistic}
+                  </TableCell>
+                </TableRow>
+              ) : null}
+              {extEvidence.df !== null && extEvidence.df !== undefined ? (
+                <TableRow>
+                  <TableCell className="border-r border-border font-medium text-muted-foreground">
+                    {copy.dfLabel}
+                  </TableCell>
+                  <TableCell className="font-mono text-foreground tabular-nums">
+                    {typeof extEvidence.df === "number"
+                      ? formatNumericValue(extEvidence.df)
+                      : extEvidence.df}
+                  </TableCell>
+                </TableRow>
+              ) : null}
               <TableRow>
                 <TableCell className="border-r border-border font-medium text-muted-foreground">
-                  Reported vs Recomputed
+                  {copy.reportedVsRecomputedLabel}
                 </TableCell>
                 <TableCell className="font-mono text-foreground tabular-nums">
-                  {formatNumericValue(evidence.reported_value)} →{" "}
+                  {formattedReported} →{" "}
                   <span
                     className={cn(
                       "font-semibold",
@@ -736,13 +915,13 @@ function StatCheckCard({
                           : "text-foreground",
                     )}
                   >
-                    {formatNumericValue(evidence.recomputed_value)}
+                    {formattedRecomputed}
                   </span>
                 </TableCell>
               </TableRow>
               <TableRow>
                 <TableCell className="border-r border-border font-medium text-muted-foreground">
-                  Discrepancy (Signed / |Δ|)
+                  {copy.discrepancySignedLabel}
                 </TableCell>
                 <TableCell className="font-mono text-foreground tabular-nums">
                   {formatSignedDelta(analysis.signedDelta)} (|Δ| ={" "}
@@ -751,7 +930,7 @@ function StatCheckCard({
               </TableRow>
               <TableRow>
                 <TableCell className="border-r border-border font-medium text-muted-foreground">
-                  Sample Size (n)
+                  {copy.sampleSizeShort}
                 </TableCell>
                 <TableCell className="font-mono text-foreground tabular-nums">
                   {evidence.sample_n != null ? evidence.sample_n : "—"}
@@ -766,7 +945,7 @@ function StatCheckCard({
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
               <Quote className="size-3" aria-hidden />
-              Verbatim Reported Text
+              {copy.verbatimReportedText}
             </span>
             {evidence.reported_text ? (
               <Button
@@ -780,21 +959,39 @@ function StatCheckCard({
                 ) : (
                   <Copy className="size-3" aria-hidden />
                 )}
-                {copied ? "Copied" : "Copy"}
+                {copied ? copy.copied : copy.copy}
               </Button>
             ) : null}
           </div>
-          <blockquote className="m-0 rounded-md border border-border border-l-[3px] border-l-primary bg-muted/40 px-3 py-2 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words text-foreground">
-            {evidence.reported_text ||
-              finding.evidence_summary ||
-              "No verbatim excerpt recorded."}
+          <blockquote
+            className="m-0 rounded-md border border-border bg-muted px-3 py-2 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words text-foreground"
+            title={
+              !evidence.reported_text &&
+              language === "zh" &&
+              finding.evidence_summary
+                ? finding.evidence_summary
+                : undefined
+            }
+          >
+            {evidence.reported_text
+              ? evidence.reported_text
+              : finding.evidence_summary
+                ? localizeFindingDetail(finding.evidence_summary, language)
+                : copy.noVerbatimExcerpt}
           </blockquote>
         </div>
 
         {showSeparateSummary ? (
-          <div className="rounded-md border border-border bg-background px-3 py-2 text-xs leading-relaxed text-foreground/85">
-            <strong className="font-semibold text-foreground">Summary: </strong>
-            {finding.evidence_summary}
+          <div
+            className="rounded-md border border-border bg-muted px-3 py-2 text-xs leading-relaxed text-foreground-secondary"
+            title={
+              language === "zh" ? finding.evidence_summary : undefined
+            }
+          >
+            <strong className="font-semibold text-foreground">
+              {copy.summaryPrefix}
+            </strong>
+            {localizeFindingDetail(finding.evidence_summary, language)}
           </div>
         ) : null}
       </CardContent>
@@ -809,23 +1006,27 @@ function StatCheckCard({
 function TextSpanCard({
   finding,
   evidence,
+  language,
   onJumpToPage,
 }: {
   finding: CalibratedFinding;
   evidence: TextSpanEvidence;
+  language: UiLanguage;
   onJumpToPage?: (page: number) => void;
 }): React.JSX.Element {
+  const copy = getUiCopy(language).statInspector;
   const page =
     normalizeFindingPage(evidence.page, finding, "single") ??
     extractPrimaryFindingPage(finding);
   const count = evidence.count ?? 1;
 
   return (
-    <Card className="gap-3 border-border bg-background p-3.5 shadow-2xs">
+    <Card className="gap-3 border-border bg-card p-3.5 shadow-none">
       <InspectorHeader
         finding={finding}
-        kindLabel="Text Forensics"
+        kindLabel={copy.textForensicsKind}
         page={page}
+        language={language}
         onJumpToPage={onJumpToPage}
       />
 
@@ -839,20 +1040,20 @@ function TextSpanCard({
             title={evidence.check}
           >
             <Tag className="size-3" aria-hidden />
-            {humanizeCode(evidence.check)}
+            {localizeCodeLabel(evidence.check, language)}
           </Badge>
           <Badge
             variant="outline"
             className="rounded-[5px] font-mono text-[11px] tabular-nums"
           >
-            {count} {count === 1 ? "occurrence" : "occurrences"}
+            {copy.occurrencesLabel(count)}
           </Badge>
           {page !== null ? (
             <Badge
               variant="secondary"
               className="rounded-[5px] font-mono text-[11px] tabular-nums"
             >
-              {formatPageLabel(page)}
+              {formatPageLabel(page, language)}
             </Badge>
           ) : null}
           {evidence.bbox ? (
@@ -867,27 +1068,20 @@ function TextSpanCard({
           ) : null}
         </div>
 
-        {/* Highlighted Matched Phrase Quote Block */}
+        {/* Highlighted Matched Phrase Quote Block (verbatim manuscript quote preserved) */}
         {evidence.phrase ? (
-          <div
-            className={cn(
-              "flex flex-col gap-1 rounded-md border px-3 py-2.5",
-              finding.severity === "high"
-                ? "border-sev-high-border bg-sev-high-bg"
-                : "border-sev-medium-border bg-sev-medium-bg",
-            )}
-          >
-            <span className="text-[10.5px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
-              Matched Phrase
+          <div className="flex flex-col gap-1 rounded-md border border-border bg-muted px-3 py-2.5">
+            <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+              <span
+                className={cn(
+                  "size-1.5 shrink-0 rounded-full",
+                  severityDotClass(finding.severity),
+                )}
+                aria-hidden
+              />
+              {copy.matchedSpanLabel}
             </span>
-            <blockquote
-              className={cn(
-                "m-0 font-serif text-[15px] font-semibold leading-snug break-words",
-                finding.severity === "high"
-                  ? "text-sev-high"
-                  : "text-sev-medium",
-              )}
-            >
+            <blockquote className="m-0 font-serif text-[15px] font-semibold leading-snug break-words text-foreground">
               “{evidence.phrase}”
             </blockquote>
           </div>
@@ -897,14 +1091,22 @@ function TextSpanCard({
         <div className="flex flex-col gap-1.5">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
             <FileText className="size-3" aria-hidden />
-            Evidence Context
+            {copy.contextLabel}
           </span>
-          <blockquote className="m-0 rounded-md border border-border border-l-[3px] border-l-border bg-muted/40 px-3 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap break-words text-foreground">
-            {renderHighlightedText(
-              finding.evidence_summary || "No textual context captured.",
-              evidence.phrase,
-              finding.severity,
-            )}
+          <blockquote
+            className="m-0 rounded-md border border-border bg-muted px-3 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap break-words text-foreground"
+            title={
+              language === "zh" && finding.evidence_summary
+                ? finding.evidence_summary
+                : undefined
+            }
+          >
+            {finding.evidence_summary
+              ? renderHighlightedText(
+                  localizeFindingDetail(finding.evidence_summary, language),
+                  evidence.phrase,
+                )
+              : copy.noTextContext}
           </blockquote>
         </div>
       </CardContent>
@@ -926,12 +1128,15 @@ function detectMetadataAnomalies(text: string): MetadataAnomalyMatch[] {
 function MetadataCard({
   finding,
   evidence,
+  language,
   onJumpToPage,
 }: {
   finding: CalibratedFinding;
   evidence: MetadataEvidence;
+  language: UiLanguage;
   onJumpToPage?: (page: number) => void;
 }): React.JSX.Element {
+  const copy = getUiCopy(language).statInspector;
   const page = extractPrimaryFindingPage(finding);
   const combinedInspectText = [
     finding.title,
@@ -963,11 +1168,12 @@ function MetadataCard({
     finding.evidence_summary.trim() !== (evidence.value || "").trim();
 
   return (
-    <Card className="gap-3 border-border bg-background p-3.5 shadow-2xs">
+    <Card className="gap-3 border-border bg-card p-3.5 shadow-none">
       <InspectorHeader
         finding={finding}
-        kindLabel="Provenance Metadata"
+        kindLabel={copy.metadataKind}
         page={page}
+        language={language}
         onJumpToPage={onJumpToPage}
       />
 
@@ -978,52 +1184,74 @@ function MetadataCard({
         {topMatch ? (
           <div
             role="alert"
-            className={cn(
-              "flex items-start gap-2.5 rounded-md border px-3 py-2.5",
-              topMatch.tier === "high"
-                ? "border-sev-high-border bg-sev-high-bg text-sev-high"
-                : "border-sev-medium-border bg-sev-medium-bg text-sev-medium",
-            )}
+            className="flex items-start gap-2.5 rounded-md border border-border bg-muted px-3 py-2.5 text-foreground"
           >
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <span
+              className={cn(
+                "mt-1.5 size-1.5 shrink-0 rounded-full",
+                topMatch.tier === "high" ? "bg-sev-high" : "bg-sev-medium",
+              )}
+              aria-hidden
+            />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs">
-              <strong className="font-semibold">
-                {topMatch.category === "editor"
-                  ? "Suspicious Authoring / Editing Tool Detected"
-                  : "Metadata Provenance Anomaly Detected"}
-              </strong>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <strong className="font-semibold text-foreground">
+                  {topMatch.category === "editor"
+                    ? copy.suspiciousEditorTitle
+                    : copy.metadataAnomalyTitle}
+                </strong>
+                {topMatch.category === "editor" ? (
+                  <Badge
+                    variant={topMatch.tier === "high" ? "sevHigh" : "sevMedium"}
+                    className="px-1.5 py-0 text-[10px]"
+                  >
+                    {copy.suspiciousEditorBadge}
+                  </Badge>
+                ) : null}
+              </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 {anomalyMatches.map((match) => (
                   <Badge
-                    key={match.label}
+                    key={match.label.en}
                     variant={match.tier === "high" ? "sevHigh" : "sevMedium"}
-                    className="normal-case"
-                    title={match.reason}
+                    className="gap-1.5 bg-card normal-case"
+                    title={match.reason[language]}
                   >
-                    {match.label}
+                    <span
+                      className={cn(
+                        "size-1.5 shrink-0 rounded-full",
+                        match.tier === "high" ? "bg-sev-high" : "bg-sev-medium",
+                      )}
+                      aria-hidden
+                    />
+                    {match.label[language]}
                   </Badge>
                 ))}
               </div>
-              <span className="leading-relaxed opacity-90">{topMatch.reason}</span>
+              <span className="leading-relaxed text-foreground-secondary">
+                {topMatch.reason[language]}
+              </span>
             </div>
           </div>
         ) : null}
 
         {/* Structured Provenance Key/Value Audit Table */}
-        <div className="overflow-hidden rounded-md border border-border">
+        <div className="overflow-hidden rounded-md border border-border bg-card">
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className="w-[32%] border-r border-border bg-muted">
-                  Provenance Field
+                  {copy.provenanceFieldHeader}
                 </TableHead>
-                <TableHead className="bg-muted">Recorded Value</TableHead>
+                <TableHead className="bg-muted">
+                  {copy.recordedValueHeader}
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               <TableRow>
                 <TableCell className="border-r border-border font-medium text-muted-foreground">
-                  Source File
+                  {copy.sourceFileLabel}
                 </TableCell>
                 <TableCell className="font-mono break-all whitespace-normal text-foreground">
                   {evidence.source_file || "—"}
@@ -1031,38 +1259,39 @@ function MetadataCard({
               </TableRow>
               <TableRow>
                 <TableCell className="border-r border-border font-medium text-muted-foreground">
-                  Metadata Field
+                  {copy.metadataFieldLabel}
                 </TableCell>
                 <TableCell className="font-mono whitespace-normal text-foreground">
                   {evidence.field
                     ? renderHighlightedText(
                         evidence.field,
                         combinedHighlightRegex,
-                        topMatch?.tier === "high" ? "high" : "medium",
                       )
                     : "—"}
                 </TableCell>
               </TableRow>
               <TableRow>
                 <TableCell className="border-r border-border font-medium text-muted-foreground">
-                  Value
+                  {copy.valueLabel}
                 </TableCell>
                 <TableCell className="font-mono whitespace-pre-wrap break-words text-foreground">
                   {evidence.value
                     ? renderHighlightedText(
                         evidence.value,
                         combinedHighlightRegex,
-                        topMatch?.tier === "high" ? "high" : "medium",
                       )
                     : "—"}
                 </TableCell>
               </TableRow>
               <TableRow>
                 <TableCell className="border-r border-border font-medium text-muted-foreground">
-                  Detector
+                  {copy.detectorLabel}
                 </TableCell>
-                <TableCell className="font-mono text-foreground">
-                  {finding.detector}
+                <TableCell
+                  className="font-mono text-foreground"
+                  title={language === "zh" ? finding.detector : undefined}
+                >
+                  {getDetectorLabel(finding.detector, language)}
                 </TableCell>
               </TableRow>
             </TableBody>
@@ -1070,14 +1299,17 @@ function MetadataCard({
         </div>
 
         {showSeparateSummary ? (
-          <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs leading-relaxed text-foreground/90">
+          <div
+            className="rounded-md border border-border bg-muted px-3 py-2 text-xs leading-relaxed text-foreground-secondary"
+            title={language === "zh" ? finding.evidence_summary : undefined}
+          >
             <strong className="font-semibold text-foreground">
-              Evidence Summary:{" "}
+              {copy.evidenceSummaryLabel}
+              {language === "zh" ? "：" : ": "}
             </strong>
             {renderHighlightedText(
-              finding.evidence_summary,
+              localizeFindingDetail(finding.evidence_summary, language),
               combinedHighlightRegex,
-              topMatch?.tier === "high" ? "high" : "medium",
             )}
           </div>
         ) : null}
@@ -1093,23 +1325,29 @@ function MetadataCard({
 function GenericCard({
   finding,
   evidence,
+  language,
   onJumpToPage,
 }: {
   finding: CalibratedFinding;
   evidence: GenericEvidence;
+  language: UiLanguage;
   onJumpToPage?: (page: number) => void;
 }): React.JSX.Element {
+  const copy = getUiCopy(language).statInspector;
   const page = extractPrimaryFindingPage(finding);
   const entries = Object.entries(evidence.summary_kv ?? {});
 
   return (
-    <Card className="gap-3 border-border bg-background p-3.5 shadow-2xs">
+    <Card className="gap-3 border-border bg-card p-3.5 shadow-none">
       <InspectorHeader
         finding={finding}
         kindLabel={
-          evidence.check ? humanizeCode(evidence.check) : "Structured Evidence"
+          evidence.check
+            ? localizeCodeLabel(evidence.check, language)
+            : copy.structuredEvidenceKind
         }
         page={page}
+        language={language}
         onJumpToPage={onJumpToPage}
       />
 
@@ -1117,8 +1355,11 @@ function GenericCard({
 
       <CardContent className="flex flex-col gap-3 p-0">
         {finding.evidence_summary ? (
-          <div className="rounded-md border border-border bg-muted/40 px-3 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap break-words text-foreground">
-            {finding.evidence_summary}
+          <div
+            className="rounded-md border border-border bg-muted px-3 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap break-words text-foreground"
+            title={language === "zh" ? finding.evidence_summary : undefined}
+          >
+            {localizeFindingDetail(finding.evidence_summary, language)}
           </div>
         ) : null}
 
@@ -1126,16 +1367,16 @@ function GenericCard({
           <div className="flex flex-col gap-1.5">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
               <Database className="size-3" aria-hidden />
-              Evidence Attributes ({entries.length})
+              {copy.evidenceAttributesHeading(entries.length)}
             </span>
-            <div className="overflow-hidden rounded-md border border-border">
+            <div className="overflow-hidden rounded-md border border-border bg-card">
               <Table>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="w-[36%] border-r border-border bg-muted">
-                      Attribute
+                      {copy.attributeHeader}
                     </TableHead>
-                    <TableHead className="bg-muted">Value</TableHead>
+                    <TableHead className="bg-muted">{copy.valueHeader}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1145,17 +1386,24 @@ function GenericCard({
                         className="border-r border-border font-medium text-muted-foreground whitespace-normal"
                         title={key}
                       >
-                        {humanizeCode(key)}
+                        {localizeCodeLabel(key, language)}
                       </TableCell>
                       <TableCell className="font-mono whitespace-normal break-words tabular-nums">
                         {val === null || val === undefined ? (
                           <span className="text-muted-foreground/60">—</span>
                         ) : typeof val === "boolean" ? (
                           <Badge
-                            variant={val ? "sevHigh" : "outline"}
-                            className="font-mono text-[10.5px] lowercase"
+                            variant="secondary"
+                            className="gap-1.5 border-border bg-muted font-mono text-[10.5px] text-foreground lowercase"
                           >
-                            {val ? "true" : "false"}
+                            <span
+                              className={cn(
+                                "size-1.5 shrink-0 rounded-full",
+                                val ? "bg-sev-high" : "bg-muted-foreground",
+                              )}
+                              aria-hidden
+                            />
+                            {val ? copy.boolTrue : copy.boolFalse}
                           </Badge>
                         ) : typeof val === "number" ? (
                           <span className="font-semibold text-foreground">
@@ -1174,8 +1422,8 @@ function GenericCard({
             </div>
           </div>
         ) : !finding.evidence_summary ? (
-          <div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-            No structured evidence attributes recorded for this finding.
+          <div className="rounded-md border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
+            {copy.noStructuredAttributes}
           </div>
         ) : null}
       </CardContent>
@@ -1189,33 +1437,45 @@ function GenericCard({
 
 function FallbackEvidenceCard({
   finding,
+  language,
   onJumpToPage,
 }: {
   finding: CalibratedFinding;
+  language: UiLanguage;
   onJumpToPage?: (page: number) => void;
 }): React.JSX.Element {
+  const copy = getUiCopy(language).statInspector;
   const page = extractPrimaryFindingPage(finding);
 
   return (
-    <Card className="gap-3 border-border bg-background p-3.5 shadow-2xs">
+    <Card className="gap-3 border-border bg-card p-3.5 shadow-none">
       <InspectorHeader
         finding={finding}
-        kindLabel={humanizeCode(finding.evidence.kind)}
+        kindLabel={localizeEvidenceKind(finding.evidence.kind, language)}
         page={page}
+        language={language}
         onJumpToPage={onJumpToPage}
       />
 
       <Separator />
 
       <CardContent className="p-0">
-        <div className="flex items-start gap-2 rounded-md border border-border bg-muted/40 px-3 py-2.5 text-[13px] leading-relaxed text-foreground">
+        <div className="flex items-start gap-2 rounded-md border border-border bg-muted px-3 py-2.5 text-[13px] leading-relaxed text-foreground">
           <Info
             className="mt-0.5 size-4 shrink-0 text-muted-foreground"
             aria-hidden
           />
-          <div className="whitespace-pre-wrap break-words">
-            {finding.evidence_summary ||
-              "No additional evidence summary available."}
+          <div
+            className="whitespace-pre-wrap break-words"
+            title={
+              language === "zh" && finding.evidence_summary
+                ? finding.evidence_summary
+                : undefined
+            }
+          >
+            {finding.evidence_summary
+              ? localizeFindingDetail(finding.evidence_summary, language)
+              : copy.noAdditionalSummary}
           </div>
         </div>
       </CardContent>
@@ -1231,6 +1491,7 @@ export function StatAndTextInspector({
   finding,
   onJumpToPage,
   onVerifyStat,
+  language = "en",
 }: StatAndTextInspectorProps): React.JSX.Element {
   const ev = finding.evidence;
 
@@ -1240,6 +1501,7 @@ export function StatAndTextInspector({
         <StatCheckCard
           finding={finding}
           evidence={ev}
+          language={language}
           onJumpToPage={onJumpToPage}
           onVerifyStat={onVerifyStat}
         />
@@ -1249,6 +1511,7 @@ export function StatAndTextInspector({
         <TextSpanCard
           finding={finding}
           evidence={ev}
+          language={language}
           onJumpToPage={onJumpToPage}
         />
       );
@@ -1257,6 +1520,7 @@ export function StatAndTextInspector({
         <MetadataCard
           finding={finding}
           evidence={ev}
+          language={language}
           onJumpToPage={onJumpToPage}
         />
       );
@@ -1265,6 +1529,7 @@ export function StatAndTextInspector({
         <GenericCard
           finding={finding}
           evidence={ev}
+          language={language}
           onJumpToPage={onJumpToPage}
         />
       );
@@ -1272,6 +1537,7 @@ export function StatAndTextInspector({
       return (
         <FallbackEvidenceCard
           finding={finding}
+          language={language}
           onJumpToPage={onJumpToPage}
         />
       );

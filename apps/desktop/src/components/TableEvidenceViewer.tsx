@@ -36,6 +36,18 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import {
+  getDetectorLabel,
+  getSeverityLabel,
+  getUiCopy,
+  type UiCopy,
+} from "../lib/i18n";
+import {
+  localizeFindingDetail,
+  localizeFindingTitle,
+  localizeLocation,
+  localizeTechToken,
+} from "../lib/forensicTranslate";
 import type { ManuSiftApiClient } from "../lib/api";
 import type {
   CalibratedFinding,
@@ -44,6 +56,7 @@ import type {
   TableRelationEvidence,
   TableSliceResponse,
   TableSummary,
+  UiLanguage,
 } from "../lib/types";
 
 export interface TableEvidenceViewerProps {
@@ -51,6 +64,7 @@ export interface TableEvidenceViewerProps {
   docHash: string | null;
   overview: DocumentOverview | null;
   activeFinding?: CalibratedFinding | null;
+  language?: UiLanguage;
 }
 
 const PAGE_SIZE = 50;
@@ -69,6 +83,21 @@ function severityBadgeVariant(
       return "sevInfo";
   }
 }
+
+function severityDotClass(severity: Severity): string {
+  switch (severity) {
+    case "high":
+      return "bg-sev-high";
+    case "medium":
+      return "bg-sev-medium";
+    case "low":
+      return "bg-sev-low";
+    default:
+      return "bg-sev-info";
+  }
+}
+
+const CRITICAL_METRIC_KEYS = new Set(["offset", "ratio", "p_value", "q_bh"]);
 
 function formatNumber(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) {
@@ -206,7 +235,28 @@ function findBestTable(
   return best;
 }
 
-function formatTableOptionLabel(table: TableSummary): string {
+function localizeTableSource(sourceFile: string, lang: UiLanguage): string {
+  const trimmed = sourceFile.trim();
+  if (lang !== "zh") {
+    return trimmed;
+  }
+  const lower = trimmed.toLowerCase();
+  if (lower === "(text-layer extraction)") {
+    return "（文本层提取）";
+  }
+  if (lower === "(pdf table)" || lower === "(pdf extraction)") {
+    return "（PDF 表格提取）";
+  }
+  if (lower === "(document)") {
+    return "（全文）";
+  }
+  return trimmed;
+}
+
+function formatTableOptionLabel(
+  table: TableSummary,
+  copy: UiCopy["tableViewer"],
+): string {
   const baseTitle = table.title || table.table_id;
   const isOpaqueId =
     !table.title ||
@@ -215,7 +265,7 @@ function formatTableOptionLabel(table: TableSummary): string {
     isOpaqueId && table.headers && table.headers.length > 0
       ? ` [${table.headers.slice(0, 4).join(", ")}${table.headers.length > 4 ? ", …" : ""}]`
       : "";
-  return `${baseTitle}${preview} — ${table.row_count} rows × ${table.col_count} cols`;
+  return `${baseTitle}${preview} — ${copy.optionDimensions(table.row_count, table.col_count)}`;
 }
 
 type ColumnSide = "left" | "right" | "both";
@@ -225,7 +275,9 @@ export function TableEvidenceViewer({
   docHash,
   overview,
   activeFinding,
+  language = "en",
 }: TableEvidenceViewerProps): React.JSX.Element {
+  const copy = getUiCopy(language).tableViewer;
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const [pagination, setPagination] = useState<{
     docHash: string | null;
@@ -234,7 +286,7 @@ export function TableEvidenceViewer({
   }>({ docHash: null, tableId: null, offset: 0 });
   const [slice, setSlice] = useState<TableSliceResponse | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string | null } | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
 
   const requestSeqRef = useRef(0);
@@ -378,9 +430,9 @@ export function TableEvidenceViewer({
           return;
         }
         setSlice(null);
-        setError(
-          cause instanceof Error ? cause.message : "Failed to load this table slice.",
-        );
+        setError({
+          message: cause instanceof Error && cause.message ? cause.message : null,
+        });
       })
       .finally(() => {
         if (!cancelled && requestSeqRef.current === seq) {
@@ -400,8 +452,12 @@ export function TableEvidenceViewer({
 
   const rangeLabel =
     totalRows === 0
-      ? "Rows 0–0 of 0"
-      : `Rows ${offset + 1}–${Math.min(offset + Math.max(rows.length, 0), totalRows)} of ${totalRows}`;
+      ? copy.showingRowsEmpty
+      : copy.showingRows(
+          offset + 1,
+          Math.min(offset + Math.max(rows.length, 0), totalRows),
+          totalRows,
+        );
 
   const canGoPrev = offset > 0 && !loading;
   const canGoNext = !loading && offset + PAGE_SIZE < totalRows;
@@ -445,26 +501,26 @@ export function TableEvidenceViewer({
 
   const headerHighlightClass = (side: ColumnSide | null): string => {
     if (side === "left") {
-      return "bg-sev-high-bg text-sev-high shadow-[inset_0_-2px_0_var(--sev-high)]";
+      return "border-b-2 border-b-sev-high bg-muted text-foreground";
     }
     if (side === "right") {
-      return "bg-sev-low-bg text-sev-low shadow-[inset_0_-2px_0_var(--sev-low)]";
+      return "border-b-2 border-b-foreground bg-secondary/70 text-foreground";
     }
     if (side === "both") {
-      return "bg-sev-high-bg text-sev-high shadow-[inset_0_-2px_0_var(--sev-high),inset_0_2px_0_var(--sev-low)]";
+      return "border-b-2 border-b-sev-high bg-muted text-foreground shadow-[inset_0_2px_0_var(--foreground)]";
     }
-    return "";
+    return "border-b border-border bg-muted";
   };
 
   const cellHighlightClass = (side: ColumnSide | null): string => {
     if (side === "left") {
-      return "bg-sev-high-bg/70 font-semibold text-foreground shadow-[inset_0_-1px_0_var(--sev-high-border)]";
+      return "bg-muted font-semibold text-foreground";
     }
     if (side === "right") {
-      return "bg-sev-low-bg/80 font-semibold text-foreground shadow-[inset_0_-1px_0_var(--sev-low-border)]";
+      return "bg-secondary/70 font-semibold text-foreground";
     }
     if (side === "both") {
-      return "bg-sev-high-bg/70 font-semibold text-foreground shadow-[inset_0_-2px_0_var(--sev-high),inset_0_2px_0_var(--sev-low)]";
+      return "bg-muted font-semibold text-foreground";
     }
     return "";
   };
@@ -476,23 +532,24 @@ export function TableEvidenceViewer({
   if (!docHash || !overview) {
     return (
       <div
-        className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground"
+        className="flex h-full min-h-0 flex-col overflow-hidden bg-inspector p-3 text-foreground"
         data-testid="table-evidence-viewer"
       >
-        <div className="flex flex-none items-center justify-between gap-2 border-b border-border bg-background px-3.5 py-2">
-          <span className="text-[13px] font-semibold text-foreground">
-            Source Data Tables
-          </span>
-        </div>
-        <div className="flex flex-1 flex-col items-center justify-center gap-2.5 p-6 text-center">
-          <Table2 className="size-7 text-muted-foreground/50" aria-hidden />
-          <p className="m-0 text-[13px] font-semibold text-foreground">
-            No document loaded
-          </p>
-          <p className="m-0 max-w-[360px] text-xs leading-relaxed text-muted-foreground">
-            Select a PDF and run screening first — extracted source-data
-            tables will appear here, page by page.
-          </p>
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-none">
+          <div className="flex flex-none items-center justify-between gap-2 border-b border-border bg-card px-3.5 py-2">
+            <span className="text-[13px] font-semibold text-foreground">
+              {copy.heading}
+            </span>
+          </div>
+          <div className="flex flex-1 flex-col items-center justify-center gap-2.5 p-6 text-center">
+            <Table2 className="size-7 text-muted-foreground/50" aria-hidden />
+            <p className="m-0 text-[13px] font-semibold text-foreground">
+              {copy.noDocumentTitle}
+            </p>
+            <p className="m-0 max-w-[360px] text-xs leading-relaxed text-muted-foreground">
+              {copy.noDocumentHint}
+            </p>
+          </div>
         </div>
       </div>
     );
@@ -501,25 +558,24 @@ export function TableEvidenceViewer({
   if (tables.length === 0) {
     return (
       <div
-        className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground"
+        className="flex h-full min-h-0 flex-col overflow-hidden bg-inspector p-3 text-foreground"
         data-testid="table-evidence-viewer"
       >
-        <div className="flex flex-none items-center justify-between gap-2 border-b border-border bg-background px-3.5 py-2">
-          <span className="text-[13px] font-semibold text-foreground">
-            Source Data Tables
-          </span>
-        </div>
-        <div className="flex flex-1 flex-col items-center justify-center gap-2.5 p-6 text-center">
-          <Table2 className="size-7 text-muted-foreground/50" aria-hidden />
-          <p className="m-0 text-[13px] font-semibold text-foreground">
-            No tables found
-          </p>
-          <p className="m-0 max-w-[380px] text-xs leading-relaxed text-muted-foreground">
-            This paper has no extracted tables
-            {overview.source_filename ? ` (${overview.source_filename})` : ""}.
-            Table-relation checks have nothing to inspect in the PDF or its
-            companion source-data files.
-          </p>
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-none">
+          <div className="flex flex-none items-center justify-between gap-2 border-b border-border bg-card px-3.5 py-2">
+            <span className="text-[13px] font-semibold text-foreground">
+              {copy.heading}
+            </span>
+          </div>
+          <div className="flex flex-1 flex-col items-center justify-center gap-2.5 p-6 text-center">
+            <Table2 className="size-7 text-muted-foreground/50" aria-hidden />
+            <p className="m-0 text-[13px] font-semibold text-foreground">
+              {copy.noTablesTitle}
+            </p>
+            <p className="m-0 max-w-[380px] text-xs leading-relaxed text-muted-foreground">
+              {copy.noTablesHint(overview.source_filename)}
+            </p>
+          </div>
         </div>
       </div>
     );
@@ -529,444 +585,622 @@ export function TableEvidenceViewer({
   /* Main view                                                         */
   /* ---------------------------------------------------------------- */
 
-  const leftSideDisplay = relation
-    ? [relation.left_table, effectiveLeftColumn].filter(Boolean).join(".") || "left"
+  const rawLeftSide = relation
+    ? [relation.left_table, effectiveLeftColumn].filter(Boolean).join(".") || null
     : null;
-  const rightSideDisplay = relation
+  const rawRightSide = relation
     ? [relation.right_table, effectiveRightColumn].filter(Boolean).join(".") || null
     : null;
+  const localizedLeftTable = relation?.left_table
+    ? localizeLocation(relation.left_table, language)
+    : null;
+  const localizedRightTable = relation?.right_table
+    ? localizeLocation(relation.right_table, language)
+    : null;
+  const leftSideDisplay = relation
+    ? [localizedLeftTable, effectiveLeftColumn].filter(Boolean).join(".") ||
+      copy.leftBadge
+    : null;
+  const rightSideDisplay = relation
+    ? [localizedRightTable, effectiveRightColumn].filter(Boolean).join(".") ||
+      null
+    : null;
 
-  const bannerStats: Array<{ label: string; value: string }> = relation
+  const bannerStats: Array<{
+    key: string;
+    label: string;
+    value: string;
+    rawValue?: string;
+  }> = relation
     ? [
-        { label: "check", value: relation.check || "—" },
-        { label: "offset", value: formatNumber(relation.offset) },
-        { label: "ratio", value: formatNumber(relation.ratio) },
-        { label: "match_fraction", value: formatNumber(relation.match_fraction) },
-        { label: "p_value", value: formatPValue(relation.p_value) },
-        { label: "q_bh", value: formatPValue(relation.q_bh) },
-        { label: "pubpeer_pattern", value: relation.pubpeer_pattern || "—" },
+        {
+          key: "check",
+          label: copy.checkLabel,
+          value: relation.check
+            ? localizeTechToken(relation.check, language)
+            : "—",
+          rawValue: relation.check || undefined,
+        },
+        {
+          key: "offset",
+          label: copy.offsetLabel,
+          value: formatNumber(relation.offset),
+        },
+        {
+          key: "ratio",
+          label: copy.ratioLabel,
+          value: formatNumber(relation.ratio),
+        },
+        {
+          key: "match_fraction",
+          label: copy.matchFractionLabel,
+          value: formatNumber(relation.match_fraction),
+        },
+        {
+          key: "p_value",
+          label: copy.pValueLabel,
+          value: formatPValue(relation.p_value),
+        },
+        {
+          key: "q_bh",
+          label: copy.qBhLabel,
+          value: formatPValue(relation.q_bh),
+        },
+        {
+          key: "pubpeer_pattern",
+          label: copy.patternLabel,
+          value: relation.pubpeer_pattern
+            ? localizeTechToken(relation.pubpeer_pattern, language)
+            : "—",
+          rawValue: relation.pubpeer_pattern || undefined,
+        },
         ...(relation.sample_size !== null && relation.sample_size !== undefined
-          ? [{ label: "sample_size", value: formatNumber(relation.sample_size) }]
+          ? [
+              {
+                key: "sample_size",
+                label: copy.sampleSizeLabel,
+                value: formatNumber(relation.sample_size),
+              },
+            ]
           : []),
       ]
     : [];
 
   return (
     <div
-      className="flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground"
+      className="flex h-full min-h-0 flex-col overflow-hidden bg-inspector p-3 text-foreground"
       data-testid="table-evidence-viewer"
     >
-      {/* Pane header */}
-      <div className="flex flex-none items-center justify-between gap-2 border-b border-border bg-background px-3.5 py-2">
-        <span className="text-[13px] font-semibold text-foreground">
-          Source Data Tables
-        </span>
-        <span className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">
-          {overview.table_count} table{overview.table_count === 1 ? "" : "s"} ·{" "}
-          {overview.source_filename}
-        </span>
-      </div>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-none">
+        {/* Pane header */}
+        <div className="flex flex-none items-center justify-between gap-2 border-b border-border bg-card px-3.5 py-2">
+          <span className="text-[13px] font-semibold text-foreground">
+            {copy.heading}
+          </span>
+          <span className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">
+            {copy.tableCountSummary(overview.table_count, overview.source_filename)}
+          </span>
+        </div>
 
-      {/* Table selector toolbar */}
-      <div className="flex flex-none flex-wrap items-center gap-2 border-b border-border bg-background px-3 py-1.5">
-        <label
-          htmlFor="ms-table-evidence-select"
-          className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground"
-        >
-          Table
-        </label>
-        <Select
-          value={selectedTableId ?? ""}
-          onValueChange={(value) => setSelectedTableId(value || null)}
-          disabled={loading && !slice}
-        >
-          <SelectTrigger
-            id="ms-table-evidence-select"
-            size="xs"
-            className="min-w-[200px] max-w-[440px] flex-1 font-mono text-[11.5px] tabular-nums"
+        {/* Table selector toolbar */}
+        <div className="flex flex-none flex-wrap items-center gap-2 border-b border-border bg-card px-3 py-1.5">
+          <label
+            htmlFor="ms-table-evidence-select"
+            className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground"
           >
-            <SelectValue placeholder="Select a table…" />
-          </SelectTrigger>
-          <SelectContent className="max-w-[560px]">
-            {tables.map((table) => (
-              <SelectItem
-                key={table.table_id}
-                value={table.table_id}
-                className="font-mono text-[11.5px] tabular-nums"
-              >
-                {formatTableOptionLabel(table)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+            {copy.tableLabel}
+          </label>
+          <Select
+            value={selectedTableId ?? ""}
+            onValueChange={(value) => setSelectedTableId(value || null)}
+            disabled={loading && !slice}
+          >
+            <SelectTrigger
+              id="ms-table-evidence-select"
+              size="xs"
+              className="min-w-[200px] max-w-[440px] flex-1 font-mono text-[11.5px] tabular-nums"
+            >
+              <SelectValue placeholder={copy.selectTablePlaceholder} />
+            </SelectTrigger>
+            <SelectContent className="max-w-[560px]">
+              {tables.map((table) => (
+                <SelectItem
+                  key={table.table_id}
+                  value={table.table_id}
+                  className="font-mono text-[11.5px] tabular-nums"
+                >
+                  {formatTableOptionLabel(table, copy)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
-        {selectedTable ? (
-          <>
-            <Separator orientation="vertical" className="hidden h-4 sm:block" />
-            <span className="truncate font-mono text-[11px] text-muted-foreground">
-              {selectedTable.source_file}
-            </span>
-          </>
-        ) : null}
-
-        {relation ? (
-          <div className="ml-auto inline-flex flex-wrap items-center gap-1.5">
-            {matchedLeftTable ? (
-              <button
-                type="button"
-                className={cn(
-                  "inline-flex cursor-pointer items-center gap-1 rounded-full border border-sev-high-border bg-sev-high-bg px-2 py-0.5 font-mono text-[10.5px] font-semibold text-sev-high transition-colors hover:bg-[#fee4e2]",
-                  selectedTableId === matchedLeftTable.table_id &&
-                    "ring-1 ring-sev-high ring-offset-1",
-                )}
-                onClick={() => setSelectedTableId(matchedLeftTable.table_id)}
-                title={`Jump to left table (${relation.left_table ?? matchedLeftTable.title})`}
+          {selectedTable ? (
+            <>
+              <Separator orientation="vertical" className="hidden h-4 sm:block" />
+              <span
+                className="truncate font-mono text-[11px] text-muted-foreground"
+                title={selectedTable.source_file}
               >
-                <Link2 className="size-3 shrink-0" aria-hidden />
-                left{effectiveLeftColumn ? `: ${effectiveLeftColumn}` : ""}
-              </button>
-            ) : (
-              <Badge
-                variant="sevHigh"
-                className="font-mono text-[10.5px] normal-case"
-                title="Left (implicated) column"
-              >
-                <Link2 className="size-3 shrink-0" aria-hidden />
-                left{effectiveLeftColumn ? `: ${effectiveLeftColumn}` : ""}
-              </Badge>
-            )}
+                {localizeTableSource(selectedTable.source_file, language)}
+              </span>
+            </>
+          ) : null}
 
-            {effectiveRightColumn || matchedRightTable ? (
-              matchedRightTable ? (
+          {relation ? (
+            <div className="ml-auto inline-flex flex-wrap items-center gap-1.5">
+              {matchedLeftTable ? (
                 <button
                   type="button"
                   className={cn(
-                    "inline-flex cursor-pointer items-center gap-1 rounded-full border border-sev-low-border bg-sev-low-bg px-2 py-0.5 font-mono text-[10.5px] font-semibold text-sev-low transition-colors hover:bg-[#dceef8]",
-                    selectedTableId === matchedRightTable.table_id &&
-                      "ring-1 ring-sev-low ring-offset-1",
+                    "inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-muted px-2 py-0.5 font-mono text-[10.5px] font-semibold text-foreground transition-colors hover:bg-accent",
+                    selectedTableId === matchedLeftTable.table_id &&
+                      "border-foreground bg-selection",
                   )}
-                  onClick={() => setSelectedTableId(matchedRightTable.table_id)}
-                  title={`Jump to right table (${relation.right_table ?? matchedRightTable.title})`}
+                  onClick={() => setSelectedTableId(matchedLeftTable.table_id)}
+                  title={copy.jumpToLeftTable(
+                    localizeLocation(
+                      relation.left_table ?? matchedLeftTable.title,
+                      language,
+                    ),
+                  )}
                 >
-                  <Link2 className="size-3 shrink-0" aria-hidden />
-                  right{effectiveRightColumn ? `: ${effectiveRightColumn}` : ""}
+                  <span
+                    className="size-1.5 shrink-0 rounded-full bg-sev-high"
+                    aria-hidden
+                  />
+                  <Link2 className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+                  {copy.leftBadge}
+                  {effectiveLeftColumn ? `: ${effectiveLeftColumn}` : ""}
                 </button>
               ) : (
                 <Badge
-                  variant="sevLow"
-                  className="font-mono text-[10.5px] normal-case"
-                  title="Right (compared) column"
+                  variant="secondary"
+                  className="gap-1.5 font-mono text-[10.5px] text-foreground normal-case"
+                  title={copy.implicatedLeftColumnTitle(
+                    effectiveLeftColumn ?? undefined,
+                  )}
                 >
-                  <Link2 className="size-3 shrink-0" aria-hidden />
-                  right{effectiveRightColumn ? `: ${effectiveRightColumn}` : ""}
+                  <span
+                    className="size-1.5 shrink-0 rounded-full bg-sev-high"
+                    aria-hidden
+                  />
+                  <Link2 className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+                  {copy.leftBadge}
+                  {effectiveLeftColumn ? `: ${effectiveLeftColumn}` : ""}
                 </Badge>
-              )
+              )}
+
+              {effectiveRightColumn || matchedRightTable ? (
+                matchedRightTable ? (
+                  <button
+                    type="button"
+                    className={cn(
+                      "inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-muted px-2 py-0.5 font-mono text-[10.5px] font-semibold text-foreground transition-colors hover:bg-accent",
+                      selectedTableId === matchedRightTable.table_id &&
+                        "border-foreground bg-selection",
+                    )}
+                    onClick={() => setSelectedTableId(matchedRightTable.table_id)}
+                    title={copy.jumpToRightTable(
+                      localizeLocation(
+                        relation.right_table ?? matchedRightTable.title,
+                        language,
+                      ),
+                    )}
+                  >
+                    <span
+                      className="size-1.5 shrink-0 rounded-full bg-foreground"
+                      aria-hidden
+                    />
+                    <Link2 className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+                    {copy.rightBadge}
+                    {effectiveRightColumn ? `: ${effectiveRightColumn}` : ""}
+                  </button>
+                ) : (
+                  <Badge
+                    variant="secondary"
+                    className="gap-1.5 font-mono text-[10.5px] text-foreground normal-case"
+                    title={copy.comparedRightColumnTitle(
+                      effectiveRightColumn ?? undefined,
+                    )}
+                  >
+                    <span
+                      className="size-1.5 shrink-0 rounded-full bg-foreground"
+                      aria-hidden
+                    />
+                    <Link2 className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+                    {copy.rightBadge}
+                    {effectiveRightColumn ? `: ${effectiveRightColumn}` : ""}
+                  </Badge>
+                )
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+
+        {/* Forensic banner for an active table-relation finding */}
+        {relation && activeFinding ? (
+          <section
+            aria-label={copy.relationBannerAria}
+            className="flex flex-none flex-col gap-2 border-b border-border bg-muted px-3.5 py-2.5 text-foreground"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={cn(
+                  "size-1.5 shrink-0 rounded-full",
+                  severityDotClass(activeFinding.severity),
+                )}
+                aria-hidden
+              />
+              <Badge variant={severityBadgeVariant(activeFinding.severity)}>
+                {getSeverityLabel(activeFinding.severity, language)}
+              </Badge>
+              <span
+                className="text-xs font-semibold text-foreground"
+                title={language === "zh" ? activeFinding.title : undefined}
+              >
+                {localizeFindingTitle(activeFinding.title, language)}
+              </span>
+              <span
+                className="font-mono text-[11px] text-muted-foreground tabular-nums"
+                title={language === "zh" ? activeFinding.detector : undefined}
+              >
+                {getDetectorLabel(activeFinding.detector, language)} ·{" "}
+                {activeFinding.finding_id}
+              </span>
+            </div>
+
+            {activeFinding.evidence_summary ? (
+              <p
+                className="m-0 text-xs leading-relaxed text-foreground-secondary"
+                title={
+                  language === "zh" ? activeFinding.evidence_summary : undefined
+                }
+              >
+                {localizeFindingDetail(activeFinding.evidence_summary, language)}
+              </p>
             ) : null}
+
+            {/* Left vs Right column swatches */}
+            {leftSideDisplay || rightSideDisplay ? (
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                {leftSideDisplay ? (
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-[5px] border border-border bg-card px-2 py-0.5 font-mono text-foreground"
+                    title={
+                      language === "zh" &&
+                      rawLeftSide &&
+                      rawLeftSide !== leftSideDisplay
+                        ? rawLeftSide
+                        : undefined
+                    }
+                  >
+                    <span
+                      className="size-1.5 shrink-0 rounded-full bg-sev-high"
+                      aria-hidden
+                    />
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                      {copy.leftColumn}
+                    </span>
+                    <span className="break-all font-medium">{leftSideDisplay}</span>
+                  </span>
+                ) : null}
+                {leftSideDisplay && rightSideDisplay ? (
+                  <span className="font-mono text-muted-foreground" aria-hidden>
+                    →
+                  </span>
+                ) : null}
+                {rightSideDisplay ? (
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-[5px] border border-border bg-card px-2 py-0.5 font-mono text-foreground"
+                    title={
+                      language === "zh" &&
+                      rawRightSide &&
+                      rawRightSide !== rightSideDisplay
+                        ? rawRightSide
+                        : undefined
+                    }
+                  >
+                    <span
+                      className="size-1.5 shrink-0 rounded-full bg-foreground"
+                      aria-hidden
+                    />
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                      {copy.rightColumn}
+                    </span>
+                    <span className="break-all font-medium">{rightSideDisplay}</span>
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* Forensic metric badges */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {bannerStats.map((stat) => {
+                const isCriticalMetric =
+                  CRITICAL_METRIC_KEYS.has(stat.key) && stat.value !== "—";
+                const valueClass = isCriticalMetric
+                  ? activeFinding.severity === "high"
+                    ? "text-sev-high"
+                    : activeFinding.severity === "medium"
+                      ? "text-sev-medium"
+                      : "text-foreground"
+                  : "text-foreground";
+                const tooltip =
+                  language === "zh" &&
+                  stat.rawValue &&
+                  stat.rawValue !== stat.value
+                    ? `${stat.label}: ${stat.value} (${stat.rawValue})`
+                    : `${stat.label}: ${stat.value}`;
+                return (
+                  <Badge
+                    key={stat.key}
+                    variant="outline"
+                    className="gap-1.5 rounded-[5px] border-border bg-card px-2 py-0.5 font-mono text-[11px] font-normal tabular-nums"
+                    title={tooltip}
+                  >
+                    <span className="text-[10px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
+                      {stat.label}
+                    </span>
+                    <span className={cn("font-semibold", valueClass)}>
+                      {stat.value}
+                    </span>
+                  </Badge>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
+
+        {/* Slice title / provenance strip */}
+        {slice ? (
+          <div className="flex flex-none flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b border-border bg-muted px-3.5 py-1.5">
+            <h3 className="m-0 truncate text-xs font-semibold text-foreground">
+              {slice.title || selectedTable?.title || slice.table_id}
+            </h3>
+            <span className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">
+              {localizeTableSource(slice.source_file, language)} · {slice.table_id} · {rangeLabel}
+            </span>
           </div>
         ) : null}
-      </div>
 
-      {/* Forensic banner for an active table-relation finding */}
-      {relation && activeFinding ? (
-        <section
-          aria-label="Table relation evidence"
-          className="flex flex-none flex-col gap-2 border-b border-border bg-background px-3.5 py-2.5"
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={severityBadgeVariant(activeFinding.severity)}>
-              {activeFinding.severity}
-            </Badge>
-            <span className="text-xs font-semibold text-foreground">
-              {activeFinding.title}
-            </span>
-            <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-              {activeFinding.detector} · {activeFinding.finding_id}
-            </span>
-          </div>
-
-          {activeFinding.evidence_summary ? (
-            <p className="m-0 text-xs leading-relaxed text-muted-foreground">
-              {activeFinding.evidence_summary}
-            </p>
-          ) : null}
-
-          {/* Left vs Right column swatches */}
-          {leftSideDisplay || rightSideDisplay ? (
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-              {leftSideDisplay ? (
-                <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-sev-high-border bg-background px-2 py-0.5 font-mono text-foreground">
-                  <span
-                    className="size-2 shrink-0 rounded-[2px] bg-sev-high"
-                    aria-hidden
-                  />
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.04em] text-sev-high">
-                    Left
-                  </span>
-                  <span className="break-all font-medium">{leftSideDisplay}</span>
-                </span>
-              ) : null}
-              {leftSideDisplay && rightSideDisplay ? (
-                <span className="font-mono text-muted-foreground" aria-hidden>
-                  →
-                </span>
-              ) : null}
-              {rightSideDisplay ? (
-                <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-sev-low-border bg-background px-2 py-0.5 font-mono text-foreground">
-                  <span
-                    className="size-2 shrink-0 rounded-[2px] bg-sev-low"
-                    aria-hidden
-                  />
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.04em] text-sev-low">
-                    Right
-                  </span>
-                  <span className="break-all font-medium">{rightSideDisplay}</span>
-                </span>
-              ) : null}
-            </div>
-          ) : null}
-
-          {/* Forensic metric badges */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {bannerStats.map((stat) => (
-              <Badge
-                key={stat.label}
-                variant="outline"
-                className="gap-1.5 rounded-[5px] border-border bg-background px-2 py-0.5 font-mono text-[11px] font-normal tabular-nums"
-                title={`${stat.label}: ${stat.value}`}
+        {/* Bounded scroll container so sticky TableHeader works reliably */}
+        <div className="min-h-0 flex-1 overflow-auto bg-card">
+          {error ? (
+            <div className="flex h-full items-center justify-center p-6">
+              <div
+                role="alert"
+                className="flex max-w-md flex-col items-center gap-2 rounded-lg border border-border bg-muted p-4 text-center"
               >
-                <span className="text-[10px] font-medium uppercase tracking-[0.04em] text-muted-foreground">
-                  {stat.label}
-                </span>
-                <span className="font-semibold text-foreground">{stat.value}</span>
-              </Badge>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {/* Slice title / provenance strip */}
-      {slice ? (
-        <div className="flex flex-none flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b border-border bg-muted/40 px-3.5 py-1.5">
-          <h3 className="m-0 truncate text-xs font-semibold text-foreground">
-            {slice.title || selectedTable?.title || slice.table_id}
-          </h3>
-          <span className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">
-            {slice.source_file} · {slice.table_id} · {rangeLabel}
-          </span>
-        </div>
-      ) : null}
-
-      {/* Bounded scroll container so sticky TableHeader works reliably */}
-      <div className="min-h-0 flex-1 overflow-auto bg-background">
-        {error ? (
-          <div className="flex h-full items-center justify-center p-6">
+                <div className="inline-flex items-center gap-1.5">
+                  <span
+                    className="size-1.5 shrink-0 rounded-full bg-sev-high"
+                    aria-hidden
+                  />
+                  <p className="m-0 text-[13px] font-semibold text-foreground">
+                    {copy.loadErrorTitle(selectedTable?.title)}
+                  </p>
+                </div>
+                <p className="m-0 break-words font-mono text-xs text-muted-foreground">
+                  {error.message || copy.loadErrorFallback}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => setRetryNonce((n) => n + 1)}
+                >
+                  <RotateCcw className="size-3" aria-hidden />
+                  {copy.retry}
+                </Button>
+              </div>
+            </div>
+          ) : loading && !slice ? (
             <div
-              role="alert"
-              className="flex max-w-md flex-col items-center gap-2 rounded-lg border border-sev-high-border bg-background p-4 text-center"
+              className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center"
+              role="status"
+              aria-live="polite"
             >
-              <p className="m-0 text-[13px] font-semibold text-foreground">
-                Couldn’t load {selectedTable?.title || "this table"}
+              <Loader2 className="size-5 animate-spin text-primary" aria-hidden />
+              <p className="m-0 text-xs text-muted-foreground">
+                {copy.loadingTable(selectedTable?.title)}
               </p>
-              <p className="m-0 break-words font-mono text-xs text-muted-foreground">
-                {error}
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => setRetryNonce((n) => n + 1)}
-              >
-                <RotateCcw className="size-3" aria-hidden />
-                Retry
-              </Button>
             </div>
+          ) : headers.length === 0 && rows.length === 0 ? (
+            <div className="flex h-full items-center justify-center p-6">
+              <div className="flex max-w-md flex-col items-center gap-1.5 rounded-lg border border-border bg-muted p-4 text-center">
+                <p className="m-0 text-[13px] font-semibold text-foreground">
+                  {copy.emptyRowsTitle}
+                </p>
+                <p className="m-0 text-xs text-muted-foreground">
+                  {selectedTable
+                    ? copy.emptyRowsDetail(
+                        selectedTable.title || selectedTable.table_id,
+                        selectedTable.col_count,
+                      )
+                    : copy.noTableSelected}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <Table
+              data-testid="table-evidence-grid"
+              className={cn(
+                "w-full border-separate border-spacing-0 text-xs transition-opacity",
+                loading && "opacity-55",
+              )}
+            >
+              <TableHeader className="sticky top-0 z-10 bg-muted">
+                <TableRow className="border-0 hover:bg-transparent">
+                  <TableHead className="w-12 border-r border-b border-border bg-muted text-right font-mono text-[11px] font-semibold text-muted-foreground tabular-nums">
+                    #
+                  </TableHead>
+                  {headers.map((header, index) => {
+                    const side = columnSideFor(header);
+                    return (
+                      <TableHead
+                        key={`${header}-${index}`}
+                        className={cn(
+                          "border-r border-border font-mono text-[11px] font-semibold text-foreground/85 last:border-r-0",
+                          headerHighlightClass(side),
+                        )}
+                        title={
+                          side === "left"
+                            ? copy.implicatedLeftColumnTitle(
+                                effectiveLeftColumn ?? header,
+                              )
+                            : side === "right"
+                              ? copy.comparedRightColumnTitle(
+                                  effectiveRightColumn ?? header,
+                                )
+                              : side === "both"
+                                ? copy.bothImplicatedColumnsTitle
+                                : undefined
+                        }
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>{header}</span>
+                          {side === "left" ? (
+                            <Badge
+                              variant="outline"
+                              className="gap-1 border-border bg-card px-1.5 py-0 text-[9.5px] leading-tight text-foreground"
+                            >
+                              <span
+                                className="size-1.5 shrink-0 rounded-full bg-sev-high"
+                                aria-hidden
+                              />
+                              {copy.leftBadge}
+                            </Badge>
+                          ) : null}
+                          {side === "right" ? (
+                            <Badge
+                              variant="outline"
+                              className="gap-1 border-border bg-card px-1.5 py-0 text-[9.5px] leading-tight text-foreground"
+                            >
+                              <span
+                                className="size-1.5 shrink-0 rounded-full bg-foreground"
+                                aria-hidden
+                              />
+                              {copy.rightBadge}
+                            </Badge>
+                          ) : null}
+                          {side === "both" ? (
+                            <Badge
+                              variant="outline"
+                              className="gap-1 border-border bg-card px-1.5 py-0 text-[9.5px] leading-tight text-foreground"
+                            >
+                              <span
+                                className="size-1.5 shrink-0 rounded-full bg-sev-high"
+                                aria-hidden
+                              />
+                              {copy.bothBadge}
+                            </Badge>
+                          ) : null}
+                        </span>
+                      </TableHead>
+                    );
+                  })}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row, rowIndex) => (
+                  <TableRow
+                    key={offset + rowIndex}
+                    className="border-0 hover:bg-muted/50"
+                  >
+                    <TableCell className="w-12 select-none border-r border-b border-border bg-muted/40 text-right font-mono text-[11.5px] text-muted-foreground tabular-nums">
+                      {offset + rowIndex + 1}
+                    </TableCell>
+                    {Array.from(
+                      { length: Math.max(headers.length, row.length) },
+                      (_, colIndex) => {
+                        const value = row[colIndex] ?? "";
+                        const header = headers[colIndex] ?? "";
+                        const side = header ? columnSideFor(header) : null;
+                        return (
+                          <TableCell
+                            key={colIndex}
+                            className={cn(
+                              "border-r border-b border-border font-mono text-[12px] text-foreground tabular-nums last:border-r-0",
+                              cellHighlightClass(side),
+                            )}
+                          >
+                            {value === "" ? (
+                              <span className="text-muted-foreground/60">—</span>
+                            ) : (
+                              value
+                            )}
+                          </TableCell>
+                        );
+                      },
+                    )}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </div>
+
+        {/* Pagination footer */}
+        <div className="flex flex-none flex-wrap items-center gap-2 border-t border-border bg-card px-3 py-1.5 text-xs">
+          <div className="inline-flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              disabled={!canGoPrev}
+              onClick={() =>
+                setOffsetForCurrentTable((current) => Math.max(0, current - PAGE_SIZE))
+              }
+              aria-label={copy.prevRowsAria}
+              title={copy.prevRowsAria}
+            >
+              <ChevronLeft className="size-3.5" aria-hidden />
+              {copy.prev}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              disabled={!canGoNext}
+              onClick={() =>
+                setOffsetForCurrentTable((current) => current + PAGE_SIZE)
+              }
+              aria-label={copy.nextRowsAria}
+              title={copy.nextRowsAria}
+            >
+              {copy.next}
+              <ChevronRight className="size-3.5" aria-hidden />
+            </Button>
           </div>
-        ) : loading && !slice ? (
-          <div
-            className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center"
-            role="status"
+
+          <Separator orientation="vertical" className="h-4" />
+
+          <span
+            className="font-mono text-[11.5px] text-muted-foreground tabular-nums"
             aria-live="polite"
           >
-            <Loader2 className="size-5 animate-spin text-primary" aria-hidden />
-            <p className="m-0 text-xs text-muted-foreground">
-              Loading {selectedTable?.title || "table"}…
-            </p>
-          </div>
-        ) : headers.length === 0 && rows.length === 0 ? (
-          <div className="flex h-full items-center justify-center p-6">
-            <div className="flex max-w-md flex-col items-center gap-1.5 rounded-lg border border-border bg-background p-4 text-center">
-              <p className="m-0 text-[13px] font-semibold text-foreground">
-                This table has no rows
-              </p>
-              <p className="m-0 text-xs text-muted-foreground">
-                {selectedTable
-                  ? `${selectedTable.title || selectedTable.table_id} reported 0 rows × ${selectedTable.col_count} columns.`
-                  : "No table is selected."}
-              </p>
-            </div>
-          </div>
-        ) : (
-          <Table
-            data-testid="table-evidence-grid"
-            className={cn(
-              "w-full border-separate border-spacing-0 text-xs transition-opacity",
-              loading && "opacity-55",
-            )}
-          >
-            <TableHeader className="sticky top-0 z-10 bg-muted">
-              <TableRow className="border-0 hover:bg-transparent">
-                <TableHead className="w-12 border-r border-b border-border bg-muted text-right font-mono text-[11px] font-semibold text-muted-foreground tabular-nums">
-                  #
-                </TableHead>
-                {headers.map((header, index) => {
-                  const side = columnSideFor(header);
-                  return (
-                    <TableHead
-                      key={`${header}-${index}`}
-                      className={cn(
-                        "border-r border-b border-border bg-muted font-mono text-[11px] font-semibold text-foreground/85 last:border-r-0",
-                        headerHighlightClass(side),
-                      )}
-                      title={
-                        side === "left"
-                          ? `Implicated left column (${effectiveLeftColumn ?? header})`
-                          : side === "right"
-                            ? `Compared right column (${effectiveRightColumn ?? header})`
-                            : side === "both"
-                              ? "Both implicated columns"
-                              : undefined
-                      }
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        <span>{header}</span>
-                        {side === "left" ? (
-                          <Badge
-                            variant="sevHigh"
-                            className="px-1.5 py-0 text-[9.5px] leading-tight"
-                          >
-                            left
-                          </Badge>
-                        ) : null}
-                        {side === "right" ? (
-                          <Badge
-                            variant="sevLow"
-                            className="px-1.5 py-0 text-[9.5px] leading-tight"
-                          >
-                            right
-                          </Badge>
-                        ) : null}
-                        {side === "both" ? (
-                          <Badge
-                            variant="sevHigh"
-                            className="px-1.5 py-0 text-[9.5px] leading-tight"
-                          >
-                            left + right
-                          </Badge>
-                        ) : null}
-                      </span>
-                    </TableHead>
-                  );
-                })}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row, rowIndex) => (
-                <TableRow
-                  key={offset + rowIndex}
-                  className="border-0 hover:bg-muted/40"
-                >
-                  <TableCell className="w-12 select-none border-r border-b border-border bg-muted/25 text-right font-mono text-[11.5px] text-muted-foreground tabular-nums">
-                    {offset + rowIndex + 1}
-                  </TableCell>
-                  {Array.from(
-                    { length: Math.max(headers.length, row.length) },
-                    (_, colIndex) => {
-                      const value = row[colIndex] ?? "";
-                      const header = headers[colIndex] ?? "";
-                      const side = header ? columnSideFor(header) : null;
-                      return (
-                        <TableCell
-                          key={colIndex}
-                          className={cn(
-                            "border-r border-b border-border font-mono text-[12px] text-foreground tabular-nums last:border-r-0",
-                            cellHighlightClass(side),
-                          )}
-                        >
-                          {value === "" ? (
-                            <span className="text-muted-foreground/60">—</span>
-                          ) : (
-                            value
-                          )}
-                        </TableCell>
-                      );
-                    },
-                  )}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </div>
-
-      {/* Pagination footer */}
-      <div className="flex flex-none flex-wrap items-center gap-2 border-t border-border bg-background px-3 py-1.5 text-xs">
-        <div className="inline-flex items-center gap-1.5">
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            disabled={!canGoPrev}
-            onClick={() =>
-              setOffsetForCurrentTable((current) => Math.max(0, current - PAGE_SIZE))
-            }
-            aria-label="Previous rows"
-            title="Previous rows"
-          >
-            <ChevronLeft className="size-3.5" aria-hidden />
-            Prev
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            disabled={!canGoNext}
-            onClick={() =>
-              setOffsetForCurrentTable((current) => current + PAGE_SIZE)
-            }
-            aria-label="Next rows"
-            title="Next rows"
-          >
-            Next
-            <ChevronRight className="size-3.5" aria-hidden />
-          </Button>
-        </div>
-
-        <Separator orientation="vertical" className="h-4" />
-
-        <span
-          className="font-mono text-[11.5px] text-muted-foreground tabular-nums"
-          aria-live="polite"
-        >
-          {rangeLabel} · {PAGE_SIZE} per page
-        </span>
-
-        {loading ? (
-          <span className="ml-auto inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
-            <Loader2 className="size-3.5 animate-spin text-primary" aria-hidden />
-            Loading…
+            {rangeLabel} · {copy.rowsPerPage(PAGE_SIZE)}
           </span>
-        ) : relation ? (
-          <div className="ml-auto inline-flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-sev-high-border bg-background px-1.5 py-0.5 font-mono text-[10.5px] text-sev-high">
-              <span className="size-2 rounded-[2px] bg-sev-high" aria-hidden />
-              left column
+
+          {loading ? (
+            <span className="ml-auto inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+              <Loader2 className="size-3.5 animate-spin text-primary" aria-hidden />
+              {copy.loadingInline}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-sev-low-border bg-background px-1.5 py-0.5 font-mono text-[10.5px] text-sev-low">
-              <span className="size-2 rounded-[2px] bg-sev-low" aria-hidden />
-              right column
-            </span>
-          </div>
-        ) : null}
+          ) : relation ? (
+            <div className="ml-auto inline-flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-border bg-muted px-1.5 py-0.5 font-mono text-[10.5px] text-foreground">
+                <span className="size-1.5 rounded-full bg-sev-high" aria-hidden />
+                {copy.leftLegend}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-border bg-secondary/70 px-1.5 py-0.5 font-mono text-[10.5px] text-foreground">
+                <span className="size-1.5 rounded-full bg-foreground" aria-hidden />
+                {copy.rightLegend}
+              </span>
+            </div>
+          ) : null}
+        </div>
       </div>
     </div>
   );

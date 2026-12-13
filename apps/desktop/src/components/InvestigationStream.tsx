@@ -10,7 +10,6 @@ import {
   FolderOpen,
   Image,
   Loader2,
-  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Square,
@@ -38,6 +37,10 @@ import {
   getUiCopy,
   getVerdictLabel,
 } from "@/lib/i18n";
+import {
+  localizeIssueTitle,
+  localizeOfflineAnswer,
+} from "@/lib/forensicTranslate";
 import type {
   AgentTimelineItem,
   AgentToolCallTrace,
@@ -82,43 +85,27 @@ const SEVERITY_ORDER: Record<Severity, number> = {
   info: 3,
 };
 
-type SeverityBadgeVariant = "sevHigh" | "sevMedium" | "sevLow" | "sevInfo";
-type VerdictBadgeVariant = "verdictClean" | "verdictSuspect" | "verdictFlagged";
-
-function severityBadgeVariant(severity: Severity): SeverityBadgeVariant {
+function severityDotClass(severity: Severity): string {
   switch (severity) {
     case "high":
-      return "sevHigh";
+      return "bg-sev-high";
     case "medium":
-      return "sevMedium";
+      return "bg-sev-medium";
     case "low":
-      return "sevLow";
+      return "bg-sev-low";
     case "info":
-      return "sevInfo";
+      return "bg-sev-info";
   }
 }
 
-function severityLeftBorderClass(severity: Severity): string {
-  switch (severity) {
-    case "high":
-      return "border-l-sev-high";
-    case "medium":
-      return "border-l-sev-medium";
-    case "low":
-      return "border-l-sev-low";
-    case "info":
-      return "border-l-sev-info";
-  }
-}
-
-function verdictBadgeVariant(verdict: Verdict): VerdictBadgeVariant {
+function verdictDotClass(verdict: Verdict): string {
   switch (verdict) {
     case "flagged":
-      return "verdictFlagged";
+      return "bg-verdict-flagged";
     case "suspect":
-      return "verdictSuspect";
+      return "bg-verdict-suspect";
     case "clean":
-      return "verdictClean";
+      return "bg-verdict-clean";
   }
 }
 
@@ -173,7 +160,7 @@ function renderInlineMarkdown(text: string, keyPrefix: string): ReactNode[] {
         nodes.push(
           <code
             key={`${keyPrefix}-c-${tokenIdx++}`}
-            className="rounded border border-border bg-secondary px-1.5 py-px font-mono text-[0.88em] text-foreground"
+            className="rounded border border-border bg-muted px-1.5 py-px font-mono text-[0.88em] text-foreground"
           >
             {text.slice(cursor + 1, close)}
           </code>,
@@ -215,7 +202,7 @@ function renderInlineMarkdown(text: string, keyPrefix: string): ReactNode[] {
         nodes.push(
           <em
             key={`${keyPrefix}-i-${tokenIdx++}`}
-            className="text-foreground/80 italic"
+            className="text-foreground-secondary italic"
           >
             {renderInlineMarkdown(
               text.slice(cursor + 1, close),
@@ -582,6 +569,27 @@ function fromLive(live: LiveAgentTurn): DisplayTurn {
   };
 }
 
+function localizePresetQuestion(
+  question: string,
+  lang: UiLanguage,
+): string {
+  const trimmed = question.trim();
+  if (!trimmed) {
+    return question;
+  }
+  const zhPrompts = getUiCopy("zh").stream.quickPrompts;
+  const enPrompts = getUiCopy("en").stream.quickPrompts;
+  const zhIdx = zhPrompts.indexOf(trimmed);
+  if (zhIdx !== -1) {
+    return lang === "zh" ? zhPrompts[zhIdx] : (enPrompts[zhIdx] ?? question);
+  }
+  const enIdx = enPrompts.indexOf(trimmed);
+  if (enIdx !== -1) {
+    return lang === "en" ? enPrompts[enIdx] : (zhPrompts[enIdx] ?? question);
+  }
+  return question;
+}
+
 function AgentTurnView({
   turn,
   isMostRecent,
@@ -613,14 +621,16 @@ function AgentTurnView({
       <div className="flex flex-col items-end gap-1">
         {turn.issue_id ? (
           <Badge
-            variant="sevLow"
-            className="font-mono text-[10.5px] font-medium normal-case"
+            variant="secondary"
+            className="border-border bg-muted font-mono text-[10.5px] font-medium text-foreground normal-case"
           >
-            {copy.stream.scopedPrefix}: {turn.issue_id}
+            {language === "zh"
+              ? `${copy.composer.scopedPrefix}${turn.issue_id}`
+              : `${copy.composer.scopedPrefix} ${turn.issue_id}`}
           </Badge>
         ) : null}
-        <div className="max-w-[85%] rounded-2xl rounded-br-sm border border-border bg-secondary px-3.5 py-2 text-[13px] leading-relaxed break-words whitespace-pre-wrap text-foreground">
-          {turn.question}
+        <div className="max-w-[85%] rounded-2xl rounded-br-sm border border-border bg-muted px-3.5 py-2 text-[13px] leading-relaxed break-words whitespace-pre-wrap text-foreground">
+          {localizePresetQuestion(turn.question, language)}
         </div>
       </div>
 
@@ -640,11 +650,13 @@ function AgentTurnView({
 
         <div data-testid="turn-answer" className="px-0.5 pt-0.5">
           {turn.answer.trim().length > 0 ? (
-            <SafeMarkdown content={turn.answer} />
+            <SafeMarkdown
+              content={localizeOfflineAnswer(turn.answer, turn.mode, language)}
+            />
           ) : turn.isLive && turn.status === "running" ? (
             <div className="inline-flex items-center gap-2 py-1 text-[12.5px] text-muted-foreground">
               <Loader2
-                className="size-3.5 animate-spin text-primary"
+                className="size-3.5 animate-spin text-foreground"
                 aria-hidden
               />
               <span>
@@ -658,7 +670,7 @@ function AgentTurnView({
           {turn.error || turn.status === "failed" ? (
             <div
               role="alert"
-              className="mt-1.5 flex items-start gap-2 rounded-md border border-sev-high-border bg-sev-high-bg px-2.5 py-2 text-[12px] text-sev-high"
+              className="mt-1.5 flex items-start gap-2 rounded-md border border-border bg-muted px-2.5 py-2 text-[12px] text-sev-high"
             >
               <AlertCircle
                 className="mt-0.5 size-3.5 shrink-0"
@@ -682,22 +694,30 @@ function AgentTurnView({
               className="mt-2 flex flex-wrap items-center gap-1.5"
             >
               <span className="text-[10.5px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">
-                {copy.stream.evidenceLabel}:
+                {copy.stream.evidenceLabel}
+                {language === "zh" ? "：" : ":"}
               </span>
               {turn.referenced_finding_ids.map((fid) => (
                 <Badge
                   key={fid}
-                  variant="sevLow"
+                  variant="secondary"
                   asChild
-                  className="cursor-pointer px-2 py-0.5 font-mono text-[11px] font-medium normal-case transition-colors hover:bg-[#dceef8]"
+                  className="cursor-pointer border-border bg-muted px-2 py-0.5 font-mono text-[11px] font-medium text-foreground normal-case transition-colors hover:bg-accent"
                 >
                   <button
                     type="button"
                     data-testid="finding-ref-chip"
                     onClick={() => onSelectFindingId(fid)}
-                    title={`${copy.tree.inspectFindingTitle}: ${fid}`}
+                    title={
+                      language === "zh"
+                        ? `${copy.tree.inspectFindingTitle}：${fid}`
+                        : `${copy.tree.inspectFindingTitle}: ${fid}`
+                    }
                   >
-                    <FileSearch className="size-3" aria-hidden />
+                    <FileSearch
+                      className="size-3 text-foreground-secondary"
+                      aria-hidden
+                    />
                     {fid.length > 24 ? `${fid.slice(0, 22)}…` : fid}
                   </button>
                 </Badge>
@@ -707,7 +727,7 @@ function AgentTurnView({
         </div>
 
         <div className="flex items-center justify-between gap-2 pt-0.5">
-          <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground/80">
+          <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
             {turn.mode === "llm_assisted" ? (
               <>
                 <Sparkles className="size-3" aria-hidden />
@@ -895,7 +915,7 @@ export function InvestigationStream({
       {isEmptyWelcome ? (
         <div className="flex min-h-full items-center justify-center px-5 py-6">
           <section className="flex w-full max-w-[600px] flex-col items-center gap-4 text-center">
-            <div className="flex size-11 items-center justify-center rounded-xl border border-sev-low-border bg-sev-low-bg text-primary">
+            <div className="flex size-11 items-center justify-center rounded-xl border border-border bg-muted text-foreground">
               <ShieldCheck className="size-5.5" aria-hidden />
             </div>
 
@@ -913,15 +933,15 @@ export function InvestigationStream({
                 type="button"
                 size="default"
                 onClick={onPickPdf}
-                className="h-9 px-4 text-[13px] shadow-2xs"
+                className="h-9 bg-primary px-4 text-[13px] text-primary-foreground shadow-none"
               >
                 <FolderOpen className="size-4" aria-hidden />
                 {copy.stream.choosePdf}
               </Button>
 
               <Badge
-                variant={autoScreenOnDrop ? "verdictClean" : "secondary"}
-                className="px-2.5 py-1 text-[11.5px] font-medium tracking-normal normal-case"
+                variant="secondary"
+                className="border-border bg-muted px-2.5 py-1 text-[11.5px] font-medium tracking-normal text-foreground normal-case"
               >
                 <span
                   aria-hidden
@@ -929,7 +949,7 @@ export function InvestigationStream({
                     "size-1.5 rounded-full",
                     autoScreenOnDrop
                       ? "bg-verdict-clean"
-                      : "bg-muted-foreground/50",
+                      : "bg-disabled-foreground",
                   )}
                 />
                 {autoScreenOnDrop
@@ -942,9 +962,12 @@ export function InvestigationStream({
               {capabilityChips.map(({ label, icon: Icon }) => (
                 <span
                   key={label}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-[11.5px] font-medium text-foreground/80"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 text-[11.5px] font-medium text-foreground-secondary"
                 >
-                  <Icon className="size-3.5 text-primary" aria-hidden />
+                  <Icon
+                    className="size-3.5 text-foreground-secondary"
+                    aria-hidden
+                  />
                   {label}
                 </span>
               ))}
@@ -972,9 +995,9 @@ export function InvestigationStream({
           ) : null}
 
           {!isRunning && loadingJobResult && !activeResult ? (
-            <Card className="flex-row items-center gap-2.5 p-3.5 text-[13px] text-muted-foreground shadow-2xs">
+            <Card className="flex-row items-center gap-2.5 border border-border bg-background p-3.5 text-[13px] text-muted-foreground shadow-none">
               <Loader2
-                className="size-4 shrink-0 animate-spin text-primary"
+                className="size-4 shrink-0 animate-spin text-foreground"
                 aria-hidden
               />
               <span>{copy.stream.loadingResults}</span>
@@ -984,12 +1007,9 @@ export function InvestigationStream({
           {activeResult && !isRunning ? (
             <Card
               data-testid="screening-summary-card"
-              className="gap-3 p-3.5 shadow-2xs"
+              className="gap-3 border border-border bg-background p-3.5 shadow-none"
             >
               {(() => {
-                const verdictVariant = verdictBadgeVariant(
-                  activeResult.verdict,
-                );
                 const verdictLabel = getVerdictLabel(
                   activeResult.verdict,
                   language,
@@ -1006,7 +1026,7 @@ export function InvestigationStream({
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-2">
                         <FileText
-                          className="size-4 shrink-0 text-primary"
+                          className="size-4 shrink-0 text-foreground-secondary"
                           aria-hidden
                         />
                         <div className="min-w-0">
@@ -1030,19 +1050,21 @@ export function InvestigationStream({
 
                       <div className="flex shrink-0 items-center gap-1.5">
                         <Badge
-                          variant={verdictVariant}
-                          className="px-2.5 py-0.5 text-[11px] font-bold"
+                          variant="secondary"
+                          className="gap-1.5 border-border bg-muted px-2.5 py-0.5 text-[11px] font-semibold text-foreground uppercase"
                         >
-                          {activeResult.verdict === "clean" ? (
-                            <ShieldCheck className="size-3" aria-hidden />
-                          ) : (
-                            <ShieldAlert className="size-3" aria-hidden />
-                          )}
+                          <span
+                            aria-hidden
+                            className={cn(
+                              "size-1.5 shrink-0 rounded-full",
+                              verdictDotClass(activeResult.verdict),
+                            )}
+                          />
                           {verdictLabel}
                         </Badge>
                         <span
                           title={copy.rail.riskScoreAria}
-                          className="rounded-md border border-border bg-secondary px-2 py-0.5 font-mono text-[12.5px] font-semibold text-foreground tabular-nums"
+                          className="rounded-md border border-border bg-muted px-2 py-0.5 font-mono text-[12.5px] font-semibold text-foreground tabular-nums"
                         >
                           {activeResult.score.toFixed(3)}
                         </span>
@@ -1079,7 +1101,7 @@ export function InvestigationStream({
                       ].map((stat) => (
                         <div
                           key={stat.key}
-                          className="inline-flex items-baseline gap-1 rounded-md border border-border bg-muted/60 px-2 py-0.5 text-[11.5px]"
+                          className="inline-flex items-baseline gap-1 rounded-md border border-border bg-muted px-2 py-0.5 text-[11.5px]"
                         >
                           <span className="font-mono font-semibold text-foreground tabular-nums">
                             {stat.value}
@@ -1092,16 +1114,18 @@ export function InvestigationStream({
                     </div>
 
                     {detectorErrors.length > 0 ? (
-                      <div className="flex items-center gap-1.5 rounded-md border border-sev-medium-border bg-sev-medium-bg px-2.5 py-1.5 text-[11.5px] text-sev-medium">
+                      <div className="flex items-center gap-1.5 rounded-md border border-border bg-muted px-2.5 py-1.5 text-[11.5px] text-foreground">
                         <AlertTriangle
-                          className="size-3.5 shrink-0"
+                          className="size-3.5 shrink-0 text-sev-medium"
                           aria-hidden
                         />
                         <span>
                           {detectorErrors.length} {copy.stream.detectorWarnings}
-                          :{" "}
-                          <span className="font-mono">
-                            {detectorErrors.map(([det]) => det).join(", ")}
+                          {language === "zh" ? "：" : ": "}
+                          <span className="text-foreground-secondary">
+                            {detectorErrors
+                              .map(([det]) => getDetectorLabel(det, language))
+                              .join(language === "zh" ? "、" : ", ")}
                           </span>
                         </span>
                       </div>
@@ -1115,7 +1139,7 @@ export function InvestigationStream({
                         <CollapsibleTrigger asChild>
                           <button
                             type="button"
-                            className="flex w-full cursor-pointer items-center gap-1.5 py-0.5 text-left text-[12px] font-semibold text-foreground/85 transition-colors hover:text-foreground focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-ring"
+                            className="flex w-full cursor-pointer items-center gap-1.5 py-0.5 text-left text-[12px] font-semibold text-foreground-secondary transition-colors hover:text-foreground focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-ring"
                           >
                             {issuesExpanded ? (
                               <ChevronDown
@@ -1142,48 +1166,61 @@ export function InvestigationStream({
                             </p>
                           ) : (
                             <div className="mt-2 flex flex-col gap-1.5">
-                              {visibleIssues.map((issue) => (
-                                <button
-                                  key={issue.issue_id}
-                                  type="button"
-                                  onClick={() => onSelectIssue(issue)}
-                                  className={cn(
-                                    "group flex w-full cursor-pointer items-center gap-2 rounded-md border border-border border-l-[3px] bg-background px-2.5 py-1.5 text-left transition-colors hover:border-input hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-ring",
-                                    severityLeftBorderClass(issue.severity),
-                                  )}
-                                >
-                                  <Badge
-                                    variant={severityBadgeVariant(
-                                      issue.severity,
-                                    )}
-                                    className="px-1.5 py-0 text-[10px] leading-4"
+                              {visibleIssues.map((issue) => {
+                                const localizedTitle = localizeIssueTitle(
+                                  issue.title,
+                                  language,
+                                );
+                                const detectorLabel = getDetectorLabel(
+                                  issue.primary_detector,
+                                  language,
+                                );
+                                return (
+                                  <button
+                                    key={issue.issue_id}
+                                    type="button"
+                                    onClick={() => onSelectIssue(issue)}
+                                    className="group flex w-full cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-2.5 py-1.5 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                                   >
-                                    {getSeverityLabel(issue.severity, language)}
-                                  </Badge>
-                                  <span
-                                    className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-foreground"
-                                    title={issue.title}
-                                  >
-                                    {issue.title}
-                                  </span>
-                                  <span
-                                    title={issue.primary_detector}
-                                    className="max-w-[160px] shrink-0 truncate font-mono text-[11px] text-muted-foreground/80"
-                                  >
-                                    {getDetectorLabel(
-                                      issue.primary_detector,
-                                      language,
-                                    )}
-                                  </span>
-                                  <span className="shrink-0 rounded-full bg-secondary px-1.5 py-px font-mono text-[11px] text-muted-foreground tabular-nums">
-                                    {issue.member_count}
-                                  </span>
-                                  <ChevronRight
-                                    className="size-3.5 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-foreground"
-                                    aria-hidden
-                                  />
-                                </button>
-                              ))}
+                                    <span
+                                      aria-hidden
+                                      className={cn(
+                                        "size-1.5 shrink-0 rounded-full",
+                                        severityDotClass(issue.severity),
+                                      )}
+                                    />
+                                    <span className="shrink-0 rounded border border-border bg-muted px-1.5 py-px font-mono text-[10px] leading-4 font-semibold text-foreground-secondary uppercase">
+                                      {getSeverityLabel(
+                                        issue.severity,
+                                        language,
+                                      )}
+                                    </span>
+                                    <span
+                                      className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-foreground"
+                                      title={
+                                        language === "zh"
+                                          ? issue.title
+                                          : localizedTitle
+                                      }
+                                    >
+                                      {localizedTitle}
+                                    </span>
+                                    <span
+                                      title={`${detectorLabel} (${issue.primary_detector})`}
+                                      className="max-w-[160px] shrink-0 truncate text-[11px] text-muted-foreground"
+                                    >
+                                      {detectorLabel}
+                                    </span>
+                                    <span className="shrink-0 rounded-full border border-border bg-muted px-1.5 py-px font-mono text-[11px] text-muted-foreground tabular-nums">
+                                      {issue.member_count}
+                                    </span>
+                                    <ChevronRight
+                                      className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
+                                      aria-hidden
+                                    />
+                                  </button>
+                                );
+                              })}
 
                               {sortedIssues.length > 5 ? (
                                 <Button
@@ -1193,11 +1230,13 @@ export function InvestigationStream({
                                   onClick={() =>
                                     setShowAllIssues((prev) => !prev)
                                   }
-                                  className="self-start text-primary"
+                                  className="self-start text-foreground-secondary hover:text-foreground"
                                 >
                                   {showAllIssues
                                     ? copy.stream.showTop5
-                                    : `${copy.stream.showAllPrefix} ${sortedIssues.length} ${copy.stream.statIssues}`}
+                                    : language === "zh"
+                                      ? `${copy.stream.showAllPrefix} ${sortedIssues.length} 项${copy.stream.statIssues}`
+                                      : `${copy.stream.showAllPrefix} ${sortedIssues.length} ${copy.stream.statIssues}`}
                                 </Button>
                               ) : null}
                             </div>
@@ -1215,10 +1254,10 @@ export function InvestigationStream({
                           size="xs"
                           disabled={isAskingLive}
                           onClick={() => onRunQuickPrompt(prompt)}
-                          className="h-6.5 rounded-full border-border bg-muted/50 px-2.5 text-[11.5px] font-medium text-foreground/85 shadow-none hover:bg-muted/70"
+                          className="h-6.5 rounded-full border-border bg-muted px-2.5 text-[11.5px] font-medium text-foreground shadow-none hover:bg-accent"
                         >
                           <Sparkles
-                            className="size-3 text-primary"
+                            className="size-3 text-foreground-secondary"
                             aria-hidden
                           />
                           {prompt}

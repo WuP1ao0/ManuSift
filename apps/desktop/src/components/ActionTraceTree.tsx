@@ -35,7 +35,15 @@ import {
   getSeverityLabel,
   getToolActionLabel,
   getUiCopy,
+  getVerdictLabel,
 } from "@/lib/i18n";
+import {
+  localizeEvidenceKind,
+  localizeFindingTitle,
+  localizeLocation,
+  localizeSkipReason,
+  localizeToolSummary,
+} from "@/lib/forensicTranslate";
 import type {
   CalibratedFinding,
   DetectorCategory,
@@ -76,16 +84,80 @@ function stringifyJson(value: unknown): string {
   }
 }
 
-function severityChipClass(severity: Severity): string {
+const EVIDENCE_KIND_KEYS = new Set([
+  "image_pair",
+  "image_region",
+  "table_relation",
+  "stat_check",
+  "text_span",
+  "metadata",
+  "generic",
+]);
+
+function localizeProgressMessage(
+  message: string | null | undefined,
+  lang: UiLanguage,
+): string {
+  const raw = (message ?? "").trim();
+  if (!raw) {
+    return "";
+  }
+  if (lang === "en") {
+    return localizeSkipReason(raw, "en");
+  }
+  const startMatch = /^Starting\s+(fast|full)\s+forensic\s+screen$/i.exec(raw);
+  if (startMatch) {
+    const tierZh = startMatch[1].toLowerCase() === "fast" ? "快速" : "完整";
+    return `正在启动${tierZh}取证排查…`;
+  }
+  const ingestMatch =
+    /^Ingest\s+(cache hit|fresh parse)\s*\((\d+)ms\)$/i.exec(raw);
+  if (ingestMatch) {
+    const kindZh =
+      ingestMatch[1].toLowerCase() === "cache hit"
+        ? "命中解析缓存"
+        : "全新解析完成";
+    return `文档解析：${kindZh}（${ingestMatch[2]} ms）`;
+  }
+  if (/^Cancelled before worker started$/i.test(raw)) {
+    return "已在工作进程启动前取消";
+  }
+  if (/^Cancelled by user/i.test(raw)) {
+    return "已由用户取消，独立工作进程已终止";
+  }
+  const statusMatch = /^status=([a-z_]+)$/i.exec(raw);
+  if (statusMatch) {
+    const st = statusMatch[1].toLowerCase();
+    if (st === "queued") return "任务排队中…";
+    if (st === "running") return "任务运行中…";
+    if (st === "done") return "任务已完成";
+    if (st === "failed") return "任务执行失败";
+    if (st === "cancelled") return "任务已取消";
+  }
+  const verdictMatch =
+    /^verdict=([a-z]+),\s*score=([^,]+),\s*issues=(\d+)$/i.exec(raw);
+  if (verdictMatch) {
+    const [, vRaw, score, issues] = verdictMatch;
+    const vNorm = vRaw.toLowerCase();
+    const vZh =
+      vNorm === "flagged" || vNorm === "suspect" || vNorm === "clean"
+        ? getVerdictLabel(vNorm, "zh")
+        : vRaw;
+    return `结论：${vZh}，风险分 ${score}，共 ${issues} 项异常`;
+  }
+  return localizeSkipReason(raw, "zh");
+}
+
+function severityDotClass(severity: Severity): string {
   switch (severity) {
     case "high":
-      return "border-sev-high-border bg-sev-high-bg text-sev-high";
+      return "bg-sev-high";
     case "medium":
-      return "border-sev-medium-border bg-sev-medium-bg text-sev-medium";
+      return "bg-sev-medium";
     case "low":
-      return "border-sev-low-border bg-sev-low-bg text-sev-low";
+      return "bg-sev-low";
     case "info":
-      return "border-sev-info-border bg-sev-info-bg text-sev-info";
+      return "bg-sev-info";
   }
 }
 
@@ -125,7 +197,7 @@ function ToolMicroIcon({
   if (status === "running") {
     return (
       <Loader2
-        className="size-3.5 shrink-0 animate-spin text-primary"
+        className="size-3.5 shrink-0 animate-spin text-foreground"
         aria-hidden
       />
     );
@@ -136,7 +208,7 @@ function ToolMicroIcon({
     );
   }
 
-  const cls = "size-3.5 shrink-0 text-muted-foreground";
+  const cls = "size-3.5 shrink-0 text-foreground-secondary";
   switch (tool) {
     case "get_document_overview":
     case "inspect_issue":
@@ -366,9 +438,14 @@ export function ScreeningActionTree({
         : copy.stream.screeningTitle
     : workedLabel || copy.tree.screeningPipelineTitle;
 
+  const localizedProgressMessage = localizeProgressMessage(
+    progressEvent?.message,
+    language,
+  );
+
   const summaryText =
     isRunning && !counts.runningStep && steps.length === 0
-      ? progressEvent?.message || copy.stream.startingPipeline
+      ? localizedProgressMessage || copy.stream.startingPipeline
       : formatScreeningSummary(
           {
             ran: counts.ran,
@@ -422,6 +499,10 @@ export function ScreeningActionTree({
             ? "未发现异常"
             : "Clean (no anomalies)";
 
+    const localizedReason = step.reason
+      ? localizeSkipReason(step.reason, language)
+      : fallbackReason;
+
     return (
       <div
         key={`${keyPrefix}-${step.detector}-${step.order}`}
@@ -432,11 +513,11 @@ export function ScreeningActionTree({
           data-testid={`detector-row-${step.detector}`}
           aria-expanded={isRowOpen}
           onClick={() => toggleDetector(step.detector)}
-          className="group flex h-[27px] w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-left transition-colors hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-ring"
+          className="group flex h-[27px] w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
         >
           {isRunningStep ? (
             <Loader2
-              className="size-3.5 shrink-0 animate-spin text-primary"
+              className="size-3.5 shrink-0 animate-spin text-foreground"
               aria-hidden
             />
           ) : isFailed ? (
@@ -446,22 +527,24 @@ export function ScreeningActionTree({
             />
           ) : isSkipped ? (
             <Minus
-              className="size-3.5 shrink-0 text-muted-foreground/55"
+              className="size-3.5 shrink-0 text-muted-foreground"
               aria-hidden
             />
           ) : hasFindings ? (
-            <CategoryIcon
-              category={step.category}
-              className={cn(
-                "size-3.5 shrink-0",
-                effectiveFindingCount >= 3
-                  ? "text-sev-high"
-                  : "text-sev-medium",
-              )}
-            />
+            <span
+              className="inline-flex size-3.5 shrink-0 items-center justify-center"
+              aria-hidden
+            >
+              <span
+                className={cn(
+                  "size-1.5 rounded-full",
+                  effectiveFindingCount >= 3 ? "bg-sev-high" : "bg-sev-medium",
+                )}
+              />
+            </span>
           ) : (
             <Check
-              className="size-3.5 shrink-0 text-muted-foreground/75"
+              className="size-3.5 shrink-0 text-muted-foreground"
               aria-hidden
             />
           )}
@@ -471,10 +554,10 @@ export function ScreeningActionTree({
               className={cn(
                 "truncate text-[12px] leading-[18px]",
                 isSkipped
-                  ? "text-muted-foreground/75"
+                  ? "text-muted-foreground"
                   : isRunningStep
                     ? "font-medium text-foreground"
-                    : "text-foreground/85",
+                    : "text-foreground",
               )}
             >
               {labelText}
@@ -502,7 +585,7 @@ export function ScreeningActionTree({
             </span>
           ) : null}
 
-          <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground/85">
+          <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
             {isRunningStep
               ? copy.tree.statusRunning
               : isSkipped
@@ -512,7 +595,7 @@ export function ScreeningActionTree({
                   : formatCompactMs(step.duration_ms)}
           </span>
 
-          <span className="inline-flex shrink-0 text-muted-foreground/65 group-hover:text-foreground/70">
+          <span className="inline-flex shrink-0 text-muted-foreground group-hover:text-foreground">
             {isRowOpen ? (
               <ChevronDown className="size-3.5" aria-hidden />
             ) : (
@@ -524,55 +607,89 @@ export function ScreeningActionTree({
         {isRowOpen ? (
           <div
             data-testid={`detector-detail-${step.detector}`}
-            className="ml-2.5 mt-0.5 mb-1 border-l border-border/80 pl-3 py-1 text-[11.5px]"
+            className="ml-2.5 mt-0.5 mb-1 border-l border-border pl-3 py-1 text-[11.5px]"
           >
             {matchedFindings.length > 0 ? (
-              <div className="flex flex-col gap-0.5">
-                {matchedFindings.map((finding) => (
-                  <button
-                    key={finding.finding_id}
-                    type="button"
-                    data-testid="finding-ref-chip"
-                    onClick={() => onSelectFindingId(finding.finding_id)}
-                    title={`${copy.tree.inspectFindingTitle}: ${finding.finding_id}`}
-                    className="group flex min-h-[25px] w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left transition-colors hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-ring"
-                  >
-                    <span
-                      className={cn(
-                        "shrink-0 rounded border px-1 py-px font-mono text-[10px] leading-[14px] font-semibold uppercase",
-                        severityChipClass(finding.severity),
-                      )}
+              <div className="flex flex-col gap-1">
+                {matchedFindings.map((finding) => {
+                  const localizedTitle = localizeFindingTitle(
+                    finding.title,
+                    language,
+                  );
+                  const localizedLoc = localizeLocation(
+                    finding.location,
+                    language,
+                  );
+                  return (
+                    <button
+                      key={finding.finding_id}
+                      type="button"
+                      data-testid="finding-ref-chip"
+                      onClick={() => onSelectFindingId(finding.finding_id)}
+                      title={
+                        language === "zh"
+                          ? `${copy.tree.inspectFindingTitle}：${finding.finding_id}`
+                          : `${copy.tree.inspectFindingTitle}: ${finding.finding_id}`
+                      }
+                      className="group flex min-h-[26px] w-full min-w-0 cursor-pointer items-center gap-1.5 rounded border border-border bg-muted px-2 py-0.5 text-left text-foreground transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
                     >
-                      {getSeverityLabel(finding.severity, language)}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate text-[11.5px] text-foreground/85">
-                      {finding.title}
-                    </span>
-                    {finding.location ? (
-                      <span className="max-w-[140px] shrink-0 truncate font-mono text-[10.5px] text-muted-foreground">
-                        {finding.location}
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "size-1.5 shrink-0 rounded-full",
+                          severityDotClass(finding.severity),
+                        )}
+                      />
+                      <span className="shrink-0 font-mono text-[10px] leading-[14px] font-semibold text-foreground-secondary uppercase">
+                        {getSeverityLabel(finding.severity, language)}
                       </span>
-                    ) : null}
-                    <ChevronRight
-                      className="size-3 shrink-0 text-muted-foreground/60 group-hover:text-foreground/75"
-                      aria-hidden
-                    />
-                  </button>
-                ))}
+                      <span
+                        title={
+                          language === "zh" ? finding.title : localizedTitle
+                        }
+                        className="min-w-0 flex-1 truncate text-[11.5px] text-foreground"
+                      >
+                        {localizedTitle}
+                      </span>
+                      {localizedLoc ? (
+                        <span
+                          title={
+                            language === "zh" &&
+                            finding.location &&
+                            localizedLoc !== finding.location
+                              ? finding.location
+                              : localizedLoc
+                          }
+                          className="max-w-[140px] shrink-0 truncate font-mono text-[10.5px] text-muted-foreground"
+                        >
+                          {localizedLoc}
+                        </span>
+                      ) : null}
+                      <ChevronRight
+                        className="size-3 shrink-0 text-muted-foreground group-hover:text-foreground"
+                        aria-hidden
+                      />
+                    </button>
+                  );
+                })}
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-snug text-muted-foreground">
-                <span className="font-mono text-[11px] text-foreground/75">
-                  {step.detector}
-                </span>
                 {step.module_file ? (
-                  <>
-                    <span aria-hidden>·</span>
-                    <span className="font-mono text-[11px]">
-                      {step.module_file}
-                    </span>
-                  </>
-                ) : null}
+                  <span
+                    title={step.detector}
+                    className="font-mono text-[11px] text-foreground-secondary"
+                  >
+                    {step.module_file}
+                  </span>
+                ) : (
+                  <span
+                    title={step.detector}
+                    className="text-[11px] text-foreground-secondary"
+                  >
+                    {labelText}
+                  </span>
+                )}
                 {tierLabel ? (
                   <>
                     <span aria-hidden>·</span>
@@ -601,8 +718,17 @@ export function ScreeningActionTree({
                   </>
                 ) : null}
                 <span aria-hidden>·</span>
-                <span className={cn(isFailed && "text-sev-high")}>
-                  {step.reason || fallbackReason}
+                <span
+                  title={
+                    language === "zh" &&
+                    step.reason &&
+                    localizedReason !== step.reason
+                      ? step.reason
+                      : undefined
+                  }
+                  className={cn(isFailed && "text-sev-high")}
+                >
+                  {localizedReason}
                 </span>
               </div>
             )}
@@ -642,16 +768,16 @@ export function ScreeningActionTree({
           data-testid="l0-summary-toggle"
           aria-expanded={l0Open}
           onClick={() => setL0Open((v) => !v)}
-          className="flex min-h-[27px] min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-1 py-[3px] text-left text-[12.5px] leading-[18px] text-foreground/85 transition-colors hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex min-h-[27px] min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-1 py-[3px] text-left text-[12.5px] leading-[18px] text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
         >
           {isRunning ? (
             <Loader2
-              className="size-3.5 shrink-0 animate-spin text-primary"
+              className="size-3.5 shrink-0 animate-spin text-foreground"
               aria-hidden
             />
           ) : (
             <Wrench
-              className="size-3.5 shrink-0 text-muted-foreground"
+              className="size-3.5 shrink-0 text-foreground-secondary"
               aria-hidden
             />
           )}
@@ -672,7 +798,7 @@ export function ScreeningActionTree({
             ref={cancelBtnRef}
             type="button"
             onClick={onCancelScreen}
-            className="inline-flex h-[24px] shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-sev-high-bg hover:text-sev-high focus-visible:outline-2 focus-visible:outline-ring"
+            className="inline-flex h-[24px] shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-sev-high focus-visible:outline-2 focus-visible:outline-ring"
           >
             <Square className="size-2.5" aria-hidden />
             {copy.stream.cancel}
@@ -681,16 +807,16 @@ export function ScreeningActionTree({
       </div>
 
       {l0Open ? (
-        <div className="ml-2.5 mt-0.5 border-l border-border/80 pl-3 flex flex-col gap-0.5">
+        <div className="ml-2.5 mt-0.5 border-l border-border pl-3 flex flex-col gap-0.5">
           {isRunning ? (
             liveTailRows.length === 0 ? (
               <div className="flex h-[27px] items-center gap-1.5 px-1.5 text-[12px] text-muted-foreground">
                 <Loader2
-                  className="size-3.5 shrink-0 animate-spin text-primary"
+                  className="size-3.5 shrink-0 animate-spin text-foreground"
                   aria-hidden
                 />
                 <span className="truncate">
-                  {progressEvent?.message || copy.stream.startingPipeline}
+                  {localizedProgressMessage || copy.stream.startingPipeline}
                 </span>
               </div>
             ) : (
@@ -717,19 +843,19 @@ export function ScreeningActionTree({
                     data-testid={`cat-toggle-${cat}`}
                     aria-expanded={isCatOpen}
                     onClick={() => toggleCategory(cat)}
-                    className="group flex h-[27px] w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-left transition-colors hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-ring"
+                    className="group flex h-[27px] w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     <CategoryIcon
                       category={cat}
                       className={cn(
                         "size-3.5 shrink-0",
                         catFindings > 0
-                          ? "text-foreground/75"
+                          ? "text-foreground-secondary"
                           : "text-muted-foreground",
                       )}
                     />
 
-                    <span className="truncate text-[12.5px] leading-[18px] font-medium text-foreground/90">
+                    <span className="truncate text-[12.5px] leading-[18px] font-medium text-foreground">
                       {getCategoryLabel(cat, language)}
                     </span>
 
@@ -751,12 +877,12 @@ export function ScreeningActionTree({
                           : `+${catFindings}`}
                       </span>
                     ) : (
-                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground/70">
+                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
                         0
                       </span>
                     )}
 
-                    <span className="ml-auto inline-flex shrink-0 text-muted-foreground/65 group-hover:text-foreground/70">
+                    <span className="ml-auto inline-flex shrink-0 text-muted-foreground group-hover:text-foreground">
                       {isCatOpen ? (
                         <ChevronDown className="size-3.5" aria-hidden />
                       ) : (
@@ -766,7 +892,7 @@ export function ScreeningActionTree({
                   </button>
 
                   {isCatOpen ? (
-                    <div className="ml-2.5 mt-0.5 mb-1 border-l border-border/80 pl-3 flex flex-col gap-0.5">
+                    <div className="ml-2.5 mt-0.5 mb-1 border-l border-border pl-3 flex flex-col gap-0.5">
                       {catSteps.map((step) => renderDetectorRow(step, cat))}
                     </div>
                   ) : null}
@@ -906,16 +1032,16 @@ export function AgentActionTree({
         data-testid="tool-trace-toggle"
         aria-expanded={isOpen}
         onClick={toggleGroup}
-        className="flex min-h-[27px] w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1 py-[3px] text-left text-[12.5px] leading-[18px] text-foreground/85 transition-colors hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-ring"
+        className="flex min-h-[27px] w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1 py-[3px] text-left text-[12.5px] leading-[18px] text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
       >
         {isRunning && (runningToolName || isCurrentlyThinking) ? (
           <Loader2
-            className="size-3.5 shrink-0 animate-spin text-primary"
+            className="size-3.5 shrink-0 animate-spin text-foreground"
             aria-hidden
           />
         ) : (
           <Wrench
-            className="size-3.5 shrink-0 text-muted-foreground"
+            className="size-3.5 shrink-0 text-foreground-secondary"
             aria-hidden
           />
         )}
@@ -932,7 +1058,7 @@ export function AgentActionTree({
       </button>
 
       {isOpen ? (
-        <div className="ml-2.5 mt-0.5 border-l border-border/80 pl-3 flex flex-col gap-0.5">
+        <div className="ml-2.5 mt-0.5 border-l border-border pl-3 flex flex-col gap-0.5">
           {visibleTimeline.map((node) => {
             if (node.kind === "reasoning") {
               const isNodeOpen = expandedItems[node.key] ?? node.isStreaming;
@@ -946,16 +1072,16 @@ export function AgentActionTree({
                     type="button"
                     aria-expanded={isNodeOpen}
                     onClick={() => toggleItem(node.key, node.isStreaming)}
-                    className="group flex h-[27px] w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-left transition-colors hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-ring"
+                    className="group flex h-[27px] w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     {node.isStreaming ? (
                       <Loader2
-                        className="size-3.5 shrink-0 animate-spin text-primary"
+                        className="size-3.5 shrink-0 animate-spin text-foreground"
                         aria-hidden
                       />
                     ) : (
                       <Brain
-                        className="size-3.5 shrink-0 text-muted-foreground"
+                        className="size-3.5 shrink-0 text-foreground-secondary"
                         aria-hidden
                       />
                     )}
@@ -965,18 +1091,20 @@ export function AgentActionTree({
                         ? copy.tree.reasoningStreaming
                         : copy.tree.reasoningLabel}
                       {reasoningCount > 1
-                        ? ` · ${copy.tree.roundLabel} ${node.round_index + 1}`
+                        ? language === "zh"
+                          ? ` · 第 ${node.round_index + 1} 轮`
+                          : ` · ${copy.tree.roundLabel} ${node.round_index + 1}`
                         : ""}
                     </span>
 
                     {node.duration_ms !== undefined &&
                     node.duration_ms !== null ? (
-                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground/85">
+                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
                         {formatCompactMs(node.duration_ms)}
                       </span>
                     ) : null}
 
-                    <span className="inline-flex shrink-0 text-muted-foreground/65 group-hover:text-foreground/70">
+                    <span className="inline-flex shrink-0 text-muted-foreground group-hover:text-foreground">
                       {isNodeOpen ? (
                         <ChevronDown className="size-3.5" aria-hidden />
                       ) : (
@@ -986,7 +1114,7 @@ export function AgentActionTree({
                   </button>
 
                   {isNodeOpen ? (
-                    <div className="ml-2.5 mt-0.5 mb-1 max-h-[260px] overflow-y-auto border-l border-border/80 pl-3 py-1 text-[11.5px] leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
+                    <div className="ml-2.5 mt-0.5 mb-1 max-h-[260px] overflow-y-auto border-l border-border pl-3 py-1 text-[11.5px] leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
                       {node.text}
                     </div>
                   ) : null}
@@ -996,11 +1124,30 @@ export function AgentActionTree({
 
             const isNodeOpen = Boolean(expandedItems[node.key]);
             const isArgsOpen = Boolean(expandedArgs[node.key]);
-            const actionLabel = getToolActionLabel(
+            const rawActionLabel = getToolActionLabel(
               node.tool,
               node.arguments,
               language,
             );
+            const localizedTarget =
+              node.tool === "list_findings" && rawActionLabel.target
+                ? rawActionLabel.target
+                    .split(" · ")
+                    .map((part) => {
+                      const key = part.trim().toLowerCase();
+                      return EVIDENCE_KIND_KEYS.has(key)
+                        ? localizeEvidenceKind(key, language)
+                        : part;
+                    })
+                    .join(" · ")
+                : rawActionLabel.target;
+            const actionLabel = {
+              verb: rawActionLabel.verb,
+              target: localizedTarget,
+            };
+            const localizedSummary = node.summary
+              ? localizeToolSummary(node.summary, language)
+              : "";
             const argKeys = Object.keys(node.arguments);
             const matchedCount = node.referenced_finding_ids.length;
 
@@ -1014,17 +1161,15 @@ export function AgentActionTree({
                   type="button"
                   aria-expanded={isNodeOpen}
                   onClick={() => toggleItem(node.key, false)}
-                  className="group flex h-[27px] w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-left transition-colors hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-ring"
+                  className="group flex h-[27px] w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   <ToolMicroIcon tool={node.tool} status={node.status} />
 
                   <span className="flex min-w-0 flex-1 items-baseline gap-1.5 overflow-hidden">
                     <span
                       className={cn(
-                        "shrink-0 text-[12px] leading-[18px]",
-                        node.status === "running"
-                          ? "font-medium text-foreground"
-                          : "text-foreground/85",
+                        "shrink-0 text-[12px] leading-[18px] text-foreground",
+                        node.status === "running" && "font-medium",
                       )}
                     >
                       {actionLabel.verb}
@@ -1045,7 +1190,7 @@ export function AgentActionTree({
                     </span>
                   ) : null}
 
-                  <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground/85">
+                  <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
                     {node.status === "running"
                       ? copy.tree.statusRunning
                       : node.status === "error"
@@ -1056,7 +1201,7 @@ export function AgentActionTree({
                           : ""}
                   </span>
 
-                  <span className="inline-flex shrink-0 text-muted-foreground/65 group-hover:text-foreground/70">
+                  <span className="inline-flex shrink-0 text-muted-foreground group-hover:text-foreground">
                     {isNodeOpen ? (
                       <ChevronDown className="size-3.5" aria-hidden />
                     ) : (
@@ -1066,10 +1211,19 @@ export function AgentActionTree({
                 </button>
 
                 {isNodeOpen ? (
-                  <div className="ml-2.5 mt-0.5 mb-1 border-l border-border/80 pl-3 py-1 flex flex-col gap-1.5 text-[11.5px]">
-                    {node.summary ? (
-                      <div className="leading-snug break-words text-foreground/80">
-                        {node.summary}
+                  <div className="ml-2.5 mt-0.5 mb-1 border-l border-border pl-3 py-1 flex flex-col gap-1.5 text-[11.5px]">
+                    {localizedSummary ? (
+                      <div
+                        title={
+                          language === "zh" &&
+                          node.summary &&
+                          localizedSummary !== node.summary
+                            ? node.summary
+                            : undefined
+                        }
+                        className="leading-snug break-words text-foreground-secondary"
+                      >
+                        {localizedSummary}
                       </div>
                     ) : null}
 
@@ -1081,10 +1235,17 @@ export function AgentActionTree({
                             type="button"
                             data-testid="finding-ref-chip"
                             onClick={() => onSelectFindingId(fid)}
-                            title={`${copy.tree.inspectFindingTitle}: ${fid}`}
-                            className="inline-flex cursor-pointer items-center gap-1 rounded border border-sev-low-border bg-sev-low-bg px-1.5 py-0.5 font-mono text-[10.5px] leading-[15px] font-medium text-sev-low transition-colors hover:bg-[#dceef8] focus-visible:outline-2 focus-visible:outline-ring"
+                            title={
+                              language === "zh"
+                                ? `${copy.tree.inspectFindingTitle}：${fid}`
+                                : `${copy.tree.inspectFindingTitle}: ${fid}`
+                            }
+                            className="inline-flex cursor-pointer items-center gap-1 rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10.5px] leading-[15px] font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
                           >
-                            <FileSearch className="size-2.5 shrink-0" aria-hidden />
+                            <FileSearch
+                              className="size-2.5 shrink-0 text-foreground-secondary"
+                              aria-hidden
+                            />
                             <span>
                               {fid.length > 22 ? `${fid.slice(0, 20)}…` : fid}
                             </span>
@@ -1099,7 +1260,7 @@ export function AgentActionTree({
                           type="button"
                           aria-expanded={isArgsOpen}
                           onClick={() => toggleArgs(node.key)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                         >
                           {isArgsOpen ? (
                             <ChevronDown className="size-3" aria-hidden />
@@ -1112,7 +1273,7 @@ export function AgentActionTree({
                         </button>
 
                         {isArgsOpen ? (
-                          <pre className="mt-1 m-0 overflow-x-auto rounded border border-border/70 bg-muted/60 px-2.5 py-1.5 font-mono text-[11px] leading-relaxed break-words whitespace-pre-wrap text-foreground/80">
+                          <pre className="mt-1 m-0 overflow-x-auto rounded border border-border bg-muted px-2.5 py-1.5 font-mono text-[11px] leading-relaxed break-words whitespace-pre-wrap text-foreground-secondary">
                             {stringifyJson(node.arguments)}
                           </pre>
                         ) : null}

@@ -31,6 +31,8 @@ from .contracts import (
     CrossPaperCheckRequest,
     CrossPaperCheckResponse,
     DocumentOverview,
+    FolderScanRequest,
+    FolderScanResponse,
     HealthResponse,
     JobCreatedResponse,
     JobSummary,
@@ -43,6 +45,7 @@ from .contracts import (
     VlmVerifyRequest,
     VlmVerifyResponse,
 )
+from .folder_scanner import scan_paper_folder
 from .jobs_db import JobStore
 from .online_enrichment import CrossPaperPhashIndex, OnlineEnrichmentService
 from .vlm_verifier import VlmVisualVerifier
@@ -147,12 +150,40 @@ def create_app(
     async def list_detectors() -> list[str]:
         return await workers.list_detectors()
 
+    @app.post("/api/v1/folders/scan", response_model=FolderScanResponse, dependencies=[Depends(verify_auth)])
+    async def scan_folder(req: FolderScanRequest) -> FolderScanResponse:
+        raw_path = req.folder_path.strip()
+        if not raw_path:
+            raise HTTPException(status_code=400, detail="folder_path_required")
+        try:
+            res = scan_paper_folder(
+                raw_path,
+                max_depth=req.max_depth,
+                max_entries=req.max_entries,
+            )
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=f"folder_not_found: {exc}") from exc
+        except NotADirectoryError as exc:
+            raise HTTPException(status_code=400, detail=f"not_a_directory: {exc}") from exc
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        payload = res.to_dict()
+        payload["folder_name"] = Path(res.folder_path).name or res.folder_path
+        return FolderScanResponse.model_validate(payload)
+
     @app.post("/api/v1/jobs/screen", response_model=JobCreatedResponse, dependencies=[Depends(verify_auth)])
     async def submit_screen(req: ScreenRequest) -> JobCreatedResponse:
         try:
             return workers.submit_screen(req)
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except (NotADirectoryError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
 
     @app.get("/api/v1/jobs", response_model=list[JobSummary], dependencies=[Depends(verify_auth)])
     async def list_jobs(limit: int = Query(default=50, ge=1, le=500)) -> list[JobSummary]:

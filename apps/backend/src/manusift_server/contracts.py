@@ -7,6 +7,8 @@ Severity = Literal["info", "low", "medium", "high"]
 JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
 Verdict = Literal["clean", "suspect", "flagged"]
 DetectorCategory = Literal["image", "stat", "table", "pdf", "bio", "text", "other"]
+PdfRoleHint = Literal["primary_manuscript", "supplementary_pdf", "admin_pdf"]
+SourceDataKind = Literal["spreadsheet", "delimited", "json", "archive"]
 
 
 class BBox(BaseModel):
@@ -137,9 +139,55 @@ class AggregatedIssue(BaseModel):
     primary_detector: str
 
 
+class FolderScanRequest(BaseModel):
+    folder_path: str
+    max_depth: int = Field(default=3, ge=1, le=6)
+    max_entries: int = Field(default=500, ge=10, le=2000)
+
+
+class ScannedPdfCandidate(BaseModel):
+    abs_path: str
+    relative_path: str
+    name: str
+    size_bytes: int
+    depth: int
+    role_hint: PdfRoleHint
+    score: float
+    reason: str
+
+
+class ScannedSourceDataItem(BaseModel):
+    abs_path: str
+    relative_path: str
+    name: str
+    ext: str
+    kind: SourceDataKind
+    size_bytes: int
+    depth: int
+    archive_member_count: int = 0
+    archive_members_preview: list[str] = Field(default_factory=list)
+
+
+class FolderScanResponse(BaseModel):
+    folder_path: str
+    folder_name: str
+    primary_pdf: ScannedPdfCandidate | None = None
+    candidate_pdfs: list[ScannedPdfCandidate] = Field(default_factory=list)
+    supplementary_pdfs: list[ScannedPdfCandidate] = Field(default_factory=list)
+    source_data_files: list[ScannedSourceDataItem] = Field(default_factory=list)
+    total_source_data_count: int = 0
+    effective_tabular_file_count: int = 0
+    ignored_summary: dict[str, int] = Field(default_factory=dict)
+    warnings: list[str] = Field(default_factory=list)
+    truncated: bool = False
+    scan_ms: float = 0.0
+
+
 class ScreenRequest(BaseModel):
-    pdf_path: str
+    pdf_path: str = ""
+    folder_path: str | None = None
     companion_paths: list[str] = Field(default_factory=list)
+    initial_note: str | None = Field(default=None, max_length=4000)
     tier: Literal["fast", "full"] = "full"
     inject_stdout_noise: bool = False
     inject_crash_detector: str | None = None
@@ -160,6 +208,9 @@ class JobSummary(BaseModel):
     job_id: str
     doc_hash: str
     pdf_path: str
+    folder_path: str | None = None
+    initial_note: str | None = None
+    companion_count: int = 0
     tier: str
     status: JobStatus
     verdict: Verdict | None = None

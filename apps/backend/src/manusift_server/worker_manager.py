@@ -27,6 +27,7 @@ from .contracts import (
     TableSliceResponse,
     VlmVisualCandidate,
 )
+from .folder_scanner import scan_paper_folder
 from .jobs_db import JobStore
 
 
@@ -78,27 +79,64 @@ class WorkerManager:
         )
 
     def submit_screen(self, req: ScreenRequest) -> JobCreatedResponse:
-        pdf_path = Path(req.pdf_path)
-        if not pdf_path.exists() or not pdf_path.is_file():
-            raise FileNotFoundError(f"PDF not found: {req.pdf_path}")
-        companions = [Path(p) for p in req.companion_paths]
-        doc_hash = self.cas.compute_doc_hash(pdf_path, companions)
+        clean_note = (req.initial_note or "").strip() or None
+        raw_folder = (req.folder_path or "").strip() or None
+        raw_pdf = req.pdf_path.strip()
+
+        resolved_folder: str | None = None
+        if not raw_pdf:
+            if not raw_folder:
+                raise ValueError("Either pdf_path or folder_path must be provided")
+            scan_res = scan_paper_folder(raw_folder)
+            resolved_folder = scan_res.folder_path
+            if scan_res.primary_pdf is None:
+                raise FileNotFoundError(f"No PDF found in folder: {raw_folder}")
+            pdf_path = Path(scan_res.primary_pdf.abs_path)
+            if req.companion_paths:
+                companions = [Path(p) for p in req.companion_paths]
+            else:
+                companions = [Path(item.abs_path) for item in scan_res.source_data_files]
+        else:
+            pdf_path = Path(raw_pdf)
+            if not pdf_path.exists() or not pdf_path.is_file():
+                raise FileNotFoundError(f"PDF not found: {req.pdf_path}")
+            companions = [Path(p) for p in req.companion_paths]
+            if raw_folder:
+                fp = Path(raw_folder)
+                resolved_folder = str(fp.resolve()) if fp.exists() else raw_folder
+
+        resolved_pdf = str(pdf_path.resolve())
+        resolved_companions = list(
+            dict.fromkeys(str(p.resolve()) for p in companions if p.exists() and p.is_file())
+        )
+        doc_hash = self.cas.compute_doc_hash(pdf_path, [Path(p) for p in resolved_companions])
         job_id = f"job_{uuid.uuid4().hex[:12]}"
         result_path = self.cas.job_result_path(job_id)
 
         self.jobs_db.create(
             job_id=job_id,
             doc_hash=doc_hash,
-            pdf_path=str(pdf_path.resolve()),
-            companion_paths=[str(p.resolve()) for p in companions if p.exists()],
+            pdf_path=resolved_pdf,
+            companion_paths=resolved_companions,
+            folder_path=resolved_folder,
+            initial_note=clean_note,
             tier=req.tier,
             result_path=result_path,
+        )
+
+        effective_req = req.model_copy(
+            update={
+                "pdf_path": resolved_pdf,
+                "folder_path": resolved_folder,
+                "companion_paths": resolved_companions,
+                "initial_note": clean_note,
+            }
         )
 
         active = _ActiveJob(job_id=job_id, doc_hash=doc_hash)
         self._active[job_id] = active
 
-        task = asyncio.create_task(self._run_screen_worker(active, req, result_path))
+        task = asyncio.create_task(self._run_screen_worker(active, effective_req, result_path))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
         return JobCreatedResponse(job_id=job_id, doc_hash=doc_hash, status="queued")

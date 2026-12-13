@@ -32,6 +32,8 @@ class JobStore:
                     doc_hash TEXT NOT NULL,
                     pdf_path TEXT NOT NULL,
                     companion_paths_json TEXT NOT NULL,
+                    folder_path TEXT,
+                    initial_note TEXT,
                     tier TEXT NOT NULL,
                     status TEXT NOT NULL,
                     verdict TEXT,
@@ -48,6 +50,14 @@ class JobStore:
                 )
                 """
             )
+            job_cols = {
+                row["name"]
+                for row in self._conn.execute("PRAGMA table_info(jobs)").fetchall()
+            }
+            if "folder_path" not in job_cols:
+                self._conn.execute("ALTER TABLE jobs ADD COLUMN folder_path TEXT")
+            if "initial_note" not in job_cols:
+                self._conn.execute("ALTER TABLE jobs ADD COLUMN initial_note TEXT")
             self._conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS agent_turns (
@@ -104,21 +114,27 @@ class JobStore:
         companion_paths: list[str],
         tier: str,
         result_path: Path,
+        folder_path: str | None = None,
+        initial_note: str | None = None,
     ) -> JobSummary:
         now = time.time()
+        clean_folder = (folder_path or "").strip() or None
+        clean_note = (initial_note or "").strip() or None
         with self._lock, self._conn:
             self._conn.execute(
                 """
                 INSERT INTO jobs (
-                    job_id, doc_hash, pdf_path, companion_paths_json, tier,
-                    status, progress_pct, stage, result_path, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, 'queued', 0, 'queued', ?, ?, ?)
+                    job_id, doc_hash, pdf_path, companion_paths_json, folder_path, initial_note,
+                    tier, status, progress_pct, stage, result_path, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', 0, 'queued', ?, ?, ?)
                 """,
                 (
                     job_id,
                     doc_hash,
                     pdf_path,
                     json.dumps(companion_paths, ensure_ascii=False),
+                    clean_folder,
+                    clean_note,
                     tier,
                     str(result_path),
                     now,
@@ -287,10 +303,15 @@ class JobStore:
 
     @staticmethod
     def _row_to_summary(row: sqlite3.Row) -> JobSummary:
+        raw_companions = json.loads(row["companion_paths_json"] or "[]")
+        companion_count = len(raw_companions) if isinstance(raw_companions, list) else 0
         return JobSummary(
             job_id=row["job_id"],
             doc_hash=row["doc_hash"],
             pdf_path=row["pdf_path"],
+            folder_path=row["folder_path"],
+            initial_note=row["initial_note"],
+            companion_count=companion_count,
             tier=row["tier"],
             status=row["status"],
             verdict=row["verdict"],

@@ -165,14 +165,30 @@ def ingest_document(
 
     if companion_paths:
         materials_dir.mkdir(parents=True, exist_ok=True)
-        for cp in companion_paths:
-            if cp.exists():
-                dst = materials_dir / cp.name
-                if not dst.exists():
-                    try:
-                        os.link(cp, dst)
-                    except OSError:
-                        shutil.copy2(cp, dst)
+        seen_sources: set[Path] = set()
+        for idx, cp in enumerate(companion_paths):
+            if not cp.exists():
+                continue
+            try:
+                resolved_cp = cp.resolve()
+            except OSError:
+                resolved_cp = cp
+            if resolved_cp in seen_sources:
+                continue
+            seen_sources.add(resolved_cp)
+            dst = materials_dir / cp.name
+            if dst.exists():
+                try:
+                    if os.path.samefile(cp, dst):
+                        continue
+                except OSError:
+                    pass
+                dst = materials_dir / f"{idx:02d}__{cp.name}"
+            if not dst.exists():
+                try:
+                    os.link(cp, dst)
+                except OSError:
+                    shutil.copy2(cp, dst)
 
     with use_config(cfg):
         doc = parse_pdf(staged_pdf, trace_id=trace_id, workspace_dir=work_dir)

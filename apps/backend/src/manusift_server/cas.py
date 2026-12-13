@@ -28,7 +28,7 @@ class CasStore:
         with pdf_path.open("rb") as fh:
             for chunk in iter(lambda: fh.read(1 << 16), b""):
                 h.update(chunk)
-        for cp in sorted(companion_paths, key=lambda p: p.name):
+        for cp in sorted(companion_paths, key=lambda p: (p.name, str(p.resolve()))):
             if cp.exists() and cp.is_file():
                 h.update(b"\x00" + cp.name.encode("utf-8") + b"\x00")
                 with cp.open("rb") as fh:

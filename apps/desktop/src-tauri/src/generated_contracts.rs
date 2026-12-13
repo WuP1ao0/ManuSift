@@ -159,6 +159,72 @@ pub struct CancelResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct CitationCheckRequest {
+    #[serde(default)]
+    pub max_dois: Option<i64>,
+    #[serde(default)]
+    pub allow_network: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct CitationCheckResponse {
+    pub doc_hash: String,
+    pub cited_dois_found: i64,
+    pub cited_dois_checked: i64,
+    pub retracted_citation_count: i64,
+    #[serde(default)]
+    pub sources_used: Option<Vec<String>>,
+    #[serde(default)]
+    pub hits: Option<Vec<CitedRetractionHit>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct CitedRetractionHit {
+    pub cited_doi: String,
+    pub page: i64,
+    pub source: String,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub reason: Option<String>,
+    #[serde(default)]
+    pub retraction_date: Option<String>,
+    #[serde(default)]
+    pub notice_doi: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct CrossPaperCheckRequest {
+    #[serde(default)]
+    pub max_hamming: Option<i64>,
+    #[serde(default)]
+    pub index_document: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct CrossPaperCheckResponse {
+    pub doc_hash: String,
+    pub query_image_count: i64,
+    pub newly_indexed_count: i64,
+    pub match_count: i64,
+    #[serde(default)]
+    pub matches: Option<Vec<CrossPaperMatch>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct CrossPaperMatch {
+    pub query_page: i64,
+    pub query_image_index: i64,
+    pub query_phash: String,
+    pub matched_doc_hash: String,
+    pub matched_source: String,
+    pub matched_page: i64,
+    pub matched_image_index: i64,
+    pub matched_phash: String,
+    pub hamming_distance: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct DocumentOverview {
     pub doc_hash: String,
     pub source_filename: String,
@@ -171,6 +237,39 @@ pub struct DocumentOverview {
     pub images: Option<Vec<ImageSummary>>,
     #[serde(default)]
     pub tables: Option<Vec<TableSummary>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct EvidenceCoverageSummary {
+    pub sufficiency_status: String,
+    #[serde(default)]
+    pub abstention_recommended: Option<bool>,
+    #[serde(default)]
+    pub clearance_withheld: Option<bool>,
+    #[serde(default)]
+    pub abstention_reasons: Option<Vec<String>>,
+    #[serde(default)]
+    pub page_count: Option<i64>,
+    #[serde(default)]
+    pub text_char_count: Option<i64>,
+    #[serde(default)]
+    pub extracted_image_count: Option<i64>,
+    #[serde(default)]
+    pub pdf_table_count: Option<i64>,
+    #[serde(default)]
+    pub companion_table_count: Option<i64>,
+    #[serde(default)]
+    pub detectors_executed: Option<i64>,
+    #[serde(default)]
+    pub detectors_skipped: Option<i64>,
+    #[serde(default)]
+    pub detectors_failed: Option<i64>,
+    #[serde(default)]
+    pub checked_modalities: Option<Vec<String>>,
+    #[serde(default)]
+    pub missing_modalities: Option<Vec<String>>,
+    #[serde(default)]
+    pub unverifiable_reasons: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -254,6 +353,8 @@ pub struct ImageSummary {
     pub width: Option<i64>,
     #[serde(default)]
     pub height: Option<i64>,
+    #[serde(default)]
+    pub bbox: Option<BBox>,
     #[serde(default)]
     pub artifact: Option<ArtifactRef>,
 }
@@ -360,6 +461,8 @@ pub struct ScreenResult {
     pub detector_errors: Option<std::collections::BTreeMap<String, String>>,
     #[serde(default)]
     pub steps: Option<Vec<ScreeningStepRecord>>,
+    #[serde(default)]
+    pub evidence_coverage: Option<EvidenceCoverageSummary>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -397,6 +500,10 @@ pub struct StatCheckEvidence {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct TableRelationEvidence {
     pub check: String,
+    #[serde(default)]
+    pub page: Option<i64>,
+    #[serde(default)]
+    pub bbox: Option<BBox>,
     #[serde(default)]
     pub left_table: Option<String>,
     #[serde(default)]
@@ -468,4 +575,63 @@ pub struct ValidationError {
     pub input: Option<serde_json::Value>,
     #[serde(default)]
     pub ctx: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct VlmVerifyRequest {
+    #[serde(default)]
+    pub max_candidates: Option<i64>,
+    #[serde(default)]
+    pub promote_confidence_threshold: Option<f64>,
+    #[serde(default)]
+    pub demote_confidence_threshold: Option<f64>,
+    #[serde(default)]
+    pub apply_verdict: Option<bool>,
+    #[serde(default)]
+    pub model: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct VlmVerifyResponse {
+    pub job_id: String,
+    pub doc_hash: String,
+    pub mode: String,
+    #[serde(default)]
+    pub model: Option<String>,
+    pub candidates_prepared: i64,
+    pub promoted_count: i64,
+    pub demoted_count: i64,
+    pub prior_verdict: String,
+    pub new_verdict: String,
+    pub prior_score: f64,
+    pub new_score: f64,
+    #[serde(default)]
+    pub adjudications: Option<Vec<VlmVisualAdjudication>>,
+    #[serde(default)]
+    pub candidates: Option<Vec<VlmVisualCandidate>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct VlmVisualAdjudication {
+    pub finding_id: String,
+    pub detector: String,
+    pub prior_severity: String,
+    pub new_severity: String,
+    pub classification: String,
+    pub confidence: f64,
+    pub action: String,
+    pub rationale: String,
+    pub montage_artifact: ArtifactRef,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct VlmVisualCandidate {
+    pub finding_id: String,
+    pub detector: String,
+    pub severity: String,
+    pub title: String,
+    pub location: String,
+    pub montage_artifact: ArtifactRef,
+    #[serde(default)]
+    pub pages: Option<Vec<i64>>,
 }

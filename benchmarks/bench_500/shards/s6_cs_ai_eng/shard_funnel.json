@@ -1,0 +1,300 @@
+{
+  "shard": "s6_cs_ai_eng",
+  "target_pos": 55,
+  "achieved_pos": 55,
+  "achieved_neg": 55,
+  "achieved_by_modality": {
+    "citation_metadata": 7,
+    "table_source_data": 12,
+    "image_reuse": 3,
+    "image_tamper": 3,
+    "stats_inconsistency": 10,
+    "text_papermill": 20
+  },
+  "achieved_by_method": {
+    "pilot_50_seed": 3,
+    "lossless_watermark_strip": 22,
+    "open_api": 30
+  },
+  "watermark_stripped_count": 22,
+  "with_companions_count": 1,
+  "top_journals": [
+    [
+      "Scientific Reports",
+      14
+    ],
+    [
+      "Multimedia Tools and Applications",
+      3
+    ],
+    [
+      "Environmental Science and Pollution Research",
+      3
+    ],
+    [
+      "npj Digital Medicine",
+      2
+    ],
+    [
+      "Journal of Nanobiotechnology",
+      2
+    ],
+    [
+      "Nature",
+      2
+    ],
+    [
+      "Journal of Physics Conference Series",
+      2
+    ],
+    [
+      "Ocean Engineering",
+      1
+    ],
+    [
+      "Frontiers in Plant Science",
+      1
+    ],
+    [
+      "Nature Communications",
+      1
+    ],
+    [
+      "Security and Communication Networks",
+      1
+    ],
+    [
+      "Scientific Programming",
+      1
+    ]
+  ],
+  "funnel": {
+    "pos_candidates_scanned": 1118,
+    "not_oa": 338,
+    "pos_download_attempted": 780,
+    "pos_failed": 767,
+    "pos_clean_open_api": 4,
+    "pos_clean_lossless_watermark_strip": 6,
+    "pos_clean_topup_open_api": 1,
+    "pos_clean_topup_lossless_watermark_strip": 3,
+    "neg_paired_tier1": 51,
+    "neg_paired_tier2": 4
+  },
+  "supplement": {
+    "added": [
+      {
+        "doi": "10.1016/j.irfa.2018.09.003",
+        "modality": "image_tamper",
+        "phase": "B_openalex_new",
+        "source_url": "https://doras.dcu.ie/25042/1/Cryptocurrencies_as_a_Financial_Asset__A_systematic_analysis%5B1%5D.pdf",
+        "neg_doi": "10.1016/j.irfa.2018.07.010"
+      },
+      {
+        "doi": "10.1007/s00500-020-05424-3",
+        "modality": "table_source_data",
+        "phase": "B_openalex_new",
+        "source_url": "https://link.springer.com/content/pdf/10.1007/s00500-020-05424-3.pdf",
+        "neg_doi": "10.1007/s00500-019-04030-2"
+      },
+      {
+        "doi": "10.3390/diagnostics13142375",
+        "modality": "table_source_data",
+        "phase": "B_openalex_new",
+        "source_url": "https://www.mdpi.com/2075-4418/13/14/2375/pdf?version=1689349081",
+        "neg_doi": "10.3390/diagnostics14020144"
+      },
+      {
+        "doi": "10.1155/2021/5546790",
+        "modality": "table_source_data",
+        "phase": "B_openalex_new",
+        "source_url": "https://www.medrxiv.org/content/medrxiv/early/2021/07/10/2020.05.18.20105577.full.pdf",
+        "neg_doi": "10.1155/2020/3452402"
+      }
+    ],
+    "trimmed": [
+      {
+        "doi": "10.1007/s11227-021-03935-w",
+        "modality": "image_reuse",
+        "reason": "excess_over_quota_after_supplement",
+        "neg_doi": "10.1007/s11227-020-03481-x"
+      },
+      {
+        "doi": "10.1186/s40360-022-00625-y",
+        "modality": "image_reuse",
+        "reason": "excess_over_quota_after_supplement",
+        "neg_doi": "10.1186/s40360-021-00503-z"
+      },
+      {
+        "doi": "10.1186/s12951-022-01331-x",
+        "modality": "image_reuse",
+        "reason": "excess_over_quota_after_supplement",
+        "neg_doi": "10.1186/s12951-022-01746-6"
+      },
+      {
+        "doi": "10.3390/pharmaceutics14061133",
+        "modality": "image_reuse",
+        "reason": "excess_over_quota_after_supplement",
+        "neg_doi": "10.3390/pharmaceutics14091798"
+      }
+    ],
+    "remaining_deficits": {},
+    "failed": [
+      {
+        "doi": "10.3390/s23187740",
+        "modality": "table_source_data",
+        "phase": "B_openalex_new",
+        "reason": "acquire_failed",
+        "attempts": [
+          {
+            "src": "europepmc_pdf",
+            "url": "https://europepmc.org/backend/ptpmcrender.fcgi?accid=PMC10537957&blobtype=pdf",
+            "status": "http_403"
+          },
+          {
+            "src": "oa_repo_pdf",
+            "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10537957/pdf/sensors-23-07740.pdf",
+            "status": "http_404"
+          },
+          {
+            "src": "openalex_oa_url",
+            "url": "https://www.mdpi.com/1424-8220/23/18/7740/pdf?version=1694093871",
+            "status": "hygiene_fail",
+            "reasons": [
+              "retraction_keyword_first2_pages",
+              "watermark_text_detected"
+            ]
+          },
+          {
+            "src": "lossless_strip",
+            "status": "still_contaminated"
+          }
+        ]
+      },
+      {
+        "doi": "10.1007/s00521-019-04069-0",
+        "modality": "table_source_data",
+        "phase": "B_openalex_new",
+        "reason": "acquire_failed",
+        "attempts": [
+          {
+            "src": "oa_repo_pdf",
+            "url": "https://researchonline.federation.edu.au/vital/access/services/Download/vital:16446/SOURCE1",
+            "status": "err:ConnectTimeout"
+          }
+        ]
+      },
+      {
+        "doi": "10.1155/2022/7751263",
+        "modality": "table_source_data",
+        "phase": "B_openalex_new",
+        "reason": "acquire_failed",
+        "attempts": [
+          {
+            "src": "europepmc_pdf",
+            "url": "https://europepmc.org/backend/ptpmcrender.fcgi?accid=PMC8794701&blobtype=pdf",
+            "status": "http_403"
+          },
+          {
+            "src": "openalex_oa_url",
+            "url": "https://downloads.hindawi.com/journals/cmmm/2022/7751263.pdf",
+            "status": "http_403"
+          }
+        ]
+      },
+      {
+        "doi": "10.1155/2021/4186666",
+        "modality": "table_source_data",
+        "phase": "B_openalex_new",
+        "reason": "acquire_failed",
+        "attempts": [
+          {
+            "src": "europepmc_pdf",
+            "url": "https://europepmc.org/backend/ptpmcrender.fcgi?accid=PMC8505090&blobtype=pdf",
+            "status": "http_403"
+          },
+          {
+            "src": "openalex_oa_url",
+            "url": "https://downloads.hindawi.com/journals/cmmm/2021/4186666.pdf",
+            "status": "http_403"
+          }
+        ]
+      },
+      {
+        "doi": "10.1155/2022/7892130",
+        "modality": "table_source_data",
+        "phase": "B_openalex_new",
+        "reason": "acquire_failed",
+        "attempts": [
+          {
+            "src": "openalex_oa_url",
+            "url": "https://downloads.hindawi.com/journals/jat/2022/7892130.pdf",
+            "status": "http_403"
+          }
+        ]
+      },
+      {
+        "doi": "10.1088/1742-2132/13/5/704",
+        "modality": "table_source_data",
+        "phase": "B_openalex_new",
+        "reason": "acquire_failed",
+        "attempts": [
+          {
+            "src": "openalex_oa_url",
+            "url": "https://academic.oup.com/jge/article-pdf/13/5/704/26784219/jge_13_5_704.pdf",
+            "status": "http_403"
+          }
+        ]
+      },
+      {
+        "doi": "10.1038/s41598-024-76016-6",
+        "modality": "table_source_data",
+        "phase": "B_openalex_new",
+        "reason": "acquire_failed",
+        "attempts": [
+          {
+            "src": "europepmc_pdf",
+            "url": "https://europepmc.org/backend/ptpmcrender.fcgi?accid=PMC11484781&blobtype=pdf",
+            "status": "http_403"
+          },
+          {
+            "src": "oa_repo_pdf",
+            "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11484781/pdf/41598_2024_Article_76016.pdf",
+            "status": "http_404"
+          }
+        ]
+      },
+      {
+        "doi": "10.1016/j.compbiomed.2023.107191",
+        "modality": "table_source_data",
+        "phase": "B_openalex_new",
+        "reason": "acquire_failed",
+        "attempts": [
+          {
+            "src": "europepmc_pdf",
+            "url": "https://europepmc.org/backend/ptpmcrender.fcgi?accid=PMC10281043&blobtype=pdf",
+            "status": "http_403"
+          },
+          {
+            "src": "oa_repo_pdf",
+            "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10281043/pdf/main.pdf",
+            "status": "http_404"
+          }
+        ]
+      },
+      {
+        "doi": "10.1155/2022/7283975",
+        "modality": "table_source_data",
+        "phase": "B_openalex_new",
+        "reason": "acquire_failed",
+        "attempts": [
+          {
+            "src": "openalex_oa_url",
+            "url": "https://downloads.hindawi.com/journals/scn/2022/7283975.pdf",
+            "status": "http_403"
+          }
+        ]
+      }
+    ],
+    "failed_count": 9
+  }
+}

@@ -1,0 +1,2574 @@
+{
+  "schema_version": "val_v2_leakage_audit.v1",
+  "generated_by": "02_leakage_and_symmetry_audit.py (ManuSift v0.3.1 val_v2 Stage-2 M1)",
+  "generated_at_unix": 1797165605,
+  "counts": {
+    "positives": 100,
+    "negatives": 100,
+    "pairs": 100,
+    "papers": 200
+  },
+  "symmetry": {
+    "pair_level_companion_parity": {
+      "pairs_symmetric": 100,
+      "pairs_total": 100,
+      "rate": 1.0,
+      "all_100pct": true,
+      "mismatches": [],
+      "pairs_detail": [
+        {
+          "pair_id": "val_v2_001",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1038/s41398-020-00987-z",
+          "neg_doi": "10.1038/s41398-019-0376-y",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 3,
+          "pos_companion_bytes": 82070,
+          "neg_companion_bytes": 42858
+        },
+        {
+          "pair_id": "val_v2_002",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1038/s41598-018-35086-z",
+          "neg_doi": "10.1038/s41598-017-01362-7",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 2,
+          "pos_companion_bytes": 164498,
+          "neg_companion_bytes": 15004160
+        },
+        {
+          "pair_id": "val_v2_003",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1038/s43247-021-00265-w",
+          "neg_doi": "10.1038/s43247-020-00053-y",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 2,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 1432852,
+          "neg_companion_bytes": 47481
+        },
+        {
+          "pair_id": "val_v2_004",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1186/s13287-021-02608-y",
+          "neg_doi": "10.1186/s13287-021-02190-3",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 3,
+          "pos_companion_bytes": 26142,
+          "neg_companion_bytes": 40863
+        },
+        {
+          "pair_id": "val_v2_005",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1038/ncomms7473",
+          "neg_doi": "10.1038/ncomms6989",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 597504,
+          "neg_companion_bytes": 41763
+        },
+        {
+          "pair_id": "val_v2_006",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1038/s41419-018-0683-x",
+          "neg_doi": "10.1038/srep21106",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 3,
+          "pos_companion_bytes": 1846976,
+          "neg_companion_bytes": 81408
+        },
+        {
+          "pair_id": "val_v2_007",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1038/s41419-019-1703-1",
+          "neg_doi": "10.1038/s41419-017-0003-x",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 2,
+          "pos_companion_bytes": 755500,
+          "neg_companion_bytes": 2883210
+        },
+        {
+          "pair_id": "val_v2_008",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1038/s41419-021-04158-w",
+          "neg_doi": "10.1038/s41419-020-2334-2",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 10059,
+          "neg_companion_bytes": 21079
+        },
+        {
+          "pair_id": "val_v2_009",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1038/s41467-020-20733-9",
+          "neg_doi": "10.1038/s41467-019-13940-6",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 3,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 2834878,
+          "neg_companion_bytes": 152269
+        },
+        {
+          "pair_id": "val_v2_010",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1038/s41467-022-33734-7",
+          "neg_doi": "10.1038/s41467-021-25960-2",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 739332,
+          "neg_companion_bytes": 126498
+        },
+        {
+          "pair_id": "val_v2_011",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1186/s13045-022-01338-9",
+          "neg_doi": "10.1186/s13045-024-01599-6",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 3,
+          "neg_companion_count": 3,
+          "pos_companion_bytes": 52964,
+          "neg_companion_bytes": 30508
+        },
+        {
+          "pair_id": "val_v2_012",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1186/s13287-019-1169-1",
+          "neg_doi": "10.1186/s13287-018-1004-0",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 9816,
+          "neg_companion_bytes": 71436
+        },
+        {
+          "pair_id": "val_v2_013",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1186/s13287-020-01826-0",
+          "neg_doi": "10.1186/s13287-021-02517-0",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 10093,
+          "neg_companion_bytes": 150621
+        },
+        {
+          "pair_id": "val_v2_014",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1038/s41467-022-34704-9",
+          "neg_doi": "10.1038/s41467-020-20226-9",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 579730,
+          "neg_companion_bytes": 24218
+        },
+        {
+          "pair_id": "val_v2_015",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1186/1475-2891-14-5",
+          "neg_doi": "10.1186/s12937-017-0275-0",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 3,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 126464,
+          "neg_companion_bytes": 38131
+        },
+        {
+          "pair_id": "val_v2_016",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1038/s41419-018-0293-7",
+          "neg_doi": "10.1038/s41467-017-00972-z",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 3,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 59522,
+          "neg_companion_bytes": 142691
+        },
+        {
+          "pair_id": "val_v2_017",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1038/s41419-019-1352-4",
+          "neg_doi": "10.1038/s41419-018-1287-1",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 2,
+          "neg_companion_count": 3,
+          "pos_companion_bytes": 68524,
+          "neg_companion_bytes": 10259844
+        },
+        {
+          "pair_id": "val_v2_018",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1038/s41419-020-2416-1",
+          "neg_doi": "10.1038/s41419-019-2061-8",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 2,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 22692,
+          "neg_companion_bytes": 250163
+        },
+        {
+          "pair_id": "val_v2_019",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1038/s41467-018-07861-z",
+          "neg_doi": "10.1038/s41467-019-10210-3",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 3,
+          "pos_companion_bytes": 20031,
+          "neg_companion_bytes": 38263
+        },
+        {
+          "pair_id": "val_v2_020",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1038/s41467-022-28509-z",
+          "neg_doi": "10.1038/s41467-020-20241-w",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 212690,
+          "neg_companion_bytes": 450661
+        },
+        {
+          "pair_id": "val_v2_021",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1038/s41586-021-04061-6",
+          "neg_doi": "10.1038/s41586-020-2286-9",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 3,
+          "neg_companion_count": 3,
+          "pos_companion_bytes": 1050812,
+          "neg_companion_bytes": 232416
+        },
+        {
+          "pair_id": "val_v2_022",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1038/s41586-022-05487-2",
+          "neg_doi": "10.1038/s41586-023-06185-3",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 3,
+          "neg_companion_count": 3,
+          "pos_companion_bytes": 43555,
+          "neg_companion_bytes": 96486
+        },
+        {
+          "pair_id": "val_v2_023",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1038/s41586-023-05771-9",
+          "neg_doi": "10.1038/s41586-022-04492-9",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 3,
+          "neg_companion_count": 3,
+          "pos_companion_bytes": 43597,
+          "neg_companion_bytes": 5859566
+        },
+        {
+          "pair_id": "val_v2_024",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1038/s41598-017-06084-4",
+          "neg_doi": "10.1038/s41598-018-23276-8",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 3,
+          "pos_companion_bytes": 437760,
+          "neg_companion_bytes": 608224
+        },
+        {
+          "pair_id": "val_v2_025",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1038/s41598-020-72674-4",
+          "neg_doi": "10.1038/s41598-019-42183-0",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 2,
+          "pos_companion_bytes": 84444,
+          "neg_companion_bytes": 353054
+        },
+        {
+          "pair_id": "val_v2_026",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1038/s42003-020-01565-1",
+          "neg_doi": "10.1038/s42003-021-02399-1",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 237392,
+          "neg_companion_bytes": 11314
+        },
+        {
+          "pair_id": "val_v2_027",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1186/1471-2164-15-1089",
+          "neg_doi": "10.1186/1471-2164-16-1",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 2,
+          "neg_companion_count": 3,
+          "pos_companion_bytes": 3879105,
+          "neg_companion_bytes": 106761
+        },
+        {
+          "pair_id": "val_v2_028",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1186/s12870-019-2026-1",
+          "neg_doi": "10.1186/s12870-019-2170-7",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 3,
+          "neg_companion_count": 3,
+          "pos_companion_bytes": 51529,
+          "neg_companion_bytes": 162591
+        },
+        {
+          "pair_id": "val_v2_029",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1186/s12903-019-0738-0",
+          "neg_doi": "10.1186/s12903-018-0693-1",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 3,
+          "neg_companion_count": 2,
+          "pos_companion_bytes": 92430,
+          "neg_companion_bytes": 843407
+        },
+        {
+          "pair_id": "val_v2_030",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1186/s12967-020-02616-1",
+          "neg_doi": "10.1186/s12967-020-02620-5",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 3,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 105136,
+          "neg_companion_bytes": 2388971
+        },
+        {
+          "pair_id": "val_v2_031",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1186/s13046-019-1494-3",
+          "neg_doi": "10.1186/s13046-018-0935-8",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 2,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 316519,
+          "neg_companion_bytes": 10297
+        },
+        {
+          "pair_id": "val_v2_032",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1186/s13046-020-01697-6",
+          "neg_doi": "10.1186/s13046-018-0985-y",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 2,
+          "pos_companion_bytes": 43134,
+          "neg_companion_bytes": 20204
+        },
+        {
+          "pair_id": "val_v2_033",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1186/s12864-024-10418-8",
+          "neg_doi": "10.1186/s12864-024-10621-7",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 12700,
+          "neg_companion_bytes": 13792
+        },
+        {
+          "pair_id": "val_v2_034",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1186/s12870-019-1643-z",
+          "neg_doi": "10.1186/s12870-020-02497-y",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 3,
+          "neg_companion_count": 2,
+          "pos_companion_bytes": 185850,
+          "neg_companion_bytes": 24738
+        },
+        {
+          "pair_id": "val_v2_035",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1186/s12876-022-02317-7",
+          "neg_doi": "10.1186/s12876-021-01693-w",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 3,
+          "pos_companion_bytes": 27883,
+          "neg_companion_bytes": 2869974
+        },
+        {
+          "pair_id": "val_v2_036",
+          "cohort": "excel_paired",
+          "pos_doi": "10.7554/elife.34532",
+          "neg_doi": "10.7554/elife.26476",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 3,
+          "neg_companion_count": 3,
+          "pos_companion_bytes": 125594,
+          "neg_companion_bytes": 7956424
+        },
+        {
+          "pair_id": "val_v2_037",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1371/journal.pone.0164571",
+          "neg_doi": "10.1371/journal.pone.0118571",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 327558,
+          "neg_companion_bytes": 316935
+        },
+        {
+          "pair_id": "val_v2_038",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1007/s00280-022-04428-0",
+          "neg_doi": "10.1007/s00280-021-04310-5",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 176917,
+          "neg_companion_bytes": 25243
+        },
+        {
+          "pair_id": "val_v2_039",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1007/s10803-021-05120-7",
+          "neg_doi": "10.1038/s41588-022-01148-2",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 3,
+          "pos_companion_bytes": 14799,
+          "neg_companion_bytes": 16163575
+        },
+        {
+          "pair_id": "val_v2_040",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1007/s11011-022-01026-0",
+          "neg_doi": "10.1007/s11011-023-01160-3",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 3,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 806023,
+          "neg_companion_bytes": 14820
+        },
+        {
+          "pair_id": "val_v2_041",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1007/s12672-021-00453-2",
+          "neg_doi": "10.1007/s12672-022-00466-5",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 2,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 24629,
+          "neg_companion_bytes": 77939
+        },
+        {
+          "pair_id": "val_v2_042",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1371/journal.pbio.1002336",
+          "neg_doi": "10.1371/journal.pbio.1002352",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 2,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 1147929,
+          "neg_companion_bytes": 1068518
+        },
+        {
+          "pair_id": "val_v2_043",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1371/journal.pbio.1002593",
+          "neg_doi": "10.1371/journal.pbio.1002533",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 3,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 38606,
+          "neg_companion_bytes": 1109518
+        },
+        {
+          "pair_id": "val_v2_044",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1371/journal.pbio.3001113",
+          "neg_doi": "10.1371/journal.pbio.3000959",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 3,
+          "pos_companion_bytes": 127174,
+          "neg_companion_bytes": 31249
+        },
+        {
+          "pair_id": "val_v2_045",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1371/journal.pgen.1007888",
+          "neg_doi": "10.1371/journal.pgen.1008114",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 2,
+          "pos_companion_bytes": 1406464,
+          "neg_companion_bytes": 1411194
+        },
+        {
+          "pair_id": "val_v2_046",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1371/journal.pone.0171271",
+          "neg_doi": "10.1371/journal.pone.0157368",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 2,
+          "neg_companion_count": 3,
+          "pos_companion_bytes": 108722,
+          "neg_companion_bytes": 1480578
+        },
+        {
+          "pair_id": "val_v2_047",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1371/journal.pone.0227626",
+          "neg_doi": "10.1371/journal.pone.0213700",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 83692,
+          "neg_companion_bytes": 822784
+        },
+        {
+          "pair_id": "val_v2_048",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1371/journal.pone.0229035",
+          "neg_doi": "10.1371/journal.pone.0216448",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 98669,
+          "neg_companion_bytes": 2949879
+        },
+        {
+          "pair_id": "val_v2_049",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1371/journal.pone.0229370",
+          "neg_doi": "10.1371/journal.pone.0239490",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 3,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 81677,
+          "neg_companion_bytes": 176675
+        },
+        {
+          "pair_id": "val_v2_050",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1371/journal.pone.0238679",
+          "neg_doi": "10.1371/journal.pone.0211720",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 12618,
+          "neg_companion_bytes": 77550
+        },
+        {
+          "pair_id": "val_v2_051",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1371/journal.pone.0246581",
+          "neg_doi": "10.1371/journal.pone.0238217",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 1369503,
+          "neg_companion_bytes": 589865
+        },
+        {
+          "pair_id": "val_v2_052",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1371/journal.pone.0250802",
+          "neg_doi": "10.1371/journal.pone.0239696",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 17818,
+          "neg_companion_bytes": 275968
+        },
+        {
+          "pair_id": "val_v2_053",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1371/journal.pone.0254892",
+          "neg_doi": "10.1371/journal.pone.0235458",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 13077,
+          "neg_companion_bytes": 68306
+        },
+        {
+          "pair_id": "val_v2_054",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1371/journal.pone.0255392",
+          "neg_doi": "10.1371/journal.pone.0238666",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 2539008,
+          "neg_companion_bytes": 4552329
+        },
+        {
+          "pair_id": "val_v2_055",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1371/journal.pone.0262697",
+          "neg_doi": "10.1371/journal.pone.0257365",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 23257,
+          "neg_companion_bytes": 38236
+        },
+        {
+          "pair_id": "val_v2_056",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1371/journal.pone.0263069",
+          "neg_doi": "10.1371/journal.pone.0249644",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 74167,
+          "neg_companion_bytes": 143360
+        },
+        {
+          "pair_id": "val_v2_057",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1371/journal.pone.0263358",
+          "neg_doi": "10.1371/journal.pone.0247679",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 351232,
+          "neg_companion_bytes": 154147
+        },
+        {
+          "pair_id": "val_v2_058",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1371/journal.pone.0263604",
+          "neg_doi": "10.1371/journal.pone.0247820",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 3,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 40588,
+          "neg_companion_bytes": 39320
+        },
+        {
+          "pair_id": "val_v2_059",
+          "cohort": "excel_paired",
+          "pos_doi": "10.1371/journal.pone.0273023",
+          "neg_doi": "10.1371/journal.pone.0251605",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 1,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 314273,
+          "neg_companion_bytes": 32945
+        },
+        {
+          "pair_id": "val_v2_060",
+          "cohort": "excel_paired",
+          "pos_doi": "10.3389/fonc.2021.600451",
+          "neg_doi": "10.3389/fonc.2021.655861",
+          "pos_has_tabular_companion": true,
+          "neg_has_tabular_companion": true,
+          "symmetric": true,
+          "pos_companion_count": 2,
+          "neg_companion_count": 1,
+          "pos_companion_bytes": 102147,
+          "neg_companion_bytes": 12286
+        },
+        {
+          "pair_id": "val_v2_061",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.1371/journal.pgen.1003791",
+          "neg_doi": "10.1371/journal.pgen.1003777",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_062",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.3390/cancers13112780",
+          "neg_doi": "10.3390/cancers14092230",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_063",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.3389/fncel.2017.00258",
+          "neg_doi": "10.3389/fncel.2017.00235",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_064",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.3390/su16031135",
+          "neg_doi": "10.3390/su151612451",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_065",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.3390/nano6040072",
+          "neg_doi": "10.3390/nano5020826",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_066",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.3390/nu8080507",
+          "neg_doi": "10.3390/nu7064966",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_067",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.3389/fonc.2020.01529",
+          "neg_doi": "10.3389/fonc.2019.01440",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_068",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.3389/fpls.2012.00149",
+          "neg_doi": "10.3389/fpls.2013.00273",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_069",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.3389/fonc.2020.577280",
+          "neg_doi": "10.3389/fonc.2019.00332",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_070",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.3390/jpm12030390",
+          "neg_doi": "10.3390/jpm11020061",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_071",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.3389/fonc.2021.622263",
+          "neg_doi": "10.3389/fonc.2022.904292",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_072",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.1007/s00210-023-02431-7",
+          "neg_doi": "10.1007/s00210-023-02382-z",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_073",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.1007/s00289-023-04801-w",
+          "neg_doi": "10.1007/s00289-024-05323-9",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_074",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.1007/s00280-021-04380-5",
+          "neg_doi": "10.1007/s00280-021-04349-4",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_075",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.1007/s00394-022-02945-5",
+          "neg_doi": "10.1007/s00394-021-02733-7",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_076",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.1007/s10753-022-01663-8",
+          "neg_doi": "10.1007/s10753-023-01825-2",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_077",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.1007/s11356-022-18861-4",
+          "neg_doi": "10.1007/s11356-022-21723-8",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_078",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.1007/s12011-022-03286-4",
+          "neg_doi": "10.1007/s12011-020-02546-5",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_079",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.1007/s11255-021-02836-4",
+          "neg_doi": "10.1007/s11255-021-02791-0",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_080",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.1007/s13402-021-00651-8",
+          "neg_doi": "10.1007/s13402-020-00500-0",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_081",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.1371/journal.pone.0094213",
+          "neg_doi": "10.1371/journal.pone.0068910",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_082",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.1371/journal.pone.0102536",
+          "neg_doi": "10.1371/journal.pone.0146021",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_083",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.7759/cureus.36796",
+          "neg_doi": "10.7759/cureus.39238",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_084",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.7759/cureus.52054",
+          "neg_doi": "10.7759/cureus.39305",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_085",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.1371/journal.pone.0230828",
+          "neg_doi": "10.1371/journal.pone.0219854",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_086",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.1371/journal.pmed.1001214",
+          "neg_doi": "10.1371/journal.pmed.1001547",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_087",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.3389/fpsyt.2024.1292432",
+          "neg_doi": "10.3389/fpsyt.2023.1134780",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_088",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.3390/biology11111606",
+          "neg_doi": "10.3390/biology11010046",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_089",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.3390/en16052337",
+          "neg_doi": "10.3390/en15030674",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_090",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.7759/cureus.83743",
+          "neg_doi": "10.7759/cureus.67595",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_091",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.1371/journal.pone.0051549",
+          "neg_doi": "10.1371/journal.pone.0019379",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_092",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.1371/journal.pone.0260653",
+          "neg_doi": "10.1371/journal.pone.0232391",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_093",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.1371/journal.pgen.1004792",
+          "neg_doi": "10.1371/journal.pgen.1003348",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_094",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.7759/cureus.4639",
+          "neg_doi": "10.7759/cureus.9349",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_095",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.3390/wevj7020287",
+          "neg_doi": "10.3390/wevj7030447",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_096",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.3389/fonc.2023.1253873",
+          "neg_doi": "10.3389/fonc.2024.1400341",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_097",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.3390/wevj7040489",
+          "neg_doi": "10.3390/wevj7010041",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_098",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.1371/journal.pone.0032853",
+          "neg_doi": "10.1371/journal.pone.0021800",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_099",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.1371/journal.pone.0035453",
+          "neg_doi": "10.1371/journal.pone.0035671",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        },
+        {
+          "pair_id": "val_v2_100",
+          "cohort": "multimodal_non_excel",
+          "pos_doi": "10.3390/jcm5100085",
+          "neg_doi": "10.3390/jcm6110099",
+          "pos_has_tabular_companion": false,
+          "neg_has_tabular_companion": false,
+          "symmetric": true,
+          "pos_companion_count": 0,
+          "neg_companion_count": 0,
+          "pos_companion_bytes": 0,
+          "neg_companion_bytes": 0
+        }
+      ]
+    },
+    "excel_paired_cohort": {
+      "positives": {
+        "label": "positive",
+        "n_papers": 60,
+        "papers_with_companions": 60,
+        "companion_file_count_per_paper": {
+          "count": 60,
+          "total": 101,
+          "mean": 1.6833,
+          "median": 1.0,
+          "min": 1.0,
+          "max": 3.0,
+          "std": 0.8659,
+          "percentiles_25_75": [
+            1.0,
+            3.0
+          ]
+        },
+        "companion_file_count_total": 101,
+        "companion_bytes_per_paper": {
+          "count": 60,
+          "total": 25690324,
+          "mean": 428172.0667,
+          "median": 100408.0,
+          "min": 9816.0,
+          "max": 3879105.0,
+          "std": 749516.4844,
+          "percentiles_25_75": [
+            40092.5,
+            372864.0
+          ]
+        },
+        "companion_bytes_total": 25690324,
+        "companion_bytes_per_file": {
+          "count": 101,
+          "total": 25690324,
+          "mean": 254359.6436,
+          "median": 35978.0,
+          "min": 9705.0,
+          "max": 2795833.0,
+          "std": 534096.279,
+          "percentiles_25_75": [
+            14423.0,
+            176917.0
+          ]
+        }
+      },
+      "negatives": {
+        "label": "negative",
+        "n_papers": 60,
+        "papers_with_companions": 60,
+        "companion_file_count_per_paper": {
+          "count": 60,
+          "total": 101,
+          "mean": 1.6833,
+          "median": 1.0,
+          "min": 1.0,
+          "max": 3.0,
+          "std": 0.8849,
+          "percentiles_25_75": [
+            1.0,
+            3.0
+          ]
+        },
+        "companion_file_count_total": 101,
+        "companion_bytes_per_paper": {
+          "count": 60,
+          "total": 83089563,
+          "mean": 1384826.05,
+          "median": 143025.5,
+          "min": 10297.0,
+          "max": 16163575.0,
+          "std": 3254340.8651,
+          "percentiles_25_75": [
+            38256.25,
+            827939.75
+          ]
+        },
+        "companion_bytes_total": 83089563,
+        "companion_bytes_per_file": {
+          "count": 101,
+          "total": 83089563,
+          "mean": 822668.9406,
+          "median": 49152.0,
+          "min": 7477.0,
+          "max": 9654202.0,
+          "std": 1849923.5033,
+          "percentiles_25_75": [
+            17825.0,
+            316935.0
+          ]
+        }
+      }
+    },
+    "multimodal_non_excel_cohort": {
+      "positives": {
+        "label": "positive",
+        "n_papers": 40,
+        "papers_with_companions": 0,
+        "companion_file_count_per_paper": {
+          "count": 40,
+          "total": 0,
+          "mean": 0.0,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "std": 0.0,
+          "percentiles_25_75": [
+            0.0,
+            0.0
+          ]
+        },
+        "companion_file_count_total": 0,
+        "companion_bytes_per_paper": {
+          "count": 40,
+          "total": 0,
+          "mean": 0.0,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "std": 0.0,
+          "percentiles_25_75": [
+            0.0,
+            0.0
+          ]
+        },
+        "companion_bytes_total": 0,
+        "companion_bytes_per_file": {
+          "count": 0
+        }
+      },
+      "negatives": {
+        "label": "negative",
+        "n_papers": 40,
+        "papers_with_companions": 0,
+        "companion_file_count_per_paper": {
+          "count": 40,
+          "total": 0,
+          "mean": 0.0,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "std": 0.0,
+          "percentiles_25_75": [
+            0.0,
+            0.0
+          ]
+        },
+        "companion_file_count_total": 0,
+        "companion_bytes_per_paper": {
+          "count": 40,
+          "total": 0,
+          "mean": 0.0,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "std": 0.0,
+          "percentiles_25_75": [
+            0.0,
+            0.0
+          ]
+        },
+        "companion_bytes_total": 0,
+        "companion_bytes_per_file": {
+          "count": 0
+        }
+      }
+    },
+    "all_cohorts": {
+      "positives": {
+        "label": "positive",
+        "n_papers": 100,
+        "papers_with_companions": 60,
+        "companion_file_count_per_paper": {
+          "count": 100,
+          "total": 101,
+          "mean": 1.01,
+          "median": 1.0,
+          "min": 0.0,
+          "max": 3.0,
+          "std": 1.063,
+          "percentiles_25_75": [
+            0.0,
+            1.25
+          ]
+        },
+        "companion_file_count_total": 101,
+        "companion_bytes_per_paper": {
+          "count": 100,
+          "total": 25690324,
+          "mean": 256903.24,
+          "median": 22974.5,
+          "min": 0.0,
+          "max": 3879105.0,
+          "std": 617304.2141,
+          "percentiles_25_75": [
+            0.0,
+            126641.5
+          ]
+        },
+        "companion_bytes_total": 25690324,
+        "companion_bytes_per_file": {
+          "count": 101,
+          "total": 25690324,
+          "mean": 254359.6436,
+          "median": 35978.0,
+          "min": 9705.0,
+          "max": 2795833.0,
+          "std": 534096.279,
+          "percentiles_25_75": [
+            14423.0,
+            176917.0
+          ]
+        }
+      },
+      "negatives": {
+        "label": "negative",
+        "n_papers": 100,
+        "papers_with_companions": 60,
+        "companion_file_count_per_paper": {
+          "count": 100,
+          "total": 101,
+          "mean": 1.01,
+          "median": 1.0,
+          "min": 0.0,
+          "max": 3.0,
+          "std": 1.0723,
+          "percentiles_25_75": [
+            0.0,
+            1.0
+          ]
+        },
+        "companion_file_count_total": 101,
+        "companion_bytes_per_paper": {
+          "count": 100,
+          "total": 83089563,
+          "mean": 830895.63,
+          "median": 27875.5,
+          "min": 0.0,
+          "max": 16163575.0,
+          "std": 2610497.8539,
+          "percentiles_25_75": [
+            0.0,
+            166112.0
+          ]
+        },
+        "companion_bytes_total": 83089563,
+        "companion_bytes_per_file": {
+          "count": 101,
+          "total": 83089563,
+          "mean": 822668.9406,
+          "median": 49152.0,
+          "min": 7477.0,
+          "max": 9654202.0,
+          "std": 1849923.5033,
+          "percentiles_25_75": [
+            17825.0,
+            316935.0
+          ]
+        }
+      }
+    }
+  },
+  "leakage_method": {
+    "features": [
+      "log_bytes",
+      "page_count",
+      "embedded_images",
+      "avg_chars_per_page",
+      "producer_len",
+      "creator_len",
+      "year",
+      "journal_freq",
+      "has_tabular_companion",
+      "companion_count",
+      "log_companion_bytes",
+      "red_stamp_max_ratio",
+      "title_has_retracted",
+      "first_pages_retraction_keyword"
+    ],
+    "feature_definitions": {
+      "log_bytes": "log1p(final PDF bytes)",
+      "page_count": "final audit page_count",
+      "embedded_images": "final audit embedded image count",
+      "avg_chars_per_page": "final audit avg_chars_per_page",
+      "producer_len": "len(final PDF metadata.producer); 0 for all after uniform hygiene (step 01)",
+      "creator_len": "len(final PDF metadata.creator); 0 for all after uniform hygiene (step 01)",
+      "year": "publication year (median-imputed within slice if missing)",
+      "journal_freq": "global corpus (200 papers) frequency of journal, case-insensitive",
+      "has_tabular_companion": "1/0 from record",
+      "companion_count": "len(companion_files)",
+      "log_companion_bytes": "log1p(sum companion bytes)",
+      "red_stamp_max_ratio": "final audit red_stamp_max_ratio",
+      "title_has_retracted": "1/0 retracted|withdrawn in final PDF metadata title+subject",
+      "first_pages_retraction_keyword": "1/0 final audit flag"
+    },
+    "models": {
+      "logistic_regression": "Pipeline(StandardScaler, LogisticRegression(max_iter=1000, C=1.0, lbfgs))",
+      "random_forest": "RandomForestClassifier(n_estimators=300, min_samples_leaf=2, random_state=42, n_jobs=-1)"
+    },
+    "cv": "StratifiedKFold(5, shuffle=True, random_state=42) OOF AUC + LeaveOneOut AUC; AUC via sklearn roc_auc_score on OOF/LOO probabilities (constant scores -> 0.5)",
+    "seed": 42,
+    "gate": "PASS iff every model AUC (LR/RF x CV5/LOO) < 0.60; else LEAK_SUSPECT",
+    "journal_freq_global_top": [
+      [
+        "plos one",
+        44
+      ],
+      [
+        "nature communications",
+        13
+      ],
+      [
+        "cell death and disease",
+        10
+      ],
+      [
+        "frontiers in oncology",
+        10
+      ],
+      [
+        "cureus",
+        8
+      ],
+      [
+        "scientific reports",
+        7
+      ],
+      [
+        "stem cell research & therapy",
+        6
+      ],
+      [
+        "nature",
+        6
+      ],
+      [
+        "plos biology",
+        6
+      ],
+      [
+        "plos genetics",
+        6
+      ]
+    ]
+  },
+  "groups": {
+    "A_all": {
+      "n_pos": 100,
+      "n_neg": 100,
+      "n_total": 200,
+      "features": [
+        "log_bytes",
+        "page_count",
+        "embedded_images",
+        "avg_chars_per_page",
+        "producer_len",
+        "creator_len",
+        "year",
+        "journal_freq",
+        "has_tabular_companion",
+        "companion_count",
+        "log_companion_bytes",
+        "red_stamp_max_ratio",
+        "title_has_retracted",
+        "first_pages_retraction_keyword"
+      ],
+      "models": {
+        "logistic_regression": {
+          "cv5_oof_auc": 0.5136,
+          "cv5_fold_aucs": [
+            0.4675,
+            0.5575,
+            0.5375,
+            0.5275,
+            0.47
+          ],
+          "cv5_fold_auc_mean": 0.512,
+          "loo_auc": 0.5243,
+          "max_auc": 0.5243,
+          "gate_lt_060": true
+        },
+        "random_forest": {
+          "cv5_oof_auc": 0.4502,
+          "cv5_fold_aucs": [
+            0.3975,
+            0.465,
+            0.4275,
+            0.4225,
+            0.545
+          ],
+          "cv5_fold_auc_mean": 0.4515,
+          "loo_auc": 0.4727,
+          "max_auc": 0.4727,
+          "gate_lt_060": true
+        }
+      },
+      "max_model_auc": 0.5243,
+      "gate": {
+        "target": "all model AUCs (LR/RF x CV5/LOO) < 0.60",
+        "pass_lt_060": true,
+        "verdict": "PASS",
+        "worst_univariate_feature": "embedded_images",
+        "worst_univariate_auc": 0.5813
+      },
+      "univariate_auc": {
+        "log_bytes": {
+          "auc": 0.5497,
+          "abs_deviation_from_0.5": 0.0497,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 14.7027,
+          "mean_neg": 14.5485,
+          "median_pos": 14.7336,
+          "median_neg": 14.4775
+        },
+        "page_count": {
+          "auc": 0.5236,
+          "abs_deviation_from_0.5": 0.0236,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 17.46,
+          "mean_neg": 17.58,
+          "median_pos": 15.0,
+          "median_neg": 14.0
+        },
+        "embedded_images": {
+          "auc": 0.5813,
+          "abs_deviation_from_0.5": 0.0813,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 19.76,
+          "mean_neg": 12.36,
+          "median_pos": 10.0,
+          "median_neg": 9.0
+        },
+        "avg_chars_per_page": {
+          "auc": 0.4322,
+          "abs_deviation_from_0.5": 0.0678,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 3597.3694,
+          "mean_neg": 3873.117,
+          "median_pos": 3603.6778,
+          "median_neg": 3772.5048
+        },
+        "producer_len": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0,
+          "median_pos": 0.0,
+          "median_neg": 0.0
+        },
+        "creator_len": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0,
+          "median_pos": 0.0,
+          "median_neg": 0.0
+        },
+        "year": {
+          "auc": 0.5433,
+          "abs_deviation_from_0.5": 0.0433,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 2019.58,
+          "mean_neg": 2019.24,
+          "median_pos": 2020.5,
+          "median_neg": 2020.0
+        },
+        "journal_freq": {
+          "auc": 0.5002,
+          "abs_deviation_from_0.5": 0.0002,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0692,
+          "mean_neg": 0.0692,
+          "median_pos": 0.03,
+          "median_neg": 0.03
+        },
+        "has_tabular_companion": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.6,
+          "mean_neg": 0.6,
+          "median_pos": 1.0,
+          "median_neg": 1.0
+        },
+        "companion_count": {
+          "auc": 0.501,
+          "abs_deviation_from_0.5": 0.001,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 1.01,
+          "mean_neg": 1.01,
+          "median_pos": 1.0,
+          "median_neg": 1.0
+        },
+        "log_companion_bytes": {
+          "auc": 0.4831,
+          "abs_deviation_from_0.5": 0.0169,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 7.0371,
+          "mean_neg": 7.2912,
+          "median_pos": 10.0421,
+          "median_neg": 10.2311
+        },
+        "red_stamp_max_ratio": {
+          "auc": 0.4788,
+          "abs_deviation_from_0.5": 0.0212,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0021,
+          "mean_neg": 0.0025,
+          "median_pos": 0.0006,
+          "median_neg": 0.0006
+        },
+        "title_has_retracted": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0,
+          "median_pos": 0.0,
+          "median_neg": 0.0
+        },
+        "first_pages_retraction_keyword": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0,
+          "median_pos": 0.0,
+          "median_neg": 0.0
+        }
+      },
+      "producer_len_univariate_auc": 0.5,
+      "creator_len_univariate_auc": 0.5,
+      "title": "Group A: all 100 positives vs 100 paired negatives"
+    },
+    "E_excel_paired": {
+      "n_pos": 60,
+      "n_neg": 60,
+      "n_total": 120,
+      "features": [
+        "log_bytes",
+        "page_count",
+        "embedded_images",
+        "avg_chars_per_page",
+        "producer_len",
+        "creator_len",
+        "year",
+        "journal_freq",
+        "has_tabular_companion",
+        "companion_count",
+        "log_companion_bytes",
+        "red_stamp_max_ratio",
+        "title_has_retracted",
+        "first_pages_retraction_keyword"
+      ],
+      "models": {
+        "logistic_regression": {
+          "cv5_oof_auc": 0.4731,
+          "cv5_fold_aucs": [
+            0.4722,
+            0.4444,
+            0.4722,
+            0.6458,
+            0.4097
+          ],
+          "cv5_fold_auc_mean": 0.4889,
+          "loo_auc": 0.4625,
+          "max_auc": 0.4731,
+          "gate_lt_060": true
+        },
+        "random_forest": {
+          "cv5_oof_auc": 0.5044,
+          "cv5_fold_aucs": [
+            0.5139,
+            0.4792,
+            0.5,
+            0.6111,
+            0.4931
+          ],
+          "cv5_fold_auc_mean": 0.5194,
+          "loo_auc": 0.5,
+          "max_auc": 0.5044,
+          "gate_lt_060": true
+        }
+      },
+      "max_model_auc": 0.5044,
+      "gate": {
+        "target": "all model AUCs (LR/RF x CV5/LOO) < 0.60",
+        "pass_lt_060": true,
+        "verdict": "PASS",
+        "worst_univariate_feature": "embedded_images",
+        "worst_univariate_auc": 0.5981
+      },
+      "univariate_auc": {
+        "log_bytes": {
+          "auc": 0.5628,
+          "abs_deviation_from_0.5": 0.0628,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 14.9081,
+          "mean_neg": 14.7105,
+          "median_pos": 14.9008,
+          "median_neg": 14.6219
+        },
+        "page_count": {
+          "auc": 0.529,
+          "abs_deviation_from_0.5": 0.029,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 19.5833,
+          "mean_neg": 19.7333,
+          "median_pos": 17.0,
+          "median_neg": 16.0
+        },
+        "embedded_images": {
+          "auc": 0.5981,
+          "abs_deviation_from_0.5": 0.0981,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 19.2833,
+          "mean_neg": 13.7333,
+          "median_pos": 10.5,
+          "median_neg": 9.0
+        },
+        "avg_chars_per_page": {
+          "auc": 0.4817,
+          "abs_deviation_from_0.5": 0.0183,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 3713.3104,
+          "mean_neg": 3837.4181,
+          "median_pos": 3674.61,
+          "median_neg": 3741.7354
+        },
+        "producer_len": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0,
+          "median_pos": 0.0,
+          "median_neg": 0.0
+        },
+        "creator_len": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0,
+          "median_pos": 0.0,
+          "median_neg": 0.0
+        },
+        "year": {
+          "auc": 0.5683,
+          "abs_deviation_from_0.5": 0.0683,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 2019.95,
+          "mean_neg": 2019.5667,
+          "median_pos": 2020.0,
+          "median_neg": 2020.0
+        },
+        "journal_freq": {
+          "auc": 0.4996,
+          "abs_deviation_from_0.5": 0.0004,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0783,
+          "mean_neg": 0.0783,
+          "median_pos": 0.035,
+          "median_neg": 0.035
+        },
+        "has_tabular_companion": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 1.0,
+          "mean_neg": 1.0,
+          "median_pos": 1.0,
+          "median_neg": 1.0
+        },
+        "companion_count": {
+          "auc": 0.5026,
+          "abs_deviation_from_0.5": 0.0026,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 1.6833,
+          "mean_neg": 1.6833,
+          "median_pos": 1.0,
+          "median_neg": 1.0
+        },
+        "log_companion_bytes": {
+          "auc": 0.4531,
+          "abs_deviation_from_0.5": 0.0469,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 11.7285,
+          "mean_neg": 12.152,
+          "median_pos": 11.5169,
+          "median_neg": 11.8708
+        },
+        "red_stamp_max_ratio": {
+          "auc": 0.4703,
+          "abs_deviation_from_0.5": 0.0297,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0027,
+          "mean_neg": 0.0028,
+          "median_pos": 0.0006,
+          "median_neg": 0.0006
+        },
+        "title_has_retracted": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0,
+          "median_pos": 0.0,
+          "median_neg": 0.0
+        },
+        "first_pages_retraction_keyword": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0,
+          "median_pos": 0.0,
+          "median_neg": 0.0
+        }
+      },
+      "producer_len_univariate_auc": 0.5,
+      "creator_len_univariate_auc": 0.5,
+      "title": "Group E: excel_paired cohort only (60 pos vs 60 neg)"
+    },
+    "M_multimodal_non_excel": {
+      "n_pos": 40,
+      "n_neg": 40,
+      "n_total": 80,
+      "features": [
+        "log_bytes",
+        "page_count",
+        "embedded_images",
+        "avg_chars_per_page",
+        "producer_len",
+        "creator_len",
+        "year",
+        "journal_freq",
+        "has_tabular_companion",
+        "companion_count",
+        "log_companion_bytes",
+        "red_stamp_max_ratio",
+        "title_has_retracted",
+        "first_pages_retraction_keyword"
+      ],
+      "models": {
+        "logistic_regression": {
+          "cv5_oof_auc": 0.4963,
+          "cv5_fold_aucs": [
+            0.6719,
+            0.5781,
+            0.3281,
+            0.5625,
+            0.4062
+          ],
+          "cv5_fold_auc_mean": 0.5094,
+          "loo_auc": 0.4988,
+          "max_auc": 0.4988,
+          "gate_lt_060": true
+        },
+        "random_forest": {
+          "cv5_oof_auc": 0.4869,
+          "cv5_fold_aucs": [
+            0.7031,
+            0.5469,
+            0.3125,
+            0.5469,
+            0.375
+          ],
+          "cv5_fold_auc_mean": 0.4969,
+          "loo_auc": 0.4106,
+          "max_auc": 0.4869,
+          "gate_lt_060": true
+        }
+      },
+      "max_model_auc": 0.4988,
+      "gate": {
+        "target": "all model AUCs (LR/RF x CV5/LOO) < 0.60",
+        "pass_lt_060": true,
+        "verdict": "PASS",
+        "worst_univariate_feature": "avg_chars_per_page",
+        "worst_univariate_auc": 0.3488
+      },
+      "univariate_auc": {
+        "log_bytes": {
+          "auc": 0.5363,
+          "abs_deviation_from_0.5": 0.0363,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 14.3947,
+          "mean_neg": 14.3054,
+          "median_pos": 14.3494,
+          "median_neg": 14.3291
+        },
+        "page_count": {
+          "auc": 0.52,
+          "abs_deviation_from_0.5": 0.02,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 14.275,
+          "mean_neg": 14.35,
+          "median_pos": 13.5,
+          "median_neg": 12.0
+        },
+        "embedded_images": {
+          "auc": 0.5522,
+          "abs_deviation_from_0.5": 0.0522,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 20.475,
+          "mean_neg": 10.3,
+          "median_pos": 8.0,
+          "median_neg": 8.5
+        },
+        "avg_chars_per_page": {
+          "auc": 0.3488,
+          "abs_deviation_from_0.5": 0.1512,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": true,
+          "mean_pos": 3423.4578,
+          "mean_neg": 3926.6652,
+          "median_pos": 3523.2917,
+          "median_neg": 3818.0
+        },
+        "producer_len": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0,
+          "median_pos": 0.0,
+          "median_neg": 0.0
+        },
+        "creator_len": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0,
+          "median_pos": 0.0,
+          "median_neg": 0.0
+        },
+        "year": {
+          "auc": 0.525,
+          "abs_deviation_from_0.5": 0.025,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 2019.025,
+          "mean_neg": 2018.75,
+          "median_pos": 2021.0,
+          "median_neg": 2020.5
+        },
+        "journal_freq": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0555,
+          "mean_neg": 0.0555,
+          "median_pos": 0.015,
+          "median_neg": 0.015
+        },
+        "has_tabular_companion": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0,
+          "median_pos": 0.0,
+          "median_neg": 0.0
+        },
+        "companion_count": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0,
+          "median_pos": 0.0,
+          "median_neg": 0.0
+        },
+        "log_companion_bytes": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0,
+          "median_pos": 0.0,
+          "median_neg": 0.0
+        },
+        "red_stamp_max_ratio": {
+          "auc": 0.5025,
+          "abs_deviation_from_0.5": 0.0025,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0011,
+          "mean_neg": 0.0019,
+          "median_pos": 0.0,
+          "median_neg": 0.0
+        },
+        "title_has_retracted": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0,
+          "median_pos": 0.0,
+          "median_neg": 0.0
+        },
+        "first_pages_retraction_keyword": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0,
+          "median_pos": 0.0,
+          "median_neg": 0.0
+        }
+      },
+      "producer_len_univariate_auc": 0.5,
+      "creator_len_univariate_auc": 0.5,
+      "title": "Group M: multimodal_non_excel cohort only (40 pos vs 40 neg)"
+    },
+    "C_watermark_stripped": {
+      "n_pos": 64,
+      "n_neg": 64,
+      "n_total": 128,
+      "features": [
+        "log_bytes",
+        "page_count",
+        "embedded_images",
+        "avg_chars_per_page",
+        "producer_len",
+        "creator_len",
+        "year",
+        "journal_freq",
+        "has_tabular_companion",
+        "companion_count",
+        "log_companion_bytes",
+        "red_stamp_max_ratio",
+        "title_has_retracted",
+        "first_pages_retraction_keyword"
+      ],
+      "models": {
+        "logistic_regression": {
+          "cv5_oof_auc": 0.6382,
+          "cv5_fold_aucs": [
+            0.716,
+            0.6154,
+            0.5917,
+            0.7115,
+            0.6154
+          ],
+          "cv5_fold_auc_mean": 0.65,
+          "loo_auc": 0.6401,
+          "max_auc": 0.6401,
+          "gate_lt_060": false
+        },
+        "random_forest": {
+          "cv5_oof_auc": 0.5916,
+          "cv5_fold_aucs": [
+            0.568,
+            0.5976,
+            0.6154,
+            0.6218,
+            0.5897
+          ],
+          "cv5_fold_auc_mean": 0.5985,
+          "loo_auc": 0.5249,
+          "max_auc": 0.5916,
+          "gate_lt_060": true
+        }
+      },
+      "max_model_auc": 0.6401,
+      "gate": {
+        "target": "all model AUCs (LR/RF x CV5/LOO) < 0.60",
+        "pass_lt_060": false,
+        "verdict": "LEAK_SUSPECT",
+        "worst_univariate_feature": "embedded_images",
+        "worst_univariate_auc": 0.6626
+      },
+      "univariate_auc": {
+        "log_bytes": {
+          "auc": 0.6028,
+          "abs_deviation_from_0.5": 0.1028,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 14.9841,
+          "mean_neg": 14.6576,
+          "median_pos": 14.9966,
+          "median_neg": 14.6233
+        },
+        "page_count": {
+          "auc": 0.4613,
+          "abs_deviation_from_0.5": 0.0387,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 16.1406,
+          "mean_neg": 18.375,
+          "median_pos": 14.5,
+          "median_neg": 15.0
+        },
+        "embedded_images": {
+          "auc": 0.6626,
+          "abs_deviation_from_0.5": 0.1626,
+          "flag_gt_065": true,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 21.1406,
+          "mean_neg": 11.0,
+          "median_pos": 11.0,
+          "median_neg": 7.5
+        },
+        "avg_chars_per_page": {
+          "auc": 0.4846,
+          "abs_deviation_from_0.5": 0.0154,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 3771.4639,
+          "mean_neg": 3829.6304,
+          "median_pos": 3608.612,
+          "median_neg": 3777.8631
+        },
+        "producer_len": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0,
+          "median_pos": 0.0,
+          "median_neg": 0.0
+        },
+        "creator_len": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0,
+          "median_pos": 0.0,
+          "median_neg": 0.0
+        },
+        "year": {
+          "auc": 0.5565,
+          "abs_deviation_from_0.5": 0.0565,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 2019.9375,
+          "mean_neg": 2019.5781,
+          "median_pos": 2021.0,
+          "median_neg": 2020.0
+        },
+        "journal_freq": {
+          "auc": 0.4995,
+          "abs_deviation_from_0.5": 0.0005,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0576,
+          "mean_neg": 0.0576,
+          "median_pos": 0.03,
+          "median_neg": 0.03
+        },
+        "has_tabular_companion": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.6719,
+          "mean_neg": 0.6719,
+          "median_pos": 1.0,
+          "median_neg": 1.0
+        },
+        "companion_count": {
+          "auc": 0.4938,
+          "abs_deviation_from_0.5": 0.0062,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 1.0781,
+          "mean_neg": 1.125,
+          "median_pos": 1.0,
+          "median_neg": 1.0
+        },
+        "log_companion_bytes": {
+          "auc": 0.4796,
+          "abs_deviation_from_0.5": 0.0204,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 7.9154,
+          "mean_neg": 8.1778,
+          "median_pos": 10.1415,
+          "median_neg": 10.5659
+        },
+        "red_stamp_max_ratio": {
+          "auc": 0.4403,
+          "abs_deviation_from_0.5": 0.0597,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0025,
+          "mean_neg": 0.0031,
+          "median_pos": 0.0005,
+          "median_neg": 0.0006
+        },
+        "title_has_retracted": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0,
+          "median_pos": 0.0,
+          "median_neg": 0.0
+        },
+        "first_pages_retraction_keyword": {
+          "auc": 0.5,
+          "abs_deviation_from_0.5": 0.0,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0,
+          "median_pos": 0.0,
+          "median_neg": 0.0
+        }
+      },
+      "producer_len_univariate_auc": 0.5,
+      "creator_len_univariate_auc": 0.5,
+      "title": "Group C: watermark_stripped positives vs their paired negatives",
+      "note": "check whether metadata sanitization eliminated the producer_len leak: see producer_len_univariate_auc + producer_len mean_pos/mean_neg; final PDFs have producer/creator cleared uniformly in step 01",
+      "producer_creator_detail": {
+        "positives_watermark_stripped": {
+          "n": 64,
+          "producer_empty": 64,
+          "creator_empty": 64,
+          "producer_len_mean": 0.0,
+          "creator_len_mean": 0.0,
+          "top_producers": [
+            [
+              "",
+              64
+            ]
+          ],
+          "top_creators": [
+            [
+              "",
+              64
+            ]
+          ]
+        },
+        "paired_negatives": {
+          "n": 64,
+          "producer_empty": 64,
+          "creator_empty": 64,
+          "producer_len_mean": 0.0,
+          "creator_len_mean": 0.0,
+          "top_producers": [
+            [
+              "",
+              64
+            ]
+          ],
+          "top_creators": [
+            [
+              "",
+              64
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "group_summary": {
+    "A_all": {
+      "n_pos": 100,
+      "n_neg": 100,
+      "logistic_regression_cv5": 0.5136,
+      "logistic_regression_loo": 0.5243,
+      "random_forest_cv5": 0.4502,
+      "random_forest_loo": 0.4727,
+      "max_model_auc": 0.5243,
+      "producer_len_univariate_auc": 0.5,
+      "verdict": "PASS"
+    },
+    "E_excel_paired": {
+      "n_pos": 60,
+      "n_neg": 60,
+      "logistic_regression_cv5": 0.4731,
+      "logistic_regression_loo": 0.4625,
+      "random_forest_cv5": 0.5044,
+      "random_forest_loo": 0.5,
+      "max_model_auc": 0.5044,
+      "producer_len_univariate_auc": 0.5,
+      "verdict": "PASS"
+    },
+    "M_multimodal_non_excel": {
+      "n_pos": 40,
+      "n_neg": 40,
+      "logistic_regression_cv5": 0.4963,
+      "logistic_regression_loo": 0.4988,
+      "random_forest_cv5": 0.4869,
+      "random_forest_loo": 0.4106,
+      "max_model_auc": 0.4988,
+      "producer_len_univariate_auc": 0.5,
+      "verdict": "PASS"
+    },
+    "C_watermark_stripped": {
+      "n_pos": 64,
+      "n_neg": 64,
+      "logistic_regression_cv5": 0.6382,
+      "logistic_regression_loo": 0.6401,
+      "random_forest_cv5": 0.5916,
+      "random_forest_loo": 0.5249,
+      "max_model_auc": 0.6401,
+      "producer_len_univariate_auc": 0.5,
+      "verdict": "LEAK_SUSPECT"
+    }
+  },
+  "all_groups_pass_lt_060_and_symmetry_100pct": false,
+  "elapsed_seconds": 28.0
+}

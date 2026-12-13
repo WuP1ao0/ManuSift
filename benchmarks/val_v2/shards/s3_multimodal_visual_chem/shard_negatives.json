@@ -1,0 +1,1783 @@
+[
+  {
+    "pos_doi": "10.1371/journal.pgen.1003791",
+    "doi": "10.1371/journal.pgen.1003777",
+    "label": "negative",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_01",
+    "domain": "clinical_epi",
+    "modality": "image_tamper",
+    "match_tier": 1,
+    "match_tier_label": "tier1_same_journal",
+    "title": "Cell-Type Specific Features of Circular RNA Expression",
+    "journal": "PLoS Genetics",
+    "journal_source_id": "https://openalex.org/S103870658",
+    "year": 2013,
+    "pmcid": "3764148",
+    "authors": [
+      {
+        "id": "a5049726850",
+        "orcid": "0000-0001-7630-3436",
+        "display_name": "Julia Salzman"
+      },
+      {
+        "id": "a5013931163",
+        "orcid": "0000-0002-3028-6711",
+        "display_name": "Raymond E. Chen"
+      },
+      {
+        "id": "a5110953966",
+        "orcid": "0000-0002-8894-4027",
+        "display_name": "Mari N. Olsen"
+      },
+      {
+        "id": "a5100756934",
+        "orcid": "0000-0001-9651-3860",
+        "display_name": "Peter Wang"
+      },
+      {
+        "id": "a5065906655",
+        "orcid": "0000-0002-9940-5993",
+        "display_name": "Patrick O. Brown"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\neg_pdfs\\17c5892c4cf6.pdf",
+    "pdf_sha256": "f2cc09f2d208f01a6e917cdabdd3b846e080e4054cf008f154db50114735b7b2",
+    "raw_sha256": "f2cc09f2d208f01a6e917cdabdd3b846e080e4054cf008f154db50114735b7b2",
+    "page_count": 15,
+    "embedded_images": 4,
+    "bytes": 1253846,
+    "avg_chars_per_page": 5359.466666666666,
+    "red_stamp_max_ratio": 0.00398,
+    "metadata": {
+      "format": "PDF 1.5",
+      "title": "pgen.1003777 1..15",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "3B2 Total Publishing System 7.51n/W",
+      "producer": "Acrobat Distiller 9.0.0 (Windows)",
+      "creationDate": "D:20130902135829+08'00'",
+      "modDate": "D:20130903094113+08'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "plos_printable",
+    "source_url": "https://journals.plos.org/plosgenetics/article/file?id=10.1371/journal.pgen.1003777&type=printable"
+  },
+  {
+    "pos_doi": "10.3390/cancers13112780",
+    "doi": "10.3390/cancers14092230",
+    "label": "negative",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_02",
+    "domain": "chem_materials",
+    "modality": "image_tamper",
+    "match_tier": 1,
+    "match_tier_label": "tier1_same_journal",
+    "title": "Worldwide Burden, Risk Factors, and Temporal Trends of Ovarian Cancer: A Global Study",
+    "journal": "Cancers",
+    "journal_source_id": "https://openalex.org/S168415115",
+    "year": 2022,
+    "pmcid": "9102475",
+    "authors": [
+      {
+        "id": "a5081987954",
+        "orcid": "0000-0003-2382-4443",
+        "display_name": "Junjie Huang"
+      },
+      {
+        "id": "a5051540355",
+        "orcid": "0000-0003-2819-8111",
+        "display_name": "Wing Chung Chan"
+      },
+      {
+        "id": "a5024464326",
+        "orcid": "0000-0002-1851-5374",
+        "display_name": "Chun Ho Ngai"
+      },
+      {
+        "id": "a5086719240",
+        "orcid": "0000-0001-6870-7553",
+        "display_name": "Veeleah Lok"
+      },
+      {
+        "id": "a5111909917",
+        "orcid": "0000-0002-2064-8440",
+        "display_name": "Lin Zhang"
+      },
+      {
+        "id": "a5089169927",
+        "orcid": "0000-0002-2179-6365",
+        "display_name": "Don Eliseo Lucero‐Prisno"
+      },
+      {
+        "id": "a5100762902",
+        "orcid": "0000-0003-2045-2218",
+        "display_name": "Wanghong Xu"
+      },
+      {
+        "id": "a5089797938",
+        "orcid": "0000-0002-0233-5010",
+        "display_name": "Zhi‐Jie Zheng"
+      },
+      {
+        "id": "a5030817601",
+        "orcid": "0000-0003-1135-0471",
+        "display_name": "Edmar S. Elcarte"
+      },
+      {
+        "id": "a5006557395",
+        "orcid": "0000-0001-7754-0206",
+        "display_name": "Mellissa H. Withers"
+      },
+      {
+        "id": "a5064922279",
+        "orcid": "0000-0001-7706-9370",
+        "display_name": "Martin C. S. Wong"
+      },
+      {
+        "id": "",
+        "orcid": "",
+        "display_name": "On Behalf Of Ncd Global Health Research Group Of Association Of Pacific Rim Universities Apru"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\neg_pdfs\\1cf616bdfc4a.pdf",
+    "pdf_sha256": "e1452b33a8d134561f87978cef68c035349b78128adb7f731ad0e3b597b6230c",
+    "raw_sha256": "e1452b33a8d134561f87978cef68c035349b78128adb7f731ad0e3b597b6230c",
+    "page_count": 12,
+    "embedded_images": 52,
+    "bytes": 1639637,
+    "avg_chars_per_page": 3210.5833333333335,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.7",
+      "title": "Worldwide Burden, Risk Factors, and Temporal Trends of Ovarian Cancer: A Global Study",
+      "author": "Junjie Huang, Wing Chung Chan, Chun Ho Ngai, Veeleah Lok, Lin Zhang, Don Eliseo Lucero-Prisno III, Wanghong Xu, Zhi-Jie Zheng, Edmar Elcarte, Mellissa Withers, Martin C. S. Wong and on behalf of NCD Global Health Research Group of Association of Pacific Rim Universities (APRU)",
+      "subject": "This study aimed to investigate the most updated worldwide incidence and mortality, risk factors, and epidemiologic trend of ovarian cancer in different countries, regions, and age groups. The Global Cancer Observatory database was used for incidence and mortality rates of ovarian cancer in 2020. Data from Cancer Incidence in Five Continents and the WHO mortality database was accessed for trend analysis. Age-standardized rates (ASRs, per 100,000 persons) were calculated for incidence and mortality. The 10-year annual average percent change (AAPC) was estimated by Joinpoint regression analysis. There was an overall decreasing trend of ovarian cancer, yet its burden has been increasing in lower-income countries and among younger females in some countries. Intensive lifestyle modifications are warranted, especially for the populations at high risk for ovarian cancer, including smoking cessation, alcohol use reduction, physical activity, weight control, and treatment of metabolic diseases.",
+      "keywords": "incidence; mortality; risk factors; temporal trends; ovarian cancer",
+      "creator": "LaTeX with hyperref",
+      "producer": "pdfTeX-1.40.21",
+      "creationDate": "D:20220506091132+08'00'",
+      "modDate": "D:20220506034156+02'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://www.mdpi.com/2072-6694/14/9/2230/pdf?version=1651801316"
+  },
+  {
+    "pos_doi": "10.3389/fncel.2017.00258",
+    "doi": "10.3389/fncel.2017.00235",
+    "label": "negative",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_03",
+    "domain": "chem_materials",
+    "modality": "image_tamper",
+    "match_tier": 1,
+    "match_tier_label": "tier1_same_journal",
+    "title": "Microglia Morphological Categorization in a Rat Model of Neuroinflammation by Hierarchical Cluster and Principal Components Analysis",
+    "journal": "Frontiers in Cellular Neuroscience",
+    "journal_source_id": "https://openalex.org/S36653316",
+    "year": 2017,
+    "pmcid": "5550745",
+    "authors": [
+      {
+        "id": "a5017446338",
+        "orcid": "0000-0001-5673-9806",
+        "display_name": "María del Mar Fernández‐Arjona"
+      },
+      {
+        "id": "a5036579970",
+        "orcid": "0000-0003-1781-1486",
+        "display_name": "Jesús M. Grondona"
+      },
+      {
+        "id": "a5030260481",
+        "orcid": "0000-0002-4749-4824",
+        "display_name": "Pablo Granados‐Durán"
+      },
+      {
+        "id": "a5062683632",
+        "orcid": "0000-0003-1409-5816",
+        "display_name": "Pedro Fernández‐Llebrez"
+      },
+      {
+        "id": "a5067514241",
+        "orcid": "0000-0002-9022-2381",
+        "display_name": "María Dolores López-Ávalos"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\neg_pdfs\\448354081463.pdf",
+    "pdf_sha256": "853d683d96b0e587dfc3dcc3154065cb99c0785bc91c58bb48311b6b9b66eec6",
+    "raw_sha256": "853d683d96b0e587dfc3dcc3154065cb99c0785bc91c58bb48311b6b9b66eec6",
+    "page_count": 22,
+    "embedded_images": 12,
+    "bytes": 5610581,
+    "avg_chars_per_page": 4328.681818181818,
+    "red_stamp_max_ratio": 0.00015,
+    "metadata": {
+      "format": "PDF 1.6",
+      "title": "Microglia Morphological Categorization in a Rat Model of Neuroinflammation by Hierarchical Cluster and Principal Components Analysis",
+      "author": "María D. López-Ávalos",
+      "subject": "It is known that microglia morphology and function are closely related, but only few studies have objectively described different morphological subtypes.",
+      "keywords": "fractal, microglia, morphofunctional, morphometric, neuraminidase",
+      "creator": "LaTeX with hyperref package",
+      "producer": "pdfTeX-1.40.12",
+      "creationDate": "D:20170807175007+05'30'",
+      "modDate": "D:20170807175202+05'30'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "oa_repo_pdf",
+    "source_url": "https://www.frontiersin.org/articles/10.3389/fncel.2017.00235/pdf"
+  },
+  {
+    "pos_doi": "10.3390/su16031135",
+    "doi": "10.3390/su151612451",
+    "label": "negative",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_04",
+    "domain": "psych_econ_social",
+    "modality": "image_tamper",
+    "match_tier": 1,
+    "match_tier_label": "tier1_same_journal",
+    "title": "New Era of Artificial Intelligence in Education: Towards a Sustainable Multifaceted Revolution",
+    "journal": "Sustainability",
+    "journal_source_id": "https://openalex.org/S10134376",
+    "year": 2023,
+    "pmcid": "",
+    "authors": [
+      {
+        "id": "a5051609871",
+        "orcid": "0000-0003-3946-0920",
+        "display_name": "Firuz Kamalov"
+      },
+      {
+        "id": "a5059503991",
+        "orcid": "0000-0003-0101-8758",
+        "display_name": "David Santandreu Calonge"
+      },
+      {
+        "id": "a5030399410",
+        "orcid": "0000-0001-8393-9790",
+        "display_name": "Ikhlaas Gurrib"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\neg_pdfs\\0d2aab053c84.pdf",
+    "pdf_sha256": "b8a47a31ac66c278b54f8a03909b71000d0fbf39f9542c7b613dbcd99ae1c38c",
+    "raw_sha256": "b8a47a31ac66c278b54f8a03909b71000d0fbf39f9542c7b613dbcd99ae1c38c",
+    "page_count": 27,
+    "embedded_images": 11,
+    "bytes": 2564067,
+    "avg_chars_per_page": 3864.5555555555557,
+    "red_stamp_max_ratio": 0.01036,
+    "metadata": {
+      "format": "PDF 1.7",
+      "title": "New Era of Artificial Intelligence in Education: Towards a Sustainable Multifaceted Revolution",
+      "author": "Firuz Kamalov, David Santandreu Calonge and Ikhlaas Gurrib",
+      "subject": "The recent high performance of ChatGPT on several standardized academic tests has thrust the topic of artificial intelligence (AI) into the mainstream conversation about the future of education. As deep learning is poised to shift the teaching paradigm, it is essential to have a clear understanding of its effects on the current education system to ensure sustainable development and deployment of AI-driven technologies at schools and universities. This research aims to investigate the potential impact of AI on education through review and analysis of the existing literature across three major axes: applications, advantages, and challenges. Our review focuses on the use of artificial intelligence in collaborative teacher–student learning, intelligent tutoring systems, automated assessment, and personalized learning. We also report on the potential negative aspects, ethical issues, and possible future routes for AI implementation in education. Ultimately, we find that the only way forward is to embrace the new technology, while implementing guardrails to prevent its abuse.",
+      "keywords": "AI; deep learning; education; intelligent systems; ChatGPT",
+      "creator": "LaTeX with hyperref",
+      "producer": "pdfTeX-1.40.21",
+      "creationDate": "D:20230816182615+08'00'",
+      "modDate": "D:20230816122919+02'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://www.mdpi.com/2071-1050/15/16/12451/pdf?version=1692181759"
+  },
+  {
+    "pos_doi": "10.3390/nano6040072",
+    "doi": "10.3390/nano5020826",
+    "label": "negative",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_05",
+    "domain": "cs_ai_eng",
+    "modality": "image_tamper",
+    "match_tier": 1,
+    "match_tier_label": "tier1_same_journal",
+    "title": "Graphene Oxide Synthesis from Agro Waste",
+    "journal": "Nanomaterials",
+    "journal_source_id": "https://openalex.org/S2764646681",
+    "year": 2015,
+    "pmcid": "5312887",
+    "authors": [
+      {
+        "id": "a5064073557",
+        "orcid": "0000-0001-7879-5278",
+        "display_name": "Thirunavukkarasu Somanathan"
+      },
+      {
+        "id": "a5020463307",
+        "orcid": "0000-0002-0002-4235",
+        "display_name": "Karthika Prasad"
+      },
+      {
+        "id": "a5013359536",
+        "orcid": "0000-0001-8672-9297",
+        "display_name": "Kostya Ostrikov"
+      },
+      {
+        "id": "a5014687906",
+        "orcid": "0000-0001-5940-5318",
+        "display_name": "Arumugam Saravanan"
+      },
+      {
+        "id": "",
+        "orcid": "",
+        "display_name": "Vemula Krishna"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\neg_pdfs\\e9af64a438bc.pdf",
+    "pdf_sha256": "97a6d48318d49dc6eb4e4c5313f05e07682ab1a245d7c6c67f56ec1411407564",
+    "raw_sha256": "97a6d48318d49dc6eb4e4c5313f05e07682ab1a245d7c6c67f56ec1411407564",
+    "page_count": 9,
+    "embedded_images": 3,
+    "bytes": 484405,
+    "avg_chars_per_page": 2190.777777777778,
+    "red_stamp_max_ratio": 0.00398,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "Graphene Oxide Synthesis from Agro Waste",
+      "author": "Thirunavukkarasu Somanathan, Karthika Prasad, Kostya (Ken) Ostrikov, Arumugam Saravanan, Vemula Mohana Krishna",
+      "subject": "A new method of graphene oxide (GO) synthesis via single-step reforming of sugarcane bagasse agricultural waste by oxidation under muffled atmosphere conditions is reported. The strong and sharp X-ray diffraction peak at 2θ = 11.6° corresponds to an interlayer distance of 0.788 nm (d002) for the AB stacked GOs. High-resolution transmission electron microscopy (HRTEM) and selected-area electron diffraction (SAED) confirm the formation of the GO layer structure and the hexagonal framework. This is a promising method for fast and effective synthesis of GO from sugarcane bagasse intended for a variety of energy and environmental applications.",
+      "keywords": "graphene oxide (GO); natural precursors; value-added reforming",
+      "creator": "PScript5.dll Version 5.2.2",
+      "producer": "Acrobat Distiller 11.0 (Windows)",
+      "creationDate": "D:20150520165301+08'00'",
+      "modDate": "D:20150520165904+08'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "preprint_repo",
+    "source_url": "https://eprints.qut.edu.au/100778/1/100778.pdf"
+  },
+  {
+    "pos_doi": "10.3390/nu8080507",
+    "doi": "10.3390/nu7064966",
+    "label": "negative",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_06",
+    "domain": "clinical_epi",
+    "modality": "image_tamper",
+    "match_tier": 1,
+    "match_tier_label": "tier1_same_journal",
+    "title": "Diagnosis of Non-Celiac Gluten Sensitivity (NCGS): The Salerno Experts’ Criteria",
+    "journal": "Nutrients",
+    "journal_source_id": "https://openalex.org/S110785341",
+    "year": 2015,
+    "pmcid": "4488826",
+    "authors": [
+      {
+        "id": "a5020165539",
+        "orcid": "0000-0002-5727-2918",
+        "display_name": "Carlo Catassi"
+      },
+      {
+        "id": "a5022487056",
+        "orcid": "0000-0002-0873-0759",
+        "display_name": "Luca Elli"
+      },
+      {
+        "id": "a5080350003",
+        "orcid": "0000-0003-1858-8941",
+        "display_name": "Bruno L. Bonaz"
+      },
+      {
+        "id": "a5108100502",
+        "orcid": "0000-0002-0084-5092",
+        "display_name": "Gerd Bouma"
+      },
+      {
+        "id": "a5088747314",
+        "orcid": "0000-0001-8913-7916",
+        "display_name": "Antonio Carroccio"
+      },
+      {
+        "id": "a5013729134",
+        "orcid": "0000-0001-6737-075x",
+        "display_name": "Gemma Castillejo"
+      },
+      {
+        "id": "a5045263614",
+        "orcid": "0000-0003-0784-2318",
+        "display_name": "Christophe Cellier"
+      },
+      {
+        "id": "a5069412370",
+        "orcid": "0000-0001-5849-8110",
+        "display_name": "Fernanda Cristofori"
+      },
+      {
+        "id": "a5047973294",
+        "orcid": "0000-0003-0627-9017",
+        "display_name": "Laura de Magistris"
+      },
+      {
+        "id": "a5062480158",
+        "orcid": "0000-0001-8095-5592",
+        "display_name": "Jernej Dolinšek"
+      },
+      {
+        "id": "a5071392157",
+        "orcid": "0000-0002-1778-1056",
+        "display_name": "Walburga Dieterich"
+      },
+      {
+        "id": "a5065943107",
+        "orcid": "0000-0002-4603-974x",
+        "display_name": "Ruggiero Francavilla"
+      },
+      {
+        "id": "a5052368933",
+        "orcid": "0000-0003-2542-8954",
+        "display_name": "Marios Hadjivassiliou"
+      },
+      {
+        "id": "a5025832692",
+        "orcid": "",
+        "display_name": "Wolfgang Holtmeier"
+      },
+      {
+        "id": "a5036334759",
+        "orcid": "",
+        "display_name": "Ute Körner"
+      },
+      {
+        "id": "a5082061953",
+        "orcid": "",
+        "display_name": "Dan Leffler"
+      },
+      {
+        "id": "a5012104405",
+        "orcid": "0000-0003-1713-5545",
+        "display_name": "Knut E. A. Lundin"
+      },
+      {
+        "id": "a5058344933",
+        "orcid": "0000-0002-7294-8277",
+        "display_name": "Giuseppe Mazzarella"
+      },
+      {
+        "id": "a5072029105",
+        "orcid": "0000-0002-6332-0365",
+        "display_name": "Chris Jacob Johan Mulder"
+      },
+      {
+        "id": "a5062394387",
+        "orcid": "0000-0002-9178-5274",
+        "display_name": "Nicoletta Pellegrini"
+      },
+      {
+        "id": "a5072771695",
+        "orcid": "0000-0002-2114-2353",
+        "display_name": "Kamran Rostami"
+      },
+      {
+        "id": "a5037195356",
+        "orcid": "0000-0002-3739-0124",
+        "display_name": "David Surendran Sanders"
+      },
+      {
+        "id": "a5073810364",
+        "orcid": "0000-0002-6998-8614",
+        "display_name": "Gry I. Skodje"
+      },
+      {
+        "id": "a5006504627",
+        "orcid": "0000-0002-4972-1293",
+        "display_name": "Detlef Schuppan"
+      },
+      {
+        "id": "a5059563540",
+        "orcid": "",
+        "display_name": "Reiner Ullrich"
+      },
+      {
+        "id": "a5045484405",
+        "orcid": "0000-0003-0872-3089",
+        "display_name": "Umberto Volta"
+      },
+      {
+        "id": "",
+        "orcid": "",
+        "display_name": "Marianne Williams"
+      },
+      {
+        "id": "a5103326086",
+        "orcid": "0000-0003-3135-1359",
+        "display_name": "Victor F. Zevallos"
+      },
+      {
+        "id": "a5065932941",
+        "orcid": "0000-0002-3432-7488",
+        "display_name": "Yurdagül Zopf"
+      },
+      {
+        "id": "a5046930712",
+        "orcid": "0000-0002-2134-0261",
+        "display_name": "Alessio Fasano"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\neg_pdfs\\a0ca0e7c91a6.pdf",
+    "pdf_sha256": "4e2982e88fc980a91794b76941d779a83a0e60688c3bb068b470a6ffaefe850e",
+    "raw_sha256": "4e2982e88fc980a91794b76941d779a83a0e60688c3bb068b470a6ffaefe850e",
+    "page_count": 12,
+    "embedded_images": 2,
+    "bytes": 483822,
+    "avg_chars_per_page": 2819.1666666666665,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.6",
+      "title": "Diagnosis of Non-Celiac Gluten Sensitivity (NCGS): The Salerno Experts’ Criteria",
+      "author": "Carlo Catassi, Luca Elli, Bruno Bonaz, Gerd Bouma, Antonio Carroccio, Gemma Castillejo, Christophe Cellier, Fernanda Cristofori, Laura de Magistris, Jernej Dolinsek, Walburga Dieterich, Ruggiero Francavilla, Marios Hadjivassiliou, Wolfgang Holtmeier, Ute Körner, Dan A. Leffler, Knut E. A. Lundin, Giuseppe Mazzarella, Chris J. Mulder, Nicoletta Pellegrini, Kamran Rostami, David Sanders, Gry Irene Skodje, Detlef Schuppan, Reiner Ullrich, Umberto Volta, Marianne Williams, Victor F. Zevallos, Yurdagül Zopf, Alessio Fasano",
+      "subject": "Non-Celiac Gluten Sensitivity (NCGS) is a syndrome characterized by intestinal and extra-intestinal symptoms related to the ingestion of gluten-containing food, in subjects that are not affected by either celiac disease or wheat allergy. Given the lack of a NCGS biomarker, there is the need for standardizing the procedure leading to the diagnosis confirmation. In this paper we report experts’ recommendations on how the diagnostic protocol should be performed for the confirmation of NCGS. A full diagnostic procedure should assess the clinical response to the gluten-free diet (GFD) and measure the effect of a gluten challenge after a period of treatment with the GFD. The clinical evaluation is performed using a self-administered instrument incorporating a modified version of the Gastrointestinal Symptom Rating Scale. The patient identifies one to three main symptoms that are quantitatively assessed using a Numerical Rating Scale with a score ranging from 1 to 10. The double-blind place",
+      "keywords": "\"non-celiac gluten sensitivity; diagnosis; double-blind placebo-controlled challenge; gastrointestinal symptom rating scale; irritable bowel syndrome\"",
+      "creator": "Microsoft® Word 2013",
+      "producer": "Microsoft® Word 2013",
+      "creationDate": "D:20150618173312+08'00'",
+      "modDate": "D:20150618173722+08'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "oa_repo_pdf",
+    "source_url": "https://air.unimi.it/bitstream/2434/1143275/2/nutrients-07-04966.pdf"
+  },
+  {
+    "pos_doi": "10.3389/fonc.2020.01529",
+    "doi": "10.3389/fonc.2019.01440",
+    "label": "negative",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_07",
+    "domain": "clinical_epi",
+    "modality": "image_tamper",
+    "match_tier": 1,
+    "match_tier_label": "tier1_same_journal",
+    "title": "Global, Regional, and National Burden of Endometrial Cancer, 1990–2017: Results From the Global Burden of Disease Study, 2017",
+    "journal": "Frontiers in Oncology",
+    "journal_source_id": "https://openalex.org/S2596394214",
+    "year": 2019,
+    "pmcid": "6930915",
+    "authors": [
+      {
+        "id": "a5100321561",
+        "orcid": "0000-0002-6177-8137",
+        "display_name": "Shuang Zhang"
+      },
+      {
+        "id": "a5101692206",
+        "orcid": "0000-0002-3813-8932",
+        "display_name": "Ting‐Ting Gong"
+      },
+      {
+        "id": "a5115595562",
+        "orcid": "0000-0001-9986-6776",
+        "display_name": "Fang-Hua Liu"
+      },
+      {
+        "id": "a5102974511",
+        "orcid": "0000-0002-3029-4359",
+        "display_name": "Yuting Jiang"
+      },
+      {
+        "id": "a5109470689",
+        "orcid": "0000-0001-7794-9976",
+        "display_name": "Hui Juan Sun"
+      },
+      {
+        "id": "a5101604029",
+        "orcid": "0000-0003-3925-8685",
+        "display_name": "Xiaoxin Ma"
+      },
+      {
+        "id": "a5100614485",
+        "orcid": "0000-0002-6806-521x",
+        "display_name": "Yuhong Zhao"
+      },
+      {
+        "id": "a5020034857",
+        "orcid": "0000-0001-9421-5114",
+        "display_name": "Qi‐Jun Wu"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\neg_pdfs\\1b271dd60fdd.pdf",
+    "pdf_sha256": "d7d1cd99b40093db6c21b0893e2a63611782dcf153b5c7c28cffb4cf172b45b6",
+    "raw_sha256": "d7d1cd99b40093db6c21b0893e2a63611782dcf153b5c7c28cffb4cf172b45b6",
+    "page_count": 12,
+    "embedded_images": 5,
+    "bytes": 4777044,
+    "avg_chars_per_page": 3784.6666666666665,
+    "red_stamp_max_ratio": 0.00017,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "Global, Regional, and National Burden of Endometrial Cancer, 1990–2017: Results From the Global Burden of Disease Study, 2017",
+      "author": "Qi-Jun Wu",
+      "subject": "Endometrial cancer (EC) is the most common malignancy affecting women in developed countries.",
+      "keywords": "disability-adjusted life years, disease burden, endometrial cancer, incidence, mortality, prevalence",
+      "creator": "LaTeX with hyperref package + hypdvips",
+      "producer": "dvips + MiKTeX GPL Ghostscript  9.0",
+      "creationDate": "D:20191216194937+05'30'",
+      "modDate": "D:20191216195418+05'30'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://www.frontiersin.org/articles/10.3389/fonc.2019.01440/pdf"
+  },
+  {
+    "pos_doi": "10.3389/fpls.2012.00149",
+    "doi": "10.3389/fpls.2013.00273",
+    "label": "negative",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_08",
+    "domain": "clinical_epi",
+    "modality": "image_tamper",
+    "match_tier": 1,
+    "match_tier_label": "tier1_same_journal",
+    "title": "Plant tolerance to high temperature in a changing environment: scientific fundamentals and production of heat stress-tolerant crops",
+    "journal": "Frontiers in Plant Science",
+    "journal_source_id": "https://openalex.org/S2493613807",
+    "year": 2013,
+    "pmcid": "3728475",
+    "authors": [
+      {
+        "id": "a5048881638",
+        "orcid": "",
+        "display_name": "Craita E. Bita"
+      },
+      {
+        "id": "a5077580857",
+        "orcid": "",
+        "display_name": "Tom Gerats"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\neg_pdfs\\43069e67db49.pdf",
+    "pdf_sha256": "c83f4b4a168b44df2c5cf9347ae77b24ac39f1dfe5c96907a8a9cac817badcf6",
+    "raw_sha256": "c83f4b4a168b44df2c5cf9347ae77b24ac39f1dfe5c96907a8a9cac817badcf6",
+    "page_count": 18,
+    "embedded_images": 3,
+    "bytes": 1625206,
+    "avg_chars_per_page": 6979.833333333333,
+    "red_stamp_max_ratio": 0.01461,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "Plant tolerance to high temperature in a changing environment: scientific fundamentals and production of heat stress-tolerant crops",
+      "author": "Craita E. Bita",
+      "subject": "Global warming is predicted to have a general negative effect on plant growth due to the damaging effect of high temperatures on plant development.",
+      "keywords": "global warming, food security, heat tolerance, yield, productivity",
+      "creator": "LaTeX with hyperref package",
+      "producer": "Acrobat Distiller 9.0.0 (Windows)",
+      "creationDate": "D:20130729170859Z",
+      "modDate": "D:20130729171356+05'30'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://www.frontiersin.org/articles/10.3389/fpls.2013.00273/pdf"
+  },
+  {
+    "pos_doi": "10.3389/fonc.2020.577280",
+    "doi": "10.3389/fonc.2019.00332",
+    "label": "negative",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_09",
+    "domain": "cs_ai_eng",
+    "modality": "image_tamper",
+    "match_tier": 1,
+    "match_tier_label": "tier1_same_journal",
+    "title": "YTHDF1 Regulates Tumorigenicity and Cancer Stem Cell-Like Activity in Human Colorectal Carcinoma",
+    "journal": "Frontiers in Oncology",
+    "journal_source_id": "https://openalex.org/S2596394214",
+    "year": 2019,
+    "pmcid": "6509179",
+    "authors": [
+      {
+        "id": "a5101956154",
+        "orcid": "0000-0001-8042-9584",
+        "display_name": "Yang Bai"
+      },
+      {
+        "id": "a5081547781",
+        "orcid": "",
+        "display_name": "Chunxing Yang"
+      },
+      {
+        "id": "a5103027607",
+        "orcid": "0000-0002-6175-8646",
+        "display_name": "Runliu Wu"
+      },
+      {
+        "id": "a5101800551",
+        "orcid": "0000-0003-1207-6128",
+        "display_name": "Lihua Huang"
+      },
+      {
+        "id": "a5072281848",
+        "orcid": "",
+        "display_name": "Shenlei Song"
+      },
+      {
+        "id": "a5102021510",
+        "orcid": "0000-0003-3809-0737",
+        "display_name": "Wanwan Li"
+      },
+      {
+        "id": "a5103831648",
+        "orcid": "",
+        "display_name": "Peicheng Yan"
+      },
+      {
+        "id": "a5050965074",
+        "orcid": "0000-0003-1676-0912",
+        "display_name": "Changwei Lin"
+      },
+      {
+        "id": "a5041942612",
+        "orcid": "0009-0007-1123-5023",
+        "display_name": "Daojiang Li"
+      },
+      {
+        "id": "a5035770690",
+        "orcid": "0000-0001-9357-1205",
+        "display_name": "Yi Zhang"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\neg_pdfs\\0a94fd576c08.pdf",
+    "pdf_sha256": "62f7e36c2824c643e65ce869aba477726a01c614fa3cb93b64bae64cf9b2757a",
+    "raw_sha256": "62f7e36c2824c643e65ce869aba477726a01c614fa3cb93b64bae64cf9b2757a",
+    "page_count": 12,
+    "embedded_images": 7,
+    "bytes": 5625589,
+    "avg_chars_per_page": 4005.8333333333335,
+    "red_stamp_max_ratio": 0.00017,
+    "metadata": {
+      "format": "PDF 1.5",
+      "title": "YTHDF1 Regulates Tumorigenicity and Cancer Stem Cell-Like Activity in Human Colorectal Carcinoma",
+      "author": "Daojiang Li and Yi Zhang",
+      "subject": "YTH N6-methyladenosine (m6A) RNA binding protein 1 (YTHDF1) is a core factor in RNA methylation modification.",
+      "keywords": "CRC, YTHDF1, CNV, tumorigenicity, CSC, Wnt/β-catenin pathway",
+      "creator": "LaTeX with hyperref package + hypdvips",
+      "producer": "dvips + MiKTeX GPL Ghostscript  9.0",
+      "creationDate": "D:20190430172749+05'30'",
+      "modDate": "D:20190430204902+05'30'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://www.frontiersin.org/articles/10.3389/fonc.2019.00332/pdf"
+  },
+  {
+    "pos_doi": "10.3390/jpm12030390",
+    "doi": "10.3390/jpm11020061",
+    "label": "negative",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_10",
+    "domain": "cs_ai_eng",
+    "modality": "image_reuse",
+    "match_tier": 1,
+    "match_tier_label": "tier1_same_journal",
+    "title": "Breast Cancer Type Classification Using Machine Learning",
+    "journal": "Journal of Personalized Medicine",
+    "journal_source_id": "https://openalex.org/S2736780684",
+    "year": 2021,
+    "pmcid": "7909418",
+    "authors": [
+      {
+        "id": "a5058331957",
+        "orcid": "0000-0002-9357-2977",
+        "display_name": "Jiande Wu"
+      },
+      {
+        "id": "a5023610125",
+        "orcid": "0000-0002-1876-299x",
+        "display_name": "Chindo Hicks"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\neg_pdfs\\6a05d65ee460.pdf",
+    "pdf_sha256": "18b04bbb570a6b98f8dd21dfb466d9a172c4d606b1b0934b4945e8474f6817f0",
+    "raw_sha256": "18b04bbb570a6b98f8dd21dfb466d9a172c4d606b1b0934b4945e8474f6817f0",
+    "page_count": 12,
+    "embedded_images": 9,
+    "bytes": 1031294,
+    "avg_chars_per_page": 3577.75,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.7",
+      "title": "Breast Cancer Type Classification Using Machine Learning",
+      "author": "Jiande Wu and Chindo Hicks",
+      "subject": "Background: Breast cancer is a heterogeneous disease defined by molecular types and subtypes. Advances in genomic research have enabled use of precision medicine in clinical management of breast cancer. A critical unmet medical need is distinguishing triple negative breast cancer, the most aggressive and lethal form of breast cancer, from non-triple negative breast cancer. Here we propose use of a machine learning (ML) approach for classification of triple negative breast cancer and non-triple negative breast cancer patients using gene expression data. Methods: We performed analysis of RNA-Sequence data from 110 triple negative and 992 non-triple negative breast cancer tumor samples from The Cancer Genome Atlas to select the features (genes) used in the development and validation of the classification models. We evaluated four different classification models including Support Vector Machines, K-nearest neighbor, Naïve Bayes and Decision tree using features selected at different threshold levels to train the models for classifying the two types of breast cancer. For performance evaluation and validation, the proposed methods were applied to independent gene expression datasets. Results: Among the four ML algorithms evaluated, the Support Vector Machine algorithm was able to classify breast cancer more accurately into triple negative and non-triple negative breast cancer and had less misclassification errors than the other three algorithms evaluated. Conclusions: The prediction results show that ML algorithms are efficient and can be used for classification of breast cancer into triple negative and non-triple negative breast cancer types.",
+      "keywords": "gene expression; breast cancer; classification; machine learning",
+      "creator": "LaTeX with hyperref",
+      "producer": "pdfTeX-1.40.21",
+      "creationDate": "D:20210125113329+08'00'",
+      "modDate": "D:20210125114901+08'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://www.mdpi.com/2075-4426/11/2/61/pdf?version=1611546541"
+  },
+  {
+    "pos_doi": "10.3389/fonc.2021.622263",
+    "doi": "10.3389/fonc.2021.655861",
+    "label": "negative",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_11",
+    "domain": "chem_materials",
+    "modality": "image_reuse",
+    "match_tier": 1,
+    "match_tier_label": "tier1_same_journal",
+    "title": "Dopamine Pathway Mediated by DRD5 Facilitates Tumor Growth via Enhancing Warburg Effect in Esophageal Cancer",
+    "journal": "Frontiers in Oncology",
+    "journal_source_id": "https://openalex.org/S2596394214",
+    "year": 2021,
+    "pmcid": "8061419",
+    "authors": [
+      {
+        "id": "a5089369203",
+        "orcid": "0000-0002-5160-8572",
+        "display_name": "Xiaozhe Qian"
+      },
+      {
+        "id": "a5075371390",
+        "orcid": "0000-0003-1581-0439",
+        "display_name": "Donglei Zhang"
+      },
+      {
+        "id": "a5102234450",
+        "orcid": "0009-0003-9239-1001",
+        "display_name": "Ziang Cao"
+      },
+      {
+        "id": "a5100661723",
+        "orcid": "0000-0002-2913-8033",
+        "display_name": "Haitao Ma"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\neg_pdfs\\6073a225f85c.pdf",
+    "pdf_sha256": "3cd24014809002bee4e6a34c0202f25f862fb593ad2c480c45fb27c62fd37930",
+    "raw_sha256": "3cd24014809002bee4e6a34c0202f25f862fb593ad2c480c45fb27c62fd37930",
+    "page_count": 12,
+    "embedded_images": 5,
+    "bytes": 13520251,
+    "avg_chars_per_page": 3779.25,
+    "red_stamp_max_ratio": 0.00015,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "Dopamine Pathway Mediated by DRD5 Facilitates Tumor Growth via Enhancing Warburg Effect in Esophageal Cancer",
+      "author": "Xiaozhe Qian",
+      "subject": "Esophageal cancer (EC) is among the most malignant cancers globally due to its aggressiveness and poor survival",
+      "keywords": "dopamine pathway, esophageal cancer, Warburg effect, tumor microenvironment, lymphatic metastasis",
+      "creator": "Arbortext Advanced Print Publisher 10.0.1306/W Unicode",
+      "producer": "Acrobat Distiller 7.0 (Windows)",
+      "creationDate": "D:20210408163521+08'00'",
+      "modDate": "D:20210408164207+08'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://www.frontiersin.org/articles/10.3389/fonc.2021.655861/pdf"
+  },
+  {
+    "pos_doi": "10.1007/s00210-023-02431-7",
+    "doi": "10.1007/s00210-023-02382-z",
+    "label": "negative",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_12",
+    "domain": "chem_materials",
+    "modality": "image_reuse",
+    "match_tier": 1,
+    "match_tier_label": "tier1_same_journal",
+    "title": "Doxorubicin-induced acute cardiotoxicity is associated with increased oxidative stress, autophagy, and inflammation in a murine model",
+    "journal": "Naunyn-Schmiedeberg s Archives of Pharmacology",
+    "journal_source_id": "https://openalex.org/S159534381",
+    "year": 2023,
+    "pmcid": "10185623",
+    "authors": [
+      {
+        "id": "a5111311894",
+        "orcid": "0000-0002-0831-1642",
+        "display_name": "Patricia Lorena Dulf"
+      },
+      {
+        "id": "a5015884679",
+        "orcid": "0000-0001-5906-8024",
+        "display_name": "Mihaela Mocan"
+      },
+      {
+        "id": "a5068266329",
+        "orcid": "0000-0001-8362-6639",
+        "display_name": "Camelia Alexandra Coadǎ"
+      },
+      {
+        "id": "a5076847365",
+        "orcid": "0000-0002-0773-1952",
+        "display_name": "Daniel Vasile Dulf"
+      },
+      {
+        "id": "a5067348729",
+        "orcid": "0000-0002-8459-8657",
+        "display_name": "Remus Moldovan"
+      },
+      {
+        "id": "a5009971287",
+        "orcid": "0000-0003-4046-7310",
+        "display_name": "Ioana Bâldea"
+      },
+      {
+        "id": "a5025135486",
+        "orcid": "0000-0002-9407-2261",
+        "display_name": "Anca Daniela Fărcaș"
+      },
+      {
+        "id": "a5035522152",
+        "orcid": "0000-0002-4137-8582",
+        "display_name": "Dan Corneliu Blendea"
+      },
+      {
+        "id": "a5023852822",
+        "orcid": "0000-0002-7447-4925",
+        "display_name": "Gabriela Adriana Filip"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\neg_pdfs\\1980a327f5d7.pdf",
+    "pdf_sha256": "ac505f541b503c7363880d31cf87ac27a44f0ef2bae276804ca96f4b3a698710",
+    "raw_sha256": "ac505f541b503c7363880d31cf87ac27a44f0ef2bae276804ca96f4b3a698710",
+    "page_count": 11,
+    "embedded_images": 4,
+    "bytes": 2156765,
+    "avg_chars_per_page": 4719.636363636364,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "Doxorubicin-induced acute cardiotoxicity is associated with increased oxidative stress, autophagy, and inflammation in a murine model",
+      "author": "Patricia Lorena Dulf",
+      "subject": "Naunyn-Schmiedeberg's Archives of Pharmacology, https://doi.org/10.1007/s00210-023-02382-z",
+      "keywords": "Cardiotoxicity;Chemotherapy;Doxorubicin side-effects;Oxidative stress;Autophagy;Ultrasonography",
+      "creator": "Adobe InDesign 15.1 (Windows)",
+      "producer": "Adobe PDF Library 15.0",
+      "creationDate": "D:20230510021754Z",
+      "modDate": "D:20230510022111Z",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://link.springer.com/content/pdf/10.1007/s00210-023-02382-z.pdf"
+  },
+  {
+    "pos_doi": "10.1007/s00289-023-04801-w",
+    "doi": "10.1007/s00289-024-05323-9",
+    "label": "negative",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_13",
+    "domain": "chem_materials",
+    "modality": "image_reuse",
+    "match_tier": 1,
+    "match_tier_label": "tier1_same_journal",
+    "title": "Adsorptive removal of synthetic dye from its aqueous solution by using chitosan-bentonite composite: DFT and experimental studies",
+    "journal": "Polymer Bulletin",
+    "journal_source_id": "https://openalex.org/S111277402",
+    "year": 2024,
+    "pmcid": "",
+    "authors": [
+      {
+        "id": "a5058706913",
+        "orcid": "0000-0002-5250-1267",
+        "display_name": "Zeynep Mine Şenol"
+      },
+      {
+        "id": "a5062769653",
+        "orcid": "0000-0003-3896-6188",
+        "display_name": "Hüseyin Ertap"
+      },
+      {
+        "id": "a5071250566",
+        "orcid": "0000-0002-8501-3120",
+        "display_name": "Yasmine Fernine"
+      },
+      {
+        "id": "a5026706268",
+        "orcid": "0000-0003-2762-1395",
+        "display_name": "Noureddine El Messaoudi"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\neg_pdfs\\a1d6f6ccc319.pdf",
+    "pdf_sha256": "fa436cfd8b6d78936c9204f974bbc80fc5721cea6db5c0651919dbce1924fedb",
+    "raw_sha256": "fa436cfd8b6d78936c9204f974bbc80fc5721cea6db5c0651919dbce1924fedb",
+    "page_count": 23,
+    "embedded_images": 5,
+    "bytes": 1725626,
+    "avg_chars_per_page": 2337.6521739130435,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "Adsorptive removal of synthetic dye from its aqueous solution by using chitosan-bentonite composite: DFT and experimental studies",
+      "author": "Zeynep Mine Şenol ",
+      "subject": "Polymer Bulletin, https://doi.org/10.1007/s00289-024-05323-9",
+      "keywords": "Chitosan; Bentonite; Composite beads; MO adsorption; DFT calculation; Wastewater treatment",
+      "creator": "Springer",
+      "producer": "Acrobat Distiller 10.1.8 (Windows)",
+      "creationDate": "D:20240524092524+05'30'",
+      "modDate": "D:20240818121654+05'30'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://link.springer.com/content/pdf/10.1007/s00289-024-05323-9.pdf"
+  },
+  {
+    "pos_doi": "10.1007/s00280-021-04380-5",
+    "doi": "10.1007/s00280-021-04349-4",
+    "label": "negative",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_14",
+    "domain": "chem_materials",
+    "modality": "image_reuse",
+    "match_tier": 1,
+    "match_tier_label": "tier1_same_journal",
+    "title": "Human placental extract ameliorates methotrexate-induced hepatotoxicity in rats via regulating antioxidative and anti-inflammatory responses",
+    "journal": "Cancer Chemotherapy and Pharmacology",
+    "journal_source_id": "https://openalex.org/S117498271",
+    "year": 2021,
+    "pmcid": "8536621",
+    "authors": [
+      {
+        "id": "a5003733555",
+        "orcid": "0000-0002-1087-7127",
+        "display_name": "Mamdooh Helal Ghoneum"
+      },
+      {
+        "id": "a5082491643",
+        "orcid": "0000-0001-5126-0353",
+        "display_name": "Mohamed S. A. El-Gerbed"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\neg_pdfs\\cef929d98f42.pdf",
+    "pdf_sha256": "931d4f3f94c031762a5d311bb3b49c6be0e60366a8e9a283f13124f3e6c257cf",
+    "raw_sha256": "931d4f3f94c031762a5d311bb3b49c6be0e60366a8e9a283f13124f3e6c257cf",
+    "page_count": 11,
+    "embedded_images": 5,
+    "bytes": 1476907,
+    "avg_chars_per_page": 3946.2727272727275,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.6",
+      "title": "Human placental extract ameliorates methotrexate-induced hepatotoxicity in rats via regulating antioxidative and anti-inflammatory responses",
+      "author": "Mamdooh Ghoneum ",
+      "subject": "Cancer Chemotherapy and Pharmacology, https://doi.org/10.1007/s00280-021-04349-4",
+      "keywords": "Human placental extract,Methotrexate,Liver toxicity,Histopathology,Lipid peroxidation,Cytokines",
+      "creator": "Springer",
+      "producer": "Acrobat Distiller 10.1.8 (Windows)",
+      "creationDate": "D:20210910113707+05'30'",
+      "modDate": "D:20211017115246+05'30'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://link.springer.com/content/pdf/10.1007/s00280-021-04349-4.pdf"
+  },
+  {
+    "pos_doi": "10.1007/s00394-022-02945-5",
+    "doi": "10.1007/s00394-021-02733-7",
+    "label": "negative",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_15",
+    "domain": "chem_materials",
+    "modality": "image_reuse",
+    "match_tier": 1,
+    "match_tier_label": "tier1_same_journal",
+    "title": "Ultra-processed food consumption in adults across Europe",
+    "journal": "European Journal of Nutrition",
+    "journal_source_id": "https://openalex.org/S4210183135",
+    "year": 2021,
+    "pmcid": "8921104",
+    "authors": [
+      {
+        "id": "a5068648131",
+        "orcid": "0000-0003-4957-4235",
+        "display_name": "Elly Mertens"
+      },
+      {
+        "id": "a5027736143",
+        "orcid": "0000-0003-2986-8797",
+        "display_name": "Chiara Colizzi"
+      },
+      {
+        "id": "a5042204674",
+        "orcid": "0000-0003-0096-6238",
+        "display_name": "José Luis Peñalvo"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\neg_pdfs\\fe4c6e227ba8.pdf",
+    "pdf_sha256": "aa131da828ea635553c2d06998641d973b8cd2acc407fdd5c64db3133c2806be",
+    "raw_sha256": "aa131da828ea635553c2d06998641d973b8cd2acc407fdd5c64db3133c2806be",
+    "page_count": 19,
+    "embedded_images": 6,
+    "bytes": 4331879,
+    "avg_chars_per_page": 3447.5263157894738,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.6",
+      "title": "Ultra-processed food consumption in adults across Europe",
+      "author": "Elly Mertens ",
+      "subject": "European Journal of Nutrition, https://doi.org/10.1007/s00394-021-02733-7",
+      "keywords": "Ultra-processed foods,Food consumption survey,Europe,NOVA classification,Diet quality",
+      "creator": "Springer",
+      "producer": "Acrobat Distiller 10.1.8 (Windows)",
+      "creationDate": "D:20211203203417+05'30'",
+      "modDate": "D:20220307190303+05'30'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://link.springer.com/content/pdf/10.1007/s00394-021-02733-7.pdf"
+  },
+  {
+    "pos_doi": "10.1007/s10753-022-01663-8",
+    "doi": "10.1007/s10753-023-01825-2",
+    "label": "negative",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_16",
+    "domain": "chem_materials",
+    "modality": "image_reuse",
+    "match_tier": 1,
+    "match_tier_label": "tier1_same_journal",
+    "title": "Nintedanib Ameliorates Bleomycin-Induced Pulmonary Fibrosis, Inflammation, Apoptosis, and Oxidative Stress by Modulating PI3K/Akt/mTOR Pathway in Mice",
+    "journal": "Inflammation",
+    "journal_source_id": "https://openalex.org/S127393932",
+    "year": 2023,
+    "pmcid": "10359208",
+    "authors": [
+      {
+        "id": "",
+        "orcid": "",
+        "display_name": "Lin Pan"
+      },
+      {
+        "id": "",
+        "orcid": "",
+        "display_name": "Yiju Cheng"
+      },
+      {
+        "id": "",
+        "orcid": "",
+        "display_name": "Wenting Yang"
+      },
+      {
+        "id": "",
+        "orcid": "",
+        "display_name": "Xiao Wu"
+      },
+      {
+        "id": "",
+        "orcid": "",
+        "display_name": "Honglan Zhu"
+      },
+      {
+        "id": "a5102511609",
+        "orcid": "",
+        "display_name": "Meigui Hu"
+      },
+      {
+        "id": "",
+        "orcid": "",
+        "display_name": "Yuquan Zhang"
+      },
+      {
+        "id": "",
+        "orcid": "",
+        "display_name": "Menglin Zhang"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\neg_pdfs\\9d0590bdd934.pdf",
+    "pdf_sha256": "2478106a7f5f9d24934b46570e9132320acfaf5cc6fb7f2b1cd900be4b5a4353",
+    "raw_sha256": "2478106a7f5f9d24934b46570e9132320acfaf5cc6fb7f2b1cd900be4b5a4353",
+    "page_count": 12,
+    "embedded_images": 8,
+    "bytes": 4603713,
+    "avg_chars_per_page": 3651.1666666666665,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "Nintedanib Ameliorates Bleomycin-Induced Pulmonary Fibrosis, Inflammation, Apoptosis, and Oxidative Stress by Modulating PI3K/Akt/mTOR Pathway in Mice",
+      "author": "Lin Pan",
+      "subject": "Inflammation, https://doi.org/10.1007/s10753-023-01825-2",
+      "keywords": "Pulmonary fibrosis;Nintedanib;Bleomycin;Oxidative stress;Apoptosis;PI3K/Akt/mTOR pathway.",
+      "creator": "Adobe InDesign 15.1 (Windows)",
+      "producer": "Acrobat Distiller 9.0.0 (Windows)",
+      "creationDate": "D:20230718141841+08'00'",
+      "modDate": "D:20230719171308+08'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://link.springer.com/content/pdf/10.1007/s10753-023-01825-2.pdf"
+  },
+  {
+    "pos_doi": "10.1007/s11356-022-18861-4",
+    "doi": "10.1007/s11356-022-21723-8",
+    "label": "negative",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_17",
+    "domain": "chem_materials",
+    "modality": "image_reuse",
+    "match_tier": 1,
+    "match_tier_label": "tier1_same_journal",
+    "title": "Machine learning-based time series models for effective CO2 emission prediction in India",
+    "journal": "Environmental Science and Pollution Research",
+    "journal_source_id": "https://openalex.org/S87561820",
+    "year": 2022,
+    "pmcid": "",
+    "authors": [
+      {
+        "id": "a5017351517",
+        "orcid": "0000-0002-6256-5678",
+        "display_name": "Surbhi Kumari"
+      },
+      {
+        "id": "a5078976378",
+        "orcid": "0000-0001-8954-6648",
+        "display_name": "Sunil Kumar Singh"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\neg_pdfs\\d51547f1ee50.pdf",
+    "pdf_sha256": "9355a8844ebcd95d1e95050576452aed2df910d175b7120b99dbc620ccee05b2",
+    "raw_sha256": "9355a8844ebcd95d1e95050576452aed2df910d175b7120b99dbc620ccee05b2",
+    "page_count": 15,
+    "embedded_images": 18,
+    "bytes": 755411,
+    "avg_chars_per_page": 2754.4,
+    "red_stamp_max_ratio": 0.00282,
+    "metadata": {
+      "format": "PDF 1.7",
+      "title": "",
+      "author": "sunil singh",
+      "subject": "",
+      "keywords": "",
+      "creator": "Microsoft® Word 2016",
+      "producer": "GPL Ghostscript 9.52",
+      "creationDate": "D:20220207185013Z00'00'",
+      "modDate": "D:20220207185013Z00'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "preprint_repo",
+    "source_url": "https://www.researchsquare.com/article/rs-1265771/latest.pdf"
+  },
+  {
+    "pos_doi": "10.1007/s12011-022-03286-4",
+    "doi": "10.1007/s12011-020-02546-5",
+    "label": "negative",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_18",
+    "domain": "chem_materials",
+    "modality": "image_reuse",
+    "match_tier": 1,
+    "match_tier_label": "tier1_same_journal",
+    "title": "Olfactory Disturbances as Presenting Manifestation Among Egyptian Patients with COVID-19: Possible Role of Zinc",
+    "journal": "Biological Trace Element Research",
+    "journal_source_id": "https://openalex.org/S45954700",
+    "year": 2021,
+    "pmcid": "7787876",
+    "authors": [
+      {
+        "id": "a5077468055",
+        "orcid": "0000-0002-5347-0693",
+        "display_name": "Aida Ahmed Abdelmaksoud"
+      },
+      {
+        "id": "a5109472462",
+        "orcid": "",
+        "display_name": "Ali Abdel Rahman Sayed Ghweil"
+      },
+      {
+        "id": "a5039731010",
+        "orcid": "0000-0003-2698-9438",
+        "display_name": "Mohammed H. Hassan"
+      },
+      {
+        "id": "a5045058294",
+        "orcid": "0000-0003-2727-8187",
+        "display_name": "Alaa Rashad"
+      },
+      {
+        "id": "a5113156401",
+        "orcid": "",
+        "display_name": "Ashraf Khodeary"
+      },
+      {
+        "id": "a5074383934",
+        "orcid": "0000-0002-1803-735x",
+        "display_name": "Zaki Farouk Aref"
+      },
+      {
+        "id": "a5006172854",
+        "orcid": "",
+        "display_name": "Mennatallah Ali Abdelrhman Sayed"
+      },
+      {
+        "id": "a5102983485",
+        "orcid": "0000-0002-9212-8954",
+        "display_name": "Mahmoud Kamal Elsamman"
+      },
+      {
+        "id": "a5091136530",
+        "orcid": "0000-0001-7653-0006",
+        "display_name": "Shamardan Ezzeldin S. Bazeed"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\neg_pdfs\\90cf3c6e6056.pdf",
+    "pdf_sha256": "475d6ee02a20bd4e298025ee3774943a4aac4fb23cb7fb36ecf93f75ba919de3",
+    "raw_sha256": "475d6ee02a20bd4e298025ee3774943a4aac4fb23cb7fb36ecf93f75ba919de3",
+    "page_count": 16,
+    "embedded_images": 2,
+    "bytes": 591383,
+    "avg_chars_per_page": 2343.125,
+    "red_stamp_max_ratio": 0.00282,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "Chromium",
+      "producer": "Skia/PDF m92",
+      "creationDate": "D:20210917064421+00'00'",
+      "modDate": "D:20210917064421+00'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "preprint_repo",
+    "source_url": "https://www.researchsquare.com/article/rs-107577/latest.pdf"
+  },
+  {
+    "pos_doi": "10.1007/s11255-021-02836-4",
+    "doi": "10.1007/s11255-021-02791-0",
+    "label": "negative",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_19",
+    "domain": "chem_materials",
+    "modality": "image_reuse",
+    "match_tier": 1,
+    "match_tier_label": "tier1_same_journal",
+    "title": "Analysis of the prevalence and influencing factors of depression and anxiety among maintenance dialysis patients during the COVID-19 pandemic",
+    "journal": "International Urology and Nephrology",
+    "journal_source_id": "https://openalex.org/S3830747",
+    "year": 2021,
+    "pmcid": "7936244",
+    "authors": [
+      {
+        "id": "",
+        "orcid": "",
+        "display_name": "Wen Hao"
+      },
+      {
+        "id": "a5020254449",
+        "orcid": "",
+        "display_name": "Qianrong Tang"
+      },
+      {
+        "id": "a5100646659",
+        "orcid": "0000-0001-6148-3577",
+        "display_name": "Xiaoqin Huang"
+      },
+      {
+        "id": "a5073005426",
+        "orcid": "",
+        "display_name": "Lina Ao"
+      },
+      {
+        "id": "a5100378629",
+        "orcid": "0000-0002-9894-1575",
+        "display_name": "Jing Wang"
+      },
+      {
+        "id": "a5108827833",
+        "orcid": "0000-0001-5923-8898",
+        "display_name": "Deqiong Xie"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\neg_pdfs\\ef3c50fbc75c.pdf",
+    "pdf_sha256": "5d062af69ed71febedacb64bea0ba578433e59b428b258b8223d230be123526e",
+    "raw_sha256": "5d062af69ed71febedacb64bea0ba578433e59b428b258b8223d230be123526e",
+    "page_count": 9,
+    "embedded_images": 6,
+    "bytes": 2634402,
+    "avg_chars_per_page": 3408.8888888888887,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.6",
+      "title": "Analysis of the prevalence and influencing factors of depression and anxiety among maintenance dialysis patients during the COVID-19 pandemic",
+      "author": "Wen Hao ",
+      "subject": "International Urology and Nephrology, https://doi.org/10.1007/s11255-021-02791-0",
+      "keywords": "COVID-19,Anxiety,Depression,Maintenance hemodialysis,Logistic models",
+      "creator": "Springer",
+      "producer": "Acrobat Distiller 10.1.8 (Windows)",
+      "creationDate": "D:20210306131053+05'30'",
+      "modDate": "D:20210608055740+05'30'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://link.springer.com/content/pdf/10.1007/s11255-021-02791-0.pdf"
+  },
+  {
+    "pos_doi": "10.1007/s13402-021-00651-8",
+    "doi": "10.1007/s13402-020-00500-0",
+    "label": "negative",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_20",
+    "domain": "chem_materials",
+    "modality": "image_reuse",
+    "match_tier": 1,
+    "match_tier_label": "tier1_same_journal",
+    "title": "Downregulated exosomal microRNA-148b-3p in cancer associated fibroblasts enhance chemosensitivity of bladder cancer cells by downregulating the Wnt/β-catenin pathway and upregulating PTEN",
+    "journal": "Cellular Oncology",
+    "journal_source_id": "https://openalex.org/S4210230201",
+    "year": 2021,
+    "pmcid": "7906940",
+    "authors": [
+      {
+        "id": "a5055923671",
+        "orcid": "0000-0001-9133-6500",
+        "display_name": "Guang Shan"
+      },
+      {
+        "id": "a5009787438",
+        "orcid": "",
+        "display_name": "Xike Zhou"
+      },
+      {
+        "id": "a5055662872",
+        "orcid": "0000-0002-6881-2529",
+        "display_name": "Juan Gu"
+      },
+      {
+        "id": "a5007991916",
+        "orcid": "0000-0002-5210-056x",
+        "display_name": "Daoping Zhou"
+      },
+      {
+        "id": "a5014397451",
+        "orcid": "0000-0002-7570-9167",
+        "display_name": "Wei Cheng"
+      },
+      {
+        "id": "a5056465774",
+        "orcid": "0000-0003-3357-1005",
+        "display_name": "Huaiguo Wu"
+      },
+      {
+        "id": "a5101898230",
+        "orcid": "0000-0002-2668-854x",
+        "display_name": "Yueping Wang"
+      },
+      {
+        "id": "a5044671246",
+        "orcid": "0000-0002-8156-5980",
+        "display_name": "Tian Tang"
+      },
+      {
+        "id": "a5100446406",
+        "orcid": "0000-0002-7490-9706",
+        "display_name": "Xuedong Wang"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\neg_pdfs\\d77f229fcaeb.pdf",
+    "pdf_sha256": "806ee860ae417b940893a82bbc5ba01ae217295a28f76ff21386b98dd258f2e0",
+    "raw_sha256": "806ee860ae417b940893a82bbc5ba01ae217295a28f76ff21386b98dd258f2e0",
+    "page_count": 15,
+    "embedded_images": 8,
+    "bytes": 8305944,
+    "avg_chars_per_page": 3768.5333333333333,
+    "red_stamp_max_ratio": 0.0,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "Downregulated exosomal microRNA-148b-3p in cancer associated fibroblasts enhance chemosensitivity of bladder cancer cells by downregulating the Wnt/β-catenin pathway and upregulating PTEN",
+      "author": "Guang Shan",
+      "subject": "Cell Oncol., doi:10.1007/s13402-020-00500-0",
+      "keywords": "Bladder cancer,Cancer-associated fibroblast,Exosome,microRNA-148b-3p,PTEN,Epithelial-mesenchymal transition",
+      "creator": "Arbortext Advanced Print Publisher 9.1.440/W Unicode",
+      "producer": "Acrobat Distiller 10.0.0 (Windows)",
+      "creationDate": "D:20210616052903+08'00'",
+      "modDate": "D:20210616052913+08'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "openalex_oa_url",
+    "source_url": "https://link.springer.com/content/pdf/10.1007/s13402-020-00500-0.pdf"
+  },
+  {
+    "pos_doi": "10.1371/journal.pone.0094213",
+    "doi": "10.1371/journal.pone.0068910",
+    "label": "negative",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_21",
+    "domain": "chem_materials",
+    "modality": "table_source_data",
+    "match_tier": 1,
+    "match_tier_label": "tier1_same_journal",
+    "title": "BrainNet Viewer: A Network Visualization Tool for Human Brain Connectomics",
+    "journal": "PLoS ONE",
+    "journal_source_id": "https://openalex.org/S202381698",
+    "year": 2013,
+    "pmcid": "3701683",
+    "authors": [
+      {
+        "id": "a5011734445",
+        "orcid": "0000-0003-4615-9132",
+        "display_name": "Mingrui Xia"
+      },
+      {
+        "id": "a5100394115",
+        "orcid": "0000-0003-3201-707x",
+        "display_name": "Jinhui Wang"
+      },
+      {
+        "id": "a5039562624",
+        "orcid": "0000-0002-7039-2850",
+        "display_name": "Yong He"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\neg_pdfs\\cc4105824802.pdf",
+    "pdf_sha256": "23d9225451eaed38abdee3874a250f04edc7e564b8ed7326a256b0ef8422007b",
+    "raw_sha256": "23d9225451eaed38abdee3874a250f04edc7e564b8ed7326a256b0ef8422007b",
+    "page_count": 15,
+    "embedded_images": 9,
+    "bytes": 16777990,
+    "avg_chars_per_page": 4593.466666666666,
+    "red_stamp_max_ratio": 0.00113,
+    "metadata": {
+      "format": "PDF 1.5",
+      "title": "pone.0068910 1..15",
+      "author": "",
+      "subject": "",
+      "keywords": "",
+      "creator": "3B2 Total Publishing System 7.51n/W",
+      "producer": "Acrobat Distiller 9.0.0 (Windows)",
+      "creationDate": "D:20130624171336+08'00'",
+      "modDate": "D:20130626090800+08'00'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "plos_printable",
+    "source_url": "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0068910&type=printable"
+  },
+  {
+    "pos_doi": "10.1371/journal.pone.0102536",
+    "doi": "10.1371/journal.pone.0146021",
+    "label": "negative",
+    "cohort": "multimodal_non_excel",
+    "shard": "s3_multimodal_visual_chem",
+    "pair_id": "s3_pair_22",
+    "domain": "chem_materials",
+    "modality": "table_source_data",
+    "match_tier": 1,
+    "match_tier_label": "tier1_same_journal",
+    "title": "Dose-Response Analysis Using R",
+    "journal": "PLoS ONE",
+    "journal_source_id": "https://openalex.org/S202381698",
+    "year": 2015,
+    "pmcid": "4696819",
+    "authors": [
+      {
+        "id": "a5012930045",
+        "orcid": "0000-0002-5095-0624",
+        "display_name": "Christian Ritz"
+      },
+      {
+        "id": "a5013406154",
+        "orcid": "0000-0002-1425-0428",
+        "display_name": "Florent Baty"
+      },
+      {
+        "id": "a5008069311",
+        "orcid": "0000-0002-6204-4004",
+        "display_name": "Jens Carl Streibig"
+      },
+      {
+        "id": "a5017823282",
+        "orcid": "0000-0002-9336-3454",
+        "display_name": "Daniel Gerhard"
+      }
+    ],
+    "has_tabular_companion": false,
+    "companion_files": [],
+    "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s3_multimodal_visual_chem\\neg_pdfs\\954bc2aab01b.pdf",
+    "pdf_sha256": "2bb813137bd5e268d558ba4fd3c71470c66c8ae72e3af2fc9b6bd2a5d68bf86f",
+    "raw_sha256": "2bb813137bd5e268d558ba4fd3c71470c66c8ae72e3af2fc9b6bd2a5d68bf86f",
+    "page_count": 13,
+    "embedded_images": 16,
+    "bytes": 284059,
+    "avg_chars_per_page": 3646.0,
+    "red_stamp_max_ratio": 0.00336,
+    "metadata": {
+      "format": "PDF 1.4",
+      "title": "Dose-Response Analysis Using R",
+      "author": "Christian Ritz, Florent Baty, Jens C. Streibig, Daniel Gerhard",
+      "subject": "",
+      "keywords": "",
+      "creator": "Arbortext Advanced Print Publisher 10.0.1221/W Unicode",
+      "producer": "Acrobat Distiller 10.0.0 (Windows); modified using iTextSharp™ 5.5.3 ©2000-2014 iText Group NV (AGPL-version)",
+      "creationDate": "D:20151219141709+05'30'",
+      "modDate": "D:20151219141730+05'30'",
+      "trapped": "",
+      "encryption": null
+    },
+    "clean": true,
+    "watermarked": false,
+    "watermark_stripped": false,
+    "acquisition_method": "open_api",
+    "sub_source": "plos_printable",
+    "source_url": "https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0146021&type=printable"
+  }
+]

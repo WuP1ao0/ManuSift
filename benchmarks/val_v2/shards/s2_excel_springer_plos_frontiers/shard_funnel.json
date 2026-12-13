@@ -1,0 +1,102 @@
+{
+  "shard": "s2_excel_springer_plos_frontiers",
+  "cohort": "excel_paired",
+  "target_pairs": 25,
+  "achieved_pos": 25,
+  "achieved_neg": 25,
+  "achieved_by_modality": {
+    "image_reuse": 1,
+    "stats_inconsistency": 1,
+    "table_source_data": 23
+  },
+  "modality_targets": {
+    "table_source_data": 12,
+    "stats_inconsistency": 8,
+    "image_reuse": 3,
+    "image_tamper": 2
+  },
+  "achieved_by_domain": {
+    "chem_materials": 7,
+    "clinical_epi": 8,
+    "psych_econ_social": 7,
+    "cs_ai_eng": 3
+  },
+  "achieved_by_prefix": {
+    "10.7554": 1,
+    "10.1371": 19,
+    "10.1007": 4,
+    "10.3389": 1
+  },
+  "top_journals": [
+    [
+      "PLoS ONE",
+      15
+    ],
+    [
+      "PLoS Biology",
+      3
+    ],
+    [
+      "eLife",
+      1
+    ],
+    [
+      "Cancer Chemotherapy and Pharmacology",
+      1
+    ],
+    [
+      "Journal of Autism and Developmental Disorders",
+      1
+    ],
+    [
+      "Metabolic Brain Disease",
+      1
+    ],
+    [
+      "Discover Oncology",
+      1
+    ],
+    [
+      "PLoS Genetics",
+      1
+    ],
+    [
+      "Frontiers in Oncology",
+      1
+    ]
+  ],
+  "max_journal_share_achieved": 0.6,
+  "max_journal_share_cap_used": 0.6,
+  "max_journal_share_pool_spec": 0.45,
+  "watermark_stripped_pos": 18,
+  "with_tabular_companion_pos": 25,
+  "with_tabular_companion_neg": 25,
+  "attempted_positive_dois": 78,
+  "funnel": {
+    "candidates_scanned": 3196,
+    "neg_paired_tier1": 24,
+    "neg_paired_tier2": 1,
+    "oa_prefetched_dois": 997,
+    "oa_retracted_true": 997,
+    "orphan_files_pruned": 0,
+    "pdfdiag_dl_fail": 147,
+    "pdfdiag_not_clean_raw": 94,
+    "pdfdiag_strip_fail": 94,
+    "pos_harvested_clean_with_tabular": 25,
+    "pos_reject_journal_cap": 4,
+    "pos_reject_no_clean_pdf": 176,
+    "pos_reject_no_tabular_companion": 2536,
+    "pos_reject_target_reached": 1,
+    "prescreen_screened": 901,
+    "prescreen_tier0": 8,
+    "prescreen_tier1": 325,
+    "prescreen_tier2": 6,
+    "prescreen_tier3": 118,
+    "reject_excluded_author": 250,
+    "reject_journal_cap_prefilter": 202,
+    "reject_no_openalex": 2,
+    "retry_pass_scans_started": 1,
+    "targeted_pass_started": 3
+  },
+  "generated_at_unix": 1797164396
+}

@@ -1,0 +1,61 @@
+{
+  "shard": "s5_psych_econ_social",
+  "positives": 70,
+  "negatives": 70,
+  "quotas": {
+    "citation_metadata": {
+      "quota": 9,
+      "achieved": 9
+    },
+    "image_reuse": {
+      "quota": 8,
+      "achieved": 1
+    },
+    "image_tamper": {
+      "quota": 8,
+      "achieved": 4
+    },
+    "stats_inconsistency": {
+      "quota": 18,
+      "achieved": 14
+    },
+    "table_source_data": {
+      "quota": 18,
+      "achieved": 26
+    },
+    "text_papermill": {
+      "quota": 9,
+      "achieved": 16
+    }
+  },
+  "methods": {
+    "pilot_50_seed": 10,
+    "open_api": 35,
+    "lossless_watermark_strip": 25
+  },
+  "watermark_stripped": 25,
+  "with_companions": 2,
+  "companion_files_total": 3,
+  "top_journal": [
+    [
+      "PLoS ONE",
+      6
+    ]
+  ],
+  "max_journal_share": 0.0857,
+  "notice_stats": {
+    "with_notice_doi": 63,
+    "crossref_verified": 63,
+    "with_notice_text": 58,
+    "with_notice_pmcid": 44,
+    "with_rw_reason": 60,
+    "notice_sources": {
+      "(none)": 12,
+      "publisher_page": 41,
+      "europepmc_fulltext": 17
+    }
+  },
+  "cleaned": [],
+  "fails": [],
+  "ok": true
+}

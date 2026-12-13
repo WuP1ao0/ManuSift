@@ -1,0 +1,4845 @@
+{
+  "shard": "s1_excel_nature_bmc",
+  "cohort": "excel_paired",
+  "count": 35,
+  "target_pairs": 35,
+  "positives": [
+    {
+      "doi": "10.1038/s41398-020-00987-z",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "psych_econ_social",
+      "modality": "citation_metadata",
+      "title": "Retracted: Identification of de novo mutations in prenatal neurodevelopment-associated genes in schizophrenia in two Han Chinese patient-sibling family-based cohorts",
+      "journal": "Translational Psychiatry",
+      "journal_source_id": "https://openalex.org/S163345920",
+      "publisher": "Springer Nature",
+      "year": 2020,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/7463022",
+      "primary_topic": "Schizophrenia research and treatment",
+      "primary_topic_id": "https://openalex.org/T10023",
+      "authors": [
+        {
+          "id": "a5101958716",
+          "orcid": "0000-0002-9791-1593",
+          "display_name": "Shan Jiang"
+        },
+        {
+          "id": "a5074883511",
+          "orcid": "0000-0001-9104-2801",
+          "display_name": "Daizhan Zhou"
+        },
+        {
+          "id": "a5076665826",
+          "orcid": "0000-0003-2400-0091",
+          "display_name": "Yin‐Ying Wang"
+        },
+        {
+          "id": "a5056121087",
+          "orcid": "0000-0003-4523-4153",
+          "display_name": "Peilin Jia"
+        },
+        {
+          "id": "a5033859092",
+          "orcid": "0000-0002-0372-0041",
+          "display_name": "Chunling Wan"
+        },
+        {
+          "id": "a5101925686",
+          "orcid": "0000-0003-3985-2545",
+          "display_name": "Xingwang Li"
+        },
+        {
+          "id": "a5036414175",
+          "orcid": "0000-0002-4911-088x",
+          "display_name": "Guang He"
+        },
+        {
+          "id": "a5006968355",
+          "orcid": "0000-0001-7068-2906",
+          "display_name": "Dongmei Cao"
+        },
+        {
+          "id": "",
+          "orcid": "0000-0001-9933-2205",
+          "display_name": "Xiaoqian Jiang"
+        },
+        {
+          "id": "a5011961838",
+          "orcid": "0000-0001-8689-6570",
+          "display_name": "Kenneth S. Kendler"
+        },
+        {
+          "id": "a5044176155",
+          "orcid": "0000-0002-0076-5340",
+          "display_name": "Ming T. Tsuang"
+        },
+        {
+          "id": "a5068559239",
+          "orcid": "0000-0002-3154-6378",
+          "display_name": "Travis J. Mize"
+        },
+        {
+          "id": "a5038115794",
+          "orcid": "0009-0008-7359-2613",
+          "display_name": "Jain-Shing Wu"
+        },
+        {
+          "id": "a5101898849",
+          "orcid": "0000-0002-0997-910x",
+          "display_name": "Yimei Lu"
+        },
+        {
+          "id": "a5102798483",
+          "orcid": "0000-0003-1079-1195",
+          "display_name": "Lin He"
+        },
+        {
+          "id": "a5031448999",
+          "orcid": "0000-0001-9408-0117",
+          "display_name": "Jingchun Chen"
+        },
+        {
+          "id": "a5006688612",
+          "orcid": "0000-0002-3477-0914",
+          "display_name": "Zhongming Zhao"
+        },
+        {
+          "id": "a5101698840",
+          "orcid": "0000-0001-9575-9447",
+          "display_name": "Xiangning Chen"
+        }
+      ],
+      "notice_doi": "10.1038/s41398-020-01116-6",
+      "rw_reasons": [
+        "Copyright Claims",
+        "Lack of Approval from Third Party"
+      ],
+      "rw_record_id": "24719",
+      "rw_subject": "(BLS) Genetics;(HSC) Medicine - Obstetrics/Gynecology;(HSC) Medicine - Pediatrics;(HSC) Medicine - Psychiatry;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\f804bb7bf8de__41398_2020_987_MOESM15_ESM.xlsx",
+          "filename": "f804bb7bf8de__41398_2020_987_MOESM15_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 82070,
+          "sha256": "4e597e91025a8e302791db8d183a536a6570e523777592a55fd6c285fe2124a3",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41398-020-00987-z/MediaObjects/41398_2020_987_MOESM15_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\f804bb7bf8de.pdf",
+      "pdf_sha256": "4a0ff0f52c1b12d7ad0c8d13b6fba0336ee8bf1fb8f3704a26e812fd785ba965",
+      "raw_sha256": "4a0ff0f52c1b12d7ad0c8d13b6fba0336ee8bf1fb8f3704a26e812fd785ba965",
+      "page_count": 43,
+      "embedded_images": 6,
+      "bytes": 1436075,
+      "avg_chars_per_page": 1925.5813953488373,
+      "red_stamp_max_ratio": 0.0,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Identification of de novo mutations in prenatal neurodevelopment-associated genes in schizophrenia in two Han Chinese patient-sibling family-based cohorts",
+        "author": "Administrator",
+        "subject": "",
+        "keywords": "",
+        "creator": "PScript5.dll Version 5.2.2",
+        "producer": "Acrobat Distiller 8.1.0 (Windows)",
+        "creationDate": "D:20200106144409-08'00'",
+        "modDate": "D:20261213002450-08'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "preprint_repo",
+      "source_url": "https://www.medrxiv.org/content/medrxiv/early/2020/01/07/19011007.full.pdf",
+      "pair_id": "s1_pair_022"
+    },
+    {
+      "doi": "10.1038/s41598-018-35086-z",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "clinical_epi",
+      "modality": "citation_metadata",
+      "title": "RETRACTED ARTICLE: Non-coding RNAome of RPE cells under oxidative stress suggests unknown regulative aspects of Retinitis pigmentosa etiopathogenesis",
+      "journal": "Scientific Reports",
+      "journal_source_id": "https://openalex.org/S196734849",
+      "publisher": "Nature Portfolio",
+      "year": 2018,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/6226517",
+      "primary_topic": "Retinal Development and Disorders",
+      "primary_topic_id": "https://openalex.org/T10691",
+      "authors": [
+        {
+          "id": "a5031103156",
+          "orcid": "0000-0002-5292-426x",
+          "display_name": "Luigi Donato"
+        },
+        {
+          "id": "a5038196489",
+          "orcid": "0000-0002-4824-1693",
+          "display_name": "Concetta Scimone"
+        },
+        {
+          "id": "a5047924014",
+          "orcid": "0000-0001-8090-1025",
+          "display_name": "Carmela Rinaldi"
+        },
+        {
+          "id": "a5033624082",
+          "orcid": "0000-0001-6510-3121",
+          "display_name": "Rosalia D’Angelo"
+        },
+        {
+          "id": "a5069480245",
+          "orcid": "0000-0001-9586-4394",
+          "display_name": "Antonina Sidoti"
+        }
+      ],
+      "notice_doi": "10.1038/s41598-019-50646-7",
+      "rw_reasons": [
+        "Copyright Claims"
+      ],
+      "rw_record_id": "21293",
+      "rw_subject": "(BLS) Genetics;(HSC) Medicine - Ophthalmology;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\27554d613c89__41598_2018_35086_MOESM3_ESM.xlsx",
+          "filename": "27554d613c89__41598_2018_35086_MOESM3_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 164498,
+          "sha256": "dd982512d67701589db4d52c5cfe4c82abde39aa76d845dbad2b71fadef882f6",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41598-018-35086-z/MediaObjects/41598_2018_35086_MOESM3_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\27554d613c89.pdf",
+      "pdf_sha256": "c1bfed4f1c3393bb77d84115a0692b72c991885dfc6fde8e4e06df81c692518a",
+      "raw_sha256": "814cdc7c9ec25bd2f135e4d17780bfff0b23843ea376995dc547f42291a5a881",
+      "page_count": 15,
+      "embedded_images": 7,
+      "bytes": 4961908,
+      "avg_chars_per_page": 4619.2,
+      "red_stamp_max_ratio": 0.00492,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "Adobe InDesign CS6 (Windows)",
+        "producer": "Adobe PDF Library 10.0.1; modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (AGPL-version)",
+        "creationDate": "D:20190924183637+05'30",
+        "modDate": "D:20190925103224+02'00",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://www.nature.com/articles/s41598-018-35086-z.pdf",
+      "pair_id": "s1_pair_023"
+    },
+    {
+      "doi": "10.1038/s43247-021-00265-w",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "psych_econ_social",
+      "modality": "citation_metadata",
+      "title": "RETRACTED ARTICLE: Formation of giant iron oxide-copper-gold deposits by superimposed, episodic hydrothermal pulses",
+      "journal": "Communications Earth & Environment",
+      "journal_source_id": "https://openalex.org/S4210221880",
+      "publisher": "Nature Portfolio",
+      "year": 2021,
+      "pmcid": "",
+      "primary_topic": "Geological and Geochemical Analysis",
+      "primary_topic_id": "https://openalex.org/T10001",
+      "authors": [
+        {
+          "id": "a5091845373",
+          "orcid": "0000-0003-4802-3378",
+          "display_name": "Irene del Real"
+        },
+        {
+          "id": "a5030224049",
+          "orcid": "0000-0002-7269-7586",
+          "display_name": "Martín Reich"
+        },
+        {
+          "id": "a5031688571",
+          "orcid": "0000-0002-1733-5718",
+          "display_name": "Adam C. Simon"
+        },
+        {
+          "id": "a5034850692",
+          "orcid": "0000-0001-8601-2544",
+          "display_name": "Artur Deditius"
+        },
+        {
+          "id": "a5009332920",
+          "orcid": "0000-0002-7836-562x",
+          "display_name": "Fernando Barra"
+        },
+        {
+          "id": "a5070691750",
+          "orcid": "0000-0001-5434-5045",
+          "display_name": "María A. Rodríguez-Mustafa"
+        },
+        {
+          "id": "a5028713727",
+          "orcid": "0000-0001-8568-3311",
+          "display_name": "John F. Thompson"
+        },
+        {
+          "id": "a5056102872",
+          "orcid": "0000-0002-6637-2195",
+          "display_name": "Malcolm P. Roberts"
+        }
+      ],
+      "notice_doi": "10.1038/s43247-023-00774-w",
+      "rw_reasons": [
+        "Error in Methods",
+        "Investigation by Journal/Publisher",
+        "Investigation by Third Party",
+        "Upgrade/Update of Prior Notice(s)"
+      ],
+      "rw_record_id": "53406",
+      "rw_subject": "(PHY) Geology;(PHY) Materials Science;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\aebe54324edc__43247_2021_265_MOESM3_ESM.xlsx",
+          "filename": "aebe54324edc__43247_2021_265_MOESM3_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 1188733,
+          "sha256": "1caf67fcf2bba56ba8b453da4ada952cd0dedb7fe381f81e6628654a4367fdd1",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs43247-021-00265-w/MediaObjects/43247_2021_265_MOESM3_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\aebe54324edc__43247_2021_265_MOESM4_ESM.xlsx",
+          "filename": "aebe54324edc__43247_2021_265_MOESM4_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 244119,
+          "sha256": "63af9de050cd5896f031d498631e72a0bcbaae29c3617dcdd973a8bda0afbd1f",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs43247-021-00265-w/MediaObjects/43247_2021_265_MOESM4_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\aebe54324edc.pdf",
+      "pdf_sha256": "d6b0904b70d8d33b19b3c7d01f941b1e91d4f1d0141c81de4e9b5e8de5054c65",
+      "raw_sha256": "9cc3daeb7762eaa25c45d4866d055f713491524679d3f657808077089dc6f657",
+      "page_count": 9,
+      "embedded_images": 17,
+      "bytes": 5241549,
+      "avg_chars_per_page": 6318.777777777777,
+      "red_stamp_max_ratio": 0.002,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Formation of giant iron oxide-copper-gold deposits by superimposed, episodic hydrothermal pulses",
+        "author": "Irene Real",
+        "subject": "Communications Earth & Environment, doi:10.1038/s43247-021-00265-w",
+        "keywords": "",
+        "creator": "Springer",
+        "producer": "iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+        "creationDate": "D:20210909202742+05'30'",
+        "modDate": "D:20230413114349+02'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip_bt",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://www.nature.com/articles/s43247-021-00265-w.pdf",
+      "pair_id": "s1_pair_026"
+    },
+    {
+      "doi": "10.1186/s13287-021-02608-y",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "chem_materials",
+      "modality": "citation_metadata",
+      "title": "RETRACTED ARTICLE: Secretome of endothelial progenitor cells from stroke patients promotes endothelial barrier tightness and protects against hypoxia-induced vascular leakage",
+      "journal": "Stem Cell Research & Therapy",
+      "journal_source_id": "https://openalex.org/S2061155",
+      "publisher": "BioMed Central",
+      "year": 2021,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/8549346",
+      "primary_topic": "Barrier Structure and Function Studies",
+      "primary_topic_id": "https://openalex.org/T11872",
+      "authors": [
+        {
+          "id": "a5033495434",
+          "orcid": "0000-0002-9820-4495",
+          "display_name": "Rodrigo Azevedo Loiola"
+        },
+        {
+          "id": "a5080462696",
+          "orcid": "0000-0002-2015-2621",
+          "display_name": "Miguel García‐Gabilondo"
+        },
+        {
+          "id": "a5056626730",
+          "orcid": "0000-0002-1466-0099",
+          "display_name": "Alba Grayston"
+        },
+        {
+          "id": "a5009330288",
+          "orcid": "",
+          "display_name": "Paulina Bugno"
+        },
+        {
+          "id": "a5020494531",
+          "orcid": "0000-0002-9836-2987",
+          "display_name": "Agnieszka J. Kowalska"
+        },
+        {
+          "id": "a5066298190",
+          "orcid": "0009-0007-3962-1305",
+          "display_name": "Sophie Duban‐Deweer"
+        },
+        {
+          "id": "a5048841433",
+          "orcid": "0000-0002-4890-8072",
+          "display_name": "Eleonora Rizzi"
+        },
+        {
+          "id": "a5063640316",
+          "orcid": "",
+          "display_name": "Johan Hachani"
+        },
+        {
+          "id": "a5101818476",
+          "orcid": "0000-0002-2576-3616",
+          "display_name": "Yasuteru Sano"
+        },
+        {
+          "id": "a5039254796",
+          "orcid": "0000-0003-4163-2939",
+          "display_name": "Fumitaka Shimizu"
+        },
+        {
+          "id": "a5007821161",
+          "orcid": "0000-0003-1049-4924",
+          "display_name": "Takashi Kanda"
+        },
+        {
+          "id": "a5089878829",
+          "orcid": "0000-0003-2338-8821",
+          "display_name": "Caroline Mysiorek"
+        },
+        {
+          "id": "a5088748856",
+          "orcid": "0000-0003-4317-8493",
+          "display_name": "Maciej Mazurek"
+        },
+        {
+          "id": "a5066493625",
+          "orcid": "0000-0003-1082-3599",
+          "display_name": "Anna Rosell"
+        },
+        {
+          "id": "a5046200375",
+          "orcid": "0000-0002-0481-5026",
+          "display_name": "Fabien Gosselet"
+        }
+      ],
+      "notice_doi": "10.1186/s13287-024-03667-7",
+      "rw_reasons": [
+        "Error in Cell Lines/Tissues",
+        "Investigation by Third Party"
+      ],
+      "rw_record_id": "52566",
+      "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Cellular;(HSC) Medicine - Neurology;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\fce420031468__13287_2021_2608_MOESM14_ESM.xlsx",
+          "filename": "fce420031468__13287_2021_2608_MOESM14_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 26142,
+          "sha256": "ee738ac7108833ad9b3851f6a2fb2d60fbab8d8f24d94934617800c10d1a691b",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs13287-021-02608-y/MediaObjects/13287_2021_2608_MOESM14_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\fce420031468.pdf",
+      "pdf_sha256": "79f6531fa1428ee1f714045a72b525e3ea921ae864b8c014a58d9ff879bd5bd7",
+      "raw_sha256": "cc12cab2878e8d7c92fb3194ea0f742f3521e7f4a9e52c3229eb48008dda82e0",
+      "page_count": 23,
+      "embedded_images": 14,
+      "bytes": 13325916,
+      "avg_chars_per_page": 4015.6521739130435,
+      "red_stamp_max_ratio": 0.0,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Secretome of endothelial progenitor cells from stroke patients promotes endothelial barrier tightness and protects against hypoxia-induced vascular leakage",
+        "author": " Rodrigo Azevedo Loiola ;  Miguel García-Gabilondo ;  Alba Grayston ;  Paulina Bugno ;  Agnieszka Kowalska ;  Sophie Duban-Deweer ;  Eleonora Rizzi ;  Johan Hachani ;  Yasuteru Sano ;  Fumitaka Shimizu ;  Takashi Kanda ;  Caroline Mysiorek ;  Maciej Mazurek ;  Anna Rosell ;  Fabien Gosselet ",
+        "subject": "Stem Cell Research & Therapy, https://doi.org/10.1186/s13287-021-02608-y",
+        "keywords": "Endothelial progenitor cells;Secretome;Blood–brain barrier;Stroke;Angiogenesis;Cell therapy;Cardiovascular disease;Regenerative medicine",
+        "creator": "Adobe InDesign 15.0 (Windows)",
+        "producer": "Adobe PDF Library 15.0; modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+        "creationDate": "D:20211022034457",
+        "modDate": "D:20240228101949+01'00",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip",
+      "sub_source": "oa_repo_pdf",
+      "source_url": "https://ddd.uab.cat/pub/artpub/2021/293199/293199.pdf",
+      "pair_id": "s1_pair_020"
+    },
+    {
+      "doi": "10.1038/ncomms7473",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "psych_econ_social",
+      "modality": "image_reuse",
+      "title": "Bmi1 limits dilated cardiomyopathy and heart failure by inhibiting cardiac senescence",
+      "journal": "Nature Communications",
+      "journal_source_id": "https://openalex.org/S64187185",
+      "publisher": "Nature Portfolio",
+      "year": 2015,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/5603726",
+      "primary_topic": "Telomeres, Telomerase, and Senescence",
+      "primary_topic_id": "https://openalex.org/T10937",
+      "authors": [
+        {
+          "id": "a5003989933",
+          "orcid": "",
+          "display_name": "Ileana B. Gonzalez-Valdes"
+        },
+        {
+          "id": "a5003584287",
+          "orcid": "0000-0002-2690-6463",
+          "display_name": "Isabel Hidalgo"
+        },
+        {
+          "id": "a5072628384",
+          "orcid": "0000-0003-3053-8293",
+          "display_name": "Arturo Bujarrabal-Dueso"
+        },
+        {
+          "id": "a5075485449",
+          "orcid": "0000-0002-2743-1033",
+          "display_name": "Enrique Lara‐Pezzi"
+        },
+        {
+          "id": "a5003501691",
+          "orcid": "0000-0002-7726-7761",
+          "display_name": "Laura Padrón-Barthe"
+        },
+        {
+          "id": "a5062816598",
+          "orcid": "0000-0002-5470-2257",
+          "display_name": "Pablo García‐Pavía"
+        },
+        {
+          "id": "a5029501049",
+          "orcid": "0000-0001-6748-7157",
+          "display_name": "Pablo Gómez‐del Arco"
+        },
+        {
+          "id": "a5038752178",
+          "orcid": "0000-0001-5779-9122",
+          "display_name": "Juan Miguel Redondo"
+        },
+        {
+          "id": "a5064485987",
+          "orcid": "0000-0001-8681-5056",
+          "display_name": "Jesús Ruíz-Cabello"
+        },
+        {
+          "id": "a5083088562",
+          "orcid": "0000-0001-5870-237x",
+          "display_name": "Luis Jesús Jiménez‐Borreguero"
+        },
+        {
+          "id": "a5105359170",
+          "orcid": "",
+          "display_name": "J.A. Enriquez"
+        },
+        {
+          "id": "a5026138777",
+          "orcid": "0000-0001-6761-7265",
+          "display_name": "José Luís de la Pompa"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "A. Hidalgo"
+        },
+        {
+          "id": "a5041586028",
+          "orcid": "0000-0002-7443-6195",
+          "display_name": "Susana González"
+        }
+      ],
+      "notice_doi": "10.1038/ncomms14006",
+      "rw_reasons": [
+        "Duplication of/in Image",
+        "Investigation by Company/Institution",
+        "Unreliable Data",
+        "Unreliable Image",
+        "Unreliable Results and/or Conclusions"
+      ],
+      "rw_record_id": "5157",
+      "rw_subject": "(BLS) Biology - Cellular;(HSC) Medicine - Cardiology;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\bbd50e4bfdb5__41467_2015_BFncomms7473_MOESM1114_ESM.xls",
+          "filename": "bbd50e4bfdb5__41467_2015_BFncomms7473_MOESM1114_ESM.xls",
+          "ext": ".xls",
+          "bytes": 597504,
+          "sha256": "298117ed672d13456038f9184d890386e604007d735b128468492f142b6bf455",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fncomms7473/MediaObjects/41467_2015_BFncomms7473_MOESM1114_ESM.xls"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\bbd50e4bfdb5.pdf",
+      "pdf_sha256": "395c419519e22d062b6a7fd12fdf4175b8354831ac85de24f22b76e4b2374c11",
+      "raw_sha256": "a834301cda0c4fb06ef98ab6329c67c6ba8ece7d2a25b1a75085799494e7184c",
+      "page_count": 13,
+      "embedded_images": 73,
+      "bytes": 3628444,
+      "avg_chars_per_page": 5103.153846153846,
+      "red_stamp_max_ratio": 0.00453,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "Bmi1 limits dilated cardiomyopathy and heart failure by inhibiting cardiac senescence",
+        "author": "I. Gonzalez-Valdes; I. Hidalgo; A. Bujarrabal; E. Lara-Pezzi; L. Padron-Barthe; P. Garcia-Pavia; P. Gomez; J. M. Redondo; J. M. Ruiz-Cabello; L. J. Jimenez-Borreguero; J. A. Enriquez; J. L. de la Pompa; A. Hidalgo; S. Gonzalez",
+        "subject": "Nature Communications 6,  (2015). doi:10.1038/ncomms7473",
+        "keywords": "",
+        "creator": "Arbortext Advanced Print Publisher 9.0.226/W",
+        "producer": "Acrobat Distiller 11.0.9(Windows)",
+        "creationDate": "D:20190501102018+05'30",
+        "modDate": "D:20190501102022+05'30",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://www.nature.com/articles/ncomms7473.pdf",
+      "pair_id": "s1_pair_014"
+    },
+    {
+      "doi": "10.1038/s41419-018-0683-x",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "clinical_epi",
+      "modality": "image_reuse",
+      "title": "RETRACTED ARTICLE: HMGA1 exacerbates tumor growth through regulating the cell cycle and accelerates migration/invasion via targeting miR-221/222 in cervical cancer",
+      "journal": "Cell Death and Disease",
+      "journal_source_id": "https://openalex.org/S185208586",
+      "publisher": "Springer Nature",
+      "year": 2018,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/5964147",
+      "primary_topic": "MicroRNA in disease regulation",
+      "primary_topic_id": "https://openalex.org/T10062",
+      "authors": [
+        {
+          "id": "a5161106204",
+          "orcid": "",
+          "display_name": "Fangfang Fu"
+        },
+        {
+          "id": "a5100428383",
+          "orcid": "0000-0001-8111-2773",
+          "display_name": "Tian Wang"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Zhangying Wu"
+        },
+        {
+          "id": "a5053264807",
+          "orcid": "0000-0003-1768-0930",
+          "display_name": "Yourong Feng"
+        },
+        {
+          "id": "a5100768916",
+          "orcid": "0000-0002-3330-0101",
+          "display_name": "Wenwen Wang"
+        },
+        {
+          "id": "a5100747884",
+          "orcid": "0000-0001-6092-4406",
+          "display_name": "Su Zhou"
+        },
+        {
+          "id": "a5016030980",
+          "orcid": "0000-0003-3414-6158",
+          "display_name": "Xiangyi Ma"
+        },
+        {
+          "id": "a5100667448",
+          "orcid": "0000-0002-9377-9740",
+          "display_name": "Shixuan Wang"
+        }
+      ],
+      "notice_doi": "10.1038/s41419-026-08531-5",
+      "rw_reasons": [
+        "Duplication of/in Image",
+        "Euphemisms for Duplication",
+        "Objections by Author(s)",
+        "Unreliable Data",
+        "Unreliable Results and/or Conclusions"
+      ],
+      "rw_record_id": "75121",
+      "rw_subject": "(BLS) Biology - Cancer;(BLS) Biology - Cellular;(BLS) Genetics;(HSC) Medicine - Obstetrics/Gynecology;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\c46c21683b20__41419_2018_683_MOESM2_ESM.xlsx",
+          "filename": "c46c21683b20__41419_2018_683_MOESM2_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 1846976,
+          "sha256": "4d297004b004fd81773d53b0521f42a6f1a0da4d2498b45695887885f67343b1",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41419-018-0683-x/MediaObjects/41419_2018_683_MOESM2_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\c46c21683b20.pdf",
+      "pdf_sha256": "1c753fe3259abd89ea7d81a1e794d0478b67e594d8e6ccfaf8323ded61f3bc02",
+      "raw_sha256": "cb67128dbbdd0de5b311616f629c5227ba889b6879ce8655d67ed21e02f59c6c",
+      "page_count": 17,
+      "embedded_images": 9,
+      "bytes": 5737019,
+      "avg_chars_per_page": 4015.235294117647,
+      "red_stamp_max_ratio": 0.00037,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "HMGA1 exacerbates tumor growth through regulating the cell cycle and accelerates migration/invasion via targeting miR-221/222 in cervical cancer",
+        "author": "Fangfang Fu",
+        "subject": "Cell Death and Disease, doi:10.1038/s41419-018-0683-x",
+        "keywords": "",
+        "creator": "Springer",
+        "producer": "iText® 5.3.5 ©2000-2012 1T3XT BVBA (AGPL-version)",
+        "creationDate": "D:20180518130813+05'30'",
+        "modDate": "D:20260303090757+01'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip_bt",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://www.nature.com/articles/s41419-018-0683-x.pdf",
+      "pair_id": "s1_pair_035"
+    },
+    {
+      "doi": "10.1038/s41419-019-1703-1",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "chem_materials",
+      "modality": "image_reuse",
+      "title": "RETRACTED ARTICLE: Caveolin-1 promotes invasion and metastasis by upregulating Pofut1 expression in mouse hepatocellular carcinoma",
+      "journal": "Cell Death and Disease",
+      "journal_source_id": "https://openalex.org/S185208586",
+      "publisher": "Springer Nature",
+      "year": 2019,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/6572835",
+      "primary_topic": "Caveolin-1 and cellular processes",
+      "primary_topic_id": "https://openalex.org/T12793",
+      "authors": [
+        {
+          "id": "a5100439606",
+          "orcid": "0000-0001-8932-0585",
+          "display_name": "Cheng Zhang"
+        },
+        {
+          "id": "a5100340334",
+          "orcid": "0000-0002-7858-7855",
+          "display_name": "Huang Huang"
+        },
+        {
+          "id": "a5101755077",
+          "orcid": "0000-0003-1263-1339",
+          "display_name": "Junshi Zhang"
+        },
+        {
+          "id": "a5108211477",
+          "orcid": "0009-0006-9223-2467",
+          "display_name": "Qiong Wu"
+        },
+        {
+          "id": "a5057874053",
+          "orcid": "0000-0001-9646-8828",
+          "display_name": "Xixi Chen"
+        },
+        {
+          "id": "a5026925666",
+          "orcid": "",
+          "display_name": "Tianmiao Huang"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Wenli Li"
+        },
+        {
+          "id": "a5100747047",
+          "orcid": "0000-0003-0645-0822",
+          "display_name": "Yubo Liu"
+        },
+        {
+          "id": "a5100771241",
+          "orcid": "0000-0002-4514-9197",
+          "display_name": "Jianing Zhang"
+        }
+      ],
+      "notice_doi": "10.1038/s41419-024-06529-5",
+      "rw_reasons": [
+        "Duplication of/in Image",
+        "Error in Image",
+        "Upgrade/Update of Prior Notice(s)"
+      ],
+      "rw_record_id": "51849",
+      "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Cancer;(BLS) Biology - Cellular;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\94492d21c9b4__41419_2019_1703_MOESM2_ESM.xlsx",
+          "filename": "94492d21c9b4__41419_2019_1703_MOESM2_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 755500,
+          "sha256": "ab29eea1afbf401f24eb23f2fb7ae7deb672c3b8e7d0dca4851a87abaa85b47a",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41419-019-1703-1/MediaObjects/41419_2019_1703_MOESM2_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\94492d21c9b4.pdf",
+      "pdf_sha256": "4c2215d918030eedcbe389d777a68441785b6eddd13a5748ef1fbd144460181f",
+      "raw_sha256": "3213e09956d0154acdbd869570b66a79b240e238252eaee0aced97ff34805145",
+      "page_count": 13,
+      "embedded_images": 9,
+      "bytes": 3932635,
+      "avg_chars_per_page": 3560.230769230769,
+      "red_stamp_max_ratio": 0.00037,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Caveolin-1 promotes invasion and metastasis by upregulating Pofut1 expression in mouse hepatocellular carcinoma",
+        "author": "Cheng Zhang",
+        "subject": "Cell Death and Disease, doi:10.1038/s41419-019-1703-1",
+        "keywords": "",
+        "creator": "Springer",
+        "producer": "iText® 5.3.5 ©2000-2012 1T3XT BVBA (AGPL-version)",
+        "creationDate": "D:20190719132900+05'30'",
+        "modDate": "D:20240214140825+01'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip_bt",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://www.nature.com/articles/s41419-019-1703-1.pdf",
+      "pair_id": "s1_pair_033"
+    },
+    {
+      "doi": "10.1038/s41419-021-04158-w",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "chem_materials",
+      "modality": "image_reuse",
+      "title": "RETRACTED ARTICLE: CircHAS2 promotes the proliferation, migration, and invasion of gastric cancer cells by regulating PPM1E mediated by hsa-miR-944",
+      "journal": "Cell Death and Disease",
+      "journal_source_id": "https://openalex.org/S185208586",
+      "publisher": "Springer Nature",
+      "year": 2021,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/8460735",
+      "primary_topic": "Circular RNAs in diseases",
+      "primary_topic_id": "https://openalex.org/T11765",
+      "authors": [
+        {
+          "id": "a5079663967",
+          "orcid": "0000-0002-6139-5486",
+          "display_name": "Shuo Ma"
+        },
+        {
+          "id": "a5061172549",
+          "orcid": "0000-0001-8493-5951",
+          "display_name": "Xinliang Gu"
+        },
+        {
+          "id": "a5090522460",
+          "orcid": "0000-0003-4040-8716",
+          "display_name": "Lei Shen"
+        },
+        {
+          "id": "a5014893733",
+          "orcid": "0000-0002-0324-4700",
+          "display_name": "Yinhao Chen"
+        },
+        {
+          "id": "a5024814377",
+          "orcid": "0000-0002-3011-3722",
+          "display_name": "Qian Chen"
+        },
+        {
+          "id": "a5027916715",
+          "orcid": "0000-0002-7002-9058",
+          "display_name": "Xianjuan Shen"
+        },
+        {
+          "id": "a5101871941",
+          "orcid": "0000-0001-7448-2020",
+          "display_name": "Shaoqing Ju"
+        }
+      ],
+      "notice_doi": "10.1038/s41419-024-06856-7",
+      "rw_reasons": [
+        "Duplication of/in Image",
+        "Error in Image",
+        "Euphemisms for Duplication",
+        "Investigation by Journal/Publisher",
+        "Unreliable Data"
+      ],
+      "rw_record_id": "54750",
+      "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Cancer;(BLS) Biology - Cellular;(BLS) Genetics;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\9e04d403e02b__41419_2021_4158_MOESM2_ESM.xlsx",
+          "filename": "9e04d403e02b__41419_2021_4158_MOESM2_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 10059,
+          "sha256": "7a481ac455d39503b460094148d338c6c0bf883f9e6142bfb824c605f48a90e4",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41419-021-04158-w/MediaObjects/41419_2021_4158_MOESM2_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\9e04d403e02b.pdf",
+      "pdf_sha256": "0e16cfb192f7ee5323a136896bf4ad3098e5c0a8e1173a34c670ca14bc30f94a",
+      "raw_sha256": "5ca96976c32f3e3c0e97203ec67b31e540eeee3a31638d5f4a49274719a2cdcc",
+      "page_count": 12,
+      "embedded_images": 10,
+      "bytes": 7005298,
+      "avg_chars_per_page": 3941.3333333333335,
+      "red_stamp_max_ratio": 0.01226,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "CircHAS2 promotes the proliferation, migration, and invasion of gastric cancer cells by regulating PPM1E mediated by hsa-miR-944",
+        "author": "Shuo Ma; Xinliang Gu; Lei Shen; Yinhao Chen; Chen Qian; Xianjuan Shen; Shaoqing Ju",
+        "subject": "Cell Death and Disease, doi:10.1038/s41419-021-04158-w",
+        "keywords": "",
+        "creator": "Springer",
+        "producer": "iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+        "creationDate": "D:20210922221317+05'30",
+        "modDate": "D:20240703171847+02'00",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://www.nature.com/articles/s41419-021-04158-w.pdf",
+      "pair_id": "s1_pair_017"
+    },
+    {
+      "doi": "10.1038/s41467-020-20733-9",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "psych_econ_social",
+      "modality": "image_reuse",
+      "title": "RETRACTED ARTICLE: Nicotine promotes breast cancer metastasis by stimulating N2 neutrophils and generating pre-metastatic niche in lung",
+      "journal": "Nature Communications",
+      "journal_source_id": "https://openalex.org/S64187185",
+      "publisher": "Nature Portfolio",
+      "year": 2021,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/7817836",
+      "primary_topic": "Immune cells in cancer",
+      "primary_topic_id": "https://openalex.org/T11313",
+      "authors": [
+        {
+          "id": "a5002955341",
+          "orcid": "0000-0002-0155-2099",
+          "display_name": "Abhishek Tyagi"
+        },
+        {
+          "id": "a5020022960",
+          "orcid": "0000-0001-5184-8624",
+          "display_name": "Sambad Sharma"
+        },
+        {
+          "id": "a5011443826",
+          "orcid": "0000-0002-5504-8875",
+          "display_name": "Kerui Wu"
+        },
+        {
+          "id": "a5002422880",
+          "orcid": "0000-0002-0439-0806",
+          "display_name": "Shih-Ying Wu"
+        },
+        {
+          "id": "a5029680030",
+          "orcid": "0000-0001-6350-0764",
+          "display_name": "Fei Xing"
+        },
+        {
+          "id": "a5100411684",
+          "orcid": "0009-0005-4257-8956",
+          "display_name": "Yin Liu"
+        },
+        {
+          "id": "a5087770835",
+          "orcid": "0000-0002-5120-6725",
+          "display_name": "Dan Zhao"
+        },
+        {
+          "id": "a5046135518",
+          "orcid": "0000-0002-4634-9967",
+          "display_name": "Ravindra Pramod Deshpande"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Ralph B. D’Agostino Jr."
+        },
+        {
+          "id": "a5039382964",
+          "orcid": "0000-0001-7441-6322",
+          "display_name": "Kounosuke Watabe"
+        }
+      ],
+      "notice_doi": "10.1038/s41467-025-59975-w",
+      "rw_reasons": [
+        "Concerns/Issues about Image",
+        "Duplication of/in Image",
+        "Error in Data",
+        "Investigation by Journal/Publisher"
+      ],
+      "rw_record_id": "65468",
+      "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Cancer;(BLS) Biology - Cellular;(BLS) Toxicology;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\9c0f8450e428__41467_2020_20733_MOESM10_ESM.xlsx",
+          "filename": "9c0f8450e428__41467_2020_20733_MOESM10_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 2795833,
+          "sha256": "eb3cd7857f7d04bd8a62368c716e068f7e068fbc9e445ac57199db698c0b5617",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-020-20733-9/MediaObjects/41467_2020_20733_MOESM10_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\9c0f8450e428__41467_2020_20733_MOESM4_ESM.xlsx",
+          "filename": "9c0f8450e428__41467_2020_20733_MOESM4_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 17592,
+          "sha256": "311a16b8c55a6f150401891bce85e05fabc814401c076a9bed5461234112484e",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-020-20733-9/MediaObjects/41467_2020_20733_MOESM4_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\9c0f8450e428__41467_2020_20733_MOESM5_ESM.xlsx",
+          "filename": "9c0f8450e428__41467_2020_20733_MOESM5_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 21453,
+          "sha256": "e6c5f12f3a0a2abff8d273c2932693df253f338dbf705be67fd78290b5dcddf6",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-020-20733-9/MediaObjects/41467_2020_20733_MOESM5_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\9c0f8450e428.pdf",
+      "pdf_sha256": "eff06b027c3e4503ff246e7fa02e8048ec36bac878c8daba50fc829bbaf4ccdf",
+      "raw_sha256": "0ac7abd8b499fe1ef4ec6fbad5a44e84a78bbf709400047c8004aaaa5bba5037",
+      "page_count": 18,
+      "embedded_images": 8,
+      "bytes": 4985708,
+      "avg_chars_per_page": 5993.333333333333,
+      "red_stamp_max_ratio": 0.01383,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Nicotine promotes breast cancer metastasis by stimulating N2 neutrophils and generating pre-metastatic niche in lung",
+        "author": "Abhishek Tyagi",
+        "subject": "Nature Communications, doi:10.1038/s41467-020-20733-9",
+        "keywords": "",
+        "creator": "Springer",
+        "producer": "iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+        "creationDate": "D:20210108202951+05'30'",
+        "modDate": "D:20250521164105+02'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip_bt",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://www.nature.com/articles/s41467-020-20733-9.pdf",
+      "pair_id": "s1_pair_025"
+    },
+    {
+      "doi": "10.1038/s41467-022-33734-7",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "psych_econ_social",
+      "modality": "image_reuse",
+      "title": "RETRACTED ARTICLE: Kynurenine promotes neonatal heart regeneration by stimulating cardiomyocyte proliferation and cardiac angiogenesis",
+      "journal": "Nature Communications",
+      "journal_source_id": "https://openalex.org/S64187185",
+      "publisher": "Nature Portfolio",
+      "year": 2022,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/9606021",
+      "primary_topic": "Congenital heart defects research",
+      "primary_topic_id": "https://openalex.org/T11677",
+      "authors": [
+        {
+          "id": "a5068696408",
+          "orcid": "0000-0001-6143-7204",
+          "display_name": "Donghong Zhang"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Jinfeng Ning"
+        },
+        {
+          "id": "a5052613023",
+          "orcid": "0000-0002-2115-5875",
+          "display_name": "Tharmarajan Ramprasath"
+        },
+        {
+          "id": "a5091783408",
+          "orcid": "0000-0001-6395-5814",
+          "display_name": "Changjiang Yu"
+        },
+        {
+          "id": "a5112402233",
+          "orcid": "0009-0004-8372-0261",
+          "display_name": "Xiaoxu Zheng"
+        },
+        {
+          "id": "a5108493543",
+          "orcid": "0000-0002-6143-4270",
+          "display_name": "Ping Song"
+        },
+        {
+          "id": "a5111167888",
+          "orcid": "",
+          "display_name": "Zhonglin Xie"
+        },
+        {
+          "id": "a5055937253",
+          "orcid": "0000-0002-3913-0617",
+          "display_name": "Ming‐Hui Zou"
+        }
+      ],
+      "notice_doi": "10.1038/s41467-025-57248-0",
+      "rw_reasons": [
+        "Concerns/Issues about Image",
+        "Duplication of/in Image",
+        "Euphemisms for Duplication",
+        "Investigation by Company/Institution",
+        "Investigation by Journal/Publisher",
+        "Objections by Author(s)",
+        "Unreliable Results and/or Conclusions"
+      ],
+      "rw_record_id": "62408",
+      "rw_subject": "(BLS) Biology - Cellular;(BLS) Toxicology;(HSC) Medicine - Cardiovascular;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\32be7aa35962__41467_2022_33734_MOESM4_ESM.xlsx",
+          "filename": "32be7aa35962__41467_2022_33734_MOESM4_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 739332,
+          "sha256": "0bd05f845bd3ac117f56cc09aa09ac0954a3dee84e0e01ad4df9e219b09862ad",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-022-33734-7/MediaObjects/41467_2022_33734_MOESM4_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\32be7aa35962.pdf",
+      "pdf_sha256": "eb108602ce4dbe6626e6b4b4356f5f0eee653d208b09649f6a2f766149901e81",
+      "raw_sha256": "0d3db1466db3e84cd4e0ce940a924b115824b63c9e32c07059be15df15c7d736",
+      "page_count": 12,
+      "embedded_images": 37,
+      "bytes": 2495319,
+      "avg_chars_per_page": 5273.75,
+      "red_stamp_max_ratio": 0.00571,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Kynurenine promotes neonatal heart regeneration by stimulating cardiomyocyte proliferation and cardiac angiogenesis",
+        "author": "Donghong Zhang",
+        "subject": "Nature Communications, doi:10.1038/s41467-022-33734-7",
+        "keywords": "",
+        "creator": "Springer",
+        "producer": "iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+        "creationDate": "D:20221025175500+05'30'",
+        "modDate": "D:20250303153442+01'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip_bt",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://www.nature.com/articles/s41467-022-33734-7.pdf",
+      "pair_id": "s1_pair_024"
+    },
+    {
+      "doi": "10.1186/s13045-022-01338-9",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "clinical_epi",
+      "modality": "image_reuse",
+      "title": "RETRACTED ARTICLE: The LINC00623/NAT10 signaling axis promotes pancreatic cancer progression by remodeling ac4C modification of mRNA",
+      "journal": "Journal of Hematology & Oncology",
+      "journal_source_id": "https://openalex.org/S46507181",
+      "publisher": "BioMed Central",
+      "year": 2022,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/9387035",
+      "primary_topic": "Cancer-related molecular mechanisms research",
+      "primary_topic_id": "https://openalex.org/T10515",
+      "authors": [
+        {
+          "id": "a5108820241",
+          "orcid": "",
+          "display_name": "Zengyu Feng"
+        },
+        {
+          "id": "a5103019656",
+          "orcid": "0000-0002-1293-5538",
+          "display_name": "Kexian Li"
+        },
+        {
+          "id": "a5069601968",
+          "orcid": "0009-0005-7362-3094",
+          "display_name": "Kai Qin"
+        },
+        {
+          "id": "a5026186838",
+          "orcid": "0000-0003-0063-3847",
+          "display_name": "Juyong Liang"
+        },
+        {
+          "id": "a5102956503",
+          "orcid": "0000-0003-1935-5090",
+          "display_name": "Minmin Shi"
+        },
+        {
+          "id": "a5103144536",
+          "orcid": "0000-0002-9286-8549",
+          "display_name": "Yang Ma"
+        },
+        {
+          "id": "a5083335836",
+          "orcid": "0009-0007-0322-4471",
+          "display_name": "Shiwei Zhao"
+        },
+        {
+          "id": "a5017778599",
+          "orcid": "",
+          "display_name": "Huaiyu Liang"
+        },
+        {
+          "id": "a5075502471",
+          "orcid": "0000-0003-2310-8340",
+          "display_name": "Dongni Han"
+        },
+        {
+          "id": "a5112171317",
+          "orcid": "0009-0004-7447-9541",
+          "display_name": "Baiyong Shen"
+        },
+        {
+          "id": "a5000295129",
+          "orcid": "0000-0002-5573-7873",
+          "display_name": "Chenghong Peng"
+        },
+        {
+          "id": "a5100645927",
+          "orcid": "0000-0002-5151-3346",
+          "display_name": "Hao Chen"
+        },
+        {
+          "id": "a5035772816",
+          "orcid": "0000-0001-6037-6972",
+          "display_name": "Lingxi Jiang"
+        }
+      ],
+      "notice_doi": "10.1186/s13045-023-01506-5",
+      "rw_reasons": [
+        "Concerns/Issues about Image",
+        "Duplication of/in Image",
+        "Manipulation of Images",
+        "Objections by Author(s)",
+        "Unreliable Data"
+      ],
+      "rw_record_id": "48696",
+      "rw_subject": "(BLS) Biology - Cancer;(BLS) Biology - Cellular;(BLS) Genetics;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\31746c706781__13045_2022_1338_MOESM10_ESM.xlsx",
+          "filename": "31746c706781__13045_2022_1338_MOESM10_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 12590,
+          "sha256": "4f6c6649c45e39abcd27a39525309ce18cfb4d2adedb82d0180c9af7b4af9227",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs13045-022-01338-9/MediaObjects/13045_2022_1338_MOESM10_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\31746c706781__13045_2022_1338_MOESM11_ESM.xlsx",
+          "filename": "31746c706781__13045_2022_1338_MOESM11_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 10591,
+          "sha256": "822be98a5473b655732af320ffa81b189ca97bac53323b6d2f636d0d2c339e2e",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs13045-022-01338-9/MediaObjects/13045_2022_1338_MOESM11_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\31746c706781__13045_2022_1338_MOESM1_ESM.xlsx",
+          "filename": "31746c706781__13045_2022_1338_MOESM1_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 29783,
+          "sha256": "56fec16bec7bdc160fcb09d6bbe4f55f21a6a88268ce4420508c4566bfae9039",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs13045-022-01338-9/MediaObjects/13045_2022_1338_MOESM1_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\31746c706781.pdf",
+      "pdf_sha256": "191ff524ebc4a3e6e1abeb9c53d19ee5a6967559be643a20dccf726ffa9166b4",
+      "raw_sha256": "3a613252e15b42a8a8519b5ba38b68f85127d19a239785ec56a9121f60848170",
+      "page_count": 22,
+      "embedded_images": 11,
+      "bytes": 16939669,
+      "avg_chars_per_page": 4469.636363636364,
+      "red_stamp_max_ratio": 0.0159,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "The LINC00623/NAT10 signaling axis promotes pancreatic cancer progression by remodeling ac4C modification of mRNA",
+        "author": " Zengyu Feng",
+        "subject": "Journal of Hematology & Oncology, https://doi.org/10.1186/s13045-022-01338-9",
+        "keywords": "",
+        "creator": "Adobe InDesign 15.1 (Windows)",
+        "producer": "Adobe PDF Library 15.0; modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+        "creationDate": "D:20231117020845Z",
+        "modDate": "D:20240201141223+01'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip_bt",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://jhoonline.biomedcentral.com/counter/pdf/10.1186/s13045-022-01338-9",
+      "pair_id": "s1_pair_027"
+    },
+    {
+      "doi": "10.1186/s13287-019-1169-1",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "clinical_epi",
+      "modality": "image_reuse",
+      "title": "RETRACTED ARTICLE: Overexpressing p130/E2F4 in mesenchymal stem cells facilitates the repair of injured alveolar epithelial cells in LPS-induced ARDS mice",
+      "journal": "Stem Cell Research & Therapy",
+      "journal_source_id": "https://openalex.org/S2061155",
+      "publisher": "BioMed Central",
+      "year": 2019,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/6404316",
+      "primary_topic": "Mesenchymal stem cell research",
+      "primary_topic_id": "https://openalex.org/T10176",
+      "authors": [
+        {
+          "id": "a5101654891",
+          "orcid": "0000-0001-7293-920x",
+          "display_name": "Xiwen Zhang"
+        },
+        {
+          "id": "a5066849412",
+          "orcid": "0009-0000-4910-8467",
+          "display_name": "Jianxiao Chen"
+        },
+        {
+          "id": "a5045476264",
+          "orcid": "0000-0002-5178-6424",
+          "display_name": "Ming Xue"
+        },
+        {
+          "id": "a5036615155",
+          "orcid": "0000-0002-2031-8505",
+          "display_name": "Yuying Tang"
+        },
+        {
+          "id": "a5101593570",
+          "orcid": "0000-0003-1240-4929",
+          "display_name": "Jingyuan Xu"
+        },
+        {
+          "id": "a5074313202",
+          "orcid": "0000-0001-6431-6352",
+          "display_name": "Ling Liu"
+        },
+        {
+          "id": "a5082666219",
+          "orcid": "0000-0001-8304-3580",
+          "display_name": "Yingzi Huang"
+        },
+        {
+          "id": "a5100752153",
+          "orcid": "0000-0003-1661-3568",
+          "display_name": "Yi Yang"
+        },
+        {
+          "id": "a5030346569",
+          "orcid": "0000-0001-8589-4717",
+          "display_name": "Haibo Qiu"
+        },
+        {
+          "id": "a5076713808",
+          "orcid": "0000-0001-7814-2517",
+          "display_name": "Fengmei Guo"
+        }
+      ],
+      "notice_doi": "10.1186/s13287-022-02867-3",
+      "rw_reasons": [
+        "Duplication of/in Image",
+        "Unreliable Data"
+      ],
+      "rw_record_id": "37203",
+      "rw_subject": "(BLS) Biology - Cellular;(BLS) Genetics;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\a7ca3666e1a8__13287_2019_1169_MOESM1_ESM.xlsx",
+          "filename": "a7ca3666e1a8__13287_2019_1169_MOESM1_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 9816,
+          "sha256": "08a6cb0e6d2d198ec0b8a0976070d3a30520355572b735979759198e6e571f6b",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs13287-019-1169-1/MediaObjects/13287_2019_1169_MOESM1_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\a7ca3666e1a8.pdf",
+      "pdf_sha256": "a05947ed4938a3a618dd3fcc9a27eaa56b9961c9fb8ffafce2f35900a550e23e",
+      "raw_sha256": "c77679032ad12c9171fe938ccb95e45d043cb96bbde896bcaeeade7b3b7114b3",
+      "page_count": 11,
+      "embedded_images": 10,
+      "bytes": 2823838,
+      "avg_chars_per_page": 4081.5454545454545,
+      "red_stamp_max_ratio": 0.0,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Overexpressing p130/E2F4 in mesenchymal stem cells facilitates the repair of injured alveolar epithelial cells in LPS-induced ARDS mice",
+        "author": "Xiwen Zhang; Jianxiao Chen; Ming Xue; Yuying Tang; Jingyuan Xu; Ling Liu; Yingzi Huang; Yi Yang; Haibo Qiu; Fengmei Guo",
+        "subject": "Stem Cell Research & Therapy, 2019, doi:10.1186/s13287-019-1169-1",
+        "keywords": "Mesenchymal stem cells,Acute respiratory distress syndrome,p130,E2F4,Differentiation into type II alveolar epithelial cells",
+        "creator": "Arbortext Advanced Print Publisher 9.1.440/W Unicode",
+        "producer": "Acrobat Distiller 10.1.5 (Windows); modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (AGPL-version)",
+        "creationDate": "D:20190305172158+08'00",
+        "modDate": "D:20220527114313+05'30",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://stemcellres.biomedcentral.com/track/pdf/10.1186/s13287-019-1169-1",
+      "pair_id": "s1_pair_016"
+    },
+    {
+      "doi": "10.1186/s13287-020-01826-0",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "clinical_epi",
+      "modality": "image_reuse",
+      "title": "RETRACTED ARTICLE: Overexpression of TGFβ1 in murine mesenchymal stem cells improves lung inflammation by impacting the Th17/Treg balance in LPS-induced ARDS mice",
+      "journal": "Stem Cell Research & Therapy",
+      "journal_source_id": "https://openalex.org/S2061155",
+      "publisher": "BioMed Central",
+      "year": 2020,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/7374869",
+      "primary_topic": "Mesenchymal stem cell research",
+      "primary_topic_id": "https://openalex.org/T10176",
+      "authors": [
+        {
+          "id": "a5066849412",
+          "orcid": "0009-0000-4910-8467",
+          "display_name": "Jianxiao Chen"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Xiwen Zhang"
+        },
+        {
+          "id": "a5065784624",
+          "orcid": "0000-0002-1296-4048",
+          "display_name": "Jianfeng Xie"
+        },
+        {
+          "id": "a5045476264",
+          "orcid": "0000-0002-5178-6424",
+          "display_name": "Ming Xue"
+        },
+        {
+          "id": "a5074313202",
+          "orcid": "0000-0001-6431-6352",
+          "display_name": "Ling Liu"
+        },
+        {
+          "id": "a5100752153",
+          "orcid": "0000-0003-1661-3568",
+          "display_name": "Yi Yang"
+        },
+        {
+          "id": "a5030346569",
+          "orcid": "0000-0001-8589-4717",
+          "display_name": "Haibo Qiu"
+        }
+      ],
+      "notice_doi": "10.1186/s13287-022-02779-2",
+      "rw_reasons": [
+        "Duplication of/in Image",
+        "Manipulation of Images",
+        "Unreliable Data"
+      ],
+      "rw_record_id": "36746",
+      "rw_subject": "(BLS) Biology - Cellular;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\93d9029192a5__13287_2020_1826_MOESM3_ESM.xlsx",
+          "filename": "93d9029192a5__13287_2020_1826_MOESM3_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 10093,
+          "sha256": "925e24dcb070f9e22adc107354021e99dec7da74fd8f5d1331a6d115b2331f23",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs13287-020-01826-0/MediaObjects/13287_2020_1826_MOESM3_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\93d9029192a5.pdf",
+      "pdf_sha256": "df74fb0475452a2a3dad25b3da1fe39d517149bd66fcf90c33fa4a5b43c5ebcb",
+      "raw_sha256": "df74fb0475452a2a3dad25b3da1fe39d517149bd66fcf90c33fa4a5b43c5ebcb",
+      "page_count": 27,
+      "embedded_images": 13,
+      "bytes": 12330347,
+      "avg_chars_per_page": 1969.0,
+      "red_stamp_max_ratio": 0.00282,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "Chromium",
+        "producer": "Skia/PDF m92",
+        "creationDate": "D:20210917013751+00'00'",
+        "modDate": "D:20210917013751+00'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "preprint_repo",
+      "source_url": "https://www.researchsquare.com/article/rs-16570/v2.pdf",
+      "pair_id": "s1_pair_015"
+    },
+    {
+      "doi": "10.1038/s41467-022-34704-9",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "psych_econ_social",
+      "modality": "stats_inconsistency",
+      "title": "RETRACTED ARTICLE: Daylight saving time affects European mortality patterns",
+      "journal": "Nature Communications",
+      "journal_source_id": "https://openalex.org/S64187185",
+      "publisher": "Nature Portfolio",
+      "year": 2022,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/9659560",
+      "primary_topic": "Circadian rhythm and melatonin",
+      "primary_topic_id": "https://openalex.org/T10342",
+      "authors": [
+        {
+          "id": "a5137194320",
+          "orcid": "",
+          "display_name": "Laurent Lévy"
+        },
+        {
+          "id": "a5070243872",
+          "orcid": "0000-0002-4111-6195",
+          "display_name": "Jean‐Marie Robine"
+        },
+        {
+          "id": "a5020415664",
+          "orcid": "0000-0001-7291-9444",
+          "display_name": "Grégoire Rey"
+        },
+        {
+          "id": "a5032977901",
+          "orcid": "0000-0001-8994-8874",
+          "display_name": "Raúl Fernando Méndez Turrubiates"
+        },
+        {
+          "id": "a5042569643",
+          "orcid": "0000-0003-4603-5877",
+          "display_name": "Marcos Quijal-Zamorano"
+        },
+        {
+          "id": "a5015179284",
+          "orcid": "0000-0002-7705-3659",
+          "display_name": "Hicham Achebak"
+        },
+        {
+          "id": "a5004971197",
+          "orcid": "0000-0003-0009-437x",
+          "display_name": "Joan Ballester"
+        },
+        {
+          "id": "a5069880918",
+          "orcid": "0000-0003-4843-6180",
+          "display_name": "Xavier Rodó"
+        },
+        {
+          "id": "a5034367999",
+          "orcid": "0000-0003-1312-1517",
+          "display_name": "François Richard Herrmann"
+        }
+      ],
+      "notice_doi": "10.1038/s41467-026-73429-x",
+      "rw_reasons": [
+        "Concerns/Issues about Methods",
+        "Concerns/Issues about Results and/or Conclusions",
+        "Investigation by Journal/Publisher",
+        "Investigation by Third Party",
+        "Objections by Author(s)",
+        "Unreliable Results and/or Conclusions"
+      ],
+      "rw_record_id": "70927",
+      "rw_subject": "(B/T) Government;(HSC) Biostatistics/Epidemiology;(HSC) Medicine - General;(HSC) Public Health and Safety;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\88c4f5c05cc5__41467_2022_34704_MOESM4_ESM.xlsx",
+          "filename": "88c4f5c05cc5__41467_2022_34704_MOESM4_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 579730,
+          "sha256": "32cacca7908955beddf5f0ea1fa0888cfca8ab93bca99e6f931913cc5450f4b9",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-022-34704-9/MediaObjects/41467_2022_34704_MOESM4_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\88c4f5c05cc5.pdf",
+      "pdf_sha256": "2b728f5609eb4a5349f0c50fcc3f4696a8cea2af5729ab0074b8d02ef4d79903",
+      "raw_sha256": "2b728f5609eb4a5349f0c50fcc3f4696a8cea2af5729ab0074b8d02ef4d79903",
+      "page_count": 10,
+      "embedded_images": 2,
+      "bytes": 777481,
+      "avg_chars_per_page": 4906.1,
+      "red_stamp_max_ratio": 0.00572,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Daylight saving time affects European mortality patterns",
+        "author": "Laurent Lévy",
+        "subject": "Nature Communications, doi:10.1038/s41467-022-34704-9",
+        "keywords": "",
+        "creator": "Springer",
+        "producer": "iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+        "creationDate": "D:20221111180406+05'30'",
+        "modDate": "D:20221114035339+01'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "oa_repo_pdf",
+      "source_url": "https://repositori.upf.edu/bitstreams/885e6830-fd74-4b01-b923-eeda175476fa/download",
+      "pair_id": "s1_pair_012"
+    },
+    {
+      "doi": "10.1186/1475-2891-14-5",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "clinical_epi",
+      "modality": "stats_inconsistency",
+      "title": "Impact of weight loss diet associated with flaxseed on inflammatory markers in men with cardiovascular risk factors: a clinical study",
+      "journal": "Nutrition Journal",
+      "journal_source_id": "https://openalex.org/S134899435",
+      "publisher": "BioMed Central",
+      "year": 2015,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/4326402",
+      "primary_topic": "Fatty Acid Research and Health",
+      "primary_topic_id": "https://openalex.org/T10387",
+      "authors": [
+        {
+          "id": "a5068670073",
+          "orcid": "",
+          "display_name": "Roberta Soares Lara Cassani"
+        },
+        {
+          "id": "a5008231545",
+          "orcid": "0000-0002-7428-6641",
+          "display_name": "Priscila Giácomo Fassini"
+        },
+        {
+          "id": "a5067035585",
+          "orcid": "0000-0001-5882-6815",
+          "display_name": "José Henrique Silvah"
+        },
+        {
+          "id": "a5114033964",
+          "orcid": "",
+          "display_name": "Cristiane Maria Mártires de Lima"
+        },
+        {
+          "id": "a5029231444",
+          "orcid": "0000-0001-9999-9149",
+          "display_name": "Júlio Sérgio Marchini"
+        }
+      ],
+      "notice_doi": "10.1186/s12937-016-0165-x",
+      "rw_reasons": [
+        "Doing the Right Thing",
+        "Error in Methods",
+        "Unreliable Results and/or Conclusions"
+      ],
+      "rw_record_id": "3066",
+      "rw_subject": "(BLS) Nutrition;(HSC) Medicine - Cardiovascular;(HSC) Medicine - Immunology;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\4de300c8fd2f__12937_2014_864_MOESM1_ESM.xls",
+          "filename": "4de300c8fd2f__12937_2014_864_MOESM1_ESM.xls",
+          "ext": ".xls",
+          "bytes": 37376,
+          "sha256": "3677662ca89c7d5635b9064b3cb84a11df02a00ace34da652b7fbbeae8052387",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2F1475-2891-14-5/MediaObjects/12937_2014_864_MOESM1_ESM.xls"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\4de300c8fd2f__12937_2014_864_MOESM2_ESM.xls",
+          "filename": "4de300c8fd2f__12937_2014_864_MOESM2_ESM.xls",
+          "ext": ".xls",
+          "bytes": 50176,
+          "sha256": "a2b554f92140356d0836eb8e3658202ee1153dbe25f0d99367cd3dd1a66c2c0c",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2F1475-2891-14-5/MediaObjects/12937_2014_864_MOESM2_ESM.xls"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\4de300c8fd2f__12937_2014_864_MOESM3_ESM.xls",
+          "filename": "4de300c8fd2f__12937_2014_864_MOESM3_ESM.xls",
+          "ext": ".xls",
+          "bytes": 38912,
+          "sha256": "ea9a29f27128456b3278189b93cab8a5e1f6e6d24e384f39438b9feace1ee8e0",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2F1475-2891-14-5/MediaObjects/12937_2014_864_MOESM3_ESM.xls"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\4de300c8fd2f.pdf",
+      "pdf_sha256": "5cec47ba4a621c79caf471f58fad6e843db66aad34485f3d4ccf214425c058c7",
+      "raw_sha256": "5cec47ba4a621c79caf471f58fad6e843db66aad34485f3d4ccf214425c058c7",
+      "page_count": 8,
+      "embedded_images": 4,
+      "bytes": 526343,
+      "avg_chars_per_page": 4175.0,
+      "red_stamp_max_ratio": 0.0,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "",
+        "author": "",
+        "subject": "",
+        "keywords": "Flaxseed,Inflammation,Weight loss,Obesity",
+        "creator": "Arbortext Advanced Print Publisher 9.1.440/W Unicode",
+        "producer": "Acrobat Distiller 11.0.9(Windows)",
+        "creationDate": "D:20150124085906+08'00'",
+        "modDate": "D:20150127123818+05'30'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://nutritionj.biomedcentral.com/counter/pdf/10.1186/1475-2891-14-5",
+      "pair_id": "s1_pair_013"
+    },
+    {
+      "doi": "10.1038/s41419-018-0293-7",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "clinical_epi",
+      "modality": "table_source_data",
+      "title": "RETRACTED ARTICLE: Identification of a novel microRNA-mRNA regulatory biomodule in human prostate cancer",
+      "journal": "Cell Death and Disease",
+      "journal_source_id": "https://openalex.org/S185208586",
+      "publisher": "Springer Nature",
+      "year": 2018,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/5833360",
+      "primary_topic": "MicroRNA in disease regulation",
+      "primary_topic_id": "https://openalex.org/T10062",
+      "authors": [
+        {
+          "id": "a5012628393",
+          "orcid": "0000-0002-9358-111x",
+          "display_name": "Yanqiong Zhang"
+        },
+        {
+          "id": "a5013187242",
+          "orcid": "0000-0001-8995-975x",
+          "display_name": "Funeng Jiang"
+        },
+        {
+          "id": "a5101080787",
+          "orcid": "",
+          "display_name": "Huichan He"
+        },
+        {
+          "id": "a5059599037",
+          "orcid": "0000-0002-4932-0414",
+          "display_name": "Jian‐Heng Ye"
+        },
+        {
+          "id": "a5101848025",
+          "orcid": "0000-0002-9747-3642",
+          "display_name": "Xia Mao"
+        },
+        {
+          "id": "a5086815085",
+          "orcid": "0009-0007-8005-3995",
+          "display_name": "Qiuyan Guo"
+        },
+        {
+          "id": "a5084563024",
+          "orcid": "0000-0002-2333-3700",
+          "display_name": "Shulin Wu"
+        },
+        {
+          "id": "a5012938558",
+          "orcid": "0000-0002-0430-2845",
+          "display_name": "Weide Zhong"
+        },
+        {
+          "id": "a5045740849",
+          "orcid": "0000-0002-0444-0068",
+          "display_name": "Chin‐Lee Wu"
+        },
+        {
+          "id": "a5111846036",
+          "orcid": "0000-0001-9630-1497",
+          "display_name": "Na Lin"
+        }
+      ],
+      "notice_doi": "10.1038/s41419-026-08534-2",
+      "rw_reasons": [
+        "Duplication of Data",
+        "Duplication of/in Image",
+        "Euphemisms for Duplication",
+        "Investigation by Journal/Publisher",
+        "Investigation by Third Party",
+        "Objections by Author(s)",
+        "Unreliable Data"
+      ],
+      "rw_record_id": "73861",
+      "rw_subject": "(BLS) Biology - Cancer;(BLS) Biology - Cellular;(BLS) Genetics;(HSC) Medicine - Pathology;(HSC) Medicine - Urology/Nephrology;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\8f09990142d8__41419_2018_293_MOESM14_ESM.xlsx",
+          "filename": "8f09990142d8__41419_2018_293_MOESM14_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 11432,
+          "sha256": "907c01b61cb6c8ce4246ba2f81fd2361bef36100828e1171724dcd4bda2e02e0",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41419-018-0293-7/MediaObjects/41419_2018_293_MOESM14_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\8f09990142d8__41419_2018_293_MOESM15_ESM.xlsx",
+          "filename": "8f09990142d8__41419_2018_293_MOESM15_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 19872,
+          "sha256": "0754a0125a40aafad3909d4dcbb03a4047c820a1b04e85242e71d5035f4c24f8",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41419-018-0293-7/MediaObjects/41419_2018_293_MOESM15_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\8f09990142d8__41419_2018_293_MOESM16_ESM.xlsx",
+          "filename": "8f09990142d8__41419_2018_293_MOESM16_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 28218,
+          "sha256": "db9161e0ba8da17a3b9f229df517756f7cc4e357cdd4357194971ef89ab9a7d2",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41419-018-0293-7/MediaObjects/41419_2018_293_MOESM16_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\8f09990142d8.pdf",
+      "pdf_sha256": "23971cb6a1f04e2235a819efba926334f1598391855523fa745176ddcc520d2a",
+      "raw_sha256": "af6852aad80ac307776356b946ca1e2935179ce8b5ca9992a09f6c288f73a305",
+      "page_count": 14,
+      "embedded_images": 9,
+      "bytes": 4816329,
+      "avg_chars_per_page": 3677.5,
+      "red_stamp_max_ratio": 0.00571,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Identification of a novel microRNA-mRNA regulatory biomodule in human prostate cancer",
+        "author": "Yanqiong Zhang",
+        "subject": "Cell Death and Disease, doi:10.1038/s41419-018-0293-7",
+        "keywords": "",
+        "creator": "Springer",
+        "producer": "iText® 5.3.5 ©2000-2012 1T3XT BVBA (AGPL-version)",
+        "creationDate": "D:20180220082213+05'30'",
+        "modDate": "D:20260309074846+01'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip_bt",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://www.nature.com/articles/s41419-018-0293-7.pdf",
+      "pair_id": "s1_pair_034"
+    },
+    {
+      "doi": "10.1038/s41419-019-1352-4",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "clinical_epi",
+      "modality": "table_source_data",
+      "title": "RETRACTED ARTICLE: Long noncoding RNA LINC01234 promotes serine hydroxymethyltransferase 2 expression and proliferation by competitively binding miR-642a-5p in colon cancer",
+      "journal": "Cell Death and Disease",
+      "journal_source_id": "https://openalex.org/S185208586",
+      "publisher": "Springer Nature",
+      "year": 2019,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/6372696",
+      "primary_topic": "Cancer-related molecular mechanisms research",
+      "primary_topic_id": "https://openalex.org/T10515",
+      "authors": [
+        {
+          "id": "a5050965074",
+          "orcid": "0000-0003-1676-0912",
+          "display_name": "Changwei Lin"
+        },
+        {
+          "id": "a5035770690",
+          "orcid": "0000-0001-9357-1205",
+          "display_name": "Yi Zhang"
+        },
+        {
+          "id": "a5100606721",
+          "orcid": "0000-0001-6644-4403",
+          "display_name": "Yifei Chen"
+        },
+        {
+          "id": "a5101956156",
+          "orcid": "0000-0003-3748-1146",
+          "display_name": "Yang Bai"
+        },
+        {
+          "id": "a5035770690",
+          "orcid": "0000-0001-9357-1205",
+          "display_name": "Yi Zhang"
+        }
+      ],
+      "notice_doi": "10.1038/s41419-023-05943-5",
+      "rw_reasons": [
+        "Concerns/Issues about Data",
+        "Concerns/Issues about Image",
+        "Duplication of/in Image",
+        "Unreliable Results and/or Conclusions"
+      ],
+      "rw_record_id": "45944",
+      "rw_subject": "(BLS) Biology - Cancer;(BLS) Biology - Cellular;(BLS) Genetics;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\0c3091d4db47__41419_2019_1352_MOESM4_ESM.xlsx",
+          "filename": "0c3091d4db47__41419_2019_1352_MOESM4_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 54629,
+          "sha256": "03c2f10bf5b13605a0656204666c001c7bfce2d6b4c1539fa26e0f866378bf04",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41419-019-1352-4/MediaObjects/41419_2019_1352_MOESM4_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\0c3091d4db47__41419_2019_1352_MOESM5_ESM.xlsx",
+          "filename": "0c3091d4db47__41419_2019_1352_MOESM5_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 13895,
+          "sha256": "cbbc6b10bf8eb79f25302e8a45f2a7b59489771ff670d3451ffe336628d1d029",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41419-019-1352-4/MediaObjects/41419_2019_1352_MOESM5_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\0c3091d4db47.pdf",
+      "pdf_sha256": "21120b9a0c7e90a78296917ce9f63d8519c20dbd7f92b8585aa5c8c7b4149071",
+      "raw_sha256": "66d39bf77b4bbff6d7d9f238944779929bdffe829ca513e1a6ee023e7c24ed00",
+      "page_count": 16,
+      "embedded_images": 10,
+      "bytes": 3913181,
+      "avg_chars_per_page": 3337.4375,
+      "red_stamp_max_ratio": 0.00037,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Long noncoding RNA LINC01234 promotes serine hydroxymethyltransferase 2 expression and proliferation by competitively binding miR-642a-5p in colon cancer",
+        "author": "Changwei Lin",
+        "subject": "Cell Death and Disease, doi:10.1038/s41419-019-1352-4",
+        "keywords": "",
+        "creator": "Springer",
+        "producer": "iText® 5.3.5 ©2000-2012 1T3XT BVBA (AGPL-version)",
+        "creationDate": "D:20190220192302+05'30'",
+        "modDate": "D:20230713091407+02'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip_bt",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://www.nature.com/articles/s41419-019-1352-4.pdf",
+      "pair_id": "s1_pair_032"
+    },
+    {
+      "doi": "10.1038/s41419-020-2416-1",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "chem_materials",
+      "modality": "table_source_data",
+      "title": "RETRACTED ARTICLE: The HOTAIRM1/miR-107/TDG axis regulates papillary thyroid cancer cell proliferation and invasion",
+      "journal": "Cell Death and Disease",
+      "journal_source_id": "https://openalex.org/S185208586",
+      "publisher": "Springer Nature",
+      "year": 2020,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/7142115",
+      "primary_topic": "Cancer-related molecular mechanisms research",
+      "primary_topic_id": "https://openalex.org/T10515",
+      "authors": [
+        {
+          "id": "a5100380747",
+          "orcid": "0000-0002-5586-4055",
+          "display_name": "Dan Li"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Li Chai"
+        },
+        {
+          "id": "a5042574163",
+          "orcid": "0000-0002-8517-870x",
+          "display_name": "Xiaqing Yu"
+        },
+        {
+          "id": "a5024866304",
+          "orcid": "0000-0001-9371-3525",
+          "display_name": "Yingchun Song"
+        },
+        {
+          "id": "a5109498270",
+          "orcid": "",
+          "display_name": "Xuchao Zhu"
+        },
+        {
+          "id": "a5111855254",
+          "orcid": "",
+          "display_name": "Suyun Fan"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Wen Jiang"
+        },
+        {
+          "id": "a5011304041",
+          "orcid": "0000-0001-7536-5846",
+          "display_name": "Tingting Qiao"
+        },
+        {
+          "id": "a5110530598",
+          "orcid": "",
+          "display_name": "Junyu Tong"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Simin Liu"
+        },
+        {
+          "id": "a5101686948",
+          "orcid": "0000-0003-0858-8294",
+          "display_name": "Lihong Fan"
+        },
+        {
+          "id": "a5101589069",
+          "orcid": "0000-0002-1072-004x",
+          "display_name": "Zhongwei Lv"
+        }
+      ],
+      "notice_doi": "10.1038/s41419-024-06556-2",
+      "rw_reasons": [
+        "Concerns/Issues about Data",
+        "Duplication of/in Image",
+        "Euphemisms for Duplication",
+        "Investigation by Journal/Publisher",
+        "Lack of IRB/IACUC Approval and/or Compliance",
+        "Unreliable Data"
+      ],
+      "rw_record_id": "52404",
+      "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Cancer;(BLS) Biology - Cellular;(BLS) Genetics;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\d75552196291__41419_2020_2416_MOESM1_ESM.xlsx",
+          "filename": "d75552196291__41419_2020_2416_MOESM1_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 11817,
+          "sha256": "978c7d29da6739779a2971d6a63180b1bc920533e9f36d76feca46a4085c3a9e",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41419-020-2416-1/MediaObjects/41419_2020_2416_MOESM1_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\d75552196291__41419_2020_2416_MOESM2_ESM.xlsx",
+          "filename": "d75552196291__41419_2020_2416_MOESM2_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 10875,
+          "sha256": "a36fede702a2696d695d7439a008f9ae456f3d2aff18b11723e04672c423a726",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41419-020-2416-1/MediaObjects/41419_2020_2416_MOESM2_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\d75552196291.pdf",
+      "pdf_sha256": "21b545cc1e0ff486ba94b14cd528b464bdac186bc33a242a14b5bb58b9e1c25a",
+      "raw_sha256": "7a978cc7f0682c9ee683d0ee5508b71c0b02184b25f619827dbef0e980ceb90a",
+      "page_count": 14,
+      "embedded_images": 10,
+      "bytes": 3103727,
+      "avg_chars_per_page": 3936.285714285714,
+      "red_stamp_max_ratio": 0.00037,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "The HOTAIRM1/miR-107/TDG axis regulates papillary thyroid cancer cell proliferation and invasion",
+        "author": "Dan Li",
+        "subject": "Cell Death and Disease, doi:10.1038/s41419-020-2416-1",
+        "keywords": "",
+        "creator": "Springer",
+        "producer": "iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+        "creationDate": "D:20200408031701+05'30'",
+        "modDate": "D:20240229130042+01'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip_bt",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://www.nature.com/articles/s41419-020-2416-1.pdf",
+      "pair_id": "s1_pair_031"
+    },
+    {
+      "doi": "10.1038/s41467-018-07861-z",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "psych_econ_social",
+      "modality": "table_source_data",
+      "title": "RETRACTED ARTICLE: A switch in the poly(dC)/RmlB complex regulates bacterial persister formation",
+      "journal": "Nature Communications",
+      "journal_source_id": "https://openalex.org/S64187185",
+      "publisher": "Nature Portfolio",
+      "year": 2019,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/6318315",
+      "primary_topic": "Bacterial Genetics and Biotechnology",
+      "primary_topic_id": "https://openalex.org/T10120",
+      "authors": [
+        {
+          "id": "a5101804494",
+          "orcid": "0000-0001-6980-0581",
+          "display_name": "Chen Xu"
+        },
+        {
+          "id": "a5100357049",
+          "orcid": "0000-0003-0087-7796",
+          "display_name": "Gen Lin Li"
+        },
+        {
+          "id": "a5090089545",
+          "orcid": "0000-0001-6559-0353",
+          "display_name": "Xuewei Liao"
+        },
+        {
+          "id": "a5100988663",
+          "orcid": "",
+          "display_name": "Jie Fang"
+        },
+        {
+          "id": "a5100743523",
+          "orcid": "0000-0003-0308-2155",
+          "display_name": "Bo Li"
+        },
+        {
+          "id": "a5047305300",
+          "orcid": "0000-0001-6532-7205",
+          "display_name": "Shanshan Yu"
+        },
+        {
+          "id": "a5040875463",
+          "orcid": "0000-0002-5550-6813",
+          "display_name": "Mingming Sun"
+        },
+        {
+          "id": "a5102906025",
+          "orcid": "0000-0002-7177-0366",
+          "display_name": "Wu Jun"
+        },
+        {
+          "id": "a5015804532",
+          "orcid": "",
+          "display_name": "Lihao Zhang"
+        },
+        {
+          "id": "a5113354956",
+          "orcid": "0009-0002-0656-7414",
+          "display_name": "Yi Hu"
+        },
+        {
+          "id": "a5102373616",
+          "orcid": "",
+          "display_name": "Jiaguo Jiao"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Ting Liu"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Li Xu"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Xiaoyun Chen"
+        },
+        {
+          "id": "a5080023353",
+          "orcid": "0000-0001-6654-7795",
+          "display_name": "Manqiang Liu"
+        },
+        {
+          "id": "a5101898555",
+          "orcid": "0000-0003-1058-7610",
+          "display_name": "Huixin Li"
+        },
+        {
+          "id": "a5102318134",
+          "orcid": "",
+          "display_name": "Feng Hu"
+        },
+        {
+          "id": "a5047859810",
+          "orcid": "",
+          "display_name": "Kouhong Sun"
+        }
+      ],
+      "notice_doi": "10.1038/s41467-019-11189-7",
+      "rw_reasons": [
+        "Results Not Reproducible"
+      ],
+      "rw_record_id": "20863",
+      "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Molecular;(BLS) Microbiology;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\937f6c9e32d8__41467_2018_7861_MOESM3_ESM.xlsx",
+          "filename": "937f6c9e32d8__41467_2018_7861_MOESM3_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 20031,
+          "sha256": "47c9c1ec1443ea181997be9154b8462324eacfe5d1e801684b9f646271fabcd8",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-018-07861-z/MediaObjects/41467_2018_7861_MOESM3_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\937f6c9e32d8.pdf",
+      "pdf_sha256": "2234580217ddb01d28dba1e029985db88405b8cce1ed1b2f7ad4efb9565ace9e",
+      "raw_sha256": "3108a582a1508fc67b835da1878e2d1ac80638856fb93dc12e03e3fa82e00b1f",
+      "page_count": 14,
+      "embedded_images": 41,
+      "bytes": 3133876,
+      "avg_chars_per_page": 6321.0,
+      "red_stamp_max_ratio": 0.00732,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "A switch in the poly(dC)/RmlB complex regulates bacterial persister formation",
+        "author": "Xu Chen; Gen Li; Xuewei Liao; Jie Fang; Bo Li; Shanshan Yu; Mingming Sun; Jun Wu; Lihao Zhang; Yi Hu; Jiaguo Jiao; Ting Liu; Li Xu; Xiaoyun Chen; Manqiang Liu; Huixin Li; Feng Hu; Kouhong Sun",
+        "subject": "Nature Communications, doi:10.1038/s41467-018-07861-z",
+        "keywords": "",
+        "creator": "Springer",
+        "producer": "iText® 5.3.5 ©2000-2012 1T3XT BVBA (AGPL-version)",
+        "creationDate": "D:20181224220111+05'30",
+        "modDate": "D:20190710121941+02'00",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://www.nature.com/articles/s41467-018-07861-z.pdf",
+      "pair_id": "s1_pair_003"
+    },
+    {
+      "doi": "10.1038/s41467-022-28509-z",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "psych_econ_social",
+      "modality": "table_source_data",
+      "title": "RETRACTED ARTICLE: Re-engineered BCG overexpressing cyclic di-AMP augments trained immunity and exhibits improved efficacy against bladder cancer",
+      "journal": "Nature Communications",
+      "journal_source_id": "https://openalex.org/S64187185",
+      "publisher": "Nature Portfolio",
+      "year": 2022,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/8847416",
+      "primary_topic": "Immune responses and vaccinations",
+      "primary_topic_id": "https://openalex.org/T13410",
+      "authors": [
+        {
+          "id": "a5042067185",
+          "orcid": "0000-0001-5144-5315",
+          "display_name": "Alok Kumar Singh"
+        },
+        {
+          "id": "a5031183652",
+          "orcid": "0000-0002-7467-0504",
+          "display_name": "Monali Praharaj"
+        },
+        {
+          "id": "a5083157531",
+          "orcid": "0000-0001-7894-4253",
+          "display_name": "Kara A. Lombardo"
+        },
+        {
+          "id": "a5059664401",
+          "orcid": "0000-0001-9468-7453",
+          "display_name": "Takahiro Yoshida"
+        },
+        {
+          "id": "a5086192559",
+          "orcid": "0000-0003-0990-1115",
+          "display_name": "Andrés Matoso"
+        },
+        {
+          "id": "a5112969781",
+          "orcid": "0000-0003-2397-3342",
+          "display_name": "Alex S. Baras"
+        },
+        {
+          "id": "a5050365273",
+          "orcid": "0000-0002-2126-6778",
+          "display_name": "Liang Zhao"
+        },
+        {
+          "id": "a5041686137",
+          "orcid": "",
+          "display_name": "Geetha Srikrishna"
+        },
+        {
+          "id": "a5038266639",
+          "orcid": "0000-0001-6074-0455",
+          "display_name": "Joy Huang"
+        },
+        {
+          "id": "a5111094340",
+          "orcid": "",
+          "display_name": "Pankaj Prasad"
+        },
+        {
+          "id": "a5027585674",
+          "orcid": "0000-0002-0850-2852",
+          "display_name": "Jonathan D. Powell"
+        },
+        {
+          "id": "a5112254271",
+          "orcid": "0000-0003-1166-7225",
+          "display_name": "Max R. Kates"
+        },
+        {
+          "id": "a5059536506",
+          "orcid": "0000-0003-1971-0638",
+          "display_name": "David James McConkey"
+        },
+        {
+          "id": "a5066707073",
+          "orcid": "0000-0001-6215-1013",
+          "display_name": "Drew M. Pardoll"
+        },
+        {
+          "id": "a5089421422",
+          "orcid": "0000-0002-8734-4118",
+          "display_name": "William R. Bishai"
+        },
+        {
+          "id": "a5077350606",
+          "orcid": "0000-0002-0870-4366",
+          "display_name": "Trinity Jude Bivalacqua"
+        }
+      ],
+      "notice_doi": "10.1038/s41467-026-70972-5",
+      "rw_reasons": [
+        "Duplication of Data",
+        "Duplication of/in Image"
+      ],
+      "rw_record_id": "75081",
+      "rw_subject": "(BLS) Biology - Cancer;(BLS) Biology - Cellular;(BLS) Genetics;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\898762a67270__41467_2022_28509_MOESM4_ESM.xlsx",
+          "filename": "898762a67270__41467_2022_28509_MOESM4_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 212690,
+          "sha256": "fbd9c2dcaa1908b3ec8b48b96533c5519f9ecce6e43c4ebd210382dc06701306",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41467-022-28509-z/MediaObjects/41467_2022_28509_MOESM4_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\898762a67270.pdf",
+      "pdf_sha256": "d0badf7c7062fbf7e11135adf978ddaed0fbe88cb5b28ca5681ad152773dbd93",
+      "raw_sha256": "8c7a1f3d35279e974211eeed03e23c8bb6b1158c0ae3bb0bcd29ced4822b0a74",
+      "page_count": 53,
+      "embedded_images": 8,
+      "bytes": 14687212,
+      "avg_chars_per_page": 2117.301886792453,
+      "red_stamp_max_ratio": 0.0,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "pdftk 1.44 - www.pdftk.com",
+        "producer": "itext-paulo-155 (itextpdf.sf.net-lowagie.com)",
+        "creationDate": "D:20200508210418-04'00",
+        "modDate": "D:20261212235527-08'00",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip",
+      "sub_source": "preprint_repo",
+      "source_url": "https://www.biorxiv.org/content/biorxiv/early/2020/05/13/2020.04.25.061531.full.pdf",
+      "pair_id": "s1_pair_002"
+    },
+    {
+      "doi": "10.1038/s41586-021-04061-6",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "chem_materials",
+      "modality": "table_source_data",
+      "title": "RETRACTED ARTICLE: Cross-HLA targeting of intracellular oncoproteins with peptide-centric CARs",
+      "journal": "Nature",
+      "journal_source_id": "https://openalex.org/S137773608",
+      "publisher": "Nature Portfolio",
+      "year": 2021,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/8599005",
+      "primary_topic": "CAR-T cell therapy research",
+      "primary_topic_id": "https://openalex.org/T11491",
+      "authors": [
+        {
+          "id": "a5031217170",
+          "orcid": "0000-0003-4638-2019",
+          "display_name": "Mark Yarmarkovich"
+        },
+        {
+          "id": "a5065558117",
+          "orcid": "0000-0002-4736-9716",
+          "display_name": "Quinlen F. Marshall"
+        },
+        {
+          "id": "a5000517069",
+          "orcid": "0000-0001-6066-5491",
+          "display_name": "John M. Warrington"
+        },
+        {
+          "id": "a5030580290",
+          "orcid": "",
+          "display_name": "Rasika Premaratne"
+        },
+        {
+          "id": "a5059749354",
+          "orcid": "0000-0003-1087-9840",
+          "display_name": "Alvin Farrel"
+        },
+        {
+          "id": "a5004648124",
+          "orcid": "0000-0001-6897-2656",
+          "display_name": "David Groff"
+        },
+        {
+          "id": "a5100318254",
+          "orcid": "0000-0002-6960-7404",
+          "display_name": "Wei Li"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Moreno di Marco"
+        },
+        {
+          "id": "a5091748101",
+          "orcid": "0000-0001-5686-0120",
+          "display_name": "Erin Runbeck"
+        },
+        {
+          "id": "a5014955406",
+          "orcid": "0000-0002-0059-2793",
+          "display_name": "Hau V. Truong"
+        },
+        {
+          "id": "a5006312944",
+          "orcid": "0000-0002-8796-8799",
+          "display_name": "Jugmohit S. Toor"
+        },
+        {
+          "id": "a5085692487",
+          "orcid": "0000-0002-6959-0577",
+          "display_name": "Sarvind Mani Tripathi"
+        },
+        {
+          "id": "a5015095891",
+          "orcid": "0000-0002-0475-5158",
+          "display_name": "Son Nguyen"
+        },
+        {
+          "id": "a5064567360",
+          "orcid": "0000-0002-0500-441x",
+          "display_name": "Helena Shen"
+        },
+        {
+          "id": "a5079526097",
+          "orcid": "",
+          "display_name": "Tiffany C. Noel"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Nicole L. Church"
+        },
+        {
+          "id": "a5046152777",
+          "orcid": "0000-0002-2351-2936",
+          "display_name": "Amber K. Weiner"
+        },
+        {
+          "id": "a5006839718",
+          "orcid": "0000-0003-0132-8748",
+          "display_name": "Nathan M. Kendsersky"
+        },
+        {
+          "id": "a5076296965",
+          "orcid": "",
+          "display_name": "Dan Martinez"
+        },
+        {
+          "id": "a5004442502",
+          "orcid": "",
+          "display_name": "Rebecca Weisberg"
+        },
+        {
+          "id": "a5047520701",
+          "orcid": "",
+          "display_name": "Molly Christie"
+        },
+        {
+          "id": "a5055438317",
+          "orcid": "0000-0002-8475-7910",
+          "display_name": "Laurence Crane Eisenlohr"
+        },
+        {
+          "id": "a5019056686",
+          "orcid": "0000-0002-1424-2858",
+          "display_name": "Kristopher R. Bosse"
+        },
+        {
+          "id": "a5089862290",
+          "orcid": "0000-0002-2258-1024",
+          "display_name": "Dimiter Stanchev Dimitrov"
+        },
+        {
+          "id": "a5012626247",
+          "orcid": "0000-0001-7430-1437",
+          "display_name": "Stefan Stevanović"
+        },
+        {
+          "id": "a5028334734",
+          "orcid": "0000-0003-3655-3902",
+          "display_name": "Nikolaos G. Sgourakis"
+        },
+        {
+          "id": "a5061904934",
+          "orcid": "0009-0000-4830-8221",
+          "display_name": "Ben R. Kiefel"
+        },
+        {
+          "id": "a5005797590",
+          "orcid": "0000-0002-8088-7929",
+          "display_name": "John M. Maris"
+        }
+      ],
+      "notice_doi": "10.1038/s41586-023-06731-z",
+      "rw_reasons": [
+        "Contamination of Materials",
+        "Error in Data",
+        "Error in Results and/or Conclusions",
+        "Retract and Replace"
+      ],
+      "rw_record_id": "49081",
+      "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Molecular;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\e54c079cf99b__41586_2021_4061_MOESM4_ESM.xlsx",
+          "filename": "e54c079cf99b__41586_2021_4061_MOESM4_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 1024872,
+          "sha256": "c3dac740d5c26772c9414a52cbef2cb6bda1bda85a222fd10c085528bdcf0928",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-021-04061-6/MediaObjects/41586_2021_4061_MOESM4_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\e54c079cf99b__41586_2021_4061_MOESM5_ESM.xlsx",
+          "filename": "e54c079cf99b__41586_2021_4061_MOESM5_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 11260,
+          "sha256": "e9a29cfed1066b2d72a724f9366067c1a7453909d0ac1289a64685a1aec86647",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-021-04061-6/MediaObjects/41586_2021_4061_MOESM5_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\e54c079cf99b__41586_2021_4061_MOESM6_ESM.xlsx",
+          "filename": "e54c079cf99b__41586_2021_4061_MOESM6_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 14680,
+          "sha256": "593abe8b6e0cc5bff10c6c9641d953386cc368f443d7c88a3672d0534cb1a4a3",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-021-04061-6/MediaObjects/41586_2021_4061_MOESM6_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\e54c079cf99b.pdf",
+      "pdf_sha256": "9acc66a6b7046373400756f8fc43ba236e8c1bc3618f49373c86fd87953db8b1",
+      "raw_sha256": "375f0c2c326acd2612782d9d92ed37aa2ec72ccd54acb2bc7616ca10fad611e8",
+      "page_count": 37,
+      "embedded_images": 58,
+      "bytes": 24277350,
+      "avg_chars_per_page": 3272.5405405405404,
+      "red_stamp_max_ratio": 0.00599,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Cross-HLA targeting of intracellular oncoproteins with peptide-centric CARs",
+        "author": "Mark Yarmarkovich; Quinlen F. Marshall; John M. Warrington; Rasika Premaratne; Alvin Farrel; David Groff; Wei Li; Moreno Marco; Erin Runbeck; Hau Truong; Jugmohit S. Toor; Sarvind Tripathi; Son Nguyen; Helena Shen; Tiffany Noel; Nicole L. Church; Amber Weiner; Nathan Kendsersky; Dan Martinez; Rebecca Weisberg; Molly Christie; Laurence Eisenlohr; Kristopher R. Bosse; Dimiter S. Dimitrov; Stefan Stevanovic; Nikolaos G. Sgourakis; Ben R. Kiefel; John M. Maris",
+        "subject": "Nature, doi:10.1038/s41586-021-04061-6",
+        "keywords": "",
+        "creator": "Springer",
+        "producer": "iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+        "creationDate": "D:20211109114057+05'30",
+        "modDate": "D:20231108160334+01'00",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://www.nature.com/articles/s41586-021-04061-6.pdf",
+      "pair_id": "s1_pair_009"
+    },
+    {
+      "doi": "10.1038/s41586-022-05487-2",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "clinical_epi",
+      "modality": "table_source_data",
+      "title": "RETRACTED ARTICLE: Human fetal cerebellar cell atlas informs medulloblastoma origin and oncogenesis",
+      "journal": "Nature",
+      "journal_source_id": "https://openalex.org/S137773608",
+      "publisher": "Nature Portfolio",
+      "year": 2022,
+      "pmcid": "",
+      "primary_topic": "Glioma Diagnosis and Treatment",
+      "primary_topic_id": "https://openalex.org/T10129",
+      "authors": [
+        {
+          "id": "a5043103453",
+          "orcid": "0000-0002-8773-604x",
+          "display_name": "Zaili Luo"
+        },
+        {
+          "id": "a5032795897",
+          "orcid": "0009-0004-8148-2335",
+          "display_name": "Mingyang Xia"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Wei Shi"
+        },
+        {
+          "id": "a5010337374",
+          "orcid": "0000-0002-2226-3827",
+          "display_name": "Chuntao Zhao"
+        },
+        {
+          "id": "a5100394313",
+          "orcid": "0000-0002-0897-8033",
+          "display_name": "Jiajia Wang"
+        },
+        {
+          "id": "a5013182265",
+          "orcid": "0000-0002-6819-306x",
+          "display_name": "Dazhuan Eric Xin"
+        },
+        {
+          "id": "a5000053269",
+          "orcid": "0000-0001-9868-8795",
+          "display_name": "Xinran Dong"
+        },
+        {
+          "id": "a5034574898",
+          "orcid": "0000-0001-6650-1666",
+          "display_name": "Yu Xiong"
+        },
+        {
+          "id": "a5100401333",
+          "orcid": "0000-0003-4556-8276",
+          "display_name": "Feng Zhang"
+        },
+        {
+          "id": "a5014243012",
+          "orcid": "0000-0001-9464-8745",
+          "display_name": "Kalen Berry"
+        },
+        {
+          "id": "a5038924788",
+          "orcid": "0000-0002-1519-3031",
+          "display_name": "Sean Ogurek"
+        },
+        {
+          "id": "a5089648483",
+          "orcid": "0000-0001-7297-1429",
+          "display_name": "Xuezhao Liu"
+        },
+        {
+          "id": "a5086092277",
+          "orcid": "0000-0003-0741-9106",
+          "display_name": "Rohit R Rao"
+        },
+        {
+          "id": "a5059753982",
+          "orcid": "0000-0002-9085-2201",
+          "display_name": "Rui Xing"
+        },
+        {
+          "id": "a5086839419",
+          "orcid": "0000-0002-7285-3606",
+          "display_name": "Lai Man Natalie Wu"
+        },
+        {
+          "id": "a5044219886",
+          "orcid": "",
+          "display_name": "Siying Cui"
+        },
+        {
+          "id": "a5102642504",
+          "orcid": "",
+          "display_name": "Lingli Xu"
+        },
+        {
+          "id": "a5002422447",
+          "orcid": "0000-0003-4411-8388",
+          "display_name": "Yifeng Lin"
+        },
+        {
+          "id": "a5066342121",
+          "orcid": "0000-0001-6196-7141",
+          "display_name": "Wenkun Ma"
+        },
+        {
+          "id": "a5008288849",
+          "orcid": "",
+          "display_name": "Shuaiwei Tian"
+        },
+        {
+          "id": "a5089666742",
+          "orcid": "0000-0002-2370-2078",
+          "display_name": "Qi Xie"
+        },
+        {
+          "id": "a5100425706",
+          "orcid": "0000-0003-1125-1991",
+          "display_name": "Li Zhang"
+        },
+        {
+          "id": "a5071186353",
+          "orcid": "0000-0002-5732-7501",
+          "display_name": "Mei Xin"
+        },
+        {
+          "id": "a5100695219",
+          "orcid": "0000-0002-3531-2157",
+          "display_name": "Xiaotao Wang"
+        },
+        {
+          "id": "a5047645830",
+          "orcid": "0000-0002-7954-5462",
+          "display_name": "Feng Yue"
+        },
+        {
+          "id": "a5080972377",
+          "orcid": "0000-0001-6165-0179",
+          "display_name": "Haizi Zheng"
+        },
+        {
+          "id": "a5100761730",
+          "orcid": "0000-0003-4165-7693",
+          "display_name": "Yaping Liu"
+        },
+        {
+          "id": "a5079985975",
+          "orcid": "0000-0002-9375-2118",
+          "display_name": "Charles B. Stevenson"
+        },
+        {
+          "id": "a5016983624",
+          "orcid": "0000-0001-6623-3040",
+          "display_name": "Peter M K de Blank"
+        },
+        {
+          "id": "a5076408794",
+          "orcid": "0000-0002-4237-8226",
+          "display_name": "John Peter Perentesis"
+        },
+        {
+          "id": "a5083891481",
+          "orcid": "0000-0001-7539-9472",
+          "display_name": "Richard J. Gilbertson"
+        },
+        {
+          "id": "a5018055052",
+          "orcid": "0000-0001-7755-1749",
+          "display_name": "Hao Li"
+        },
+        {
+          "id": "a5041471791",
+          "orcid": "0000-0003-3776-4429",
+          "display_name": "Jie Ma"
+        },
+        {
+          "id": "a5003807314",
+          "orcid": "0000-0001-8956-7238",
+          "display_name": "Wenhao Zhou"
+        },
+        {
+          "id": "a5100644772",
+          "orcid": "0000-0001-7009-3466",
+          "display_name": "Michael D. Taylor"
+        },
+        {
+          "id": "a5101658549",
+          "orcid": "0000-0001-6846-9014",
+          "display_name": "Qing Richard Lu"
+        }
+      ],
+      "notice_doi": "10.1038/s41586-025-09015-w",
+      "rw_reasons": [
+        "Concerns/Issues about Data",
+        "Investigation by Journal/Publisher",
+        "Investigation by Third Party",
+        "Objections by Author(s)",
+        "Unreliable Results and/or Conclusions"
+      ],
+      "rw_record_id": "66100",
+      "rw_subject": "(BLS) Biology - Cancer;(BLS) Biology - Cellular;(HSC) Medicine - Neurology;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\4a27042657eb__41586_2022_5487_MOESM10_ESM.xlsx",
+          "filename": "4a27042657eb__41586_2022_5487_MOESM10_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 17321,
+          "sha256": "5992bb3bcc8f79c3c18427e3b8fc7e24a01ea2cbe29de025a268826fc9a9e3bf",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-022-05487-2/MediaObjects/41586_2022_5487_MOESM10_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\4a27042657eb__41586_2022_5487_MOESM11_ESM.xlsx",
+          "filename": "4a27042657eb__41586_2022_5487_MOESM11_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 11720,
+          "sha256": "93b71496fce84adfa3b419a57b627bec49d4a45aa813c76376799b4270f264b0",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-022-05487-2/MediaObjects/41586_2022_5487_MOESM11_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\4a27042657eb__41586_2022_5487_MOESM12_ESM.xlsx",
+          "filename": "4a27042657eb__41586_2022_5487_MOESM12_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 14514,
+          "sha256": "8cbd8429bc7efec160f40f3f51bdd332b2d76c3c3db0706ba3a8b6ed74d6a85f",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-022-05487-2/MediaObjects/41586_2022_5487_MOESM12_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\4a27042657eb.pdf",
+      "pdf_sha256": "afb628316efca103dc13cb27af31396c9451dadae7c51ee15092c6e79b2c378f",
+      "raw_sha256": "afb628316efca103dc13cb27af31396c9451dadae7c51ee15092c6e79b2c378f",
+      "page_count": 37,
+      "embedded_images": 5,
+      "bytes": 2497063,
+      "avg_chars_per_page": 2737.972972972973,
+      "red_stamp_max_ratio": 0.0,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "8345653",
+        "author": "Administrator",
+        "subject": "",
+        "keywords": "",
+        "creator": "Appligent AppendPDF Pro 5.5",
+        "producer": "Acrobat Distiller 8.1.0 (Windows)",
+        "creationDate": "D:20221028094236-07'00'",
+        "modDate": "D:20261213000532-08'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "preprint_repo",
+      "source_url": "https://www.biorxiv.org/content/biorxiv/early/2022/10/29/2022.08.17.504304.full.pdf",
+      "pair_id": "s1_pair_007"
+    },
+    {
+      "doi": "10.1038/s41586-023-05771-9",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "chem_materials",
+      "modality": "table_source_data",
+      "title": "RETRACTED ARTICLE: Antibodies against endogenous retroviruses promote lung cancer immunotherapy",
+      "journal": "Nature",
+      "journal_source_id": "https://openalex.org/S137773608",
+      "publisher": "Nature Portfolio",
+      "year": 2023,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/10115647",
+      "primary_topic": "Cancer Immunotherapy and Biomarkers",
+      "primary_topic_id": "https://openalex.org/T10158",
+      "authors": [
+        {
+          "id": "a5065245462",
+          "orcid": "0000-0003-1635-6768",
+          "display_name": "Kevin W. Ng"
+        },
+        {
+          "id": "a5087089241",
+          "orcid": "0000-0001-7635-2537",
+          "display_name": "Jesse Boumelha"
+        },
+        {
+          "id": "a5021292435",
+          "orcid": "0000-0002-4551-6073",
+          "display_name": "Katey S.S. Enfield"
+        },
+        {
+          "id": "a5000559901",
+          "orcid": "0000-0002-0652-6447",
+          "display_name": "Jorge Almagro"
+        },
+        {
+          "id": "a5085772618",
+          "orcid": "0000-0003-2404-1838",
+          "display_name": "Hongui Cha"
+        },
+        {
+          "id": "a5024627893",
+          "orcid": "0000-0002-1956-1882",
+          "display_name": "Oriol Pich"
+        },
+        {
+          "id": "a5016973358",
+          "orcid": "0000-0001-6863-2360",
+          "display_name": "Takahiro Karasaki"
+        },
+        {
+          "id": "a5068225929",
+          "orcid": "0000-0002-6296-1312",
+          "display_name": "David Allan Moore"
+        },
+        {
+          "id": "a5016015665",
+          "orcid": "0000-0002-1110-3801",
+          "display_name": "Roberto Salgado"
+        },
+        {
+          "id": "a5047658040",
+          "orcid": "0000-0002-7935-5132",
+          "display_name": "Monica Sivakumar"
+        },
+        {
+          "id": "a5083857819",
+          "orcid": "0000-0002-1203-588x",
+          "display_name": "George R. Young"
+        },
+        {
+          "id": "a5047693169",
+          "orcid": "0000-0002-8176-8948",
+          "display_name": "Míriam Molina‐Arcas"
+        },
+        {
+          "id": "a5062546365",
+          "orcid": "0000-0002-9341-2586",
+          "display_name": "Sophie de Carné Trécesson"
+        },
+        {
+          "id": "a5012523242",
+          "orcid": "0009-0002-9894-0537",
+          "display_name": "Panayiotis Anastasiou"
+        },
+        {
+          "id": "a5028849214",
+          "orcid": "0000-0002-7267-0981",
+          "display_name": "Annika Fendler"
+        },
+        {
+          "id": "a5066169216",
+          "orcid": "0000-0001-5877-8657",
+          "display_name": "Lewis Au"
+        },
+        {
+          "id": "a5080842961",
+          "orcid": "0000-0001-6208-173x",
+          "display_name": "Scott T.C. Shepherd"
+        },
+        {
+          "id": "a5063294032",
+          "orcid": "0000-0002-4817-0565",
+          "display_name": "Carlos Martínez‐Ruiz"
+        },
+        {
+          "id": "a5044494878",
+          "orcid": "0009-0006-3022-8737",
+          "display_name": "Clare Puttick"
+        },
+        {
+          "id": "a5021335378",
+          "orcid": "0000-0001-5598-7752",
+          "display_name": "James R. Black"
+        },
+        {
+          "id": "a5047585596",
+          "orcid": "0000-0001-7414-737x",
+          "display_name": "Thomas B.K. Watkins"
+        },
+        {
+          "id": "a5100698493",
+          "orcid": "0000-0002-2899-9480",
+          "display_name": "Hye Min Kim"
+        },
+        {
+          "id": "a5033276846",
+          "orcid": "",
+          "display_name": "Seohee Shim"
+        },
+        {
+          "id": "a5046983519",
+          "orcid": "0000-0002-7148-4634",
+          "display_name": "Nikhil Faulkner"
+        },
+        {
+          "id": "a5073677614",
+          "orcid": "0000-0002-2159-2880",
+          "display_name": "Jan Attig"
+        },
+        {
+          "id": "a5055872206",
+          "orcid": "0000-0002-1217-0387",
+          "display_name": "Selvaraju Veeriah"
+        },
+        {
+          "id": "a5059496156",
+          "orcid": "",
+          "display_name": "Neil Magno"
+        },
+        {
+          "id": "a5018804897",
+          "orcid": "0000-0002-6777-5279",
+          "display_name": "Sophia Ward"
+        },
+        {
+          "id": "a5035615033",
+          "orcid": "0000-0002-0341-7878",
+          "display_name": "Alexander M. Frankell"
+        },
+        {
+          "id": "a5029532055",
+          "orcid": "0000-0002-0846-8332",
+          "display_name": "Maise Al Bakir"
+        },
+        {
+          "id": "a5112099576",
+          "orcid": "0009-0009-2954-1795",
+          "display_name": "Emilia L. Lim"
+        },
+        {
+          "id": "a5017296045",
+          "orcid": "0000-0003-0718-8934",
+          "display_name": "Mark S. Hill"
+        },
+        {
+          "id": "a5025813081",
+          "orcid": "0000-0002-5703-9710",
+          "display_name": "Gareth A. Wilson"
+        },
+        {
+          "id": "a5039222783",
+          "orcid": "0000-0003-3347-562x",
+          "display_name": "Daniel E. Cook"
+        },
+        {
+          "id": "a5080932242",
+          "orcid": "0000-0003-1613-9587",
+          "display_name": "Nicolai J. Birkbak"
+        },
+        {
+          "id": "a5047482056",
+          "orcid": "0000-0002-1557-1143",
+          "display_name": "Axel Behrens"
+        },
+        {
+          "id": "a5029894540",
+          "orcid": "0000-0003-2090-0025",
+          "display_name": "Nadia Yousaf"
+        },
+        {
+          "id": "a5048231332",
+          "orcid": "0000-0003-2087-4963",
+          "display_name": "Sanjay Popat"
+        },
+        {
+          "id": "a5019646420",
+          "orcid": "0000-0002-5570-5070",
+          "display_name": "Allan K. Hackshaw"
+        },
+        {
+          "id": "a5111857924",
+          "orcid": "0000-0003-1926-9707",
+          "display_name": "Andrew Rowan"
+        },
+        {
+          "id": "a5075774824",
+          "orcid": "0000-0001-8009-4999",
+          "display_name": "Ariana Huebner"
+        },
+        {
+          "id": "a5003081774",
+          "orcid": "",
+          "display_name": "Brittany B. Campbell"
+        },
+        {
+          "id": "a5065861382",
+          "orcid": "0000-0002-1602-8396",
+          "display_name": "Chris Bailey"
+        },
+        {
+          "id": "a5003914234",
+          "orcid": "0000-0003-1715-2265",
+          "display_name": "Claudia Lee"
+        },
+        {
+          "id": "a5048953598",
+          "orcid": "0000-0001-9141-5188",
+          "display_name": "Dhruva Biswas"
+        },
+        {
+          "id": "a5042286774",
+          "orcid": "0000-0002-1497-0740",
+          "display_name": "Emma Colliver"
+        },
+        {
+          "id": "a5022428260",
+          "orcid": "",
+          "display_name": "Foteini Athanasopoulou"
+        },
+        {
+          "id": "a5083881799",
+          "orcid": "0000-0002-9418-292x",
+          "display_name": "Hao-Ran Zhai"
+        },
+        {
+          "id": "a5015097426",
+          "orcid": "0000-0002-9594-3938",
+          "display_name": "Jayant K. Rane"
+        },
+        {
+          "id": "a5058521816",
+          "orcid": "0000-0002-8435-0176",
+          "display_name": "Kristiana Grigoriadis"
+        },
+        {
+          "id": "a5069982704",
+          "orcid": "0000-0002-6853-7563",
+          "display_name": "Michelle Dietzen"
+        },
+        {
+          "id": "a5040981978",
+          "orcid": "0000-0001-9555-1080",
+          "display_name": "Michelle M. Leung"
+        },
+        {
+          "id": "a5049388072",
+          "orcid": "0000-0002-0495-9695",
+          "display_name": "Mihaela Angelova"
+        },
+        {
+          "id": "a5022820501",
+          "orcid": "0000-0001-8169-7767",
+          "display_name": "Olivia Lucas"
+        },
+        {
+          "id": "a5085633786",
+          "orcid": "0000-0001-9895-0570",
+          "display_name": "Othman Al‐Sawaf"
+        },
+        {
+          "id": "a5045265664",
+          "orcid": "0000-0002-0900-8709",
+          "display_name": "Rachel Rosenthal"
+        },
+        {
+          "id": "a5031874980",
+          "orcid": "0000-0003-2459-3480",
+          "display_name": "Jérôme Nicod"
+        },
+        {
+          "id": "a5035824594",
+          "orcid": "0000-0002-7753-9421",
+          "display_name": "Abigail Bunkum"
+        },
+        {
+          "id": "a5061936459",
+          "orcid": "",
+          "display_name": "Antonia Toncheva"
+        },
+        {
+          "id": "a5039543927",
+          "orcid": "0000-0002-8983-1382",
+          "display_name": "Christopher Abbosh"
+        },
+        {
+          "id": "a5010144431",
+          "orcid": "0000-0001-9732-0219",
+          "display_name": "Corentin Richard"
+        },
+        {
+          "id": "a5001696912",
+          "orcid": "0000-0002-7097-0307",
+          "display_name": "Cristina Naceur‐Lombardelli"
+        },
+        {
+          "id": "a5065811511",
+          "orcid": "0000-0003-0544-9459",
+          "display_name": "Francisco Gimeno-Valiente"
+        },
+        {
+          "id": "a5022572298",
+          "orcid": "0000-0001-9523-5029",
+          "display_name": "Jie Min Lam"
+        },
+        {
+          "id": "a5054971786",
+          "orcid": "0000-0002-4624-118x",
+          "display_name": "Kerstin Thol"
+        },
+        {
+          "id": "a5035638659",
+          "orcid": "",
+          "display_name": "Krupa Thakkar"
+        },
+        {
+          "id": "a5046491920",
+          "orcid": "0000-0002-2835-7875",
+          "display_name": "Mariana Werner Sunderland"
+        },
+        {
+          "id": "a5080195917",
+          "orcid": "0000-0003-3876-7269",
+          "display_name": "Martin David Forster"
+        },
+        {
+          "id": "a5061491509",
+          "orcid": "0000-0001-7232-1952",
+          "display_name": "Nnennaya Kanu"
+        },
+        {
+          "id": "a5021085832",
+          "orcid": "",
+          "display_name": "Paulina Prymas"
+        },
+        {
+          "id": "a5038144789",
+          "orcid": "0000-0003-0487-8980",
+          "display_name": "Robert B. Bentham"
+        },
+        {
+          "id": "a5063017713",
+          "orcid": "0000-0001-5695-9825",
+          "display_name": "Sadegh Saghafinia"
+        },
+        {
+          "id": "a5012617779",
+          "orcid": "0000-0002-9763-1700",
+          "display_name": "Sergio A. Quezada"
+        },
+        {
+          "id": "a5083415941",
+          "orcid": "",
+          "display_name": "Sharon P. Vanloo"
+        },
+        {
+          "id": "a5015317678",
+          "orcid": "0000-0002-5265-7392",
+          "display_name": "Simone Zaccaria"
+        },
+        {
+          "id": "a5023781617",
+          "orcid": "0000-0002-1741-6235",
+          "display_name": "Siow Ming Lee"
+        },
+        {
+          "id": "a5035208532",
+          "orcid": "0000-0001-9856-424x",
+          "display_name": "Sonya Hessey"
+        },
+        {
+          "id": "a5019434532",
+          "orcid": "0000-0003-1791-3511",
+          "display_name": "Wing Kin Liu"
+        },
+        {
+          "id": "a5051179100",
+          "orcid": "",
+          "display_name": "Dionysis Papadatos-Pastos"
+        },
+        {
+          "id": "a5037132641",
+          "orcid": "0000-0003-2444-9171",
+          "display_name": "James Matthew Wilson"
+        },
+        {
+          "id": "a5034004452",
+          "orcid": "0000-0003-1407-1697",
+          "display_name": "Sarah Benafif"
+        },
+        {
+          "id": "a5108530874",
+          "orcid": "",
+          "display_name": "Tanya Ahmad"
+        },
+        {
+          "id": "a5030369203",
+          "orcid": "0009-0000-6250-9695",
+          "display_name": "Elaine Borg"
+        },
+        {
+          "id": "a5038725960",
+          "orcid": "0009-0006-6210-4376",
+          "display_name": "Mary Falzon"
+        },
+        {
+          "id": "a5003305108",
+          "orcid": "",
+          "display_name": "Reena Khiroya"
+        },
+        {
+          "id": "a5001737873",
+          "orcid": "0000-0003-1223-6275",
+          "display_name": "Teresa Marafioti"
+        },
+        {
+          "id": "a5076694083",
+          "orcid": "0009-0002-0721-3095",
+          "display_name": "Abigail Sharp"
+        },
+        {
+          "id": "a5018594711",
+          "orcid": "",
+          "display_name": "Camilla Pilotti"
+        },
+        {
+          "id": "a5084694882",
+          "orcid": "0009-0003-9870-6422",
+          "display_name": "Harjot Kaur Dhanda"
+        },
+        {
+          "id": "a5123052302",
+          "orcid": "",
+          "display_name": "Kitty Chan"
+        },
+        {
+          "id": "a5112358227",
+          "orcid": "",
+          "display_name": "Nicole H. Gower"
+        },
+        {
+          "id": "a5076495534",
+          "orcid": "",
+          "display_name": "Rachel Leslie"
+        },
+        {
+          "id": "a5050579143",
+          "orcid": "0000-0002-7796-4313",
+          "display_name": "Sean D. Smith"
+        },
+        {
+          "id": "a5090076776",
+          "orcid": "0000-0003-3257-102x",
+          "display_name": "Andrew Gordon Nicholson"
+        },
+        {
+          "id": "a5082910402",
+          "orcid": "0000-0002-9078-3226",
+          "display_name": "Eric Kian Saik Lim"
+        },
+        {
+          "id": "a5048365807",
+          "orcid": "0000-0001-7313-717x",
+          "display_name": "Javier Herrero"
+        },
+        {
+          "id": "a5074193595",
+          "orcid": "0000-0001-8689-9659",
+          "display_name": "Carla Castignani"
+        },
+        {
+          "id": "a5079060613",
+          "orcid": "0000-0002-9320-8040",
+          "display_name": "Elizabeth Larose Cadieux"
+        },
+        {
+          "id": "a5021604609",
+          "orcid": "0000-0002-2660-2478",
+          "display_name": "Jonas Demeulemeester"
+        },
+        {
+          "id": "a5079808888",
+          "orcid": "0000-0003-0292-1949",
+          "display_name": "Peter Van Loo"
+        }
+      ],
+      "notice_doi": "10.1038/s41586-026-10104-7",
+      "rw_reasons": [
+        "Investigation by Company/Institution",
+        "Manipulation of Data",
+        "Unreliable Results and/or Conclusions"
+      ],
+      "rw_record_id": "68986",
+      "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Cancer;(BLS) Biology - Cellular;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\3415a2bbe5fc__41586_2023_5771_MOESM10_ESM.xlsx",
+          "filename": "3415a2bbe5fc__41586_2023_5771_MOESM10_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 12657,
+          "sha256": "db68c207f2579b44bdafe55e806f81892aa72e2c3839f619aaa3120cd12b9a8c",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-023-05771-9/MediaObjects/41586_2023_5771_MOESM10_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\3415a2bbe5fc__41586_2023_5771_MOESM11_ESM.xlsx",
+          "filename": "3415a2bbe5fc__41586_2023_5771_MOESM11_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 14142,
+          "sha256": "75872f065406ebae4d06ecfa20d0a5a2d6861661ec663cb54cf51fbbac9ddaf2",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-023-05771-9/MediaObjects/41586_2023_5771_MOESM11_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\3415a2bbe5fc__41586_2023_5771_MOESM12_ESM.xlsx",
+          "filename": "3415a2bbe5fc__41586_2023_5771_MOESM12_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 16798,
+          "sha256": "b177f77da12ad0e598d140c412efb0da063073bafa1d18c1ac46e58ef8018fca",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-023-05771-9/MediaObjects/41586_2023_5771_MOESM12_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\3415a2bbe5fc.pdf",
+      "pdf_sha256": "0616ab253842e460e5ba34c0b0116586cb5bae81f3c8f0f88cc9cabd32221df7",
+      "raw_sha256": "0616ab253842e460e5ba34c0b0116586cb5bae81f3c8f0f88cc9cabd32221df7",
+      "page_count": 34,
+      "embedded_images": 43,
+      "bytes": 35181100,
+      "avg_chars_per_page": 4176.764705882353,
+      "red_stamp_max_ratio": 0.00086,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Antibodies against endogenous retroviruses promote lung cancer immunotherapy",
+        "author": "Kevin W. Ng",
+        "subject": "Nature, doi:10.1038/s41586-023-05771-9",
+        "keywords": "",
+        "creator": "Springer",
+        "producer": "",
+        "creationDate": "D:20230408143937+05'30'",
+        "modDate": "D:20230408144055+05'30'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "preprint_repo",
+      "source_url": "https://eprints.gla.ac.uk/296556/2/296556.pdf",
+      "pair_id": "s1_pair_008"
+    },
+    {
+      "doi": "10.1038/s41598-017-06084-4",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "biomedical_life",
+      "modality": "table_source_data",
+      "title": "RETRACTED ARTICLE: Comparison of traditional and new generation DNA markers declares high genetic diversity and differentiated population structure of wild almond species",
+      "journal": "Scientific Reports",
+      "journal_source_id": "https://openalex.org/S196734849",
+      "publisher": "Nature Portfolio",
+      "year": 2017,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/5519738",
+      "primary_topic": "Genetic diversity and population structure",
+      "primary_topic_id": "https://openalex.org/T10012",
+      "authors": [
+        {
+          "id": "a5110510435",
+          "orcid": "0000-0001-5043-6804",
+          "display_name": "Karim Sorkheh"
+        },
+        {
+          "id": "a5010471727",
+          "orcid": "0000-0003-0522-6167",
+          "display_name": "Mehrana Koohi Dehkordi"
+        },
+        {
+          "id": "a5005566845",
+          "orcid": "0000-0001-5006-5687",
+          "display_name": "Sezai Erċışlı"
+        },
+        {
+          "id": "a5033243825",
+          "orcid": "0000-0001-5625-1843",
+          "display_name": "Attila Hegedűs"
+        },
+        {
+          "id": "a5037492632",
+          "orcid": "0000-0002-4141-6024",
+          "display_name": "J. Halász"
+        }
+      ],
+      "notice_doi": "10.1038/s41598-020-72522-5",
+      "rw_reasons": [
+        "Concerns/Issues about Data",
+        "Duplication of/in Image",
+        "Unreliable Results and/or Conclusions"
+      ],
+      "rw_record_id": "24267",
+      "rw_subject": "(BLS) Genetics;(BLS) Plant Biology/Botany;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\bd4df7bd5a34__41598_2017_6084_MOESM2_ESM.xls",
+          "filename": "bd4df7bd5a34__41598_2017_6084_MOESM2_ESM.xls",
+          "ext": ".xls",
+          "bytes": 437760,
+          "sha256": "b14e98d3a801716c7b5293c39af34198e9c1b9427d5aa99f8b7ba484140459ca",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41598-017-06084-4/MediaObjects/41598_2017_6084_MOESM2_ESM.xls"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\bd4df7bd5a34.pdf",
+      "pdf_sha256": "558d67424f9a793d1cd2925543ec7b2607ada1dd9c522a116e1cc84813282991",
+      "raw_sha256": "558d67424f9a793d1cd2925543ec7b2607ada1dd9c522a116e1cc84813282991",
+      "page_count": 17,
+      "embedded_images": 7,
+      "bytes": 2548381,
+      "avg_chars_per_page": 4951.058823529412,
+      "red_stamp_max_ratio": 0.00238,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Comparison of traditional and new generation DNA markers declares high genetic diversity and differentiated population structure of wild almond species",
+        "author": "Karim Sorkheh",
+        "subject": "Scientific Reports, doi:10.1038/s41598-017-06084-4",
+        "keywords": "",
+        "creator": "Springer",
+        "producer": "iText® 5.3.5 ©2000-2012 1T3XT BVBA (AGPL-version)",
+        "creationDate": "D:20170711181242+05'30'",
+        "modDate": "D:20170925102910+02'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "oa_repo_pdf",
+      "source_url": "https://real.mtak.hu/63656/1/Nature%20SciRep.pdf",
+      "pair_id": "s1_pair_011"
+    },
+    {
+      "doi": "10.1038/s41598-020-72674-4",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "cs_ai_eng",
+      "modality": "table_source_data",
+      "title": "RETRACTED ARTICLE: Turdoides affinis mitogenome reveals the translational efficiency and importance of NADH dehydrogenase complex-I in the Leiothrichidae family",
+      "journal": "Scientific Reports",
+      "journal_source_id": "https://openalex.org/S196734849",
+      "publisher": "Nature Portfolio",
+      "year": 2020,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/7530654",
+      "primary_topic": "Genomics and Phylogenetic Studies",
+      "primary_topic_id": "https://openalex.org/T10015",
+      "authors": [
+        {
+          "id": "a5076494122",
+          "orcid": "0000-0002-5829-4510",
+          "display_name": "Indrani Sarkar"
+        },
+        {
+          "id": "a5051411598",
+          "orcid": "0000-0001-6486-958x",
+          "display_name": "Prateek Dey"
+        },
+        {
+          "id": "a5101881554",
+          "orcid": "0000-0001-9052-5035",
+          "display_name": "Sanjeev Kumar Sharma"
+        },
+        {
+          "id": "a5055655577",
+          "orcid": "0000-0002-8593-689x",
+          "display_name": "Swapna Devi Ray"
+        },
+        {
+          "id": "a5090747475",
+          "orcid": "",
+          "display_name": "Venkata Hanumat Sastry Kochiganti"
+        },
+        {
+          "id": "a5050812782",
+          "orcid": "0000-0002-1678-2583",
+          "display_name": "Renu Singh"
+        },
+        {
+          "id": "a5083277321",
+          "orcid": "0000-0002-5305-0269",
+          "display_name": "Padmanabhan Pramod"
+        },
+        {
+          "id": "a5100612305",
+          "orcid": "0000-0002-3238-5086",
+          "display_name": "Ram Pratap Singh"
+        }
+      ],
+      "notice_doi": "10.1038/s41598-023-45261-6",
+      "rw_reasons": [
+        "Error in Data",
+        "Error in Methods",
+        "Error in Results and/or Conclusions"
+      ],
+      "rw_record_id": "48470",
+      "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Molecular;(BLS) Genetics;(BLS) Zoology;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\bed3489cf44e__41598_2020_72674_MOESM3_ESM.xlsx",
+          "filename": "bed3489cf44e__41598_2020_72674_MOESM3_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 84444,
+          "sha256": "7f30a87bfa29bd9922ecf287b923ea9b46546142231fc3640634247a80fb5136",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41598-020-72674-4/MediaObjects/41598_2020_72674_MOESM3_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\bed3489cf44e.pdf",
+      "pdf_sha256": "48b70ea30c07cb9b700c7a6fd4a71eb10d70ddb9dac0bd3e524b3ae1a785c2ab",
+      "raw_sha256": "48b70ea30c07cb9b700c7a6fd4a71eb10d70ddb9dac0bd3e524b3ae1a785c2ab",
+      "page_count": 39,
+      "embedded_images": 11,
+      "bytes": 9953568,
+      "avg_chars_per_page": 1635.2051282051282,
+      "red_stamp_max_ratio": 0.0,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "56238550",
+        "author": "Administrator",
+        "subject": "",
+        "keywords": "",
+        "creator": "Appligent AppendPDF Pro 5.5",
+        "producer": "Acrobat Distiller 8.1.0 (Windows)",
+        "creationDate": "D:20200123225725-08'00'",
+        "modDate": "D:20261213000835-08'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "preprint_repo",
+      "source_url": "https://www.biorxiv.org/content/biorxiv/early/2020/01/24/2020.01.23.917716.full.pdf",
+      "pair_id": "s1_pair_010"
+    },
+    {
+      "doi": "10.1038/s42003-020-01565-1",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "psych_econ_social",
+      "modality": "table_source_data",
+      "title": "RETRACTED ARTICLE: A biomimetic assay platform for the interrogation of antigen-dependent anti-tumor T-cell function",
+      "journal": "Communications Biology",
+      "journal_source_id": "https://openalex.org/S4210225776",
+      "publisher": "Nature Portfolio",
+      "year": 2021,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/7794535",
+      "primary_topic": "Cancer Immunotherapy and Biomarkers",
+      "primary_topic_id": "https://openalex.org/T10158",
+      "authors": [
+        {
+          "id": "a5006332828",
+          "orcid": "0000-0002-8743-632x",
+          "display_name": "Jeremy To"
+        },
+        {
+          "id": "a5010350785",
+          "orcid": "0009-0000-2346-1318",
+          "display_name": "Doug Quackenbush"
+        },
+        {
+          "id": "a5060971964",
+          "orcid": "0009-0000-2630-2179",
+          "display_name": "Emily A. Rowell"
+        },
+        {
+          "id": "a5088474113",
+          "orcid": "0000-0001-7559-1018",
+          "display_name": "Lilin Li"
+        },
+        {
+          "id": "a5037536265",
+          "orcid": "0000-0001-9224-259x",
+          "display_name": "Connor W. Reed"
+        },
+        {
+          "id": "a5067473849",
+          "orcid": "",
+          "display_name": "Frederick Lo"
+        },
+        {
+          "id": "",
+          "orcid": "0000-0003-2513-5721",
+          "display_name": "Shane R. Horman"
+        }
+      ],
+      "notice_doi": "10.1038/s42003-021-02569-1",
+      "rw_reasons": [
+        "Concerns/Issues about Data",
+        "Unreliable Data",
+        "Unreliable Results and/or Conclusions"
+      ],
+      "rw_record_id": "31969",
+      "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Cancer;(BLS) Biology - Cellular;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\4b83b5bd4357__42003_2020_1565_MOESM3_ESM.xlsx",
+          "filename": "4b83b5bd4357__42003_2020_1565_MOESM3_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 237392,
+          "sha256": "eee753160f1432e981479a6fc2378b1b184b1d988ee08205f6617a4002943543",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs42003-020-01565-1/MediaObjects/42003_2020_1565_MOESM3_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\4b83b5bd4357.pdf",
+      "pdf_sha256": "9622572122270b33df11c8a28394846a46c1e35b5ebbda258d92a66335b63733",
+      "raw_sha256": "2e49afe788755bbdd64530befc5b88e7cc80cdb7c76875c44dbc681da791e36c",
+      "page_count": 14,
+      "embedded_images": 9,
+      "bytes": 3318470,
+      "avg_chars_per_page": 5097.285714285715,
+      "red_stamp_max_ratio": 0.00538,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "A biomimetic assay platform for the interrogation of antigen-dependent anti-tumor T-cell function",
+        "author": "Jeremy To; Doug Quackenbush; Emily Rowell; Lilin Li; Connor Reed; Frederick Lo; Shane R. Horman",
+        "subject": "Communications Biology, doi:10.1038/s42003-020-01565-1",
+        "keywords": "",
+        "creator": "Springer",
+        "producer": "iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+        "creationDate": "D:20201231120327+05'30",
+        "modDate": "D:20210831173749+02'00",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://www.nature.com/articles/s42003-020-01565-1.pdf",
+      "pair_id": "s1_pair_001"
+    },
+    {
+      "doi": "10.1186/1471-2164-15-1089",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "chem_materials",
+      "modality": "table_source_data",
+      "title": "RETRACTED ARTICLE: Species-specific chemosensory gene expression in the olfactory organs of the malaria vector Anopheles gambiae",
+      "journal": "BMC Genomics",
+      "journal_source_id": "https://openalex.org/S28614077",
+      "publisher": "BioMed Central",
+      "year": 2014,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/4299676",
+      "primary_topic": "Neurobiology and Insect Physiology Research",
+      "primary_topic_id": "https://openalex.org/T10423",
+      "authors": [
+        {
+          "id": "a5109903805",
+          "orcid": "",
+          "display_name": "Theresa K. Hodges"
+        },
+        {
+          "id": "a5030585162",
+          "orcid": "0000-0003-4058-3274",
+          "display_name": "Luciano V. Cosme"
+        },
+        {
+          "id": "a5037073297",
+          "orcid": "0000-0002-5295-9884",
+          "display_name": "Giridhar Athrey"
+        },
+        {
+          "id": "a5025203637",
+          "orcid": "",
+          "display_name": "Sharmila Pathikonda"
+        },
+        {
+          "id": "a5078029996",
+          "orcid": "0000-0002-1976-0726",
+          "display_name": "Willem Takken"
+        },
+        {
+          "id": "a5063353745",
+          "orcid": "0000-0002-6318-5781",
+          "display_name": "Michel A. Slotman"
+        }
+      ],
+      "notice_doi": "10.1186/s12864-015-1802-z",
+      "rw_reasons": [
+        "Contamination of Cell Lines/Tissues",
+        "Error in Data",
+        "Unreliable Results and/or Conclusions"
+      ],
+      "rw_record_id": "584",
+      "rw_subject": "(BLS) Biology - Cellular;(BLS) Biology - Molecular;(BLS) Genetics;(BLS) Parasitology;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\b567ceda9277__12864_2014_6806_MOESM5_ESM.xlsx",
+          "filename": "b567ceda9277__12864_2014_6806_MOESM5_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 2039403,
+          "sha256": "7e73c487df9d2cbf4c9760a72631120ee1023e9a6d1d8cc268d4a19525755c04",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2F1471-2164-15-1089/MediaObjects/12864_2014_6806_MOESM5_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\b567ceda9277__12864_2014_6806_MOESM6_ESM.xlsx",
+          "filename": "b567ceda9277__12864_2014_6806_MOESM6_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 1839702,
+          "sha256": "8c1f2b88a5ea66655b509cfef03a4ba4ec83d9c6816a113754419fd82d4a97b9",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2F1471-2164-15-1089/MediaObjects/12864_2014_6806_MOESM6_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\b567ceda9277.pdf",
+      "pdf_sha256": "fe4f993ed5825f4977d9b2219af7c69fc28686f6f13ed44d190c27e4ecbb1ebc",
+      "raw_sha256": "3f900309c744e096d3b7f8737dbd3c1216d208c3fc275b544e71972890d4b297",
+      "page_count": 16,
+      "embedded_images": 2,
+      "bytes": 2087038,
+      "avg_chars_per_page": 4136.875,
+      "red_stamp_max_ratio": 0.00996,
+      "metadata": {
+        "format": "PDF 1.3",
+        "title": "",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "Arbortext Advanced Print Publisher 9.1.440/W Unicode",
+        "producer": "Acrobat Distiller 11.0.9(Windows)",
+        "creationDate": "D:20141217231430+08'00",
+        "modDate": "D:20160210172531+05'30",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://bmcgenomics.biomedcentral.com/counter/pdf/10.1186/1471-2164-15-1089",
+      "pair_id": "s1_pair_006"
+    },
+    {
+      "doi": "10.1186/s12870-019-2026-1",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "psych_econ_social",
+      "modality": "table_source_data",
+      "title": "RETRACTED ARTICLE: Genome-wide identification and characterization of TALE superfamily genes in cotton reveals their functions in regulating secondary cell wall biosynthesis",
+      "journal": "BMC Plant Biology",
+      "journal_source_id": "https://openalex.org/S6444338",
+      "publisher": "BioMed Central",
+      "year": 2019,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/6798366",
+      "primary_topic": "Research in Cotton Cultivation",
+      "primary_topic_id": "https://openalex.org/T12243",
+      "authors": [
+        {
+          "id": "a5101520849",
+          "orcid": "0000-0002-8352-228x",
+          "display_name": "Qiang Ma"
+        },
+        {
+          "id": "a5021054397",
+          "orcid": "0000-0001-8880-7498",
+          "display_name": "Nuohan Wang"
+        },
+        {
+          "id": "a5081122190",
+          "orcid": "0009-0009-6611-1292",
+          "display_name": "Pengbo Hao"
+        },
+        {
+          "id": "a5113903901",
+          "orcid": "",
+          "display_name": "Huiru Sun"
+        },
+        {
+          "id": "a5100358606",
+          "orcid": "0000-0001-9379-744x",
+          "display_name": "Congcong Wang"
+        },
+        {
+          "id": "a5100673107",
+          "orcid": "0000-0003-2122-8189",
+          "display_name": "Liang Ma"
+        },
+        {
+          "id": "a5011952856",
+          "orcid": "0009-0002-6968-5880",
+          "display_name": "Hantao Wang"
+        },
+        {
+          "id": "a5100772315",
+          "orcid": "0000-0002-7703-524x",
+          "display_name": "Xianlong Zhang"
+        },
+        {
+          "id": "a5102971312",
+          "orcid": "0000-0001-9109-8709",
+          "display_name": "Hengling Wei"
+        },
+        {
+          "id": "a5100328454",
+          "orcid": "0000-0002-9715-3462",
+          "display_name": "Shuxun Yu"
+        }
+      ],
+      "notice_doi": "10.1186/s12870-024-05746-6",
+      "rw_reasons": [
+        "Concerns/Issues about Data",
+        "Duplication of/in Image",
+        "Investigation by Journal/Publisher",
+        "Original Data and/or Images not Provided and/or not Available",
+        "Unreliable Results and/or Conclusions"
+      ],
+      "rw_record_id": "58211",
+      "rw_subject": "(BLS) Biology - Cellular;(BLS) Genetics;(BLS) Plant Biology/Botany;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\87c153b560d2__12870_2019_2026_MOESM10_ESM.xlsx",
+          "filename": "87c153b560d2__12870_2019_2026_MOESM10_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 13515,
+          "sha256": "8a442ca5f651fce5fafa04ed34106e8dd5fba718e82c3f1112915be99f2d6b65",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs12870-019-2026-1/MediaObjects/12870_2019_2026_MOESM10_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\87c153b560d2__12870_2019_2026_MOESM4_ESM.xlsx",
+          "filename": "87c153b560d2__12870_2019_2026_MOESM4_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 15077,
+          "sha256": "8faacf56bc31c8439c9f07e122849391409d2634e6a6559f093e7a36f97c92ae",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs12870-019-2026-1/MediaObjects/12870_2019_2026_MOESM4_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\87c153b560d2__12870_2019_2026_MOESM5_ESM.xlsx",
+          "filename": "87c153b560d2__12870_2019_2026_MOESM5_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 22937,
+          "sha256": "ed0101868a9c4d5b9b2fbe40d810cdbee5ee99c8085c7e02fb769f1b56b1afa9",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs12870-019-2026-1/MediaObjects/12870_2019_2026_MOESM5_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\87c153b560d2.pdf",
+      "pdf_sha256": "350e03a44fa2e02c6a3d23171139a3b45632521b360d6ea01d7d89db24802108",
+      "raw_sha256": "0d02aac0acbb30c53cbb1d0d68dcfae5afc81d7f2751a511b1424703f0ec3054",
+      "page_count": 20,
+      "embedded_images": 11,
+      "bytes": 4543315,
+      "avg_chars_per_page": 4705.4,
+      "red_stamp_max_ratio": 0.0,
+      "metadata": {
+        "format": "PDF 1.3",
+        "title": "Genome-wide identification and characterization of TALE superfamily genes in cotton reveals their functions in regulating secondary cell wall biosynthesis",
+        "author": "Qiang Ma",
+        "subject": "BMC Plant Biology, 2019, doi:10.1186/s12870-019-2026-1",
+        "keywords": "Gossypium spp.,Genome-wide,TALE transcription factors,Secondary cell wall,QTLs colocalization,Protein interaction,Regulatory network",
+        "creator": "Arbortext Advanced Print Publisher 9.1.440/W Unicode",
+        "producer": "Acrobat Distiller 10.1.5 (Windows); modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (AGPL-version)",
+        "creationDate": "D:20190913220314+08'00'",
+        "modDate": "D:20241107114330+01'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip_bt",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://bmcplantbiol.biomedcentral.com/track/pdf/10.1186/s12870-019-2026-1",
+      "pair_id": "s1_pair_028"
+    },
+    {
+      "doi": "10.1186/s12903-019-0738-0",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "clinical_epi",
+      "modality": "table_source_data",
+      "title": "RETRACTED ARTICLE: Investigation of molecular biomarker candidates for diagnosis and prognosis of chronic periodontitis by bioinformatics analysis of pooled microarray gene expression datasets in Gene Expression Omnibus (GEO)",
+      "journal": "BMC Oral Health",
+      "journal_source_id": "https://openalex.org/S60760007",
+      "publisher": "BioMed Central",
+      "year": 2019,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/6438035",
+      "primary_topic": "Oral microbiology and periodontitis research",
+      "primary_topic_id": "https://openalex.org/T10257",
+      "authors": [
+        {
+          "id": "a5054537218",
+          "orcid": "0000-0002-6124-8363",
+          "display_name": "Asami Suzuki"
+        },
+        {
+          "id": "a5087242817",
+          "orcid": "0000-0002-6713-6725",
+          "display_name": "Tetsuro Horie"
+        },
+        {
+          "id": "a5083110344",
+          "orcid": "0000-0002-4310-9861",
+          "display_name": "Yukihiro Numabe"
+        }
+      ],
+      "notice_doi": "10.1186/s12903-024-04383-7",
+      "rw_reasons": [
+        "Concerns/Issues about Data",
+        "Error in Data",
+        "Unreliable Results and/or Conclusions"
+      ],
+      "rw_record_id": "53795",
+      "rw_subject": "(B/T) Data Science;(BLS) Genetics;(HSC) Biostatistics/Epidemiology;(HSC) Medicine - Dentistry;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\2e2c13cc3141__12903_2019_738_MOESM10_ESM.xlsx",
+          "filename": "2e2c13cc3141__12903_2019_738_MOESM10_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 11552,
+          "sha256": "225d752f2a07318123d1361da6c6cab053280ec912c1d799d10f6ee681fdf911",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs12903-019-0738-0/MediaObjects/12903_2019_738_MOESM10_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\2e2c13cc3141__12903_2019_738_MOESM11_ESM.xlsx",
+          "filename": "2e2c13cc3141__12903_2019_738_MOESM11_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 38103,
+          "sha256": "12eb64a4bd95e061af658086c8ad1da78ea67a6e695c0b3deb09c663b8227549",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs12903-019-0738-0/MediaObjects/12903_2019_738_MOESM11_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\2e2c13cc3141__12903_2019_738_MOESM12_ESM.xlsx",
+          "filename": "2e2c13cc3141__12903_2019_738_MOESM12_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 42775,
+          "sha256": "6237e1422674a56b95eeb956530b9d0fe8422021f09850db2849db132a1f4a88",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs12903-019-0738-0/MediaObjects/12903_2019_738_MOESM12_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\2e2c13cc3141.pdf",
+      "pdf_sha256": "253ad809309d97dbba8652ee5f5cf197b8f5dacf4eed2f168881de82411364fc",
+      "raw_sha256": "af7800e74be416e64653b3702e282281675bd3c42beb4668deca9b460cba61a1",
+      "page_count": 15,
+      "embedded_images": 6,
+      "bytes": 1143845,
+      "avg_chars_per_page": 3544.0666666666666,
+      "red_stamp_max_ratio": 0.0,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Investigation of molecular biomarker candidates for diagnosis and prognosis of chronic periodontitis by bioinformatics analysis of pooled microarray gene expression datasets in Gene Expression Omnibus (GEO)",
+        "author": "Asami Suzuki",
+        "subject": "BMC Oral Health, 2019, doi:10.1186/s12903-019-0738-0",
+        "keywords": "Chronic periodontitis,Biomarker candidates,Data sharing,Microarray gene expression dataset",
+        "creator": "Arbortext Advanced Print Publisher 9.1.440/W Unicode",
+        "producer": "Acrobat Distiller 10.1.5 (Windows); modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (AGPL-version)",
+        "creationDate": "D:20190322101432+08'00'",
+        "modDate": "D:20240529065537+02'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip_bt",
+      "sub_source": "springer_pdf",
+      "source_url": "https://link.springer.com/content/pdf/10.1186/s12903-019-0738-0.pdf",
+      "pair_id": "s1_pair_029"
+    },
+    {
+      "doi": "10.1186/s12967-020-02616-1",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "cs_ai_eng",
+      "modality": "table_source_data",
+      "title": "RETRACTED ARTICLE: Immune landscape of periodontitis unveils alterations of infiltrating immunocytes and molecular networks-aggregating into an interactive web-tool for periodontitis related immune analysis and visualization",
+      "journal": "Journal of Translational Medicine",
+      "journal_source_id": "https://openalex.org/S142026636",
+      "publisher": "BioMed Central",
+      "year": 2020,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/7672958",
+      "primary_topic": "Oral microbiology and periodontitis research",
+      "primary_topic_id": "https://openalex.org/T10257",
+      "authors": [
+        {
+          "id": "a5100755614",
+          "orcid": "0000-0003-0707-0928",
+          "display_name": "Xiaoqi Zhang"
+        },
+        {
+          "id": "a5101674184",
+          "orcid": "0000-0003-4258-0966",
+          "display_name": "Qingxuan Wang"
+        },
+        {
+          "id": "a5101959091",
+          "orcid": "0000-0002-4278-9308",
+          "display_name": "Xinyu Yan"
+        },
+        {
+          "id": "a5051136283",
+          "orcid": "0000-0002-0551-9210",
+          "display_name": "Yue Shan"
+        },
+        {
+          "id": "a5101598664",
+          "orcid": "0000-0002-2619-0899",
+          "display_name": "Lu Xing"
+        },
+        {
+          "id": "a5037970606",
+          "orcid": "0000-0001-9980-1382",
+          "display_name": "Minqi Li"
+        },
+        {
+          "id": "a5056833885",
+          "orcid": "0000-0002-6020-6559",
+          "display_name": "Hu Long"
+        },
+        {
+          "id": "a5025689280",
+          "orcid": "0000-0002-7652-739x",
+          "display_name": "Wenli Lai"
+        }
+      ],
+      "notice_doi": "10.1186/s12967-024-05812-5",
+      "rw_reasons": [
+        "Concerns/Issues about Data",
+        "Error in Data",
+        "Error in Methods",
+        "Unreliable Results and/or Conclusions"
+      ],
+      "rw_record_id": "58364",
+      "rw_subject": "(B/T) Data Science;(B/T) Technology;(HSC) Medicine - Dentistry;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\29d8b56133be__12967_2020_2616_MOESM1_ESM.xlsx",
+          "filename": "29d8b56133be__12967_2020_2616_MOESM1_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 14619,
+          "sha256": "1da4f671034395d0571cf1bfd61097c145ad107fdca6a425a14643733dbbe1f2",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs12967-020-02616-1/MediaObjects/12967_2020_2616_MOESM1_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\29d8b56133be__12967_2020_2616_MOESM3_ESM.xlsx",
+          "filename": "29d8b56133be__12967_2020_2616_MOESM3_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 75373,
+          "sha256": "d2a7872d58062b3252f81faa941e73e499fb082c79b363d64d33e90d364e027b",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs12967-020-02616-1/MediaObjects/12967_2020_2616_MOESM3_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\29d8b56133be__12967_2020_2616_MOESM4_ESM.xlsx",
+          "filename": "29d8b56133be__12967_2020_2616_MOESM4_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 15144,
+          "sha256": "00fb965a598d500361b36650a70e7045d3200e00c7a18a805925826981bcb7cc",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs12967-020-02616-1/MediaObjects/12967_2020_2616_MOESM4_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\29d8b56133be.pdf",
+      "pdf_sha256": "0b8712b820d0acd3260b083aa55cba0120d876e5eb7803ba4d0443bba3ec83b1",
+      "raw_sha256": "0b8712b820d0acd3260b083aa55cba0120d876e5eb7803ba4d0443bba3ec83b1",
+      "page_count": 23,
+      "embedded_images": 10,
+      "bytes": 2510549,
+      "avg_chars_per_page": 1853.1739130434783,
+      "red_stamp_max_ratio": 0.00282,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "Chromium",
+        "producer": "Skia/PDF m92",
+        "creationDate": "D:20210917021318+00'00'",
+        "modDate": "D:20210917021318+00'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "oa_repo_pdf",
+      "source_url": "https://www.researchsquare.com/article/rs-37931/v1.pdf?c=1631859199000",
+      "pair_id": "s1_pair_004"
+    },
+    {
+      "doi": "10.1186/s13046-019-1494-3",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "chem_materials",
+      "modality": "table_source_data",
+      "title": "RETRACTED ARTICLE: MicroRNA-338-3p suppresses ovarian cancer cells growth and metastasis: implication of Wnt/catenin beta and MEK/ERK signaling pathways",
+      "journal": "Journal of Experimental & Clinical Cancer Research",
+      "journal_source_id": "https://openalex.org/S33781645",
+      "publisher": "BioMed Central",
+      "year": 2019,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/6916056",
+      "primary_topic": "MicroRNA in disease regulation",
+      "primary_topic_id": "https://openalex.org/T10062",
+      "authors": [
+        {
+          "id": "a5082274293",
+          "orcid": "0000-0001-5610-9433",
+          "display_name": "Ruitao Zhang"
+        },
+        {
+          "id": "a5102865795",
+          "orcid": "0000-0002-6751-2858",
+          "display_name": "Huirong Shi"
+        },
+        {
+          "id": "a5065141144",
+          "orcid": "0000-0002-1581-6593",
+          "display_name": "Fang Ren"
+        },
+        {
+          "id": "a5051812511",
+          "orcid": "0000-0002-3788-1329",
+          "display_name": "Feng Wei"
+        },
+        {
+          "id": "a5043989533",
+          "orcid": "0000-0002-3105-7654",
+          "display_name": "Yuan Cao"
+        },
+        {
+          "id": "a5034814401",
+          "orcid": "0000-0003-2802-2458",
+          "display_name": "Gailing Li"
+        },
+        {
+          "id": "a5001637333",
+          "orcid": "0000-0002-7654-6873",
+          "display_name": "Zheying Liu"
+        },
+        {
+          "id": "a5020931084",
+          "orcid": "",
+          "display_name": "Pengcheng Ji"
+        },
+        {
+          "id": "a5100419549",
+          "orcid": "0000-0003-3852-2368",
+          "display_name": "Minghui Zhang"
+        }
+      ],
+      "notice_doi": "10.1186/s13046-024-02978-0",
+      "rw_reasons": [
+        "Concerns/Issues about Data",
+        "Duplication of/in Image",
+        "Unreliable Results and/or Conclusions"
+      ],
+      "rw_record_id": "51905",
+      "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Cancer;(BLS) Biology - Cellular;(BLS) Genetics;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\f0793021b7b1__13046_2019_1494_MOESM1_ESM.xlsx",
+          "filename": "f0793021b7b1__13046_2019_1494_MOESM1_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 66337,
+          "sha256": "9e7b11e34e16cbd0c0b221655be6d62d4bbccc2feb29548f2cee59b72b35a36a",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs13046-019-1494-3/MediaObjects/13046_2019_1494_MOESM1_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\f0793021b7b1__13046_2019_1494_MOESM2_ESM.xlsx",
+          "filename": "f0793021b7b1__13046_2019_1494_MOESM2_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 250182,
+          "sha256": "1c1650dfa5512b9714acf840eaacb5687430c059e343233876212b420dd07199",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs13046-019-1494-3/MediaObjects/13046_2019_1494_MOESM2_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\f0793021b7b1.pdf",
+      "pdf_sha256": "9da69c09ff551a930d684e0cb5c9633fe7eafe54183245d42790ee0c4dc1e6c4",
+      "raw_sha256": "a352915a5ff2b21ae66492c6a288127d00a2bb9abf76db54230ff640e6ce2e97",
+      "page_count": 13,
+      "embedded_images": 12,
+      "bytes": 7088414,
+      "avg_chars_per_page": 3816.076923076923,
+      "red_stamp_max_ratio": 0.0,
+      "metadata": {
+        "format": "PDF 1.3",
+        "title": "MicroRNA-338-3p suppresses ovarian cancer cells growth and metastasis: implication of Wnt/catenin beta and MEK/ERK signaling pathways",
+        "author": "Ruitao Zhang",
+        "subject": "Journal of Experimental & Clinical Cancer Research, 2019, doi:10.1186/s13046-019-1494-3",
+        "keywords": "miR-338-3p,Ovarian cancer,MACC1,Met,Growth,Metastasis",
+        "creator": "Arbortext Advanced Print Publisher 9.1.440/W Unicode",
+        "producer": "Acrobat Distiller 10.0.0 (Windows); modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+        "creationDate": "D:20191216080143+08'00'",
+        "modDate": "D:20240215145606+01'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip_bt",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://jeccr.biomedcentral.com/track/pdf/10.1186/s13046-019-1494-3",
+      "pair_id": "s1_pair_030"
+    },
+    {
+      "doi": "10.1186/s13046-020-01697-6",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "clinical_epi",
+      "modality": "table_source_data",
+      "title": "RETRACTED ARTICLE: Hsa_circ_0001944 promotes the growth and metastasis in bladder cancer cells by acting as a competitive endogenous RNA for miR-548",
+      "journal": "Journal of Experimental & Clinical Cancer Research",
+      "journal_source_id": "https://openalex.org/S33781645",
+      "publisher": "BioMed Central",
+      "year": 2020,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/7490907",
+      "primary_topic": "Circular RNAs in diseases",
+      "primary_topic_id": "https://openalex.org/T11765",
+      "authors": [
+        {
+          "id": "a5053576258",
+          "orcid": "0000-0003-3574-2410",
+          "display_name": "Mingming Jin"
+        },
+        {
+          "id": "a5030023012",
+          "orcid": "0000-0003-3365-6383",
+          "display_name": "Shengjie Lu"
+        },
+        {
+          "id": "a5101510844",
+          "orcid": "0000-0003-0119-1454",
+          "display_name": "Yue Wu"
+        },
+        {
+          "id": "a5100659396",
+          "orcid": "0000-0001-6011-4067",
+          "display_name": "Chen Yang"
+        },
+        {
+          "id": "a5048295765",
+          "orcid": "0000-0002-8034-406x",
+          "display_name": "Chunzi Shi"
+        },
+        {
+          "id": "a5101842602",
+          "orcid": "0000-0002-6688-7850",
+          "display_name": "Yanqiu Wang"
+        },
+        {
+          "id": "a5100726056",
+          "orcid": "0000-0002-5786-7110",
+          "display_name": "Gang Huang"
+        }
+      ],
+      "notice_doi": "10.1186/s13046-023-02602-7",
+      "rw_reasons": [
+        "Concerns/Issues about Data",
+        "Duplication of/in Image",
+        "Unreliable Results and/or Conclusions"
+      ],
+      "rw_record_id": "42175",
+      "rw_subject": "(BLS) Biology - Cancer;(BLS) Biology - Cellular;(BLS) Genetics;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\3ed8eab897d4__13046_2020_1697_MOESM1_ESM.xlsx",
+          "filename": "3ed8eab897d4__13046_2020_1697_MOESM1_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 43134,
+          "sha256": "0eeb260d2b627f80b8ceb34a16826a646af435481638a59a0054c1a8ec25bee1",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs13046-020-01697-6/MediaObjects/13046_2020_1697_MOESM1_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\3ed8eab897d4.pdf",
+      "pdf_sha256": "a0fcb16149208398c60d7932764234e5149d03582f21df034e81abf68655a0a9",
+      "raw_sha256": "a0fcb16149208398c60d7932764234e5149d03582f21df034e81abf68655a0a9",
+      "page_count": 22,
+      "embedded_images": 8,
+      "bytes": 4879992,
+      "avg_chars_per_page": 1836.8636363636363,
+      "red_stamp_max_ratio": 0.00282,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "",
+        "author": "",
+        "subject": "",
+        "keywords": "",
+        "creator": "Chromium",
+        "producer": "Skia/PDF m92",
+        "creationDate": "D:20210917045527+00'00'",
+        "modDate": "D:20210917045527+00'00'",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": false,
+      "acquisition_method": "open_api",
+      "sub_source": "preprint_repo",
+      "source_url": "https://www.researchsquare.com/article/rs-44045/v3.pdf",
+      "pair_id": "s1_pair_005"
+    },
+    {
+      "doi": "10.1186/s12864-024-10418-8",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "biomedical_life",
+      "modality": "text_papermill",
+      "title": "RETRACTED ARTICLE: Genome assembly of M. spongiola and comparative genomics of the genus Morchella provide initial insights into taxonomy and adaptive evolution",
+      "journal": "BMC Genomics",
+      "journal_source_id": "https://openalex.org/S28614077",
+      "publisher": "BioMed Central",
+      "year": 2024,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/11129363",
+      "primary_topic": "Genomics and Phylogenetic Studies",
+      "primary_topic_id": "https://openalex.org/T10015",
+      "authors": [
+        {
+          "id": "a5101524267",
+          "orcid": "0000-0002-8075-6777",
+          "display_name": "Meng Qing"
+        },
+        {
+          "id": "a5045762281",
+          "orcid": "0000-0001-8581-3788",
+          "display_name": "Zhanling Xie"
+        },
+        {
+          "id": "a5101612682",
+          "orcid": "0000-0002-3978-3925",
+          "display_name": "Hongyan Xu"
+        },
+        {
+          "id": "",
+          "orcid": "",
+          "display_name": "Jing Guo"
+        },
+        {
+          "id": "a5079863330",
+          "orcid": "",
+          "display_name": "Qingqing Peng"
+        },
+        {
+          "id": "a5100324141",
+          "orcid": "0000-0003-0190-4231",
+          "display_name": "Yanyan Li"
+        },
+        {
+          "id": "a5102290063",
+          "orcid": "",
+          "display_name": "Jiabao Yang"
+        },
+        {
+          "id": "a5048340366",
+          "orcid": "",
+          "display_name": "Deyu Dong"
+        },
+        {
+          "id": "a5013516920",
+          "orcid": "",
+          "display_name": "Taizhen Gao"
+        },
+        {
+          "id": "a5100403422",
+          "orcid": "0000-0001-9732-1123",
+          "display_name": "Fan Zhang"
+        }
+      ],
+      "notice_doi": "10.1186/s12864-025-11667-x",
+      "rw_reasons": [
+        "Euphemisms for Plagiarism",
+        "Lack of Approval from Third Party",
+        "Plagiarism of Image"
+      ],
+      "rw_record_id": "73519",
+      "rw_subject": "(BLS) Biology - Molecular;(BLS) Genetics;(BLS) Plant Biology/Botany;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\7640529a2c43__12864_2024_10418_MOESM1_ESM.xlsx",
+          "filename": "7640529a2c43__12864_2024_10418_MOESM1_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 12700,
+          "sha256": "0476e93e23ffd160e89cd6bd0fc6bb0a5973476484b838a8e01acee4cdbed7cb",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs12864-024-10418-8/MediaObjects/12864_2024_10418_MOESM1_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\7640529a2c43.pdf",
+      "pdf_sha256": "4257ba51b4863ff949afa51d06eeffa3d0a9204e7bfb5c61a43415a8240a47ef",
+      "raw_sha256": "90dcebc8cc99088bdd8f33621b8fa5ae8d1c3dd2b4e2e79ef37db104e1adb0a9",
+      "page_count": 13,
+      "embedded_images": 4,
+      "bytes": 788599,
+      "avg_chars_per_page": 3570.6153846153848,
+      "red_stamp_max_ratio": 0.00834,
+      "metadata": {
+        "format": "PDF 1.6",
+        "title": "12864_2024_Article_10418_ - Copy.pdf",
+        "author": "vdt8248",
+        "subject": "",
+        "keywords": "",
+        "creator": "Adobe InDesign 18.0 (Windows)",
+        "producer": "Acrobat Distiller 25.0 (Windows); modified using iText® 5.5.13.4 ©2000-2024 iText Group NV (SPRINGER SBM; licensed version)",
+        "creationDate": "D:20251029155249+05'30",
+        "modDate": "D:20251112154409+01'00",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://bmcgenomics.biomedcentral.com/counter/pdf/10.1186/s12864-024-10418-8",
+      "pair_id": "s1_pair_018"
+    },
+    {
+      "doi": "10.1186/s12870-019-1643-z",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "chem_materials",
+      "modality": "text_papermill",
+      "title": "RETRACTED ARTICLE: Integrated physiological and proteomic analysis of embryo and endosperm reveals central salt stress response proteins during seed germination of winter wheat cultivar Zhengmai 366",
+      "journal": "BMC Plant Biology",
+      "journal_source_id": "https://openalex.org/S6444338",
+      "publisher": "BioMed Central",
+      "year": 2019,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/6339335",
+      "primary_topic": "Seed Germination and Physiology",
+      "primary_topic_id": "https://openalex.org/T11098",
+      "authors": [
+        {
+          "id": "a5054631884",
+          "orcid": "",
+          "display_name": "Dongmiao Liu"
+        },
+        {
+          "id": "a5112790876",
+          "orcid": "0000-0002-2996-6621",
+          "display_name": "Caixia Han"
+        },
+        {
+          "id": "a5071649059",
+          "orcid": "0000-0001-7863-1695",
+          "display_name": "Xiong Deng"
+        },
+        {
+          "id": "a5101959558",
+          "orcid": "0000-0003-0593-8447",
+          "display_name": "Yue Liu"
+        },
+        {
+          "id": "a5100747810",
+          "orcid": "0000-0002-0561-0196",
+          "display_name": "Nannan Liu"
+        },
+        {
+          "id": "a5101820082",
+          "orcid": "0000-0003-4182-5642",
+          "display_name": "Yueming Yan"
+        }
+      ],
+      "notice_doi": "10.1186/s12870-019-2019-0",
+      "rw_reasons": [
+        "Duplication of/in Article"
+      ],
+      "rw_record_id": "21251",
+      "rw_subject": "(BLS) Biochemistry;(BLS) Biology - Cellular;(BLS) Plant Biology/Botany;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\058e3ddc14ca__12870_2019_1643_MOESM1_ESM.xlsx",
+          "filename": "058e3ddc14ca__12870_2019_1643_MOESM1_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 165730,
+          "sha256": "893ab9d891e277676a60a574feea4285fa64598aa8ff64430fd9b6d58fd6addd",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs12870-019-1643-z/MediaObjects/12870_2019_1643_MOESM1_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\058e3ddc14ca__12870_2019_1643_MOESM2_ESM.xlsx",
+          "filename": "058e3ddc14ca__12870_2019_1643_MOESM2_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 10226,
+          "sha256": "4c3075bf5200666ac6c158271974419bd0a9b7520b6c93355606a15493a10e5c",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs12870-019-1643-z/MediaObjects/12870_2019_1643_MOESM2_ESM.xlsx"
+        },
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\058e3ddc14ca__12870_2019_1643_MOESM4_ESM.xlsx",
+          "filename": "058e3ddc14ca__12870_2019_1643_MOESM4_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 9894,
+          "sha256": "e8bb9b56867979fb15773f042a412ccef71d0a4fba1887efe0d826ea271f2382",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs12870-019-1643-z/MediaObjects/12870_2019_1643_MOESM4_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\058e3ddc14ca.pdf",
+      "pdf_sha256": "b24b79925f745813d7e824cee2a6b0b77da0c3dc7174b3fc1458b08aa248c4dd",
+      "raw_sha256": "69c5fe24f88436d17959b00114669a2e7cbd4c0996dcc2769d43167cb25fb3f6",
+      "page_count": 15,
+      "embedded_images": 14,
+      "bytes": 4806784,
+      "avg_chars_per_page": 4485.133333333333,
+      "red_stamp_max_ratio": 0.00782,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "",
+        "author": "Dongmiao Liu; Caixia Han; Xiong Deng; Yue Liu; Nannan Liu; Yueming Yan",
+        "subject": "BMC Plant Biology, 2019, doi:10.1186/s12870-019-1643-z",
+        "keywords": "Bread wheat,Seed germination,Embryo,Endosperm,Proteome,Salt stress",
+        "creator": "Arbortext Advanced Print Publisher 9.1.440/W Unicode",
+        "producer": "Acrobat Distiller 10.0.0 (Windows); modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (AGPL-version)",
+        "creationDate": "D:20190118074626+08'00",
+        "modDate": "D:20190917102703+02'00",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip",
+      "sub_source": "springer_pdf",
+      "source_url": "https://link.springer.com/content/pdf/10.1186/s12870-019-1643-z.pdf",
+      "pair_id": "s1_pair_021"
+    },
+    {
+      "doi": "10.1186/s12876-022-02317-7",
+      "label": "positive",
+      "shard": "s1_excel_nature_bmc",
+      "cohort": "excel_paired",
+      "domain": "clinical_epi",
+      "modality": "text_papermill",
+      "title": "RETRACTED ARTICLE: Analysis of antiviral efficacy after switching from brand to generic entecavir in patients with treatment-naïve chronic hepatitis B",
+      "journal": "BMC Gastroenterology",
+      "journal_source_id": "https://openalex.org/S180811554",
+      "publisher": "BioMed Central",
+      "year": 2022,
+      "pmcid": "https://www.ncbi.nlm.nih.gov/pmc/articles/9088125",
+      "primary_topic": "Hepatitis B Virus Studies",
+      "primary_topic_id": "https://openalex.org/T10340",
+      "authors": [
+        {
+          "id": "a5060287024",
+          "orcid": "0000-0003-0828-5680",
+          "display_name": "Po‐Ke Hsu"
+        },
+        {
+          "id": "a5080387187",
+          "orcid": "0000-0002-6860-1051",
+          "display_name": "Pei–Yuan Su"
+        },
+        {
+          "id": "a5102738371",
+          "orcid": "0000-0001-6045-6956",
+          "display_name": "Chia‐Lin Wu"
+        }
+      ],
+      "notice_doi": "10.1186/s12876-022-02483-8",
+      "rw_reasons": [
+        "Duplication of/in Article"
+      ],
+      "rw_record_id": "38759",
+      "rw_subject": "(HSC) Medicine - Gastroenterology;(HSC) Medicine - Infectious Disease;(HSC) Medicine - Pharmacology;",
+      "has_tabular_companion": true,
+      "companion_files": [
+        {
+          "path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_companions\\7de10dd39a7c__12876_2022_2317_MOESM1_ESM.xlsx",
+          "filename": "7de10dd39a7c__12876_2022_2317_MOESM1_ESM.xlsx",
+          "ext": ".xlsx",
+          "bytes": 27883,
+          "sha256": "95a0fc9c7b0f0b4ba64939567ac7b4fd428d77d43d79a1a2e6888a726bbd3b22",
+          "source": "publisher_html",
+          "source_url": "https://static-content.springer.com/esm/art%3A10.1186%2Fs12876-022-02317-7/MediaObjects/12876_2022_2317_MOESM1_ESM.xlsx"
+        }
+      ],
+      "pdf_path": "D:\\ManuSift\\benchmarks\\val_v2\\shards\\s1_excel_nature_bmc\\pos_pdfs\\7de10dd39a7c.pdf",
+      "pdf_sha256": "a0d326fbdea760e7241c779edf887ccc51ade38ba63c52dae4c547b783ad4ab8",
+      "raw_sha256": "1705c5160fa880015380a59403881a778fdd13e6b122cc8ebffb44b50f58e42b",
+      "page_count": 6,
+      "embedded_images": 11,
+      "bytes": 888677,
+      "avg_chars_per_page": 4408.166666666667,
+      "red_stamp_max_ratio": 0.0,
+      "metadata": {
+        "format": "PDF 1.4",
+        "title": "Analysis of antiviral efficacy after switching from brand to generic entecavir in patients with treatment-naïve chronic hepatitis B",
+        "author": " Po-Ke Hsu;  Pei-Yuan Su;  Chia-Lin Wu",
+        "subject": "BMC Gastroenterology, https://doi.org/10.1186/s12876-022-02317-7",
+        "keywords": "Chronic hepatitis B;Generic drugs;Entecavir",
+        "creator": "Adobe InDesign 15.0 (Windows)",
+        "producer": "Adobe PDF Library 15.0; modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (AGPL-version)",
+        "creationDate": "D:20220510013708",
+        "modDate": "D:20220829055858+02'00",
+        "trapped": "",
+        "encryption": null
+      },
+      "clean": true,
+      "watermarked": false,
+      "watermark_stripped": true,
+      "acquisition_method": "lossless_strip",
+      "sub_source": "openalex_oa_url",
+      "source_url": "https://bmcgastroenterol.biomedcentral.com/track/pdf/10.1186/s12876-022-02317-7",
+      "pair_id": "s1_pair_019"
+    }
+  ]
+}

@@ -1,0 +1,1275 @@
+{
+  "generated_by": "03_leakage_audit.py (ManuSift v2 bench_500 Stage-2 M1)",
+  "generated_at_unix": 1797090041,
+  "method": {
+    "model": "L2 logistic regression, pure numpy IRLS, lambda=1.0 (weights only)",
+    "evaluation": "stratified 5-fold CV (seed 20261212), OOF ROC-AUC exact Mann-Whitney",
+    "ci": "95% bootstrap (B=2000, stratified-by-label resampling of OOF predictions)",
+    "features": [
+      "year",
+      "log_pages",
+      "log_bytes",
+      "first2_retract_hits",
+      "title_has_retracted",
+      "producer_len",
+      "creator_len",
+      "meta_title_nonempty",
+      "top15_journal_onehot(15)"
+    ],
+    "feature_definitions": {
+      "year": "publication_year (median-imputed if missing)",
+      "log_pages": "log1p(page_count)",
+      "log_bytes": "log1p(bytes)",
+      "first2_retract_hits": "count of first 2 pages matching retraction regex (audit_pdf logic, computed in 02)",
+      "title_has_retracted": "PDF metadata title/subject contains retracted|withdrawn (1/0)",
+      "producer_len": "len(metadata.producer)",
+      "creator_len": "len(metadata.creator)",
+      "meta_title_nonempty": "metadata.title non-empty (1/0)",
+      "top15_journal_onehot": "one-hot over 15 most frequent journals in the 1,000-paper corpus"
+    },
+    "top15_journals": [
+      "Scientific Reports",
+      "PLoS ONE",
+      "Cell Death and Disease",
+      "Journal of Experimental & Clinical Cancer Research",
+      "Nature Communications",
+      "European review for medical and pharmacological sciences",
+      "Nature",
+      "Cancer Cell International",
+      "Frontiers in Oncology",
+      "Molecular Medicine Reports",
+      "BMC Cancer",
+      "Experimental and Therapeutic Medicine",
+      "Environmental Science and Pollution Research",
+      "Frontiers in Immunology",
+      "Stem Cell Research & Therapy"
+    ],
+    "desensitized_model": "drops title_has_retracted/producer_len/creator_len/meta_title_nonempty",
+    "gates": "LEAK_SUSPECT if full AUC>0.60 or any single-feature AUC>0.65 or <0.35"
+  },
+  "groups": {
+    "A_full_1000": {
+      "group": "A. all 500 positives vs 500 paired negatives",
+      "n_pos": 500,
+      "n_neg": 500,
+      "features": [
+        "year",
+        "log_pages",
+        "log_bytes",
+        "first2_retract_hits",
+        "title_has_retracted",
+        "producer_len",
+        "creator_len",
+        "meta_title_nonempty",
+        "journal::Scientific Reports",
+        "journal::PLoS ONE",
+        "journal::Cell Death and Disease",
+        "journal::Journal of Experimental & Clinical Cancer Research",
+        "journal::Nature Communications",
+        "journal::European review for medical and pharmacological sciences",
+        "journal::Nature",
+        "journal::Cancer Cell International",
+        "journal::Frontiers in Oncology",
+        "journal::Molecular Medicine Reports",
+        "journal::BMC Cancer",
+        "journal::Experimental and Therapeutic Medicine",
+        "journal::Environmental Science and Pollution Research",
+        "journal::Frontiers in Immunology",
+        "journal::Stem Cell Research & Therapy"
+      ],
+      "full_model": {
+        "oof_auc": 0.5597,
+        "bootstrap95_ci": [
+          0.5263,
+          0.5966
+        ],
+        "fold_aucs": [
+          0.6008,
+          0.5953,
+          0.5144,
+          0.535,
+          0.5504
+        ],
+        "fold_auc_mean": 0.5592,
+        "fold_auc_std": 0.0338
+      },
+      "desensitized_model_no_pdf_metadata": {
+        "dropped_features": [
+          "title_has_retracted",
+          "producer_len",
+          "creator_len",
+          "meta_title_nonempty"
+        ],
+        "kept_features": [
+          "year",
+          "log_pages",
+          "log_bytes",
+          "first2_retract_hits",
+          "journal::Scientific Reports",
+          "journal::PLoS ONE",
+          "journal::Cell Death and Disease",
+          "journal::Journal of Experimental & Clinical Cancer Research",
+          "journal::Nature Communications",
+          "journal::European review for medical and pharmacological sciences",
+          "journal::Nature",
+          "journal::Cancer Cell International",
+          "journal::Frontiers in Oncology",
+          "journal::Molecular Medicine Reports",
+          "journal::BMC Cancer",
+          "journal::Experimental and Therapeutic Medicine",
+          "journal::Environmental Science and Pollution Research",
+          "journal::Frontiers in Immunology",
+          "journal::Stem Cell Research & Therapy"
+        ],
+        "oof_auc": 0.5481,
+        "bootstrap95_ci": [
+          0.5127,
+          0.5839
+        ],
+        "fold_aucs": [
+          0.5711,
+          0.5688,
+          0.5215,
+          0.507,
+          0.5791
+        ]
+      },
+      "ablation_no_metadata_no_log_bytes": {
+        "dropped_features": [
+          "title_has_retracted",
+          "producer_len",
+          "creator_len",
+          "meta_title_nonempty",
+          "log_bytes"
+        ],
+        "kept_features": [
+          "year",
+          "log_pages",
+          "first2_retract_hits",
+          "journal::Scientific Reports",
+          "journal::PLoS ONE",
+          "journal::Cell Death and Disease",
+          "journal::Journal of Experimental & Clinical Cancer Research",
+          "journal::Nature Communications",
+          "journal::European review for medical and pharmacological sciences",
+          "journal::Nature",
+          "journal::Cancer Cell International",
+          "journal::Frontiers in Oncology",
+          "journal::Molecular Medicine Reports",
+          "journal::BMC Cancer",
+          "journal::Experimental and Therapeutic Medicine",
+          "journal::Environmental Science and Pollution Research",
+          "journal::Frontiers in Immunology",
+          "journal::Stem Cell Research & Therapy"
+        ],
+        "oof_auc": 0.5133,
+        "bootstrap95_ci": [
+          0.4775,
+          0.5487
+        ],
+        "fold_aucs": [
+          0.5344,
+          0.5158,
+          0.4979,
+          0.4887,
+          0.5298
+        ],
+        "note": "isolates the residual (year/pages/journal) signal once both the PDF-metadata channel and the file-size channel are removed"
+      },
+      "bytes_pages_detail": {
+        "median_bytes_pos": 2229706,
+        "median_bytes_neg": 1761293,
+        "median_pages_pos": 14.0,
+        "median_pages_neg": 15.0
+      },
+      "single_feature_auc": {
+        "year": {
+          "auc": 0.5393,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 2020.404,
+          "mean_neg": 2020.072
+        },
+        "log_pages": {
+          "auc": 0.4593,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 2.7464,
+          "mean_neg": 2.8351
+        },
+        "log_bytes": {
+          "auc": 0.5519,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 14.6032,
+          "mean_neg": 14.4362
+        },
+        "first2_retract_hits": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0
+        },
+        "title_has_retracted": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0
+        },
+        "producer_len": {
+          "auc": 0.5262,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 58.058,
+          "mean_neg": 51.788
+        },
+        "creator_len": {
+          "auc": 0.4673,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 23.164,
+          "mean_neg": 25.35
+        },
+        "meta_title_nonempty": {
+          "auc": 0.503,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.672,
+          "mean_neg": 0.666
+        },
+        "journal::Scientific Reports": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.108,
+          "mean_neg": 0.108
+        },
+        "journal::PLoS ONE": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.046,
+          "mean_neg": 0.046
+        },
+        "journal::Cell Death and Disease": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.028,
+          "mean_neg": 0.028
+        },
+        "journal::Journal of Experimental & Clinical Cancer Research": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.028,
+          "mean_neg": 0.028
+        },
+        "journal::Nature Communications": {
+          "auc": 0.499,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.024,
+          "mean_neg": 0.026
+        },
+        "journal::European review for medical and pharmacological sciences": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.024,
+          "mean_neg": 0.024
+        },
+        "journal::Nature": {
+          "auc": 0.499,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.02,
+          "mean_neg": 0.022
+        },
+        "journal::Cancer Cell International": {
+          "auc": 0.499,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.02,
+          "mean_neg": 0.022
+        },
+        "journal::Frontiers in Oncology": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.018,
+          "mean_neg": 0.018
+        },
+        "journal::Molecular Medicine Reports": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.018,
+          "mean_neg": 0.018
+        },
+        "journal::BMC Cancer": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.016,
+          "mean_neg": 0.016
+        },
+        "journal::Experimental and Therapeutic Medicine": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.014,
+          "mean_neg": 0.014
+        },
+        "journal::Environmental Science and Pollution Research": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.014,
+          "mean_neg": 0.014
+        },
+        "journal::Frontiers in Immunology": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.012,
+          "mean_neg": 0.012
+        },
+        "journal::Stem Cell Research & Therapy": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.012,
+          "mean_neg": 0.012
+        }
+      },
+      "gate": {
+        "full_auc_gt_060": false,
+        "any_single_auc_gt_065_or_lt_035": false,
+        "worst_single_auc": null,
+        "verdict": "PASS"
+      }
+    },
+    "B_natural_unstripped": {
+      "group": "B. watermark_stripped==False positives vs paired negatives",
+      "n_pos": 246,
+      "n_neg": 246,
+      "features": [
+        "year",
+        "log_pages",
+        "log_bytes",
+        "first2_retract_hits",
+        "title_has_retracted",
+        "producer_len",
+        "creator_len",
+        "meta_title_nonempty",
+        "journal::Scientific Reports",
+        "journal::PLoS ONE",
+        "journal::Cell Death and Disease",
+        "journal::Journal of Experimental & Clinical Cancer Research",
+        "journal::Nature Communications",
+        "journal::European review for medical and pharmacological sciences",
+        "journal::Nature",
+        "journal::Cancer Cell International",
+        "journal::Frontiers in Oncology",
+        "journal::Molecular Medicine Reports",
+        "journal::BMC Cancer",
+        "journal::Experimental and Therapeutic Medicine",
+        "journal::Environmental Science and Pollution Research",
+        "journal::Frontiers in Immunology",
+        "journal::Stem Cell Research & Therapy"
+      ],
+      "full_model": {
+        "oof_auc": 0.5315,
+        "bootstrap95_ci": [
+          0.4802,
+          0.5845
+        ],
+        "fold_aucs": [
+          0.4732,
+          0.5073,
+          0.5948,
+          0.5127,
+          0.5718
+        ],
+        "fold_auc_mean": 0.532,
+        "fold_auc_std": 0.0446
+      },
+      "desensitized_model_no_pdf_metadata": {
+        "dropped_features": [
+          "title_has_retracted",
+          "producer_len",
+          "creator_len",
+          "meta_title_nonempty"
+        ],
+        "kept_features": [
+          "year",
+          "log_pages",
+          "log_bytes",
+          "first2_retract_hits",
+          "journal::Scientific Reports",
+          "journal::PLoS ONE",
+          "journal::Cell Death and Disease",
+          "journal::Journal of Experimental & Clinical Cancer Research",
+          "journal::Nature Communications",
+          "journal::European review for medical and pharmacological sciences",
+          "journal::Nature",
+          "journal::Cancer Cell International",
+          "journal::Frontiers in Oncology",
+          "journal::Molecular Medicine Reports",
+          "journal::BMC Cancer",
+          "journal::Experimental and Therapeutic Medicine",
+          "journal::Environmental Science and Pollution Research",
+          "journal::Frontiers in Immunology",
+          "journal::Stem Cell Research & Therapy"
+        ],
+        "oof_auc": 0.435,
+        "bootstrap95_ci": [
+          0.3809,
+          0.4871
+        ],
+        "fold_aucs": [
+          0.4272,
+          0.4082,
+          0.4835,
+          0.3786,
+          0.4769
+        ]
+      },
+      "ablation_no_metadata_no_log_bytes": {
+        "dropped_features": [
+          "title_has_retracted",
+          "producer_len",
+          "creator_len",
+          "meta_title_nonempty",
+          "log_bytes"
+        ],
+        "kept_features": [
+          "year",
+          "log_pages",
+          "first2_retract_hits",
+          "journal::Scientific Reports",
+          "journal::PLoS ONE",
+          "journal::Cell Death and Disease",
+          "journal::Journal of Experimental & Clinical Cancer Research",
+          "journal::Nature Communications",
+          "journal::European review for medical and pharmacological sciences",
+          "journal::Nature",
+          "journal::Cancer Cell International",
+          "journal::Frontiers in Oncology",
+          "journal::Molecular Medicine Reports",
+          "journal::BMC Cancer",
+          "journal::Experimental and Therapeutic Medicine",
+          "journal::Environmental Science and Pollution Research",
+          "journal::Frontiers in Immunology",
+          "journal::Stem Cell Research & Therapy"
+        ],
+        "oof_auc": 0.4248,
+        "bootstrap95_ci": [
+          0.374,
+          0.4747
+        ],
+        "fold_aucs": [
+          0.385,
+          0.3821,
+          0.4554,
+          0.4475,
+          0.4556
+        ],
+        "note": "isolates the residual (year/pages/journal) signal once both the PDF-metadata channel and the file-size channel are removed"
+      },
+      "bytes_pages_detail": {
+        "median_bytes_pos": 1542329,
+        "median_bytes_neg": 1756445,
+        "median_pages_pos": 18.0,
+        "median_pages_neg": 18.0
+      },
+      "single_feature_auc": {
+        "year": {
+          "auc": 0.5371,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 2020.5894,
+          "mean_neg": 2020.2724
+        },
+        "log_pages": {
+          "auc": 0.4641,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 2.8983,
+          "mean_neg": 2.9826
+        },
+        "log_bytes": {
+          "auc": 0.4535,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 14.2918,
+          "mean_neg": 14.4728
+        },
+        "first2_retract_hits": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0
+        },
+        "title_has_retracted": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0
+        },
+        "producer_len": {
+          "auc": 0.3786,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 30.8374,
+          "mean_neg": 40.9919
+        },
+        "creator_len": {
+          "auc": 0.4427,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 19.626,
+          "mean_neg": 23.1707
+        },
+        "meta_title_nonempty": {
+          "auc": 0.437,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.5,
+          "mean_neg": 0.626
+        },
+        "journal::Scientific Reports": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.1138,
+          "mean_neg": 0.1138
+        },
+        "journal::PLoS ONE": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0935,
+          "mean_neg": 0.0935
+        },
+        "journal::Cell Death and Disease": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0122,
+          "mean_neg": 0.0122
+        },
+        "journal::Journal of Experimental & Clinical Cancer Research": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0041,
+          "mean_neg": 0.0041
+        },
+        "journal::Nature Communications": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0203,
+          "mean_neg": 0.0203
+        },
+        "journal::European review for medical and pharmacological sciences": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0
+        },
+        "journal::Nature": {
+          "auc": 0.498,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0407,
+          "mean_neg": 0.0447
+        },
+        "journal::Cancer Cell International": {
+          "auc": 0.498,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0122,
+          "mean_neg": 0.0163
+        },
+        "journal::Frontiers in Oncology": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0
+        },
+        "journal::Molecular Medicine Reports": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0041,
+          "mean_neg": 0.0041
+        },
+        "journal::BMC Cancer": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0122,
+          "mean_neg": 0.0122
+        },
+        "journal::Experimental and Therapeutic Medicine": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0081,
+          "mean_neg": 0.0081
+        },
+        "journal::Environmental Science and Pollution Research": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0041,
+          "mean_neg": 0.0041
+        },
+        "journal::Frontiers in Immunology": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0163,
+          "mean_neg": 0.0163
+        },
+        "journal::Stem Cell Research & Therapy": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0041,
+          "mean_neg": 0.0041
+        }
+      },
+      "gate": {
+        "full_auc_gt_060": false,
+        "any_single_auc_gt_065_or_lt_035": false,
+        "worst_single_auc": null,
+        "verdict": "PASS"
+      }
+    },
+    "C_stripped": {
+      "group": "C. watermark_stripped==True positives vs paired negatives",
+      "n_pos": 254,
+      "n_neg": 254,
+      "features": [
+        "year",
+        "log_pages",
+        "log_bytes",
+        "first2_retract_hits",
+        "title_has_retracted",
+        "producer_len",
+        "creator_len",
+        "meta_title_nonempty",
+        "journal::Scientific Reports",
+        "journal::PLoS ONE",
+        "journal::Cell Death and Disease",
+        "journal::Journal of Experimental & Clinical Cancer Research",
+        "journal::Nature Communications",
+        "journal::European review for medical and pharmacological sciences",
+        "journal::Nature",
+        "journal::Cancer Cell International",
+        "journal::Frontiers in Oncology",
+        "journal::Molecular Medicine Reports",
+        "journal::BMC Cancer",
+        "journal::Experimental and Therapeutic Medicine",
+        "journal::Environmental Science and Pollution Research",
+        "journal::Frontiers in Immunology",
+        "journal::Stem Cell Research & Therapy"
+      ],
+      "full_model": {
+        "oof_auc": 0.7169,
+        "bootstrap95_ci": [
+          0.6725,
+          0.7597
+        ],
+        "fold_aucs": [
+          0.7943,
+          0.6959,
+          0.674,
+          0.6943,
+          0.7456
+        ],
+        "fold_auc_mean": 0.7208,
+        "fold_auc_std": 0.0437
+      },
+      "desensitized_model_no_pdf_metadata": {
+        "dropped_features": [
+          "title_has_retracted",
+          "producer_len",
+          "creator_len",
+          "meta_title_nonempty"
+        ],
+        "kept_features": [
+          "year",
+          "log_pages",
+          "log_bytes",
+          "first2_retract_hits",
+          "journal::Scientific Reports",
+          "journal::PLoS ONE",
+          "journal::Cell Death and Disease",
+          "journal::Journal of Experimental & Clinical Cancer Research",
+          "journal::Nature Communications",
+          "journal::European review for medical and pharmacological sciences",
+          "journal::Nature",
+          "journal::Cancer Cell International",
+          "journal::Frontiers in Oncology",
+          "journal::Molecular Medicine Reports",
+          "journal::BMC Cancer",
+          "journal::Experimental and Therapeutic Medicine",
+          "journal::Environmental Science and Pollution Research",
+          "journal::Frontiers in Immunology",
+          "journal::Stem Cell Research & Therapy"
+        ],
+        "oof_auc": 0.6808,
+        "bootstrap95_ci": [
+          0.635,
+          0.7256
+        ],
+        "fold_aucs": [
+          0.7355,
+          0.7297,
+          0.6494,
+          0.6182,
+          0.6992
+        ]
+      },
+      "ablation_no_metadata_no_log_bytes": {
+        "dropped_features": [
+          "title_has_retracted",
+          "producer_len",
+          "creator_len",
+          "meta_title_nonempty",
+          "log_bytes"
+        ],
+        "kept_features": [
+          "year",
+          "log_pages",
+          "first2_retract_hits",
+          "journal::Scientific Reports",
+          "journal::PLoS ONE",
+          "journal::Cell Death and Disease",
+          "journal::Journal of Experimental & Clinical Cancer Research",
+          "journal::Nature Communications",
+          "journal::European review for medical and pharmacological sciences",
+          "journal::Nature",
+          "journal::Cancer Cell International",
+          "journal::Frontiers in Oncology",
+          "journal::Molecular Medicine Reports",
+          "journal::BMC Cancer",
+          "journal::Experimental and Therapeutic Medicine",
+          "journal::Environmental Science and Pollution Research",
+          "journal::Frontiers in Immunology",
+          "journal::Stem Cell Research & Therapy"
+        ],
+        "oof_auc": 0.489,
+        "bootstrap95_ci": [
+          0.4398,
+          0.5385
+        ],
+        "fold_aucs": [
+          0.5661,
+          0.5369,
+          0.4343,
+          0.4419,
+          0.4808
+        ],
+        "note": "isolates the residual (year/pages/journal) signal once both the PDF-metadata channel and the file-size channel are removed"
+      },
+      "bytes_pages_detail": {
+        "median_bytes_pos": 2861691,
+        "median_bytes_neg": 1767688,
+        "median_pages_pos": 12.0,
+        "median_pages_neg": 13.0
+      },
+      "single_feature_auc": {
+        "year": {
+          "auc": 0.5443,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 2020.2244,
+          "mean_neg": 2019.878
+        },
+        "log_pages": {
+          "auc": 0.4463,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 2.5993,
+          "mean_neg": 2.6923
+        },
+        "log_bytes": {
+          "auc": 0.6559,
+          "flag_gt_065": true,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 14.9049,
+          "mean_neg": 14.4007
+        },
+        "first2_retract_hits": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0
+        },
+        "title_has_retracted": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0
+        },
+        "producer_len": {
+          "auc": 0.6621,
+          "flag_gt_065": true,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 84.4213,
+          "mean_neg": 62.2441
+        },
+        "creator_len": {
+          "auc": 0.4886,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 26.5906,
+          "mean_neg": 27.4606
+        },
+        "meta_title_nonempty": {
+          "auc": 0.5669,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.8386,
+          "mean_neg": 0.7047
+        },
+        "journal::Scientific Reports": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.1024,
+          "mean_neg": 0.1024
+        },
+        "journal::PLoS ONE": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0
+        },
+        "journal::Cell Death and Disease": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0433,
+          "mean_neg": 0.0433
+        },
+        "journal::Journal of Experimental & Clinical Cancer Research": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0512,
+          "mean_neg": 0.0512
+        },
+        "journal::Nature Communications": {
+          "auc": 0.498,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0276,
+          "mean_neg": 0.0315
+        },
+        "journal::European review for medical and pharmacological sciences": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0472,
+          "mean_neg": 0.0472
+        },
+        "journal::Nature": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0,
+          "mean_neg": 0.0
+        },
+        "journal::Cancer Cell International": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0276,
+          "mean_neg": 0.0276
+        },
+        "journal::Frontiers in Oncology": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0354,
+          "mean_neg": 0.0354
+        },
+        "journal::Molecular Medicine Reports": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0315,
+          "mean_neg": 0.0315
+        },
+        "journal::BMC Cancer": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0197,
+          "mean_neg": 0.0197
+        },
+        "journal::Experimental and Therapeutic Medicine": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0197,
+          "mean_neg": 0.0197
+        },
+        "journal::Environmental Science and Pollution Research": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0236,
+          "mean_neg": 0.0236
+        },
+        "journal::Frontiers in Immunology": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0079,
+          "mean_neg": 0.0079
+        },
+        "journal::Stem Cell Research & Therapy": {
+          "auc": 0.5,
+          "flag_gt_065": false,
+          "flag_lt_035_reversed": false,
+          "mean_pos": 0.0197,
+          "mean_neg": 0.0197
+        }
+      },
+      "gate": {
+        "full_auc_gt_060": true,
+        "any_single_auc_gt_065_or_lt_035": true,
+        "worst_single_auc": 0.6621,
+        "verdict": "LEAK_SUSPECT"
+      }
+    }
+  },
+  "producer_creator_detail": {
+    "C_stripped": {
+      "positives": {
+        "n": 254,
+        "producer_empty": 14,
+        "producer_pikepdf_substring": 0,
+        "creator_empty": 18,
+        "producer_len_mean": 84.42,
+        "creator_len_mean": 26.59,
+        "top_producers": [
+          [
+            "Adobe PDF Library 15.0; modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+            29
+          ],
+          [
+            "Acrobat Distiller 10.0.0 (Windows); modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+            25
+          ],
+          [
+            "Adobe PDF Library 9.9; modified using iText® 5.5.13 ©2000-2018 iText Group NV (AGPL-version)",
+            25
+          ],
+          [
+            "Acrobat Distiller 10.1.5 (Windows); modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (AGPL-version)",
+            22
+          ],
+          [
+            "iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+            19
+          ],
+          [
+            "",
+            14
+          ],
+          [
+            "Acrobat Distiller 10.1.8 (Windows); modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+            14
+          ],
+          [
+            "Adobe PDF Library 15.0",
+            13
+          ]
+        ],
+        "top_creators": [
+          [
+            "Springer",
+            66
+          ],
+          [
+            "Arbortext Advanced Print Publisher 9.1.440/W Unicode",
+            59
+          ],
+          [
+            "Adobe InDesign CS5 (7.0.4)",
+            19
+          ],
+          [
+            "Adobe InDesign 15.0 (Windows)",
+            18
+          ],
+          [
+            "",
+            18
+          ],
+          [
+            "Adobe InDesign 15.1 (Windows)",
+            13
+          ],
+          [
+            "VTeX PDF Tools",
+            11
+          ],
+          [
+            "Adobe InDesign 18.3 (Windows)",
+            7
+          ]
+        ]
+      },
+      "paired_negatives": {
+        "n": 254,
+        "producer_empty": 5,
+        "producer_pikepdf_substring": 0,
+        "creator_empty": 9,
+        "producer_len_mean": 62.24,
+        "creator_len_mean": 27.46,
+        "top_producers": [
+          [
+            "Acrobat Distiller 10.1.5 (Windows); modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (AGPL-version)",
+            36
+          ],
+          [
+            "Adobe PDF Library 9.9; modified using iText® 5.5.13 ©2000-2018 iText Group NV (AGPL-version)",
+            18
+          ],
+          [
+            "Adobe PDF Library 15.0; modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+            17
+          ],
+          [
+            "Acrobat Distiller 10.0.0 (Windows); modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+            15
+          ],
+          [
+            "Skia/PDF m92",
+            14
+          ],
+          [
+            "Adobe PDF Library 15.0",
+            13
+          ],
+          [
+            "iText® 5.3.5 ©2000-2012 1T3XT BVBA (AGPL-version)",
+            10
+          ],
+          [
+            "Acrobat Distiller 11.0.9(Windows)",
+            9
+          ]
+        ],
+        "top_creators": [
+          [
+            "Arbortext Advanced Print Publisher 9.1.440/W Unicode",
+            57
+          ],
+          [
+            "Springer",
+            41
+          ],
+          [
+            "Chromium",
+            21
+          ],
+          [
+            "Adobe InDesign CS5 (7.0.4)",
+            20
+          ],
+          [
+            "LaTeX with hyperref package",
+            11
+          ],
+          [
+            "LaTeX with hyperref",
+            11
+          ],
+          [
+            "",
+            9
+          ],
+          [
+            "VTeX PDF Tools",
+            8
+          ]
+        ]
+      }
+    },
+    "B_unstripped": {
+      "positives": {
+        "n": 246,
+        "producer_empty": 9,
+        "producer_pikepdf_substring": 2,
+        "creator_empty": 17,
+        "producer_len_mean": 30.84,
+        "creator_len_mean": 19.63,
+        "top_producers": [
+          [
+            "Skia/PDF m92",
+            34
+          ],
+          [
+            "Skia/PDF m106",
+            16
+          ],
+          [
+            "Acrobat Distiller 8.1.0 (Windows)",
+            14
+          ],
+          [
+            "GPL Ghostscript 9.52",
+            10
+          ],
+          [
+            "",
+            9
+          ],
+          [
+            "Skia/PDF m123",
+            9
+          ],
+          [
+            "pdfTeX-1.40.21",
+            9
+          ],
+          [
+            "pdfTeX-1.40.17",
+            7
+          ]
+        ],
+        "top_creators": [
+          [
+            "Chromium",
+            63
+          ],
+          [
+            "LaTeX with hyperref package",
+            23
+          ],
+          [
+            "LaTeX with hyperref",
+            18
+          ],
+          [
+            "",
+            17
+          ],
+          [
+            "Elsevier",
+            13
+          ],
+          [
+            "Springer",
+            11
+          ],
+          [
+            "Arbortext Advanced Print Publisher 11.0.3521/W Unicode-x64",
+            7
+          ],
+          [
+            "PTC Arbortext Layout Developer 12.1.6180/W-x64",
+            5
+          ]
+        ]
+      },
+      "paired_negatives": {
+        "n": 246,
+        "producer_empty": 10,
+        "producer_pikepdf_substring": 2,
+        "creator_empty": 17,
+        "producer_len_mean": 40.99,
+        "creator_len_mean": 23.17,
+        "top_producers": [
+          [
+            "pdfTeX-1.40.21",
+            18
+          ],
+          [
+            "PDFlib+PDI 9.0.6 (C++/Win64)",
+            11
+          ],
+          [
+            "pdfTeX-1.40.25",
+            10
+          ],
+          [
+            "",
+            10
+          ],
+          [
+            "Adobe PDF Library 15.0; modified using iText® 5.3.5 ©2000-2012 1T3XT BVBA (SPRINGER SBM; licensed version)",
+            9
+          ],
+          [
+            "pdfTeX-1.40.17",
+            9
+          ],
+          [
+            "iText® 5.3.5 ©2000-2012 1T3XT BVBA (AGPL-version)",
+            8
+          ],
+          [
+            "Acrobat Distiller 8.1.0 (Windows)",
+            8
+          ]
+        ],
+        "top_creators": [
+          [
+            "Springer",
+            32
+          ],
+          [
+            "LaTeX with hyperref",
+            30
+          ],
+          [
+            "LaTeX with hyperref package",
+            21
+          ],
+          [
+            "",
+            17
+          ],
+          [
+            "Chromium",
+            12
+          ],
+          [
+            "Arbortext Advanced Print Publisher 11.0.3521/W Unicode-x64",
+            11
+          ],
+          [
+            "Arbortext Advanced Print Publisher 9.1.440/W Unicode",
+            8
+          ],
+          [
+            "LaTeX with hyperref package + hypdvips",
+            6
+          ]
+        ]
+      }
+    }
+  },
+  "elapsed_seconds": 6.4
+}

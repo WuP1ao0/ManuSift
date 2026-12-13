@@ -1,0 +1,81 @@
+{
+  "shard": "s3_clinical_epi",
+  "target_pos": 115,
+  "achieved_pos": 115,
+  "achieved_neg": 115,
+  "achieved_by_modality": {
+    "image_tamper": 20,
+    "image_reuse": 28,
+    "table_source_data": 20,
+    "text_papermill": 15,
+    "stats_inconsistency": 20,
+    "citation_metadata": 12
+  },
+  "achieved_by_method": {
+    "pilot_50_seed": 9,
+    "open_api": 36,
+    "lossless_watermark_strip": 70
+  },
+  "watermark_stripped_count": 70,
+  "with_companions_count": 3,
+  "top_journals": [
+    [
+      "Scientific Reports",
+      12
+    ],
+    [
+      "European review for medical and pharmacological sciences",
+      8
+    ],
+    [
+      "Cell Death and Disease",
+      6
+    ],
+    [
+      "Molecular Medicine Reports",
+      5
+    ],
+    [
+      "Cancer Cell International",
+      4
+    ],
+    [
+      "PLoS ONE",
+      4
+    ],
+    [
+      "BMC Cancer",
+      3
+    ],
+    [
+      "Frontiers in Pharmacology",
+      3
+    ],
+    [
+      "BMC Complementary Medicine and Therapies",
+      3
+    ],
+    [
+      "BMC Pregnancy and Childbirth",
+      3
+    ],
+    [
+      "Frontiers in Oncology",
+      3
+    ],
+    [
+      "BMC Oral Health",
+      2
+    ]
+  ],
+  "funnel": {
+    "pos_candidates_scanned": 360,
+    "not_oa": 53,
+    "pos_download_attempted": 307,
+    "pos_failed": 226,
+    "pos_clean_open_api": 21,
+    "pos_clean_lossless_watermark_strip": 47,
+    "neg_paired_tier1": 114,
+    "neg_paired_tier2": 1
+  }
+}

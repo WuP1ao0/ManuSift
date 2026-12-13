@@ -34,6 +34,7 @@ import { getUiCopy, getVerdictLabel } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type {
   BackendConnectionInfo,
+  EvidenceCoverageSummary,
   HealthResponse,
   ScreenResult,
   WorkbenchSettings,
@@ -48,6 +49,7 @@ export interface TitleBarProps {
   evidenceDrawerWidth?: number;
   activeFilename: string | null;
   activeVerdict: ScreenResult["verdict"] | null;
+  activeCoverage?: EvidenceCoverageSummary | null;
   isRunning: boolean;
   connecting: boolean;
   backendInfo: BackendConnectionInfo | null;
@@ -110,6 +112,7 @@ export function TitleBar({
   evidenceDrawerWidth,
   activeFilename,
   activeVerdict,
+  activeCoverage = null,
   isRunning,
   connecting,
   backendInfo,
@@ -221,12 +224,20 @@ export function TitleBar({
         : null;
   const resolvedCasRoot = health?.cas_root || backendInfo?.cas_root || "";
   const heavyModules = health?.heavy_modules_loaded ?? null;
-  const verdictDotClass = activeVerdict
-    ? VERDICT_DOT_CLASS[activeVerdict]
-    : null;
-  const verdictLabel = activeVerdict
-    ? getVerdictLabel(activeVerdict, lang)
-    : null;
+  const isClearanceWithheld =
+    activeVerdict === "clean" && Boolean(activeCoverage?.clearance_withheld);
+  const verdictDotClass = isClearanceWithheld
+    ? "bg-sev-medium"
+    : activeVerdict
+      ? VERDICT_DOT_CLASS[activeVerdict]
+      : null;
+  const verdictLabel = isClearanceWithheld
+    ? activeCoverage?.sufficiency_status === "partial_coverage"
+      ? copy.coverage.partialWithheld
+      : copy.coverage.insufficientWithheld
+    : activeVerdict
+      ? getVerdictLabel(activeVerdict, lang)
+      : null;
   const sidecarDotClass = connecting
     ? "bg-sev-medium"
     : isOnline
@@ -305,7 +316,7 @@ export function TitleBar({
           {activeFilename ? (
             <span
               title={activeFilename}
-              className="inline-flex max-w-[300px] shrink-0 items-center gap-1.5 rounded-md border border-border bg-muted px-2 py-0.5 text-[11.5px] leading-[1.35] text-foreground"
+              className="inline-flex max-w-[360px] shrink-0 items-center gap-1.5 rounded-md border border-border bg-muted px-2 py-0.5 text-[11.5px] leading-[1.35] text-foreground"
             >
               {!isRunning && verdictDotClass ? (
                 <span
@@ -320,13 +331,23 @@ export function TitleBar({
                 {activeFilename}
               </span>
               {!isRunning && verdictLabel ? (
-                <span className="shrink-0 border-l border-border pl-1.5 text-[10.5px] font-medium text-foreground-secondary">
+                <span
+                  data-testid={
+                    isClearanceWithheld ? "verdict-withheld-badge" : undefined
+                  }
+                  className="shrink-0 border-l border-border pl-1.5 text-[10.5px] font-medium text-foreground-secondary"
+                >
                   {verdictLabel}
                 </span>
               ) : null}
             </span>
           ) : !isRunning && verdictDotClass && verdictLabel ? (
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground-secondary">
+            <span
+              data-testid={
+                isClearanceWithheld ? "verdict-withheld-badge" : undefined
+              }
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground-secondary"
+            >
               <span
                 aria-hidden
                 className={cn("size-1.5 shrink-0 rounded-full", verdictDotClass)}

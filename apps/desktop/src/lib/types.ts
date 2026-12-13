@@ -29,7 +29,23 @@ export type ScreenRequest = Schemas["ScreenRequest"];
 export type JobCreatedResponse = Schemas["JobCreatedResponse"];
 export type JobSummary = Schemas["JobSummary"];
 export type CancelResponse = Schemas["CancelResponse"];
+export type EvidenceCoverageSummary = Schemas["EvidenceCoverageSummary"];
 export type ScreenResult = Schemas["ScreenResult"];
+
+export type VlmVisualCandidate = Schemas["VlmVisualCandidate"];
+export type VlmVisualAdjudication = Schemas["VlmVisualAdjudication"];
+export type VlmClassification = VlmVisualAdjudication["classification"];
+export type VlmAction = VlmVisualAdjudication["action"];
+export type VlmVerifyRequest = Schemas["VlmVerifyRequest"];
+export type VlmVerifyResponse = Schemas["VlmVerifyResponse"];
+
+export type CrossPaperMatch = Schemas["CrossPaperMatch"];
+export type CrossPaperCheckRequest = Schemas["CrossPaperCheckRequest"];
+export type CrossPaperCheckResponse = Schemas["CrossPaperCheckResponse"];
+
+export type CitedRetractionHit = Schemas["CitedRetractionHit"];
+export type CitationCheckRequest = Schemas["CitationCheckRequest"];
+export type CitationCheckResponse = Schemas["CitationCheckResponse"];
 
 export interface JobProgressEvent {
   event_type:

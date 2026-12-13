@@ -23,7 +23,13 @@ import {
   getSeverityLabel,
   getVerdictLabel,
 } from "./i18n";
-import type { Severity, UiLanguage, Verdict } from "./types";
+import type {
+  Severity,
+  UiLanguage,
+  Verdict,
+  VlmAction,
+  VlmClassification,
+} from "./types";
 
 interface BilingualPair {
   readonly zh: string;
@@ -283,6 +289,16 @@ const SCIENTIFIC_ACRONYM_CASE: Readonly<Record<string, string>> = {
   rng: "RNG",
   rms: "RMS",
   eof: "EOF",
+  vlm: "VLM",
+  api: "API",
+  rw: "RW",
+  tsv: "TSV",
+  xls: "XLS",
+  xlsm: "XLSM",
+  json: "JSON",
+  pubpeer: "PubPeer",
+  crossref: "Crossref",
+  sqlite: "SQLite",
 };
 
 function humanizeSnakeToken(raw: string): string {
@@ -3007,4 +3023,343 @@ export function localizeOfflineAnswer(
     .split("\n")
     .map((line) => mapper(line))
     .join("\n");
+}
+
+/* -------------------------------------------------------------------------- */
+/* 9. v0.3.2 Evidence Coverage, VLM Adjudication & Enrichment localizers      */
+/* -------------------------------------------------------------------------- */
+
+const MODALITY_MAP: Readonly<Record<string, BilingualPair>> = {
+  text_and_statistics: {
+    zh: "文本与统计",
+    en: "Text & Statistics",
+  },
+  text_layer: {
+    zh: "PDF 文本层",
+    en: "PDF Text Layer",
+  },
+  embedded_images: {
+    zh: "嵌入图像",
+    en: "Embedded Images",
+  },
+  pdf_tables: {
+    zh: "PDF 表格",
+    en: "PDF Tables",
+  },
+  companion_source_data: {
+    zh: "配套原始数据",
+    en: "Companion Source Data",
+  },
+  cross_paper_image_corpus: {
+    zh: "跨论文图像库",
+    en: "Cross-Paper Image Corpus",
+  },
+  online_retraction_and_pubpeer_lookup: {
+    zh: "在线撤稿与 PubPeer 核查",
+    en: "Online Retraction & PubPeer Lookup",
+  },
+  all_detectors: {
+    zh: "全部检测器",
+    en: "All Detectors",
+  },
+};
+
+export function localizeModality(modality: string, lang: UiLanguage): string {
+  const raw = (modality ?? "").trim();
+  if (!raw) {
+    return "";
+  }
+  const hit = MODALITY_MAP[raw.toLowerCase()];
+  if (hit) {
+    return hit[lang];
+  }
+  return humanizeSnakeToken(raw);
+}
+
+const TRUNCATION_FLAG_MAP: Readonly<Record<string, BilingualPair>> = {
+  truncated_rows: { zh: "行截断", en: "truncated rows" },
+  truncated_cols: { zh: "列截断", en: "truncated columns" },
+  truncated_sheets: { zh: "工作表截断", en: "truncated worksheets" },
+  deadline_hit: { zh: "触及超时上限", en: "time budget limit reached" },
+  streamed_no_highlights: {
+    zh: "流式解析未读取高亮样式",
+    en: "streamed without highlight styles",
+  },
+  highlights_unavailable: {
+    zh: "单元格高亮样式不可用",
+    en: "cell highlight styles unavailable",
+  },
+  fig_split_skipped: {
+    zh: "跳过按图号拆分工作表",
+    en: "figure-based sheet split skipped",
+  },
+  cells_truncated: { zh: "单元格数截断", en: "cells truncated" },
+  sheets_truncated: { zh: "工作表数截断", en: "worksheets truncated" },
+  sheets_truncated_workbooks: {
+    zh: "部分工作簿的工作表被截断",
+    en: "workbooks with truncated worksheets",
+  },
+  sheets_skipped: { zh: "部分工作表被跳过", en: "worksheets skipped" },
+  cells_skipped: { zh: "部分单元格被跳过", en: "cells skipped" },
+  rows_capped: { zh: "行数触及上限", en: "rows capped" },
+  budget_exceeded: { zh: "超出分析预算上限", en: "analysis budget exceeded" },
+  budget_exceeded_workbooks: {
+    zh: "部分工作簿超出分析预算",
+    en: "workbooks exceeded analysis budget",
+  },
+  budget_capped: { zh: "触及分析预算上限", en: "analysis budget capped" },
+  src_capped: {
+    zh: "原始数据比对数触及上限",
+    en: "source-data comparisons capped",
+  },
+  pdf_capped: {
+    zh: "PDF 表格比对数触及上限",
+    en: "PDF table comparisons capped",
+  },
+  truncated: { zh: "内容已截断", en: "truncated" },
+};
+
+function localizeTruncationFlags(rawFlags: string, lang: UiLanguage): string {
+  const parts = rawFlags
+    .split(/,\s*/)
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+  if (parts.length === 0) {
+    return lang === "zh" ? "内容已截断" : "truncated";
+  }
+  const sep = lang === "zh" ? "、" : ", ";
+  return parts
+    .map((flag) => {
+      const hit = TRUNCATION_FLAG_MAP[flag.toLowerCase()];
+      if (hit) {
+        return hit[lang];
+      }
+      return humanizeSnakeToken(flag).toLowerCase();
+    })
+    .join(sep);
+}
+
+const STATIC_COVERAGE_REASON_MAP: Readonly<Record<string, BilingualPair>> = {
+  low_or_missing_text_layer_possibly_scanned_pdf: {
+    zh: "PDF 文本层缺失或字符过少（疑似扫描件 PDF）",
+    en: "Low or missing PDF text layer (possibly a scanned PDF)",
+  },
+  no_substantial_embedded_raster_images: {
+    zh: "未提取到有效尺寸的嵌入光栅图像",
+    en: "No substantial embedded raster images extracted",
+  },
+  companion_tables_unextracted: {
+    zh: "已附加配套原始数据文件，但未能成功提取任何表格",
+    en: "Attached companion source-data files yielded no extracted tables",
+  },
+  no_companion_source_data_attached: {
+    zh: "未附加配套原始数据文件（如 .xlsx / .csv）",
+    en: "No companion source-data files attached",
+  },
+  offline_screening_cannot_verify_cross_paper_reuse_or_external_raw_data: {
+    zh: "离线排查无法核验跨论文复图或外部在线原始数据",
+    en: "Offline screening cannot verify cross-paper reuse or external online sources",
+  },
+  no_embedded_images_or_pdf_tables: {
+    zh: "未提取到嵌入图像或 PDF 表格",
+    en: "No embedded images or PDF tables extracted",
+  },
+  insufficient_evidence_for_reliable_screening: {
+    zh: "可核查证据不足，无法形成可靠排查结论",
+    en: "Insufficient evidence for reliable screening",
+  },
+};
+
+export function localizeCoverageReason(
+  reason: string,
+  lang: UiLanguage,
+): string {
+  const raw = (reason ?? "").trim();
+  if (!raw) {
+    return "";
+  }
+  const lower = raw.toLowerCase();
+  const exact = STATIC_COVERAGE_REASON_MAP[lower];
+  if (exact) {
+    return exact[lang];
+  }
+
+  // `detector_failures_present:<N>`
+  const detFailMatch = /^detector_failures_present:(\d+)$/i.exec(raw);
+  if (detFailMatch) {
+    const count = Number.parseInt(detFailMatch[1], 10);
+    if (lang === "zh") {
+      return `存在 ${count} 项检测器执行失败`;
+    }
+    return `${count} ${count === 1 ? "detector" : "detectors"} failed during screening`;
+  }
+
+  // `sole_modality_detector_failure:<modality>`
+  const soleFailMatch = /^sole_modality_detector_failure:(.+)$/i.exec(raw);
+  if (soleFailMatch) {
+    const modLabel = localizeModality(soleFailMatch[1], lang);
+    if (lang === "zh") {
+      return `唯一可用证据模态（${modLabel}）上的检测器执行失败`;
+    }
+    return `Detector failure on the sole available modality (${modLabel})`;
+  }
+
+  // `companion_data_truncated` / `companion_data_truncated:<flags>` / `companion_data_truncated:<detector>:<cap_key>`
+  if (
+    lower === "companion_data_truncated" ||
+    lower.startsWith("companion_data_truncated:")
+  ) {
+    const parts = raw.split(":");
+    if (parts.length >= 3) {
+      const det = parts[1].trim();
+      const capKey = parts.slice(2).join(":").trim();
+      const detLabel = getDetectorLabel(det, lang);
+      const flagsLabel = localizeTruncationFlags(capKey, lang);
+      return lang === "zh"
+        ? `配套原始数据在「${detLabel}」中触发截断或限额（${flagsLabel}）`
+        : `Companion source data truncated or capped in ${detLabel} (${flagsLabel})`;
+    }
+    if (parts.length === 2 && parts[1].trim()) {
+      const flagsLabel = localizeTruncationFlags(parts[1], lang);
+      return lang === "zh"
+        ? `配套原始数据存在截断或解析限额（${flagsLabel}）`
+        : `Companion source data truncated or capped (${flagsLabel})`;
+    }
+    return lang === "zh"
+      ? "配套原始数据存在截断或解析限额"
+      : "Companion source data truncated or capped";
+  }
+
+  // `pdf_text_truncated` / `pdf_text_truncated:<flags>` / `pdf_text_truncated:<detector>:<cap_key>`
+  if (
+    lower === "pdf_text_truncated" ||
+    lower.startsWith("pdf_text_truncated:")
+  ) {
+    const parts = raw.split(":");
+    if (parts.length >= 3) {
+      const det = parts[1].trim();
+      const capKey = parts.slice(2).join(":").trim();
+      const detLabel = getDetectorLabel(det, lang);
+      const flagsLabel = localizeTruncationFlags(capKey, lang);
+      return lang === "zh"
+        ? `PDF 文本/表格在「${detLabel}」中触发截断或限额（${flagsLabel}）`
+        : `PDF text or tables truncated or capped in ${detLabel} (${flagsLabel})`;
+    }
+    if (parts.length === 2 && parts[1].trim()) {
+      const flagsLabel = localizeTruncationFlags(parts[1], lang);
+      return lang === "zh"
+        ? `PDF 文本/表格存在截断或解析限额（${flagsLabel}）`
+        : `PDF text or tables truncated or capped (${flagsLabel})`;
+    }
+    return lang === "zh"
+      ? "PDF 文本或表格存在截断或解析限额"
+      : "PDF text or tables truncated or capped";
+  }
+
+  // Clean fallback: never leak raw snake_case tokens
+  if (raw.includes(":")) {
+    const segments = raw
+      .split(":")
+      .map((seg) => seg.trim())
+      .filter((seg) => seg.length > 0)
+      .map((seg) =>
+        seg.includes(",")
+          ? localizeTruncationFlags(seg, lang)
+          : localizeTechToken(seg, lang),
+      );
+    return segments.join(lang === "zh" ? "：" : ": ");
+  }
+  return localizeTechToken(raw, lang);
+}
+
+const VLM_CLASSIFICATION_MAP: Readonly<
+  Record<VlmClassification, BilingualPair>
+> = {
+  confirmed_experimental_duplication: {
+    zh: "确认为实验图像重复/复用",
+    en: "Confirmed Experimental Duplication",
+  },
+  confirmed_splicing_or_tampering: {
+    zh: "确认为图像拼接或篡改",
+    en: "Confirmed Splicing or Tampering",
+  },
+  benign_schematic_or_diagram: {
+    zh: "良性示意图或流程图",
+    en: "Benign Schematic or Diagram",
+  },
+  benign_colorbar_or_legend: {
+    zh: "良性色条或图例符号",
+    en: "Benign Colorbar or Legend",
+  },
+  benign_unrelated_similarity: {
+    zh: "良性无关相似",
+    en: "Benign Unrelated Similarity",
+  },
+  inconclusive: {
+    zh: "暂无法定论",
+    en: "Inconclusive",
+  },
+};
+
+export function localizeVlmClassification(
+  cls: VlmClassification,
+  lang: UiLanguage,
+): string {
+  const hit = VLM_CLASSIFICATION_MAP[cls];
+  if (hit) {
+    return hit[lang];
+  }
+  return humanizeSnakeToken(String(cls));
+}
+
+const VLM_ACTION_MAP: Readonly<Record<VlmAction, BilingualPair>> = {
+  promote_to_high: {
+    zh: "升级为高危",
+    en: "Promote to High",
+  },
+  keep_medium: {
+    zh: "维持中危",
+    en: "Keep Medium",
+  },
+  demote_to_info: {
+    zh: "降级为提示",
+    en: "Demote to Info",
+  },
+};
+
+export function localizeVlmAction(
+  action: VlmAction,
+  lang: UiLanguage,
+): string {
+  const hit = VLM_ACTION_MAP[action];
+  if (hit) {
+    return hit[lang];
+  }
+  return humanizeSnakeToken(String(action));
+}
+
+const CITATION_SOURCE_MAP: Readonly<Record<string, BilingualPair>> = {
+  local_rw_index: {
+    zh: "本地撤稿索引",
+    en: "Local Retraction Watch",
+  },
+  crossref_api: {
+    zh: "Crossref 在线接口",
+    en: "Crossref API",
+  },
+};
+
+export function localizeCitationSource(
+  source: string,
+  lang: UiLanguage,
+): string {
+  const raw = (source ?? "").trim();
+  if (!raw) {
+    return "";
+  }
+  const hit = CITATION_SOURCE_MAP[raw.toLowerCase()];
+  if (hit) {
+    return hit[lang];
+  }
+  return humanizeSnakeToken(raw);
 }

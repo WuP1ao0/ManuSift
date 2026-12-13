@@ -590,6 +590,61 @@ export function formatCompactMs(ms: number | null | undefined): string {
   return `${(ms / 1000).toFixed(2)} s`;
 }
 
+const EN_SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+export function formatShortDate(epochSec: number, lang: UiLanguage): string {
+  if (!Number.isFinite(epochSec) || epochSec <= 0) {
+    return "";
+  }
+  const ms = epochSec > 1e12 ? epochSec : epochSec * 1000;
+  const date = new Date(ms);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+  const now = new Date();
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+  if (sameDay) {
+    const hh = String(date.getHours()).padStart(2, "0");
+    const mm = String(date.getMinutes()).padStart(2, "0");
+    return `${hh}:${mm}`;
+  }
+  const month = date.getMonth();
+  const day = date.getDate();
+  if (lang === "zh") {
+    return `${month + 1}月${day}日`;
+  }
+  return `${EN_SHORT_MONTHS[month]} ${day}`;
+}
+
+export function formatPageBadge(
+  pageIndex: number,
+  pageCount: number,
+  lang: UiLanguage,
+): string {
+  const displayPage = Math.max(0, Math.trunc(pageIndex)) + 1;
+  const safeCount = Math.max(0, Math.trunc(pageCount));
+  if (lang === "zh") {
+    return `第 ${displayPage}/${safeCount} 页`;
+  }
+  return `p.${displayPage}/${safeCount}`;
+}
+
 export interface ScreeningSummaryCounts {
   ran: number;
   skipped: number;
@@ -699,6 +754,7 @@ export function formatAgentSummary(
 }
 
 export interface UiCopy {
+  readonly documentTitle: string;
   readonly titleBar: {
     readonly brand: string;
     readonly toggleCasesAria: string;
@@ -934,9 +990,289 @@ export interface UiCopy {
   };
   readonly verdict: Readonly<Record<Verdict, string>>;
   readonly severity: Readonly<Record<Severity, string>>;
+  readonly imageInspector: {
+    readonly inspectionModeAria: string;
+    readonly modeSideBySide: string;
+    readonly modeBlinkDiff: string;
+    readonly modeAbsDiff: string;
+    readonly modeOverlay: string;
+    readonly jumpToPageA: (pageLabel: string) => string;
+    readonly jumpToPageB: (pageLabel: string) => string;
+    readonly jumpToPage: (pageLabel: string) => string;
+    readonly jumpToPageTitle: (pageLabel: string) => string;
+    readonly algorithm: string;
+    readonly panelA: string;
+    readonly panelB: string;
+    readonly regionA: string;
+    readonly regionB: string;
+    readonly imgPrefix: (idx: number) => string;
+    readonly hamming: string;
+    readonly matches: string;
+    readonly inliers: string;
+    readonly ransac: string;
+    readonly transform: string;
+    readonly analysis: string;
+    readonly source: string;
+    readonly flaggedRegions: string;
+    readonly meanAbsDiff: string;
+    readonly identicalPixels: string;
+    readonly psnr: string;
+    readonly psnrExact: string;
+    readonly diffGrid: string;
+    readonly resampledB: string;
+    readonly coords: string;
+    readonly coordsTooltip: string;
+    readonly boxes: string;
+    readonly boxesTooltip: string;
+    readonly regionsButton: (count: number) => string;
+    readonly enhance: string;
+    readonly enhanceTooltip: string;
+    readonly resetView: string;
+    readonly resetViewTooltip: string;
+    readonly resetBoost: string;
+    readonly zoomIn: string;
+    readonly zoomOut: string;
+    readonly gain: string;
+    readonly gainAria: string;
+    readonly brightness: string;
+    readonly brightnessAria: string;
+    readonly contrast: string;
+    readonly contrastAria: string;
+    readonly grayscale: string;
+    readonly grayShort: string;
+    readonly invert: string;
+    readonly invertAria: string;
+    readonly heatmap: string;
+    readonly heatmapTint: string;
+    readonly heatmapOpacityAria: string;
+    readonly blinkInterval: string;
+    readonly blinkIntervalAria: string;
+    readonly pauseBlink: string;
+    readonly playBlink: string;
+    readonly frameA: string;
+    readonly frameB: string;
+    readonly alignB: string;
+    readonly holdSpaceToFlip: string;
+    readonly orientationOriginal: string;
+    readonly flipHorizontalTooltip: string;
+    readonly flipVerticalTooltip: string;
+    readonly rotate180Tooltip: string;
+    readonly blinkComparatorShowing: (panelLabel: string) => string;
+    readonly frameBadge: (frame: "A" | "B", mode: "space" | "auto" | "manual") => string;
+    readonly absDiffLabel: (gain: string, grayscale: boolean, heatmap: boolean) => string;
+    readonly backendOverlayLabel: string;
+    readonly calibratedFromTo: (original: string, finalSeverity: string) => string;
+    readonly calibrationConfirmed: (finalSeverity: string) => string;
+    readonly hoverHintPair: (minZoom: number, maxZoom: number) => string;
+    readonly hoverHintSingle: (minZoom: number, maxZoom: number) => string;
+    readonly pixelLabel: string;
+    readonly lumaLabel: string;
+    readonly loadingArtifact: string;
+    readonly artifactUnavailableTitle: string;
+    readonly artifactUnavailableHint: string;
+    readonly artifactLoadFailedTitle: string;
+    readonly artifactLoadFailedFallback: string;
+    readonly retry: string;
+    readonly missingPairTitle: string;
+    readonly missingPairHint: (location: string) => string;
+    readonly missingPairLocationFallback: string;
+    readonly missingRegionTitle: string;
+    readonly missingRegionHint: (location: string, canJump: boolean) => string;
+    readonly missingRegionLocationFallback: string;
+    readonly nonVisualFallback: string;
+    readonly metricLabels: {
+      readonly ela_global_std: string;
+      readonly ela_max_local_std: string;
+      readonly ghost_strength: string;
+      readonly anomalous_block_count: string;
+      readonly risk_score: string;
+      readonly threshold: string;
+    };
+  };
+  readonly pdfViewer: {
+    readonly prevPage: string;
+    readonly nextPage: string;
+    readonly pageLabel: string;
+    readonly pageInputAria: string;
+    readonly ofTotal: (count: number) => string;
+    readonly ofUnknown: string;
+    readonly go: string;
+    readonly dpiLabel: string;
+    readonly dpiAria: string;
+    readonly zoomOut: string;
+    readonly zoomIn: string;
+    readonly fit: string;
+    readonly resetZoomTooltip: string;
+    readonly noDocumentTitle: string;
+    readonly noDocumentHint: string;
+    readonly renderErrorTitle: (pageNum: number) => string;
+    readonly renderErrorFallback: string;
+    readonly retryRender: string;
+    readonly renderingPage: (pageNum: number, dpi: number) => string;
+    readonly reRendering: string;
+    readonly renderedPageAlt: (pageNum: number, dpi: number) => string;
+    readonly renderingFooter: (pageNum: number, dpi: number) => string;
+    readonly noPageRendered: string;
+    readonly highlightedRegionsAria: (count: number) => string;
+    readonly regionFallback: (index: number) => string;
+    readonly noHighlightsEmpty: string;
+  };
+  readonly tableViewer: {
+    readonly heading: string;
+    readonly tableCountSummary: (count: number, filename: string) => string;
+    readonly tableLabel: string;
+    readonly selectTablePlaceholder: string;
+    readonly optionDimensions: (rows: number, cols: number) => string;
+    readonly showingRows: (start: number, end: number, total: number) => string;
+    readonly showingRowsEmpty: string;
+    readonly rowsPerPage: (size: number) => string;
+    readonly prev: string;
+    readonly next: string;
+    readonly prevRowsAria: string;
+    readonly nextRowsAria: string;
+    readonly relationBannerAria: string;
+    readonly checkLabel: string;
+    readonly leftColumn: string;
+    readonly rightColumn: string;
+    readonly leftBadge: string;
+    readonly rightBadge: string;
+    readonly bothBadge: string;
+    readonly leftLegend: string;
+    readonly rightLegend: string;
+    readonly offsetLabel: string;
+    readonly ratioLabel: string;
+    readonly matchFractionLabel: string;
+    readonly pValueLabel: string;
+    readonly qBhLabel: string;
+    readonly patternLabel: string;
+    readonly sampleSizeLabel: string;
+    readonly jumpToLeftTable: (title: string) => string;
+    readonly jumpToRightTable: (title: string) => string;
+    readonly implicatedLeftColumnTitle: (col?: string) => string;
+    readonly comparedRightColumnTitle: (col?: string) => string;
+    readonly bothImplicatedColumnsTitle: string;
+    readonly noDocumentTitle: string;
+    readonly noDocumentHint: string;
+    readonly noTablesTitle: string;
+    readonly noTablesHint: (filename?: string | null) => string;
+    readonly loadErrorTitle: (title?: string | null) => string;
+    readonly loadErrorFallback: string;
+    readonly retry: string;
+    readonly loadingTable: (title?: string | null) => string;
+    readonly loadingInline: string;
+    readonly emptyRowsTitle: string;
+    readonly emptyRowsDetail: (title: string, colCount: number) => string;
+    readonly noTableSelected: string;
+  };
+  readonly statInspector: {
+    readonly locationLabel: string;
+    readonly jumpToPage: (pageLabel: string) => string;
+    readonly jumpToPageGeneric: string;
+    readonly calibratedFromTo: (original: string, finalSeverity: string) => string;
+    readonly confirmedSeverity: (severity: string) => string;
+    readonly verifyInAgent: string;
+    readonly reportedLabel: string;
+    readonly recomputedLabel: string;
+    readonly discrepancyLabel: string;
+    readonly significanceReversalTitle: string;
+    readonly decisionErrorBadge: string;
+    readonly reversalClaimedSig: (reported: string, recomputed: string) => string;
+    readonly reversalClaimedNonSig: (reported: string, recomputed: string) => string;
+    readonly reversalGeneric: (reported: string, recomputed: string) => string;
+    readonly significantTag: string;
+    readonly nonSignificantTag: string;
+    readonly alphaThresholdLabel: string;
+    readonly reportedMarkerTooltip: (val: string) => string;
+    readonly recomputedMarkerTooltip: (val: string) => string;
+    readonly reportedLegend: (val: string) => string;
+    readonly recomputedLegend: (val: string) => string;
+    readonly metricHeader: string;
+    readonly valueHeader: string;
+    readonly testTypeLabel: string;
+    readonly testStatisticLabel: string;
+    readonly dfLabel: string;
+    readonly sampleSizeLabel: string;
+    readonly sampleSizeShort: string;
+    readonly reportedVsRecomputedLabel: string;
+    readonly discrepancySignedLabel: string;
+    readonly verbatimReportedText: string;
+    readonly copy: string;
+    readonly copied: string;
+    readonly noVerbatimExcerpt: string;
+    readonly summaryPrefix: string;
+    readonly textForensicsKind: string;
+    readonly matchedSpanLabel: string;
+    readonly contextLabel: string;
+    readonly occurrencesLabel: (count: number) => string;
+    readonly noTextContext: string;
+    readonly metadataKind: string;
+    readonly suspiciousEditorBadge: string;
+    readonly suspiciousEditorTitle: string;
+    readonly metadataAnomalyTitle: string;
+    readonly pdfMetadataLabel: string;
+    readonly provenanceFieldHeader: string;
+    readonly recordedValueHeader: string;
+    readonly sourceFileLabel: string;
+    readonly metadataFieldLabel: string;
+    readonly valueLabel: string;
+    readonly detectorLabel: string;
+    readonly evidenceSummaryLabel: string;
+    readonly structuredEvidenceKind: string;
+    readonly evidenceAttributesHeading: (count: number) => string;
+    readonly attributeHeader: string;
+    readonly noStructuredAttributes: string;
+    readonly noAdditionalSummary: string;
+    readonly boolTrue: string;
+    readonly boolFalse: string;
+  };
+  readonly banners: {
+    readonly dismissNotification: string;
+    readonly unknownError: string;
+    readonly unavailable: string;
+    readonly connectionLost: string;
+    readonly hostBridgeError: string;
+    readonly unreachable: string;
+    readonly requestRejected: string;
+    readonly unableToOpenDialog: string;
+    readonly noErrorDetails: string;
+    readonly overviewFailed: (reason: string) => string;
+    readonly loadResultFailed: (jobId: string, reason: string) => string;
+    readonly jobFailed: (jobId: string) => string;
+    readonly jobCancelled: (jobId: string) => string;
+    readonly jobStreamError: (jobId: string, reason: string) => string;
+    readonly restartingSidecar: string;
+    readonly reconnectingBackend: string;
+    readonly backendResolveError: (reason: string) => string;
+    readonly backendHealthTimeout: (baseUrl: string, reason: string) => string;
+    readonly submitJobFailed: (reason: string) => string;
+    readonly cancelJobConfirmed: (jobId: string, cancelMs: number) => string;
+    readonly cancelJobRequested: (jobId: string) => string;
+    readonly cancelJobFailed: (reason: string) => string;
+    readonly unsupportedFileDropped: string;
+    readonly attachedSourceDataNeedPdf: (count: number) => string;
+    readonly dropStagedWhileRunning: string;
+    readonly dropWaitingBackend: string;
+    readonly dropAttachedAutoOff: string;
+    readonly browserModeNoNativeDialog: string;
+    readonly pdfPickerFailed: (reason: string) => string;
+    readonly companionPickerFailed: (reason: string) => string;
+    readonly cancelBeforeNewScreening: string;
+    readonly attachedRunningJobStream: (jobId: string) => string;
+    readonly historicalJobFailed: (jobId: string, filename: string, detail: string) => string;
+    readonly historicalJobCancelled: (jobId: string, filename: string) => string;
+    readonly agentQueryCancelled: string;
+    readonly agentStreamError: (reason: string) => string;
+    readonly findingNotInCurrentResult: (findingId: string) => string;
+    readonly siPageOutsideMainPdf: (pageLabel: string) => string;
+    readonly probeFailed: (detector: string, reason: string) => string;
+    readonly missingPdfPath: string;
+    readonly backendNotReady: string;
+    readonly verifyStatPrompt: (summary: string) => string;
+  };
 }
 
 const ZH_COPY: UiCopy = {
+  documentTitle: "ManuSift — 学术诚信取证工作台",
   titleBar: {
     brand: "ManuSift",
     toggleCasesAria: "切换案例侧边栏",
@@ -1190,9 +1526,318 @@ const ZH_COPY: UiCopy = {
     low: "低",
     info: "提示",
   },
+  imageInspector: {
+    inspectionModeAria: "图像比对模式",
+    modeSideBySide: "并排同步对比",
+    modeBlinkDiff: "闪烁对比",
+    modeAbsDiff: "像素差值 |A-B|",
+    modeOverlay: "匹配叠加",
+    jumpToPageA: (pageLabel) => `跳转至图 A（${pageLabel}）`,
+    jumpToPageB: (pageLabel) => `跳转至图 B（${pageLabel}）`,
+    jumpToPage: (pageLabel) => `跳转至 ${pageLabel}`,
+    jumpToPageTitle: (pageLabel) => `跳转至 ${pageLabel}`,
+    algorithm: "算法",
+    panelA: "图 A",
+    panelB: "图 B",
+    regionA: "区域 A",
+    regionB: "区域 B",
+    imgPrefix: (idx) => `图 #${idx}`,
+    hamming: "汉明距离",
+    matches: "匹配数",
+    inliers: "内点数",
+    ransac: "RANSAC",
+    transform: "变换",
+    analysis: "分析类型",
+    source: "来源",
+    flaggedRegions: "异常区域数",
+    meanAbsDiff: "平均 |A−B|",
+    identicalPixels: "一致像素 (Δ≤2)",
+    psnr: "PSNR",
+    psnrExact: "∞ dB（完全一致）",
+    diffGrid: "差分网格",
+    resampledB: "重采样 B",
+    coords: "坐标",
+    coordsTooltip: "切换像素坐标与 RGB 实时读数",
+    boxes: "标注框",
+    boxesTooltip: "切换异常区域标注框",
+    regionsButton: (count) => `异常区域 (${count})`,
+    enhance: "图像增强",
+    enhanceTooltip: "切换亮度、对比度与灰度增强控制",
+    resetView: "重置视图",
+    resetViewTooltip: "重置缩放与平移位置",
+    resetBoost: "重置增强",
+    zoomIn: "放大",
+    zoomOut: "缩小",
+    gain: "增益",
+    gainAria: "像素差值增益",
+    brightness: "亮度",
+    brightnessAria: "亮度调节",
+    contrast: "对比度",
+    contrastAria: "对比度调节",
+    grayscale: "灰度",
+    grayShort: "灰度",
+    invert: "反色",
+    invertAria: "反色显示",
+    heatmap: "热力图",
+    heatmapTint: "热力图着色",
+    heatmapOpacityAria: "热力图叠加不透明度",
+    blinkInterval: "切换间隔",
+    blinkIntervalAria: "闪烁切换间隔（毫秒）",
+    pauseBlink: "暂停闪烁",
+    playBlink: "播放闪烁",
+    frameA: "帧 A",
+    frameB: "帧 B",
+    alignB: "对齐图 B：",
+    holdSpaceToFlip: "按住空格切换",
+    orientationOriginal: "原始方向",
+    flipHorizontalTooltip: "水平翻转图 B",
+    flipVerticalTooltip: "垂直翻转图 B",
+    rotate180Tooltip: "旋转图 B 180°",
+    blinkComparatorShowing: (panelLabel) => `闪烁对比 — 当前显示 ${panelLabel}`,
+    frameBadge: (frame, mode) =>
+      `帧 ${frame}${mode === "space" ? "（空格）" : mode === "auto" ? " · 自动" : " · 手动"}`,
+    absDiffLabel: (gain, grayscale, heatmap) =>
+      `像素差值 |A − B| × ${gain}${grayscale ? "（灰度）" : ""}${heatmap ? "（热力图）" : ""}`,
+    backendOverlayLabel: "后端特征匹配叠加图",
+    calibratedFromTo: (original, finalSeverity) =>
+      `严重度已由 ${original} 校准为 ${finalSeverity}`,
+    calibrationConfirmed: (finalSeverity) => `校准确认严重度：${finalSeverity}`,
+    hoverHintPair: (minZoom, maxZoom) =>
+      `悬停画布同步查看像素坐标与 RGB 读数 · 滚轮缩放（${minZoom}×–${maxZoom}×）· 拖拽平移`,
+    hoverHintSingle: (minZoom, maxZoom) =>
+      `悬停图像查看像素坐标与 RGB 读数 · 滚轮缩放（${minZoom}×–${maxZoom}×）· 拖拽平移`,
+    pixelLabel: "像素",
+    lumaLabel: "亮度 Y",
+    loadingArtifact: "正在加载受保护的 CAS 图像产物…",
+    artifactUnavailableTitle: "图像产物不可用",
+    artifactUnavailableHint:
+      "该子图未附带提取的 CAS 光栅图像，请点击上方页码跳转按钮直接查看渲染后的 PDF 页面。",
+    artifactLoadFailedTitle: "图像产物加载失败",
+    artifactLoadFailedFallback: "加载图像产物失败",
+    retry: "重试",
+    missingPairTitle: "未附带提取的图像对产物",
+    missingPairHint: (location) =>
+      `该发现指向「${location}」，但未缓存 CAS 光栅图像。请点击上方页码跳转按钮直接核查原始 PDF 页面。`,
+    missingPairLocationFallback: "该图像对",
+    missingRegionTitle: "未附带提取的图像产物",
+    missingRegionHint: (location, canJump) =>
+      `上方取证指标对应「${location}」。${canJump ? "请点击“跳转至页面”按钮查看渲染后的 PDF 原页。" : ""}`,
+    missingRegionLocationFallback: "该图像",
+    nonVisualFallback: "该取证发现不包含图像取证视觉产物。",
+    metricLabels: {
+      ela_global_std: "ELA 全局标准差",
+      ela_max_local_std: "ELA 最大局部标准差",
+      ghost_strength: "JPEG 重影强度",
+      anomalous_block_count: "异常区块数",
+      risk_score: "风险评分",
+      threshold: "阈值",
+    },
+  },
+  pdfViewer: {
+    prevPage: "上一页",
+    nextPage: "下一页",
+    pageLabel: "页码",
+    pageInputAria: "输入跳转页码",
+    ofTotal: (count) => `共 ${count} 页`,
+    ofUnknown: "共 — 页",
+    go: "跳转",
+    dpiLabel: "DPI",
+    dpiAria: "渲染 DPI 分辨率",
+    zoomOut: "缩小",
+    zoomIn: "放大",
+    fit: "适应",
+    resetZoomTooltip: "重置缩放至 100%",
+    noDocumentTitle: "尚未加载文档",
+    noDocumentHint:
+      "请先选择 PDF 并运行排查 — 渲染后的论文页面将按需逐页展示于此。",
+    renderErrorTitle: (pageNum) => `无法渲染第 ${pageNum} 页`,
+    renderErrorFallback: "渲染该页面失败。",
+    retryRender: "重新渲染",
+    renderingPage: (pageNum, dpi) => `正在以 ${dpi} DPI 渲染第 ${pageNum} 页…`,
+    reRendering: "正在重新渲染…",
+    renderedPageAlt: (pageNum, dpi) => `以 ${dpi} DPI 渲染的第 ${pageNum} 页 PDF`,
+    renderingFooter: (pageNum, dpi) => `正在渲染第 ${pageNum} 页 @ ${dpi} DPI…`,
+    noPageRendered: "尚未渲染页面",
+    highlightedRegionsAria: (count) => `${count} 处高亮异常区域`,
+    regionFallback: (index) => `区域 ${index}`,
+    noHighlightsEmpty: "当前页无异常标注框",
+  },
+  tableViewer: {
+    heading: "原始数据表",
+    tableCountSummary: (count, filename) => `共 ${count} 张表 · ${filename}`,
+    tableLabel: "表格",
+    selectTablePlaceholder: "选择数据表…",
+    optionDimensions: (rows, cols) => `${rows} 行 × ${cols} 列`,
+    showingRows: (start, end, total) => `显示第 ${start}–${end} 行，共 ${total} 行`,
+    showingRowsEmpty: "显示第 0–0 行，共 0 行",
+    rowsPerPage: (size) => `每页 ${size} 行`,
+    prev: "上一页",
+    next: "下一页",
+    prevRowsAria: "上一页数据行",
+    nextRowsAria: "下一页数据行",
+    relationBannerAria: "表格关系取证证据",
+    checkLabel: "检验类型",
+    leftColumn: "左列",
+    rightColumn: "右列",
+    leftBadge: "左列",
+    rightBadge: "右列",
+    bothBadge: "左 + 右列",
+    leftLegend: "左列（涉事列）",
+    rightLegend: "右列（比对列）",
+    offsetLabel: "偏移量",
+    ratioLabel: "比例",
+    matchFractionLabel: "匹配率",
+    pValueLabel: "p 值",
+    qBhLabel: "BH q 值",
+    patternLabel: "模式",
+    sampleSizeLabel: "样本量",
+    jumpToLeftTable: (title) => `跳转至左表（${title}）`,
+    jumpToRightTable: (title) => `跳转至右表（${title}）`,
+    implicatedLeftColumnTitle: (col) =>
+      col ? `涉事左列（${col}）` : "涉事左列",
+    comparedRightColumnTitle: (col) =>
+      col ? `比对右列（${col}）` : "比对右列",
+    bothImplicatedColumnsTitle: "同时涉及左列与右列",
+    noDocumentTitle: "尚未加载文档",
+    noDocumentHint:
+      "请先选择 PDF 并运行排查 — 提取的原始数据表与 PDF 表格将分页展示于此。",
+    noTablesTitle: "未提取到表格",
+    noTablesHint: (filename) =>
+      `该论文${filename ? `（${filename}）` : ""}未提取到任何表格数据，PDF 与配套原始数据中暂无表格关系可供核查。`,
+    loadErrorTitle: (title) => `无法加载${title ? `「${title}」` : "该表格"}`,
+    loadErrorFallback: "加载表格数据切片失败。",
+    retry: "重试",
+    loadingTable: (title) => `正在加载${title ? `「${title}」` : "表格"}…`,
+    loadingInline: "加载中…",
+    emptyRowsTitle: "该表格无数据行",
+    emptyRowsDetail: (title, colCount) => `${title} 报告为 0 行 × ${colCount} 列。`,
+    noTableSelected: "未选择任何表格。",
+  },
+  statInspector: {
+    locationLabel: "位置",
+    jumpToPage: (pageLabel) => `跳转至 ${pageLabel}`,
+    jumpToPageGeneric: "跳转至所在页",
+    calibratedFromTo: (original, finalSeverity) =>
+      `严重度已由 ${original} 校准为 ${finalSeverity}`,
+    confirmedSeverity: (severity) => `已确认严重度：${severity}`,
+    verifyInAgent: "在助手中复算验证",
+    reportedLabel: "报告值",
+    recomputedLabel: "复算值",
+    discrepancyLabel: "差异 |Δ|",
+    significanceReversalTitle: "显著性反转警告（α = 0.05 判定错误）",
+    decisionErrorBadge: "判定错误",
+    reversalClaimedSig: (reported, recomputed) =>
+      `论文报告结果具有统计显著性（p = ${reported} < 0.05），但独立复算结果为不显著（p = ${recomputed} ≥ 0.05）。`,
+    reversalClaimedNonSig: (reported, recomputed) =>
+      `论文报告结果为不显著（p = ${reported} ≥ 0.05），但独立复算结果具有统计显著性（p = ${recomputed} < 0.05）。`,
+    reversalGeneric: (reported, recomputed) =>
+      `报告统计量（${reported}）与复算值（${recomputed}）跨越了 α = 0.05 显著性阈值。`,
+    significantTag: "p < 0.05（显著）",
+    nonSignificantTag: "p ≥ 0.05（不显著）",
+    alphaThresholdLabel: "α = 0.05 显著性阈值",
+    reportedMarkerTooltip: (val) => `报告值：${val}`,
+    recomputedMarkerTooltip: (val) => `复算值：${val}`,
+    reportedLegend: (val) => `报告值 (${val})`,
+    recomputedLegend: (val) => `复算值 (${val})`,
+    metricHeader: "指标",
+    valueHeader: "数值",
+    testTypeLabel: "检验类型",
+    testStatisticLabel: "检验统计量",
+    dfLabel: "自由度",
+    sampleSizeLabel: "样本量",
+    sampleSizeShort: "样本量 (N)",
+    reportedVsRecomputedLabel: "报告值 → 复算值",
+    discrepancySignedLabel: "差异（有符号 / |Δ|）",
+    verbatimReportedText: "原文统计表述",
+    copy: "复制",
+    copied: "已复制",
+    noVerbatimExcerpt: "未记录原文统计摘录。",
+    summaryPrefix: "摘要：",
+    textForensicsKind: "文本取证",
+    matchedSpanLabel: "命中片段",
+    contextLabel: "上下文",
+    occurrencesLabel: (count) => `出现 ${count} 次`,
+    noTextContext: "未捕获文本上下文。",
+    metadataKind: "PDF 元数据",
+    suspiciousEditorBadge: "可疑编辑软件",
+    suspiciousEditorTitle: "检测到可疑编辑/制图软件痕迹",
+    metadataAnomalyTitle: "检测到 PDF 元数据溯源异常",
+    pdfMetadataLabel: "PDF 元数据",
+    provenanceFieldHeader: "溯源字段",
+    recordedValueHeader: "记录值",
+    sourceFileLabel: "源文件",
+    metadataFieldLabel: "元数据字段",
+    valueLabel: "数值",
+    detectorLabel: "检测器",
+    evidenceSummaryLabel: "证据摘要",
+    structuredEvidenceKind: "结构化证据",
+    evidenceAttributesHeading: (count) => `证据属性（${count}）`,
+    attributeHeader: "属性",
+    noStructuredAttributes: "该发现未记录结构化证据属性。",
+    noAdditionalSummary: "暂无更多证据摘要。",
+    boolTrue: "是",
+    boolFalse: "否",
+  },
+  banners: {
+    dismissNotification: "关闭通知",
+    unknownError: "未知错误",
+    unavailable: "暂不可用",
+    connectionLost: "连接已断开",
+    hostBridgeError: "宿主桥接异常",
+    unreachable: "无法访问",
+    requestRejected: "请求被拒绝",
+    unableToOpenDialog: "无法打开文件对话框",
+    noErrorDetails: "未记录错误详情。",
+    overviewFailed: (reason) => `已加载排查发现，但文档概览获取失败：${reason}`,
+    loadResultFailed: (jobId, reason) => `加载任务 ${jobId} 的排查结果失败：${reason}`,
+    jobFailed: (jobId) => `排查任务 ${jobId} 执行失败。`,
+    jobCancelled: (jobId) => `排查任务 ${jobId} 已取消。`,
+    jobStreamError: (jobId, reason) => `任务 ${jobId} 事件流异常：${reason}`,
+    restartingSidecar: "正在重启本地 ManuSift 后端服务…",
+    reconnectingBackend: "正在重新连接 ManuSift 后端服务…",
+    backendResolveError: (reason) => `无法解析后端连接信息：${reason}`,
+    backendHealthTimeout: (baseUrl, reason) =>
+      `后端 ${baseUrl} 未响应 /health 健康检查（${reason}）。`,
+    submitJobFailed: (reason) => `提交排查任务失败：${reason}`,
+    cancelJobConfirmed: (jobId, cancelMs) =>
+      `已取消任务 ${jobId}（${Math.round(cancelMs)} ms）。`,
+    cancelJobRequested: (jobId) => `已请求取消任务 ${jobId}。`,
+    cancelJobFailed: (reason) => `取消请求失败：${reason}`,
+    unsupportedFileDropped:
+      "不支持的文件类型。请拖入 .pdf 论文文件，和/或 .xlsx、.xls、.csv 原始数据文件。",
+    attachedSourceDataNeedPdf: (count) =>
+      `已附加 ${count} 个原始数据文件。请拖入或选择论文 PDF 以开始排查。`,
+    dropStagedWhileRunning:
+      "当前已有排查任务在运行，拖入的文件已暂存至底部输入框，待当前任务完成后可启动。",
+    dropWaitingBackend: "已附加拖入的文件，正在等待本地后端完成连接。",
+    dropAttachedAutoOff:
+      "已附加拖入的文件。设置中已关闭“拖入后自动排查”，准备好后请点击“开始排查”。",
+    browserModeNoNativeDialog:
+      "浏览器模式无法打开系统原生文件路径选择框，请直接在底部“路径”输入框中粘贴本地 PDF 路径。",
+    pdfPickerFailed: (reason) => `PDF 文件选择失败：${reason}`,
+    companionPickerFailed: (reason) => `原始数据文件选择失败：${reason}`,
+    cancelBeforeNewScreening:
+      "当前有排查任务正在运行，请先取消后再新建排查，或直接拖入文件暂存下一次排查。",
+    attachedRunningJobStream: (jobId) => `已连接到运行中任务 ${jobId} 的实时进度流。`,
+    historicalJobFailed: (jobId, filename, detail) =>
+      `任务 ${jobId}（${filename}）执行失败：${detail}`,
+    historicalJobCancelled: (jobId, filename) =>
+      `任务 ${jobId}（${filename}）已取消，暂无排查结果。`,
+    agentQueryCancelled: "已取消本次取证调查查询。",
+    agentStreamError: (reason) => `取证调查流式响应异常：${reason}`,
+    findingNotInCurrentResult: (findingId) =>
+      `发现 ${findingId} 不在当前排查结果中（可能来自定向探针）。`,
+    siPageOutsideMainPdf: (pageLabel) =>
+      `该证据指向补充材料（${pageLabel}），超出主论文 PDF 页码范围。`,
+    probeFailed: (detector, reason) => `定向探针「${detector}」运行失败：${reason}`,
+    missingPdfPath: "请先选择或输入待排查的论文 PDF 路径。",
+    backendNotReady: "本地取证后端尚未就绪，请稍候重试。",
+    verifyStatPrompt: (summary) => `请使用只读统计复算工具核验该统计异常：${summary}`,
+  },
 };
 
 const EN_COPY: UiCopy = {
+  documentTitle: "ManuSift — Forensic Paper Integrity Workbench",
   titleBar: {
     brand: "ManuSift",
     toggleCasesAria: "Toggle cases sidebar",
@@ -1456,6 +2101,323 @@ const EN_COPY: UiCopy = {
     medium: "MEDIUM",
     low: "LOW",
     info: "INFO",
+  },
+  imageInspector: {
+    inspectionModeAria: "Inspection mode",
+    modeSideBySide: "Side-by-Side Sync",
+    modeBlinkDiff: "Blink-Diff",
+    modeAbsDiff: "Pixel |A-B| Diff",
+    modeOverlay: "Match Overlay",
+    jumpToPageA: (pageLabel) => `Jump to Page A (${pageLabel})`,
+    jumpToPageB: (pageLabel) => `Jump to Page B (${pageLabel})`,
+    jumpToPage: (pageLabel) => `Jump to ${pageLabel}`,
+    jumpToPageTitle: (pageLabel) => `Jump to ${pageLabel}`,
+    algorithm: "Algorithm",
+    panelA: "Panel A",
+    panelB: "Panel B",
+    regionA: "Region A",
+    regionB: "Region B",
+    imgPrefix: (idx) => `Img #${idx}`,
+    hamming: "Hamming",
+    matches: "Matches",
+    inliers: "Inliers",
+    ransac: "RANSAC",
+    transform: "Transform",
+    analysis: "Analysis",
+    source: "Source",
+    flaggedRegions: "Flagged Regions",
+    meanAbsDiff: "Mean |A−B|",
+    identicalPixels: "Identical Pixels (Δ≤2)",
+    psnr: "PSNR",
+    psnrExact: "∞ dB (exact)",
+    diffGrid: "Diff Grid",
+    resampledB: "Resampled B",
+    coords: "Coords",
+    coordsTooltip: "Toggle pixel coordinate & RGB readout",
+    boxes: "Boxes",
+    boxesTooltip: "Toggle bounding boxes",
+    regionsButton: (count) => `Regions (${count})`,
+    enhance: "Enhance",
+    enhanceTooltip: "Toggle contrast, brightness, and grayscale boost",
+    resetView: "Reset View",
+    resetViewTooltip: "Reset zoom and pan",
+    resetBoost: "Reset Boost",
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
+    gain: "Gain",
+    gainAria: "Pixel difference gain",
+    brightness: "Brightness",
+    brightnessAria: "Brightness boost",
+    contrast: "Contrast",
+    contrastAria: "Contrast boost",
+    grayscale: "Grayscale",
+    grayShort: "Gray",
+    invert: "Invert",
+    invertAria: "Invert colors",
+    heatmap: "Heatmap",
+    heatmapTint: "Heatmap Tint",
+    heatmapOpacityAria: "Heatmap overlay opacity",
+    blinkInterval: "Blink interval",
+    blinkIntervalAria: "Blink interval in milliseconds",
+    pauseBlink: "Pause Blink",
+    playBlink: "Play Blink",
+    frameA: "Frame A",
+    frameB: "Frame B",
+    alignB: "Align B:",
+    holdSpaceToFlip: "Hold Space to flip",
+    orientationOriginal: "Original orientation",
+    flipHorizontalTooltip: "Flip Panel B horizontally",
+    flipVerticalTooltip: "Flip Panel B vertically",
+    rotate180Tooltip: "Rotate Panel B 180°",
+    blinkComparatorShowing: (panelLabel) => `Blink Comparator — Showing ${panelLabel}`,
+    frameBadge: (frame, mode) =>
+      `FRAME ${frame}${mode === "space" ? " (SPACE)" : mode === "auto" ? " · AUTO" : " · MANUAL"}`,
+    absDiffLabel: (gain, grayscale, heatmap) =>
+      `Pixel Abs-Diff |A − B| × ${gain}${grayscale ? " (Grayscale)" : ""}${heatmap ? " (Heatmap)" : ""}`,
+    backendOverlayLabel: "Backend Match Overlay Artifact",
+    calibratedFromTo: (original, finalSeverity) =>
+      `Calibrated from ${original} to ${finalSeverity}`,
+    calibrationConfirmed: (finalSeverity) => `Calibration confirmed ${finalSeverity}`,
+    hoverHintPair: (minZoom, maxZoom) =>
+      `Hover over canvas for synced pixel coordinates & RGB readout · Scroll to zoom (${minZoom}×–${maxZoom}×) · Drag to pan`,
+    hoverHintSingle: (minZoom, maxZoom) =>
+      `Hover over image for pixel coordinates & RGB · Scroll to zoom (${minZoom}×–${maxZoom}×) · Drag to pan`,
+    pixelLabel: "Pixel",
+    lumaLabel: "Luma",
+    loadingArtifact: "Loading authenticated CAS artifact…",
+    artifactUnavailableTitle: "Artifact image unavailable",
+    artifactUnavailableHint:
+      "No extracted CAS raster was attached for this panel. Use the page jump control to inspect the rendered PDF page directly.",
+    artifactLoadFailedTitle: "Failed to load image artifact",
+    artifactLoadFailedFallback: "Failed to load artifact",
+    retry: "Retry",
+    missingPairTitle: "Extracted image pair artifacts not attached",
+    missingPairHint: (location) =>
+      `This finding references ${location} without cached CAS raster blobs. Use the page jump buttons above to inspect the source PDF pages directly.`,
+    missingPairLocationFallback: "image pair",
+    missingRegionTitle: "Extracted figure artifact not attached",
+    missingRegionHint: (location, canJump) =>
+      `Forensic metrics above were computed for ${location}.${canJump ? " Use Jump to Page to inspect the rendered PDF page." : ""}`,
+    missingRegionLocationFallback: "this figure",
+    nonVisualFallback: "This finding does not carry visual image-forensics artifacts.",
+    metricLabels: {
+      ela_global_std: "ELA Global Std",
+      ela_max_local_std: "ELA Max Local Std",
+      ghost_strength: "JPEG Ghost Strength",
+      anomalous_block_count: "Anomalous Blocks",
+      risk_score: "Risk Score",
+      threshold: "Threshold",
+    },
+  },
+  pdfViewer: {
+    prevPage: "Previous page",
+    nextPage: "Next page",
+    pageLabel: "Page",
+    pageInputAria: "Jump to page",
+    ofTotal: (count) => `of ${count}`,
+    ofUnknown: "of —",
+    go: "Go",
+    dpiLabel: "DPI",
+    dpiAria: "Render DPI",
+    zoomOut: "Zoom out",
+    zoomIn: "Zoom in",
+    fit: "Fit",
+    resetZoomTooltip: "Reset zoom to 100%",
+    noDocumentTitle: "No document loaded",
+    noDocumentHint:
+      "Select a PDF and run screening first — rendered pages will appear here on demand, page by page.",
+    renderErrorTitle: (pageNum) => `Couldn’t render page ${pageNum}`,
+    renderErrorFallback: "Failed to render this page.",
+    retryRender: "Retry render",
+    renderingPage: (pageNum, dpi) => `Rendering page ${pageNum} at ${dpi} DPI…`,
+    reRendering: "Re-rendering…",
+    renderedPageAlt: (pageNum, dpi) => `PDF page ${pageNum} rendered at ${dpi} DPI`,
+    renderingFooter: (pageNum, dpi) => `rendering page ${pageNum} @ ${dpi} DPI…`,
+    noPageRendered: "No page rendered",
+    highlightedRegionsAria: (count) =>
+      `${count} highlighted ${count === 1 ? "region" : "regions"}`,
+    regionFallback: (index) => `region ${index}`,
+    noHighlightsEmpty: "No highlighted regions on this page",
+  },
+  tableViewer: {
+    heading: "Source Data Tables",
+    tableCountSummary: (count, filename) =>
+      `${count} ${count === 1 ? "table" : "tables"} · ${filename}`,
+    tableLabel: "Table",
+    selectTablePlaceholder: "Select a table…",
+    optionDimensions: (rows, cols) => `${rows} rows × ${cols} cols`,
+    showingRows: (start, end, total) => `Showing rows ${start}–${end} of ${total}`,
+    showingRowsEmpty: "Showing rows 0–0 of 0",
+    rowsPerPage: (size) => `${size} per page`,
+    prev: "Prev",
+    next: "Next",
+    prevRowsAria: "Previous rows",
+    nextRowsAria: "Next rows",
+    relationBannerAria: "Table relation evidence",
+    checkLabel: "Check",
+    leftColumn: "Left Column",
+    rightColumn: "Right Column",
+    leftBadge: "Left",
+    rightBadge: "Right",
+    bothBadge: "Left + Right",
+    leftLegend: "left column",
+    rightLegend: "right column",
+    offsetLabel: "Offset",
+    ratioLabel: "Ratio",
+    matchFractionLabel: "Match",
+    pValueLabel: "p-value",
+    qBhLabel: "q_bh",
+    patternLabel: "Pattern",
+    sampleSizeLabel: "Sample Size",
+    jumpToLeftTable: (title) => `Jump to left table (${title})`,
+    jumpToRightTable: (title) => `Jump to right table (${title})`,
+    implicatedLeftColumnTitle: (col) =>
+      col ? `Implicated left column (${col})` : "Left (implicated) column",
+    comparedRightColumnTitle: (col) =>
+      col ? `Compared right column (${col})` : "Right (compared) column",
+    bothImplicatedColumnsTitle: "Both implicated columns",
+    noDocumentTitle: "No document loaded",
+    noDocumentHint:
+      "Select a PDF and run screening first — extracted source-data tables will appear here, page by page.",
+    noTablesTitle: "No tables found",
+    noTablesHint: (filename) =>
+      `This paper has no extracted tables${filename ? ` (${filename})` : ""}. Table-relation checks have nothing to inspect in the PDF or its companion source-data files.`,
+    loadErrorTitle: (title) => `Couldn’t load ${title || "this table"}`,
+    loadErrorFallback: "Failed to load this table slice.",
+    retry: "Retry",
+    loadingTable: (title) => `Loading ${title || "table"}…`,
+    loadingInline: "Loading…",
+    emptyRowsTitle: "This table has no rows",
+    emptyRowsDetail: (title, colCount) =>
+      `${title} reported 0 rows × ${colCount} columns.`,
+    noTableSelected: "No table is selected.",
+  },
+  statInspector: {
+    locationLabel: "Location",
+    jumpToPage: (pageLabel) => `Jump to ${pageLabel}`,
+    jumpToPageGeneric: "Jump to page",
+    calibratedFromTo: (original, finalSeverity) =>
+      `Calibrated from ${original} to ${finalSeverity}`,
+    confirmedSeverity: (severity) => `Confirmed severity: ${severity}`,
+    verifyInAgent: "Verify in Agent",
+    reportedLabel: "Reported",
+    recomputedLabel: "Recomputed",
+    discrepancyLabel: "Discrepancy |Δ|",
+    significanceReversalTitle: "Significance reversal",
+    decisionErrorBadge: "decision_error",
+    reversalClaimedSig: (reported, recomputed) =>
+      `Paper reports a statistically significant result (p = ${reported} < 0.05), whereas recomputation yields a non-significant value (p = ${recomputed} ≥ 0.05).`,
+    reversalClaimedNonSig: (reported, recomputed) =>
+      `Paper reports a non-significant result (p = ${reported} ≥ 0.05), whereas recomputation yields a significant value (p = ${recomputed} < 0.05).`,
+    reversalGeneric: (reported, recomputed) =>
+      `Reported statistic (${reported}) and recomputed value (${recomputed}) cross the α = 0.05 significance threshold.`,
+    significantTag: "p < 0.05 (significant)",
+    nonSignificantTag: "p ≥ 0.05 (n.s.)",
+    alphaThresholdLabel: "α = 0.05 threshold",
+    reportedMarkerTooltip: (val) => `Reported: ${val}`,
+    recomputedMarkerTooltip: (val) => `Recomputed: ${val}`,
+    reportedLegend: (val) => `Reported (${val})`,
+    recomputedLegend: (val) => `Recomputed (${val})`,
+    metricHeader: "Metric",
+    valueHeader: "Value",
+    testTypeLabel: "Test Type",
+    testStatisticLabel: "Test statistic",
+    dfLabel: "df",
+    sampleSizeLabel: "N",
+    sampleSizeShort: "Sample Size (N)",
+    reportedVsRecomputedLabel: "Reported vs Recomputed",
+    discrepancySignedLabel: "Discrepancy (Signed / |Δ|)",
+    verbatimReportedText: "Verbatim Reported Text",
+    copy: "Copy",
+    copied: "Copied",
+    noVerbatimExcerpt: "No verbatim excerpt recorded.",
+    summaryPrefix: "Summary: ",
+    textForensicsKind: "Text Forensics",
+    matchedSpanLabel: "Matched span",
+    contextLabel: "Context",
+    occurrencesLabel: (count) =>
+      `${count} ${count === 1 ? "occurrence" : "occurrences"}`,
+    noTextContext: "No textual context captured.",
+    metadataKind: "PDF metadata",
+    suspiciousEditorBadge: "Suspicious editor",
+    suspiciousEditorTitle: "Suspicious Authoring / Editing Tool Detected",
+    metadataAnomalyTitle: "Metadata Provenance Anomaly Detected",
+    pdfMetadataLabel: "PDF metadata",
+    provenanceFieldHeader: "Provenance Field",
+    recordedValueHeader: "Recorded Value",
+    sourceFileLabel: "Source File",
+    metadataFieldLabel: "Metadata Field",
+    valueLabel: "Value",
+    detectorLabel: "Detector",
+    evidenceSummaryLabel: "Evidence summary",
+    structuredEvidenceKind: "Structured Evidence",
+    evidenceAttributesHeading: (count) => `Evidence Attributes (${count})`,
+    attributeHeader: "Attribute",
+    noStructuredAttributes: "No structured evidence attributes recorded for this finding.",
+    noAdditionalSummary: "No additional evidence summary available.",
+    boolTrue: "true",
+    boolFalse: "false",
+  },
+  banners: {
+    dismissNotification: "Dismiss notification",
+    unknownError: "unknown error",
+    unavailable: "unavailable",
+    connectionLost: "connection lost",
+    hostBridgeError: "host bridge error",
+    unreachable: "unreachable",
+    requestRejected: "request rejected",
+    unableToOpenDialog: "unable to open file dialog",
+    noErrorDetails: "no error details recorded.",
+    overviewFailed: (reason) =>
+      `Loaded screening findings, but document overview failed: ${reason}`,
+    loadResultFailed: (jobId, reason) =>
+      `Failed to load result for job ${jobId}: ${reason}`,
+    jobFailed: (jobId) => `Screening job ${jobId} failed.`,
+    jobCancelled: (jobId) => `Screening job ${jobId} was cancelled.`,
+    jobStreamError: (jobId, reason) => `Event stream error for job ${jobId}: ${reason}`,
+    restartingSidecar: "Restarting local ManuSift sidecar…",
+    reconnectingBackend: "Reconnecting to ManuSift backend…",
+    backendResolveError: (reason) => `Could not resolve backend connection: ${reason}`,
+    backendHealthTimeout: (baseUrl, reason) =>
+      `Backend at ${baseUrl} did not respond to /health (${reason}).`,
+    submitJobFailed: (reason) => `Failed to submit screening job: ${reason}`,
+    cancelJobConfirmed: (jobId, cancelMs) =>
+      `Cancelled job ${jobId} (${Math.round(cancelMs)} ms).`,
+    cancelJobRequested: (jobId) => `Cancel requested for job ${jobId}.`,
+    cancelJobFailed: (reason) => `Cancel request failed: ${reason}`,
+    unsupportedFileDropped:
+      "Unsupported file type dropped. Drop a .pdf manuscript and/or .xlsx, .xls, or .csv Source Data files.",
+    attachedSourceDataNeedPdf: (count) =>
+      `Attached ${count} Source Data ${count === 1 ? "file" : "files"}. Drop or browse a PDF manuscript to start screening.`,
+    dropStagedWhileRunning:
+      "A screening job is already running; dropped file(s) were staged in the composer for your next run.",
+    dropWaitingBackend:
+      "Attached dropped file(s). Waiting for the local backend to finish connecting.",
+    dropAttachedAutoOff:
+      "Attached dropped file(s). Auto-screen on drop is off in Settings; click Screen when ready.",
+    browserModeNoNativeDialog:
+      "Browser mode cannot open a native file path dialog. Paste a local PDF path directly into the composer Path input.",
+    pdfPickerFailed: (reason) => `PDF picker failed: ${reason}`,
+    companionPickerFailed: (reason) => `Companion file picker failed: ${reason}`,
+    cancelBeforeNewScreening:
+      "A screening job is currently running. Cancel it first or drop files to stage your next screening.",
+    attachedRunningJobStream: (jobId) =>
+      `Attached live progress stream to running job ${jobId}.`,
+    historicalJobFailed: (jobId, filename, detail) =>
+      `Job ${jobId} (${filename}) failed: ${detail}`,
+    historicalJobCancelled: (jobId, filename) =>
+      `Job ${jobId} (${filename}) was cancelled and has no screening result.`,
+    agentQueryCancelled: "Forensic agent query cancelled.",
+    agentStreamError: (reason) => `Forensic agent stream error: ${reason}`,
+    findingNotInCurrentResult: (findingId) =>
+      `Finding ${findingId} is not in the current screening result (it may have come from a targeted probe).`,
+    siPageOutsideMainPdf: (pageLabel) =>
+      `That evidence points to supplementary material (${pageLabel}), which is outside the main PDF page range.`,
+    probeFailed: (detector, reason) => `Targeted probe ${detector} failed: ${reason}`,
+    missingPdfPath: "Select or enter a manuscript PDF path before screening.",
+    backendNotReady: "Local forensic backend is not ready yet; try again shortly.",
+    verifyStatPrompt: (summary) =>
+      `Verify this statistical check using the read-only stat recompute tool: ${summary}`,
   },
 };
 

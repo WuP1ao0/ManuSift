@@ -16,7 +16,6 @@ import {
   Square,
   X,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -43,8 +42,10 @@ import type {
 export interface TitleBarProps {
   leftRailOpen: boolean;
   onToggleLeftRail: () => void;
+  leftRailWidth?: number;
   evidenceOpen: boolean;
   onToggleEvidence: () => void;
+  evidenceDrawerWidth?: number;
   activeFilename: string | null;
   activeVerdict: ScreenResult["verdict"] | null;
   isRunning: boolean;
@@ -61,13 +62,12 @@ export interface TitleBarProps {
 
 type OpenPopover = "sidecar" | "settings" | null;
 
-const VERDICT_VARIANT: Record<
-  ScreenResult["verdict"],
-  "verdictFlagged" | "verdictSuspect" | "verdictClean"
-> = {
-  flagged: "verdictFlagged",
-  suspect: "verdictSuspect",
-  clean: "verdictClean",
+const DEFAULT_LEFT_RAIL_WIDTH = 256;
+
+const VERDICT_DOT_CLASS: Record<ScreenResult["verdict"], string> = {
+  flagged: "bg-verdict-flagged",
+  suspect: "bg-verdict-suspect",
+  clean: "bg-verdict-clean",
 };
 
 function TelemetryRow({
@@ -104,8 +104,10 @@ function TelemetryRow({
 export function TitleBar({
   leftRailOpen,
   onToggleLeftRail,
+  leftRailWidth = DEFAULT_LEFT_RAIL_WIDTH,
   evidenceOpen,
   onToggleEvidence,
+  evidenceDrawerWidth,
   activeFilename,
   activeVerdict,
   isRunning,
@@ -219,98 +221,166 @@ export function TitleBar({
         : null;
   const resolvedCasRoot = health?.cas_root || backendInfo?.cas_root || "";
   const heavyModules = health?.heavy_modules_loaded ?? null;
-  const verdictVariant = activeVerdict ? VERDICT_VARIANT[activeVerdict] : null;
+  const verdictDotClass = activeVerdict
+    ? VERDICT_DOT_CLASS[activeVerdict]
+    : null;
   const verdictLabel = activeVerdict
     ? getVerdictLabel(activeVerdict, lang)
     : null;
+  const sidecarDotClass = connecting
+    ? "bg-sev-medium"
+    : isOnline
+      ? "bg-verdict-clean"
+      : "bg-sev-high";
+
+  const leftRailToggleButton = (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          className="border border-transparent"
+          aria-label={copy.titleBar.toggleCasesAria}
+          aria-expanded={leftRailOpen}
+          data-active={leftRailOpen ? "true" : undefined}
+          data-testid="toggle-left-rail"
+          onClick={onToggleLeftRail}
+        >
+          {leftRailOpen ? (
+            <PanelLeftClose className="size-[15px]" aria-hidden />
+          ) : (
+            <PanelLeftOpen className="size-[15px]" aria-hidden />
+          )}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">
+        {leftRailOpen ? copy.titleBar.hideCases : copy.titleBar.showCases}
+      </TooltipContent>
+    </Tooltip>
+  );
+
+  const brandMark = (
+    <div className="inline-flex shrink-0 items-center gap-1.5 px-1">
+      <FileSearch2 className="size-4 shrink-0 text-foreground" aria-hidden />
+      <span className="text-[13px] font-semibold leading-none tracking-[-0.01em] text-foreground">
+        {copy.titleBar.brand}
+      </span>
+    </div>
+  );
 
   return (
     <TooltipProvider delayDuration={300}>
-      <header
-        className={cn(
-          "relative z-40 flex h-[38px] shrink-0 items-center border-b border-border bg-background pl-2 select-none",
-          !isTauri && "pr-2.5",
-        )}
-      >
-        {/* Left group: sidebar toggle, brand mark, active document context */}
-        <div className="inline-flex min-w-0 shrink-0 items-center gap-1.5">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                className="border border-transparent"
-                aria-label={copy.titleBar.toggleCasesAria}
-                aria-expanded={leftRailOpen}
-                data-active={leftRailOpen ? "true" : undefined}
-                data-testid="toggle-left-rail"
-                onClick={onToggleLeftRail}
-              >
-                {leftRailOpen ? (
-                  <PanelLeftClose className="size-[15px]" aria-hidden />
-                ) : (
-                  <PanelLeftOpen className="size-[15px]" aria-hidden />
-                )}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">
-              {leftRailOpen ? copy.titleBar.hideCases : copy.titleBar.showCases}
-            </TooltipContent>
-          </Tooltip>
-
-          <div className="inline-flex shrink-0 items-center gap-1.5 px-1">
-            <FileSearch2
-              className="size-4 shrink-0 text-primary"
-              aria-hidden
-            />
-            <span className="text-[13px] font-semibold leading-none tracking-[-0.01em] text-foreground">
-              {copy.titleBar.brand}
-            </span>
-          </div>
-
-          {activeFilename || isRunning ? (
+      <header className="relative z-40 flex h-[38px] shrink-0 items-stretch border-b border-border bg-background select-none">
+        {/* Zone 1: Left rail header (aligned with LeftCaseRail seam when open) */}
+        <div
+          style={leftRailOpen ? { width: `${leftRailWidth}px` } : undefined}
+          className={cn(
+            "flex h-full shrink-0 items-center gap-1.5",
+            leftRailOpen
+              ? "justify-between border-r border-border bg-sidebar px-2.5"
+              : "bg-background pl-2 pr-1",
+          )}
+        >
+          {leftRailOpen ? (
             <>
-              <Separator orientation="vertical" className="mx-0.5 h-3.5" />
-
-              {activeFilename ? (
-                <span
-                  title={activeFilename}
-                  className="max-w-[240px] truncate rounded-[6px] border border-border bg-secondary px-2 py-0.5 font-mono text-[11.5px] leading-[1.35] text-[#374151]"
-                >
-                  {activeFilename}
-                </span>
-              ) : null}
-
-              {isRunning ? (
-                <Badge
-                  variant="sevLow"
-                  className="animate-pulse text-[11px] normal-case tracking-normal"
-                >
-                  <Loader2 className="size-3 animate-spin" aria-hidden />
-                  {copy.titleBar.screeningBadge}
-                </Badge>
-              ) : verdictVariant && verdictLabel ? (
-                <Badge variant={verdictVariant} className="text-[10.5px]">
-                  {verdictLabel}
-                </Badge>
-              ) : null}
+              {brandMark}
+              {leftRailToggleButton}
             </>
-          ) : null}
+          ) : (
+            <>
+              {leftRailToggleButton}
+              {brandMark}
+            </>
+          )}
         </div>
 
-        {/* Center spacer: native Tauri drag/maximize region ONLY in desktop mode */}
+        {/* Zone 2: Center pure-white canvas header + active document pill + Tauri drag region */}
         <div
-          className="h-full min-w-12 flex-1"
-          data-tauri-drag-region={isTauri ? "" : undefined}
-          data-testid="titlebar-drag-region"
-          onDoubleClick={
-            isTauri ? () => void handleToggleMaximize() : undefined
-          }
-        />
+          className={cn(
+            "flex h-full min-w-0 flex-1 items-center gap-2 bg-background pr-2",
+            leftRailOpen ? "pl-3" : "pl-2",
+          )}
+        >
+          {activeFilename ? (
+            <span
+              title={activeFilename}
+              className="inline-flex max-w-[300px] shrink-0 items-center gap-1.5 rounded-md border border-border bg-muted px-2 py-0.5 text-[11.5px] leading-[1.35] text-foreground"
+            >
+              {!isRunning && verdictDotClass ? (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "size-1.5 shrink-0 rounded-full",
+                    verdictDotClass,
+                  )}
+                />
+              ) : null}
+              <span className="min-w-0 truncate font-mono">
+                {activeFilename}
+              </span>
+              {!isRunning && verdictLabel ? (
+                <span className="shrink-0 border-l border-border pl-1.5 text-[10.5px] font-medium text-foreground-secondary">
+                  {verdictLabel}
+                </span>
+              ) : null}
+            </span>
+          ) : !isRunning && verdictDotClass && verdictLabel ? (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground-secondary">
+              <span
+                aria-hidden
+                className={cn("size-1.5 shrink-0 rounded-full", verdictDotClass)}
+              />
+              <span>{verdictLabel}</span>
+            </span>
+          ) : null}
 
-        {/* Right group: sidecar status, settings, evidence toggle, Tauri window controls */}
-        <div className="inline-flex shrink-0 items-center gap-1">
+          {isRunning ? (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground-secondary">
+              <Loader2
+                className="size-3 shrink-0 animate-spin text-foreground"
+                aria-hidden
+              />
+              <span>{copy.titleBar.screeningBadge}</span>
+            </span>
+          ) : null}
+
+          {/* Center spacer: native Tauri drag/maximize region ONLY in desktop mode */}
+          <div
+            className="h-full min-w-8 flex-1"
+            data-tauri-drag-region={isTauri ? "" : undefined}
+            data-testid="titlebar-drag-region"
+            onDoubleClick={
+              isTauri ? () => void handleToggleMaximize() : undefined
+            }
+          />
+        </div>
+
+        {/* Zone 3: Right inspector header (aligned with Evidence Drawer seam when open) */}
+        <div
+          style={
+            evidenceOpen && evidenceDrawerWidth
+              ? { width: `${evidenceDrawerWidth}px` }
+              : undefined
+          }
+          className={cn(
+            "flex h-full shrink-0 items-center justify-end gap-1",
+            evidenceOpen
+              ? "min-w-fit border-l border-border bg-inspector-header pl-2"
+              : "bg-background pl-1",
+            !isTauri && "pr-2.5",
+          )}
+        >
+          {evidenceOpen && evidenceDrawerWidth ? (
+            <div
+              className="h-full min-w-0 flex-1"
+              data-tauri-drag-region={isTauri ? "" : undefined}
+              onDoubleClick={
+                isTauri ? () => void handleToggleMaximize() : undefined
+              }
+            />
+          ) : null}
+
           <Popover
             open={openPopover === "sidecar"}
             onOpenChange={(open) =>
@@ -324,17 +394,18 @@ export function TitleBar({
                 type="button"
                 variant="ghost"
                 size="xs"
+                title={copy.sidecar.ariaLabel}
                 className="border border-transparent"
                 data-active={openPopover === "sidecar" ? "true" : undefined}
                 data-testid="sidecar-status-btn"
               >
                 {connecting ? (
                   <>
-                    <Loader2
-                      className="size-3 shrink-0 animate-spin text-[#d97706]"
+                    <span
                       aria-hidden
+                      className="size-1.5 shrink-0 animate-pulse rounded-full bg-sev-medium"
                     />
-                    <span className="text-[11.5px] font-medium text-sev-medium">
+                    <span className="text-[11.5px] font-medium text-foreground-secondary">
                       {copy.titleBar.connecting}
                     </span>
                   </>
@@ -342,7 +413,7 @@ export function TitleBar({
                   <>
                     <span
                       aria-hidden
-                      className="size-[7px] shrink-0 rounded-full bg-[#12b76a] ring-2 ring-[#12b76a]/20"
+                      className="size-1.5 shrink-0 rounded-full bg-verdict-clean"
                     />
                     <span className="font-mono text-[11.5px] tabular-nums text-foreground">
                       {copy.titleBar.readyPrefix} · {Math.round(health.boot_ms)}
@@ -353,7 +424,7 @@ export function TitleBar({
                   <>
                     <span
                       aria-hidden
-                      className="size-[7px] shrink-0 rounded-full bg-[#d92d20] ring-2 ring-[#d92d20]/15"
+                      className="size-1.5 shrink-0 rounded-full bg-sev-high"
                     />
                     <span className="text-[11.5px] font-medium text-sev-high">
                       {copy.titleBar.offline}
@@ -368,19 +439,15 @@ export function TitleBar({
               sideOffset={6}
               aria-label={copy.sidecar.ariaLabel}
               data-testid="sidecar-popover"
-              className="flex w-[332px] flex-col gap-2.5 rounded-[6px] p-3.5"
+              className="flex w-[332px] flex-col gap-2.5 rounded-[10px] border-border bg-popover p-3.5"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span
                     aria-hidden
                     className={cn(
-                      "size-2 shrink-0 rounded-full",
-                      connecting
-                        ? "bg-[#d97706]"
-                        : isOnline
-                          ? "bg-[#12b76a]"
-                          : "bg-[#d92d20]",
+                      "size-1.5 shrink-0 rounded-full",
+                      sidecarDotClass,
                     )}
                   />
                   <span className="text-[13px] font-semibold text-foreground">
@@ -424,12 +491,13 @@ export function TitleBar({
                     heavyModules === null ? (
                       "—"
                     ) : heavyModules.length === 0 ? (
-                      <Badge
-                        variant="verdictClean"
-                        className="font-mono text-[11px] normal-case tracking-normal tabular-nums"
-                      >
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-foreground">
+                        <span
+                          aria-hidden
+                          className="size-1.5 shrink-0 rounded-full bg-verdict-clean"
+                        />
                         {copy.sidecar.lazyZero}
-                      </Badge>
+                      </span>
                     ) : (
                       <span
                         title={heavyModules.join(", ")}
@@ -530,7 +598,7 @@ export function TitleBar({
               sideOffset={6}
               aria-label={copy.settings.ariaLabel}
               data-testid="settings-popover"
-              className="flex w-[348px] flex-col gap-3 rounded-[6px] p-3.5"
+              className="flex w-[348px] flex-col gap-3 rounded-[10px] border-border bg-popover p-3.5"
             >
               <div className="text-[13px] font-semibold text-foreground">
                 {copy.settings.title}
@@ -548,7 +616,7 @@ export function TitleBar({
                     role="group"
                     aria-label={copy.settings.languageLabel}
                     data-testid="language-switcher"
-                    className="inline-flex items-center gap-0.5 rounded-[6px] border border-border bg-secondary p-0.5"
+                    className="inline-flex items-center gap-0.5 rounded-[6px] border border-border bg-muted p-0.5"
                   >
                     {(["zh", "en"] as const).map((langOption) => {
                       const selected = lang === langOption;
@@ -570,7 +638,7 @@ export function TitleBar({
                           className={cn(
                             "cursor-pointer rounded-[4px] border px-2.5 py-0.5 text-xs transition-colors",
                             selected
-                              ? "border-border bg-background font-semibold text-foreground shadow-2xs"
+                              ? "border-border bg-background font-semibold text-foreground"
                               : "border-transparent bg-transparent font-medium text-muted-foreground hover:text-foreground",
                           )}
                         >
@@ -618,7 +686,7 @@ export function TitleBar({
                   role="group"
                   aria-label={copy.settings.defaultTierLabel}
                   data-testid="setting-default-tier"
-                  className="inline-flex items-center gap-0.5 rounded-[6px] border border-border bg-secondary p-0.5"
+                  className="inline-flex items-center gap-0.5 rounded-[6px] border border-border bg-muted p-0.5"
                 >
                   {(["fast", "full"] as const).map((tierValue) => {
                     const selected = settings.defaultTier === tierValue;
@@ -637,7 +705,7 @@ export function TitleBar({
                         className={cn(
                           "cursor-pointer rounded-[4px] border px-2.5 py-0.5 text-xs transition-colors",
                           selected
-                            ? "border-border bg-background font-semibold text-foreground shadow-2xs"
+                            ? "border-border bg-background font-semibold text-foreground"
                             : "border-transparent bg-transparent font-medium text-muted-foreground hover:text-foreground",
                         )}
                       >
@@ -706,7 +774,7 @@ export function TitleBar({
             <div className="ml-1 inline-flex h-[38px] shrink-0 items-stretch">
               <button
                 type="button"
-                className="inline-flex h-[38px] w-[46px] cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[#374151] transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                className="inline-flex h-[38px] w-[46px] cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-foreground-secondary transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                 aria-label={copy.titleBar.minimizeWindow}
                 data-testid="win-minimize"
                 title={copy.titleBar.minimizeTitle}
@@ -717,7 +785,7 @@ export function TitleBar({
 
               <button
                 type="button"
-                className="inline-flex h-[38px] w-[46px] cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[#374151] transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                className="inline-flex h-[38px] w-[46px] cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-foreground-secondary transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                 aria-label={
                   isMaximized
                     ? copy.titleBar.restoreWindow
@@ -740,7 +808,7 @@ export function TitleBar({
 
               <button
                 type="button"
-                className="inline-flex h-[38px] w-[46px] cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[#374151] transition-colors duration-100 hover:bg-[#e81123] hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                className="inline-flex h-[38px] w-[46px] cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-foreground-secondary transition-colors duration-100 hover:bg-[#e81123] hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                 aria-label={copy.titleBar.closeWindow}
                 data-testid="win-close"
                 title={copy.titleBar.closeTitle}

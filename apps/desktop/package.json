@@ -1,7 +1,7 @@
 {
   "name": "manusift-desktop",
   "private": true,
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "ManuSift Tauri v2 & React 19 pure-white hairline academic-integrity forensic workbench with live .py action traces and zh/en localization.",
   "license": "MIT",
   "type": "module",

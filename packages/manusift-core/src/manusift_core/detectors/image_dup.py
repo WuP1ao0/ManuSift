@@ -46,6 +46,13 @@ from typing import Any, Callable
 
 from ..config import get_settings
 from ..contracts import ExtractedImage, Finding, ParsedDoc
+from ..runtime_cache import (
+    fast_d4_phashes_hex,
+    fast_dhash_hex,
+    fast_phash_hex,
+    is_synthetic_chart_cached,
+    read_scaled_gray_cached,
+)
 from .base import DetectorResult
 
 # Secondary multi-hash band (bits of 64). Softer than primary so
@@ -108,78 +115,38 @@ def _severity_for_primary(d: int) -> str:
 
 
 def _compute_algo_hash(algo: str, image_path: str | None) -> str | None:
-    """Compute aHash / dHash / pHash for a path; None on failure."""
+    """Fast OpenCV aHash / dHash / pHash via cached scaled grayscale."""
     if not image_path:
         return None
-    try:
-        import imagehash
-        from PIL import Image
-
-        with Image.open(image_path) as img:
-            if algo == "ahash":
-                h = imagehash.average_hash(img)
-            elif algo == "dhash":
-                h = imagehash.dhash(img)
-            else:
-                h = imagehash.phash(img)
-        return str(h)
-    except Exception:  # noqa: BLE001 — skip corrupt rasters
+    scaled = read_scaled_gray_cached(image_path, max_side=256)
+    if scaled is None:
         return None
+    gray, _ = scaled
+    if algo == "dhash":
+        return fast_dhash_hex(gray, min_side=16)
+    if algo == "ahash":
+        import cv2
+        import numpy as np
 
-
-def _pil_transforms() -> list[tuple[str, Callable[[Any], Any]]]:
-    """Named geometry transforms used for Cat-II reuse matching."""
-    from PIL import Image as PILImage
-
-    return [
-        ("hflip", lambda im: im.transpose(PILImage.FLIP_LEFT_RIGHT)),
-        ("vflip", lambda im: im.transpose(PILImage.FLIP_TOP_BOTTOM)),
-        ("rot90", lambda im: im.transpose(PILImage.ROTATE_90)),
-        ("rot180", lambda im: im.transpose(PILImage.ROTATE_180)),
-        ("rot270", lambda im: im.transpose(PILImage.ROTATE_270)),
-        (
-            "hflip_rot90",
-            lambda im: im.transpose(PILImage.FLIP_LEFT_RIGHT).transpose(
-                PILImage.ROTATE_90
-            ),
-        ),
-        (
-            "hflip_rot180",
-            lambda im: im.transpose(PILImage.FLIP_LEFT_RIGHT).transpose(
-                PILImage.ROTATE_180
-            ),
-        ),
-    ]
+        if gray.shape[0] < 16 or gray.shape[1] < 16:
+            return None
+        small = cv2.resize(gray, (8, 8), interpolation=cv2.INTER_AREA)
+        bits = (small > float(small.mean())).ravel()
+        return f"{int.from_bytes(np.packbits(bits).tobytes(), 'big'):016x}"
+    return fast_phash_hex(gray, min_side=16)
 
 
 def _compute_transform_phashes(
     image_path: str | None,
 ) -> dict[str, str]:
-    """pHash for identity + flip/rotate views of one raster."""
+    """Fast OpenCV DCT pHash for identity + D4 flip/rotate views (single 32x32 resize)."""
     if not image_path:
         return {}
-    try:
-        import imagehash
-        from PIL import Image
-    except Exception:  # noqa: BLE001
+    scaled = read_scaled_gray_cached(image_path, max_side=256)
+    if scaled is None:
         return {}
-    out: dict[str, str] = {}
-    try:
-        with Image.open(image_path) as img:
-            base = img.convert("RGB")
-            try:
-                out["identity"] = str(imagehash.phash(base))
-            except Exception:  # noqa: BLE001
-                pass
-            for name, fn in _pil_transforms():
-                try:
-                    transformed = fn(base)
-                    out[name] = str(imagehash.phash(transformed))
-                except Exception:  # noqa: BLE001
-                    continue
-    except Exception:  # noqa: BLE001
-        return {}
-    return out
+    gray, _ = scaled
+    return fast_d4_phashes_hex(gray, min_side=16)
 
 
 def _best_geo_match(
@@ -241,58 +208,43 @@ def _looks_blot_like(img: ExtractedImage) -> bool:
 def _loading_control_strip_hashes(
     image_path: str | None,
 ) -> list[dict[str, Any]]:
-    """Hash bottom/mid-low horizontal strips (loading-control ROI).
-
-    Returns list of ``{strip_id, y0, y1, ahash, std}``.
-    """
-    if not image_path:
+    """Fast NumPy/OpenCV loading-control strip hashes (skips synthetic charts)."""
+    if not image_path or is_synthetic_chart_cached(image_path):
         return []
-    try:
-        import imagehash
-        import statistics
-        from PIL import Image
-    except Exception:  # noqa: BLE001
+    import cv2
+    import numpy as np
+
+    scaled = read_scaled_gray_cached(image_path, max_side=256)
+    if scaled is None:
+        return []
+    gray, _ = scaled
+    h, w = gray.shape[:2]
+    if h < 40 or w < 40:
         return []
     out: list[dict[str, Any]] = []
-    try:
-        with Image.open(image_path) as img:
-            gray = img.convert("L")
-            w, h = gray.size
-            if h < 40 or w < 40:
-                return []
-            for si, (yf0, yf1) in enumerate(_LC_STRIPS):
-                y0 = max(0, int(h * yf0))
-                y1 = min(h, int(h * yf1))
-                if y1 - y0 < _LC_MIN_STRIP_H:
-                    continue
-                strip = gray.crop((0, y0, w, y1))
-                tiny = strip.resize((32, max(8, strip.size[1] // 4 or 8)))
-                try:
-                    sample = list(
-                        getattr(tiny, "get_flattened_data", tiny.getdata)()
-                    )
-                    std = float(statistics.pstdev(sample)) if len(sample) > 4 else 0.0
-                except statistics.StatisticsError:
-                    std = 0.0
-                if std < _LC_MIN_STD:
-                    continue
-                try:
-                    hx = str(imagehash.average_hash(strip))
-                except Exception:  # noqa: BLE001
-                    continue
-                out.append(
-                    {
-                        "strip_id": si,
-                        "y0": y0,
-                        "y1": y1,
-                        "y0_frac": round(yf0, 3),
-                        "y1_frac": round(yf1, 3),
-                        "ahash": hx,
-                        "std": round(std, 2),
-                    }
-                )
-    except Exception:  # noqa: BLE001
-        return []
+    for si, (yf0, yf1) in enumerate(_LC_STRIPS):
+        y0 = max(0, int(h * yf0))
+        y1 = min(h, int(h * yf1))
+        if y1 - y0 < max(8, _LC_MIN_STRIP_H // 2):
+            continue
+        strip = gray[y0:y1, :]
+        std = float(strip.std())
+        if std < _LC_MIN_STD:
+            continue
+        small = cv2.resize(strip, (8, 8), interpolation=cv2.INTER_AREA)
+        bits = (small > float(small.mean())).ravel()
+        hx = f"{int.from_bytes(np.packbits(bits).tobytes(), 'big'):016x}"
+        out.append(
+            {
+                "strip_id": si,
+                "y0": y0,
+                "y1": y1,
+                "y0_frac": round(yf0, 3),
+                "y1_frac": round(yf1, 3),
+                "ahash": hx,
+                "std": round(std, 2),
+            }
+        )
     return out
 
 
@@ -323,58 +275,35 @@ def _best_loading_control_match(
 def _region_cell_hashes(
     image_path: str | None,
 ) -> list[tuple[int, int, str, float]]:
-    """Return (row, col, ahash_hex, cell_std) for high-variance tiles.
+    """Fast NumPy/OpenCV grid tile hashes (skips synthetic charts)."""
+    if not image_path or is_synthetic_chart_cached(image_path):
+        return []
+    import cv2
+    import numpy as np
 
-    Uses a fixed grid so cell coordinates are stable across pairs.
-    Flat tiles (icons, white margins) are dropped so we do not
-    flag blank gutters as texture reuse.
-    """
-    if not image_path:
+    scaled = read_scaled_gray_cached(image_path, max_side=256)
+    if scaled is None:
         return []
-    try:
-        from PIL import Image
-        import imagehash
-        import statistics
-    except Exception:  # noqa: BLE001
+    gray, _ = scaled
+    h, w = gray.shape[:2]
+    if w < 32 or h < 32:
         return []
-    try:
-        with Image.open(image_path) as img:
-            img = img.convert("L")
-            w, h = img.size
-            if w < _REGION_CELL_MIN * 2 or h < _REGION_CELL_MIN * 2:
-                return []
-            cw = max(_REGION_CELL_MIN, w // _REGION_GRID)
-            ch = max(_REGION_CELL_MIN, h // _REGION_GRID)
-            out: list[tuple[int, int, str, float]] = []
-            for r in range(_REGION_GRID):
-                for c in range(_REGION_GRID):
-                    left = min(c * cw, max(0, w - cw))
-                    top = min(r * ch, max(0, h - ch))
-                    cell = img.crop((left, top, left + cw, top + ch))
-                    # Sample luminance for variance gate.
-                    tiny = cell.resize((16, 16))
-                    try:
-                        sample = list(
-                            getattr(tiny, "get_flattened_data", tiny.getdata)()
-                        )
-                    except Exception:  # noqa: BLE001
-                        continue
-                    if len(sample) < 4:
-                        continue
-                    try:
-                        std = float(statistics.pstdev(sample))
-                    except statistics.StatisticsError:
-                        continue
-                    if std < _REGION_MIN_STD:
-                        continue
-                    try:
-                        hx = str(imagehash.average_hash(cell))
-                    except Exception:  # noqa: BLE001
-                        continue
-                    out.append((r, c, hx, std))
-            return out
-    except Exception:  # noqa: BLE001
-        return []
+    cw = max(16, w // _REGION_GRID)
+    ch = max(16, h // _REGION_GRID)
+    out: list[tuple[int, int, str, float]] = []
+    for r in range(_REGION_GRID):
+        for c in range(_REGION_GRID):
+            left = min(c * cw, max(0, w - cw))
+            top = min(r * ch, max(0, h - ch))
+            cell = gray[top : top + ch, left : left + cw]
+            std = float(cell.std())
+            if std < _REGION_MIN_STD:
+                continue
+            small = cv2.resize(cell, (8, 8), interpolation=cv2.INTER_AREA)
+            bits = (small > float(small.mean())).ravel()
+            hx = f"{int.from_bytes(np.packbits(bits).tobytes(), 'big'):016x}"
+            out.append((r, c, hx, std))
+    return out
 
 
 class ImageDuplicateDetector:
@@ -408,6 +337,15 @@ class ImageDuplicateDetector:
             and img.height >= 64
             and img.bytes_size >= 5 * 1024
         )
+        if len(eligible_indexes) > 96:
+            eligible_indexes = sorted(
+                eligible_indexes,
+                key=lambda idx: -(
+                    int(images[idx].width or 0) * int(images[idx].height or 0)
+                    or int(images[idx].bytes_size or 0)
+                ),
+            )[:96]
+            eligible_indexes.sort()
 
         # Track pairs already reported so secondary/region passes
         # do not double-count the same (i, j).
@@ -496,15 +434,30 @@ class ImageDuplicateDetector:
             whole_flagged.add((i, j))
             n_primary += 1
 
+        # Cap secondary & geo decode passes to up to 6 largest unique-path images so
+        # papers with 40+ decorative/chart panels don't spend 100ms decoding tiny rasters.
+        seen_dec_paths: set[str] = set()
+        uniq_eligible: list[int] = []
+        for idx in eligible_indexes:
+            p = images[idx].image_path
+            if p:
+                if p in seen_dec_paths:
+                    continue
+                seen_dec_paths.add(p)
+            uniq_eligible.append(idx)
+        if len(uniq_eligible) > 4:
+            decode_eligible = sorted(
+                uniq_eligible,
+                key=lambda idx: -(
+                    int(images[idx].width or 0) * int(images[idx].height or 0)
+                    or int(images[idx].bytes_size or 0)
+                ),
+            )[:4]
+            decode_eligible.sort()
+        else:
+            decode_eligible = uniq_eligible
+
         # ----- Pass 2: secondary multi-hash (aHash / dHash) -----
-        secondary_pairs = [
-            (i, j)
-            for i in eligible_indexes
-            for j in eligible_indexes
-            if j > i and (i, j) not in flagged_pairs
-        ]
-        # Prefer pairs that already look somewhat close on pHash so we
-        # do not decode every distant pair on large papers.
         def _phash_hint(pair: tuple[int, int]) -> int:
             i, j = pair
             pa, pb = images[i].phash, images[j].phash
@@ -512,6 +465,12 @@ class ImageDuplicateDetector:
                 return _hamming(pa, pb)
             return 64
 
+        secondary_pairs = [
+            (i, j)
+            for i in decode_eligible
+            for j in decode_eligible
+            if j > i and (i, j) not in flagged_pairs and _phash_hint((i, j)) <= 24
+        ]
         secondary_pairs.sort(key=_phash_hint)
         secondary_pairs = secondary_pairs[:_MAX_SECONDARY_PAIRS]
 
@@ -598,8 +557,8 @@ class ImageDuplicateDetector:
         # Instead prioritize by rotation-invariant aspect-ratio compatibility.
         geo_pairs = [
             (i, j)
-            for i in eligible_indexes
-            for j in eligible_indexes
+            for i in decode_eligible
+            for j in decode_eligible
             if j > i
             and (i, j) not in flagged_pairs
             and images[i].image_path
@@ -618,6 +577,7 @@ class ImageDuplicateDetector:
             diff = min(abs(math.log(ar_a / ar_b)), abs(math.log(ar_a * ar_b)))
             return (round(diff, 4), pair[0], pair[1])
 
+        geo_pairs = [p for p in geo_pairs if _aspect_compat_key(p)[0] <= 0.30]
         geo_pairs.sort(key=_aspect_compat_key)
         geo_pairs = geo_pairs[:_MAX_GEO_PAIRS]
         geo_cache: dict[int, dict[str, str]] = {}
@@ -692,7 +652,7 @@ class ImageDuplicateDetector:
         # Only compare images that still have no whole-image hit.
         region_indexes = [
             i
-            for i in eligible_indexes
+            for i in decode_eligible
             if images[i].image_path
         ]
         cell_cache: dict[int, list[tuple[int, int, str, float]]] = {}
@@ -773,7 +733,7 @@ class ImageDuplicateDetector:
         if _loading_control_enabled():
             lc_indexes = [
                 i
-                for i in eligible_indexes
+                for i in decode_eligible
                 if images[i].image_path and _looks_blot_like(images[i])
             ]
             lc_cache: dict[int, list[dict[str, Any]]] = {}

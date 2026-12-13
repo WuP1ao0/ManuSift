@@ -79,6 +79,13 @@ _HAS_NUMPY = find_spec("numpy") is not None
 _HAS_CV2 = find_spec("cv2") is not None
 
 from ..contracts import Finding, ParsedDoc
+from ..runtime_cache import (
+    fast_phash_hex,
+    fast_ssim_gray,
+    is_synthetic_chart_cached,
+    is_synthetic_chart_fast,
+    read_scaled_gray_cached,
+)
 from .base import DetectorResult
 
 
@@ -528,21 +535,15 @@ def _apply_d4(np: Any, arr: Any, transform: str) -> Any:
 
 
 def _panel_d4_phashes(np: Any, arr: Any) -> dict[str, str]:
-    """Compute D4 symmetry-group pHashes for one grayscale panel."""
-    try:
-        import imagehash
-        from PIL import Image
-    except Exception:  # noqa: BLE001
-        return {}
+    """Compute D4 symmetry-group pHashes via fast OpenCV DCT."""
     out: dict[str, str] = {}
+    if arr is None or arr.size == 0:
+        return out
     a2 = np.asarray(arr, dtype=np.uint8)
     for tname in _D4_TRANSFORMS:
-        try:
-            view = _apply_d4(np, a2, tname)
-            pil = Image.fromarray(view, mode="L") if view.ndim == 2 else Image.fromarray(view)
-            out[tname] = str(imagehash.phash(pil))
-        except Exception:  # noqa: BLE001
-            continue
+        h = fast_phash_hex(_apply_d4(np, a2, tname), min_side=16)
+        if h:
+            out[tname] = h
     return out
 
 
@@ -612,19 +613,23 @@ class PanelSegmentationDetector:
                 findings=[],
                 ok=True,
             )
-        from .ssim import _read_image_gray, _ssim_one_pair
         np = _load_numpy()
         if np is None:
             return DetectorResult(detector=self.name, findings=[], ok=True)
 
         findings: list[Finding] = []
+        seen_paths: set[str] = set()
         for i, img in enumerate(doc.images):
             path = img.image_path
-            if not path:
+            if not path or path in seen_paths:
                 continue
-            gray = _read_image_gray(path)
-            if gray is None:
+            seen_paths.add(path)
+            if is_synthetic_chart_cached(path, doc=doc):
                 continue
+            scaled = read_scaled_gray_cached(path, max_side=512, doc=doc)
+            if scaled is None:
+                continue
+            gray, scale = scaled
             boxes = _segment_panels(gray)
             method = "gutter_contour"
             if len(boxes) < MIN_PANEL_COUNT:
@@ -632,28 +637,32 @@ class PanelSegmentationDetector:
                 method = "grid"
             if len(boxes) < MIN_PANEL_COUNT:
                 continue
-            # Crop each panel and precompute D4 pHashes once per panel.
+            boxes = boxes[:8]
             panels: list[Any] = []
             panel_hashes: list[dict[str, str]] = []
+            valid_boxes: list[tuple[int, int, int, int]] = []
             for x, y, w, h in boxes:
                 crop = gray[y : y + h, x : x + w]
+                if crop.size == 0 or is_synthetic_chart_fast(crop):
+                    continue
                 panels.append(crop)
                 panel_hashes.append(_panel_d4_phashes(np, crop))
+                valid_boxes.append((x, y, w, h))
 
+            inv = (1.0 / scale) if scale > 0 else 1.0
             for a in range(len(panels)):
                 for b in range(a + 1, len(panels)):
-                    if panels[a].size == 0 or panels[b].size == 0:
-                        continue
                     ph_d, best_transform = _best_d4_phash(
                         panel_hashes[a], panel_hashes[b]
                     )
-                    # Evaluate SSIM under identity AND under best D4 transform
-                    id_ssim = float(_ssim_one_pair(panels[a], panels[b]))
+                    if ph_d is not None and ph_d > 16:
+                        continue
+                    id_ssim = float(fast_ssim_gray(panels[a], panels[b]))
                     score = id_ssim
                     transform = "identity"
                     if best_transform != "identity":
                         transformed_b = _apply_d4(np, panels[b], best_transform)
-                        t_ssim = float(_ssim_one_pair(panels[a], transformed_b))
+                        t_ssim = float(fast_ssim_gray(panels[a], transformed_b))
                         id_ph = _hamming_hex(
                             panel_hashes[a].get("identity", ""),
                             panel_hashes[b].get("identity", ""),
@@ -670,7 +679,6 @@ class PanelSegmentationDetector:
                         elif id_ph is not None:
                             ph_d = id_ph
 
-                    # Slightly tighter pHash gate for non-identity transforms to avoid FPs
                     ph_gate = (
                         PANEL_PHASH_HAMMING
                         if transform == "identity"
@@ -680,27 +688,21 @@ class PanelSegmentationDetector:
                     phash_hit = ph_d is not None and ph_d <= ph_gate
                     if not ssim_hit and not phash_hit:
                         continue
-                    if (
-                        ssim_hit
-                        and score >= 0.97
-                        and (ph_d is None or ph_d <= 16)
-                    ):
-                        severity = "high"
-                    elif phash_hit and ph_d is not None and ph_d <= 4:
+                    if ssim_hit and score >= 0.96 and (ph_d is None or ph_d <= 6):
                         severity = "high"
                     else:
                         severity = "medium"
 
-                    t_note = (
-                        f" [{transform}]" if transform != "identity" else ""
-                    )
+                    t_note = f" [{transform}]" if transform != "identity" else ""
+                    box_a_orig = [int(round(v * inv)) for v in valid_boxes[a]]
+                    box_b_orig = [int(round(v * inv)) for v in valid_boxes[b]]
                     raw_payload: dict[str, Any] = {
                         "kind": "panel_duplicate",
                         "page": img.page,
                         "index": img.index,
                         "image_index": img.index,
-                        "panel_a": list(boxes[a]),
-                        "panel_b": list(boxes[b]),
+                        "panel_a": box_a_orig,
+                        "panel_b": box_b_orig,
                         "ssim": round(float(score), 4),
                         "ssim_score": round(float(score), 4),
                         "phash": ph_d,
@@ -721,7 +723,7 @@ class PanelSegmentationDetector:
                             ),
                             location=(
                                 f"Page {img.page + 1} / image {img.index}, "
-                                f"panels ({boxes[a]}, {boxes[b]})"
+                                f"panels ({tuple(box_a_orig)}, {tuple(box_b_orig)})"
                             ),
                             evidence=json.dumps(raw_payload),
                             raw=raw_payload,

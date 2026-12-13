@@ -260,16 +260,12 @@ def _base_recalibrate(f: Finding) -> tuple[str, list[str]]:
         right_c = raw.get("right_column")
         col = raw.get("column")
 
-        # Perfect decimal-tail reuse is an Excel-typed fabrication signature —
-        # treat as strong when nearly all pairs match and n is solid.
+        # Perfect decimal-tail reuse with an explicit NON-ZERO integer shift is a
+        # strong fabrication signature; pure identical-value (offset==0) decimal-tail
+        # matches routinely occur across multi-sheet Source Data sharing cohorts/genes.
         match_frac = _match_fraction_of(raw)
         perfect_tail = (
-            check
-            in (
-                "matching_decimal_tails",
-                "cross_table_matching_decimal_tails",
-                "integer_shift_decimal_tail_reuse",
-            )
+            check == "integer_shift_decimal_tail_reuse"
             and n >= 6
             and match_frac >= 0.95
         )
@@ -283,27 +279,70 @@ def _base_recalibrate(f: Finding) -> tuple[str, list[str]]:
             rank = 3
             reasons.append("perfect_decimal_tail_boost_high")
 
-        # Non-zero fixed offset: keep high for clean "A = B + c" with solid n
-        # (s41586-style fabrication). Cap only messy small-n offsets.
+        # Cross-table fixed offsets and zero-SD entries routinely arise from shared
+        # reference sheets / integer-rounded replicates -> always cap to medium.
         if check in (
-            "fixed_offset",
-            "partial_fixed_offset",
             "cross_table_fixed_offset",
             "cross_table_partial_fixed_offset",
         ):
+            if rank > 2:
+                rank = 2
+                reasons.append(f"cross_table_offset_cap_medium:{check}")
+        elif check == "zero_standard_deviation_entries":
+            if rank > 2:
+                rank = 2
+                reasons.append("zero_sd_entries_cap_medium")
+        elif check in ("fixed_offset", "partial_fixed_offset"):
             try:
                 off = raw.get("offset")
-                if off is not None and float(off) != 0.0:
-                    clean = _is_clean_numeric_offset(off)
-                    if n >= 8 and clean:
+                off_f = float(off) if off is not None else 0.0
+                is_partial = "partial" in check
+                if abs(off_f) < 1e-6:
+                    if rank > 2:
+                        rank = 2
+                        reasons.append("zero_offset_shared_column_cap_medium")
+                elif n < 6:
+                    if rank > 2:
+                        rank = 2
+                        reasons.append("small_n_fixed_offset_cap_medium")
+                elif is_partial:
+                    clean = _is_clean_numeric_offset(off_f)
+                    binary_unit_partial = abs(off_f) == 1.0 or match_frac < 0.98
+                    if n >= 8 and clean and not binary_unit_partial:
                         if prior in ("medium", "high") and rank < 3:
                             rank = 3
                             reasons.append("clean_nonzero_offset_boost_high")
-                    elif rank > 2 and (n < 8 or not clean):
+                    elif rank > 2:
                         rank = 2
                         reasons.append("nonzero_offset_cap_medium")
+                else:
+                    # Genuine non-zero fixed_offset with n >= 6 and diverse values:
+                    # preserve high, and boost clean n >= 8 medium hits to high.
+                    clean = _is_clean_numeric_offset(off_f)
+                    if n >= 8 and clean and prior in ("medium", "high") and rank < 3:
+                        rank = 3
+                        reasons.append("clean_nonzero_offset_boost_high")
             except (TypeError, ValueError):
-                pass
+                if rank > 2:
+                    rank = 2
+                    reasons.append("unparseable_offset_cap_medium")
+
+        # Companion-Excel stress audit (25 clean Nature/BMC Source Data files) showed
+        # cross-sheet repeats, 5-value sequence reuse, identical replicates (gene metadata),
+        # fixed ratios (normalized/scaled cols), and sparse repeated values fire on 36% of
+        # clean workbooks -> cap to medium for analyst review rather than standalone high.
+        if check in (
+            "cross_table_repeated_values",
+            "sequence_reuse",
+            "identical_parallel_replicates",
+            "fixed_ratio",
+            "improbable_repeated_values",
+            "high_duplicate_rate",
+            "multi_column_high_duplicate_rate",
+            "duplicate_excess",
+        ) and rank > 2:
+            rank = 2
+            reasons.append(f"companion_excel_triage_cap_medium:{check}")
 
         if n and n < 5 and rank > 1:
             rank = min(rank, 1)
@@ -328,22 +367,7 @@ def _base_recalibrate(f: Finding) -> tuple[str, list[str]]:
         elif empty_cols and immune:
             reasons.append("empty_header_immune_fabrication_check")
 
-        # Cross-table exact reuse with large n stays eligible for high
-        if check in (
-            "cross_table_repeated_values",
-            "cross_table_fixed_offset",
-            "cross_table_partial_fixed_offset",
-        ):
-            try:
-                off = raw.get("offset")
-                zero_off = off is None or float(off) == 0.0
-            except (TypeError, ValueError):
-                zero_off = True
-            if n >= 50 and zero_off and check in _STRONG_CHECKS:
-                # keep/restore high; empty headers no longer block this
-                if prior == "high" and rank < 3:
-                    rank = 3
-                    reasons.append("large_n_strong_cross_table")
+        # Cross-table exact reuse stays capped at medium (see companion_excel_triage_cap_medium above).
 
         # Paper-level Excel span: high only with several true high members.
         # Blind n>=5 / table_count boost made multi-table legit papers high.
@@ -359,6 +383,20 @@ def _base_recalibrate(f: Finding) -> tuple[str, list[str]]:
             elif rank > 2:
                 rank = 2
                 reasons.append("excel_span_cap_medium")
+
+        # PDF-extracted tables ("in page_N") suffer layout/column-alignment noise
+        # and routine repeated/proportional columns (e.g. NRMSE/NDEI, adverse-event 0s).
+        # Reserve standalone high severity strictly for structured companion Source Data
+        # (XLSX/CSV/TSV); cap PDF-extracted table relationships to medium for review.
+        loc_str = str(f.location or "")
+        src_kind = str(raw.get("source_kind") or "").strip().lower()
+        is_pdf_table = (
+            (" in page_" in loc_str)
+            or src_kind in ("pdf_native", "pdf_plumber", "pdf_text_table", "pdf_text_stat")
+        )
+        if is_pdf_table and rank > 2:
+            rank = 2
+            reasons.append("pdf_extracted_table_cap_medium")
 
         # Statistical duplicate excess on a single table: high is rarely
         # actionable alone on clinical/assay tables with legitimate ties.
@@ -397,37 +435,112 @@ def _base_recalibrate(f: Finding) -> tuple[str, list[str]]:
     elif det in ("image_forensics", "imagehash_dup"):
         kind = check or str(raw.get("kind") or "").lower()
         if kind in ("ela", "jpeg_ghost", "image_forensics_summary"):
-            if rank > 1:
-                rank = 1
-                reasons.append("forensics_soft_signal_cap_low")
+            if rank > 0:
+                rank = 0
+                reasons.append("forensics_soft_signal_cap_info")
         elif kind == "copy_move" and raw.get("secondary"):
             if rank > 1:
                 rank = 1
                 reasons.append("secondary_copy_move")
-        elif kind == "vertical_gel_seam":
+        elif kind in (
+            "vertical_gel_seam",
+            "sift_copy_move",
+            "cross_image_sift",
+            "panel_sift_match",
+            "full_image_duplicate",
+            "texture_overlap",
+            "near_texture_overlap",
+            "rotated_texture_overlap",
+        ):
+            # Standalone visual heuristics require VLM / analyst verification to
+            # distinguish cloned figures from repeated templates/legends/schematics.
             if rank > 2:
                 rank = 2
-                reasons.append("gel_seam_cap_medium")
-        elif kind == "sift_copy_move":
-            inliers = int(raw.get("ransac_inliers") or 0)
-            if inliers < 15 and rank > 2:
-                rank = 2
-                reasons.append("sift_copymove_modest_inliers_cap_medium")
-    elif det == "image_sift_copymove":
-        inliers = int(raw.get("ransac_inliers") or 0)
-        if inliers < 15 and rank > 2:
+                reasons.append(f"visual_triage_cap_medium:{kind}")
+    elif det in (
+        "image_sift_copymove",
+        "image_dup",
+        "panel_duplicate",
+        "panel_dup",
+        "page_raster_dup",
+        "pdf_vector_curve_duplication",
+    ):
+        if rank > 2:
             rank = 2
-            reasons.append("sift_copymove_modest_inliers_cap_medium")
+            reasons.append("visual_heuristic_triage_cap_medium")
 
-    # Terminal-digit round bias: high only for extreme concentration.
-    if det == "table_round_bias" and rank > 2:
-        try:
-            ratio = float(raw.get("ratio") or raw.get("zero_five_ratio") or 0)
-        except (TypeError, ValueError):
-            ratio = 0.0
-        if ratio < 0.85:
+    # --- standalone reagent advisory (valuable medium review cue, not standalone fraud) ---
+    if det == "bio_misidentified_cell_lines" and rank > 2:
+        rank = 2
+        reasons.append("reagent_advisory_cap_medium")
+
+    # --- companion Excel heuristic caps (validated on 25 clean Nature/BMC Source Data negatives) ---
+    # Benford's law fails on 40% of legitimate biomedical Excel sheets (PCA, UMI counts,
+    # bounded [0,1] metrics, clinical ratings); global PDF-vs-SI alignment fails on 32%
+    # when SI covers specific figures rather than PDF summary tables -> cap both to medium.
+    if det in ("table_benford", "source_data_consistency") and rank > 2:
+        rank = 2
+        reasons.append(f"companion_excel_heuristic_cap_medium:{det}")
+
+    # --- defense-in-depth caps for highlight_fixed_offset and noisy xlsx XML sub-checks ---
+    if det == "table_highlight_focus":
+        if check == "highlight_fixed_offset" and rank > 2:
+            try:
+                off_val = raw.get("offset")
+                off_f = float(off_val) if off_val is not None else 0.0
+            except (TypeError, ValueError):
+                off_f = 0.0
+            dv_raw = raw.get("distinct_values")
+            low_div = False
+            if dv_raw is not None:
+                try:
+                    low_div = int(dv_raw) < 3
+                except (TypeError, ValueError):
+                    low_div = False
+            if abs(off_f) < 1e-6 or n < 6 or low_div:
+                rank = 2
+                reasons.append("highlight_fixed_offset_cap_medium")
+
+    if det == "xlsx_xml_formula_forensics":
+        if check in ("calc_chain_disorder", "raw_replicate_vs_pdf_summary") and rank > 2:
             rank = 2
-            reasons.append("round_bias_cap_medium")
+            reasons.append(f"xlsx_forensics_triage_cap_medium:{check}")
+
+    # --- statistical regex / prose-table checks: cap standalone PDF heuristics to medium ---
+    if det in ("stat_grim", "stat_percent", "stat_pvalue", "forest_plot"):
+        if rank > 2:
+            rank = 2
+            reasons.append("stat_heuristic_triage_cap_medium")
+
+    # --- high-noise / negative-lift layout, reference, and prose-mismatch checks ---
+    # Demote to info (preserved with full audit trail, never dropped) so routine
+    # publisher layouts, bibliography styles, and non-directive text patterns do not
+    # inflate risk scores or drown true visual/reagent/Source-Data signals.
+    if det in (
+        "ref_duplicate",
+        "ref_format_anomaly",
+        "table_duplicate_row",
+        "table_near_duplicate_row",
+        "table_cross_copy",
+        "table_round_bias",
+        "pdf_occlusion_and_clipped_images",
+        "figure_table_consistency",
+        "stat_clinical_integrity",
+        "pdf_metadata",
+        "compliance",
+        "supplementary",
+        "text_patterns",
+    ):
+        if rank > 0:
+            rank = 0
+            reasons.append("layout_or_noise_prone_cap_info")
+
+    # --- hidden prompt injection: keep HIGH strictly for explicit adversarial directives ---
+    if det == "pdf_hidden_prompt_injection":
+        has_directives = bool(raw.get("directives"))
+        if not has_directives and rank > 0:
+            rank = 0
+            reasons.append("non_directive_layout_stealth_cap_info")
 
     # Cross-paper local index hygiene.
     if det == "cross_paper_image":
@@ -461,12 +574,6 @@ def _base_recalibrate(f: Finding) -> tuple[str, list[str]]:
         if kind == "ocr_column_zero_variance" and rank > 2:
             rank = 2
             reasons.append("ocr_zero_var_cap_medium")
-
-    # --- metadata / compliance: never high alone ---
-    if det in ("pdf_metadata", "compliance", "supplementary", "text_patterns"):
-        if rank > 2:
-            rank = 2
-            reasons.append("meta_compliance_cap_medium")
 
     new = _sev(rank)
     if new != prior and not reasons:

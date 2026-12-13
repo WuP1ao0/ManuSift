@@ -39,6 +39,7 @@ Individual overrides (win over profile)::
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import statistics
@@ -185,23 +186,35 @@ _PRECISION_MODE_MAX_FRACTION = 0.95
 _PRECISION_MIN_LEVEL_COUNT = 2
 
 
+_MAX_TABLE_DECIMAL = Decimal("1e18")
+
+
 def _decimal_cell(cell: Any) -> Decimal | None:
     text = str(cell).strip()
     if not text:
         return None
     try:
-        return Decimal(text.replace(",", "").rstrip("%"))
+        val = Decimal(text.replace(",", "").rstrip("%"))
     except InvalidOperation:
         return None
+    if not val.is_finite() or abs(val) > _MAX_TABLE_DECIMAL:
+        return None
+    return val
+
+
+_MAX_COLS_PER_TABLE = 20
+_MAX_ROWS_PER_COL = 250
+_MAX_TABLES_ANALYZED = 20
+_MAX_CROSS_TABLES = 12
 
 
 def _numeric_columns(table: Any) -> dict[int, list[Decimal]]:
     headers = getattr(table, "headers", []) or []
     rows = getattr(table, "rows", []) or []
     out: dict[int, list[Decimal]] = {}
-    for col in range(len(headers)):
+    for col in range(min(len(headers), _MAX_COLS_PER_TABLE)):
         values: list[Decimal] = []
-        for row in rows:
+        for row in rows[:_MAX_ROWS_PER_COL]:
             if col >= len(row):
                 continue
             value = _decimal_cell(row[col])
@@ -221,10 +234,10 @@ def _numeric_columns_with_texts(table: Any) -> dict[int, tuple[list[Decimal], li
     headers = getattr(table, "headers", []) or []
     rows = getattr(table, "rows", []) or []
     out: dict[int, tuple[list[Decimal], list[str]]] = {}
-    for col in range(len(headers)):
+    for col in range(min(len(headers), _MAX_COLS_PER_TABLE)):
         values: list[Decimal] = []
         texts: list[str] = []
-        for row in rows:
+        for row in rows[:_MAX_ROWS_PER_COL]:
             if col >= len(row):
                 continue
             text = str(row[col]).strip()
@@ -612,21 +625,27 @@ def _sequence_check(values: list[Decimal], texts: list[str]) -> dict[str, Any] |
     if len(nz_gaps) < 2:
         return None
     floats = [float(v) for v in sv]
+    if not all(math.isfinite(x) for x in floats):
+        return None
     mean_rank = (n - 1) / 2.0
     mean_val = statistics.fmean(floats)
     sxx = sum((i - mean_rank) ** 2 for i in range(n))
     syy = sum((v - mean_val) ** 2 for v in floats)
     r2 = 0.0
-    if sxx > 0 and syy > 0:
+    if sxx > 0 and syy > 0 and math.isfinite(syy):
         sxy = sum(
             (i - mean_rank) * (v - mean_val) for i, v in enumerate(floats)
         )
-        r2 = (sxy * sxy) / (sxx * syy)
+        r2 = (sxy * sxy) / (sxx * syy) if math.isfinite(sxy) else 0.0
     gap_floats = [float(g) for g in nz_gaps]
+    if not all(math.isfinite(g) for g in gap_floats):
+        return None
     gap_mean = statistics.fmean(gap_floats)
-    cv = (
-        statistics.pstdev(gap_floats) / gap_mean if gap_mean > 0 else None
-    )
+    if gap_mean > 0 and math.isfinite(gap_mean):
+        var_g = sum((g - gap_mean) ** 2 for g in gap_floats) / len(gap_floats)
+        cv = (math.sqrt(var_g) / gap_mean) if math.isfinite(var_g) else None
+    else:
+        cv = None
     if (cv is not None and cv < _SEQ_CV_MAX) or r2 > _SEQ_R2_MIN:
         return {
             "check": "arithmetic_sequence_sorted",
@@ -776,7 +795,7 @@ class TableRelationshipDetector:
 
     def run(self, doc: ParsedDoc) -> DetectorResult:
         findings: list[Finding] = []
-        tables = _safe_tables(doc)
+        tables = _safe_tables(doc)[:_MAX_TABLES_ANALYZED]
         for t_index, table in enumerate(tables):
             headers = getattr(table, "headers", []) or []
             cols = _numeric_columns(table)
@@ -791,9 +810,10 @@ class TableRelationshipDetector:
                 )
             )
             findings.extend(self._statistical_column_findings(doc, table, t_index, label, headers))
-        findings.extend(self._cross_table_findings(doc, tables))
-        findings.extend(self._cross_table_terminal_digit_findings(doc, tables))
-        findings.extend(self._sequence_reuse_findings(doc, tables))
+        cross_tables = tables[:_MAX_CROSS_TABLES]
+        findings.extend(self._cross_table_findings(doc, cross_tables))
+        findings.extend(self._cross_table_terminal_digit_findings(doc, cross_tables))
+        findings.extend(self._sequence_reuse_findings(doc, cross_tables))
         findings.extend(self._excel_fabrication_span_findings(doc, findings))
         return DetectorResult(detector=self.name, findings=findings, ok=True)
 

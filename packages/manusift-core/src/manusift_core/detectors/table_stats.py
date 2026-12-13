@@ -87,8 +87,8 @@ from __future__ import annotations
 import json
 import math
 import re
-import statistics
 from collections import Counter
+from decimal import Decimal
 from typing import Any
 
 from ..contracts import Finding, ParsedDoc
@@ -197,22 +197,73 @@ def _format_table_label(
 
 # ---------- shared helpers ----------
 
-def _coerce_number(s: str) -> float | None:
-    """Try to interpret ``s`` as a
-    float. Returns None for
-    blanks, "n/a", or any
-    non-numeric cell. We do not
-    use ``float()`` directly
-    because we want to keep the
-    empty-string / dash cases
-    separate from genuine
-    conversion errors."""
-    if s is None:
+_MAX_SAFE_INT_ABS = 1e18
+
+
+def _safe_mean_pstdev(values: list[float]) -> tuple[float, float] | None:
+    """Compute (mean, population_stdev) over finite floats without Fraction/.numerator.
+
+    Python's ``statistics.pstdev`` converts inputs via exact fractions and raises
+    ``AttributeError: 'float' object has no attribute 'numerator'`` on ``NaN``/``inf``
+    or overflows on extreme magnitudes. Scaling by ``max_abs`` + ``math.fsum`` stays
+    both numerically stable and immune to non-finite / huge-float crashes.
+    """
+    finite: list[float] = []
+    for v in values:
+        if isinstance(v, bool):
+            continue
+        try:
+            fv = float(v)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if math.isfinite(fv):
+            finite.append(fv)
+    n = len(finite)
+    if n < 2:
         return None
+    max_abs = max(abs(v) for v in finite)
+    if not math.isfinite(max_abs):
+        return None
+    if max_abs == 0.0:
+        return 0.0, 0.0
+    scaled = [v / max_abs for v in finite]
+    mean_s = math.fsum(scaled) / n
+    var_s = math.fsum((x - mean_s) ** 2 for x in scaled) / n
+    if not (math.isfinite(mean_s) and math.isfinite(var_s)) or var_s < 0.0:
+        return None
+    mean = mean_s * max_abs
+    stdev = math.sqrt(var_s) * max_abs
+    if not (math.isfinite(mean) and math.isfinite(stdev)):
+        return None
+    return mean, stdev
+
+
+def _coerce_number(s: Any) -> float | None:
+    """Try to interpret ``s`` as a finite float.
+
+    Returns None for blanks, "n/a", non-numeric cells, booleans, or
+    non-finite values (``NaN``, ``inf``, ``-inf``, overflowing literals).
+    """
+    if s is None or isinstance(s, bool):
+        return None
+    if isinstance(s, (int, float)):
+        try:
+            val = float(s)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return val if math.isfinite(val) else None
+    if isinstance(s, Decimal):
+        if not s.is_finite():
+            return None
+        try:
+            val = float(s)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return val if math.isfinite(val) else None
     t = str(s).strip()
     if not t:
         return None
-    if t.lower() in {"n/a", "na", "null", "none", "-"}:
+    if t.lower() in {"n/a", "na", "null", "none", "-", "nan", "inf", "+inf", "-inf", "infinity", "+infinity", "-infinity"}:
         return None
     # Strip thousands separators
     # and currency symbols; we
@@ -228,9 +279,10 @@ def _coerce_number(s: str) -> float | None:
     # and trailing percent.
     cleaned = cleaned.rstrip("%")
     try:
-        return float(cleaned)
-    except ValueError:
+        val = float(cleaned)
+    except (ValueError, OverflowError):
         return None
+    return val if math.isfinite(val) else None
 
 
 def _safe_tables(
@@ -278,32 +330,45 @@ def _is_axis_or_step_column(header: str, values: list[float]) -> bool:
         return True
     if re.search(r"(?i)(?:_h|_hr|_d|_s|_ms|_min|_day)$", (header or "").strip()):
         return True
-    n = len(values)
+    finite_vals = [
+        float(v)
+        for v in values
+        if not isinstance(v, bool)
+        and isinstance(v, (int, float))
+        and math.isfinite(v)
+    ]
+    n = len(finite_vals)
     if n < 3:
         return False
-    all_int = all(abs(v - round(v)) < 1e-9 for v in values)
+    all_int = all(
+        abs(v) <= _MAX_SAFE_INT_ABS and abs(v - round(v)) < 1e-9
+        for v in finite_vals
+    )
     # Small categorical / experimental-design integer levels (e.g. Day in {1, 3, 7, 14})
-    uniq = set(round(v, 6) for v in values)
-    if all_int and len(uniq) <= 5 and min(values) >= 0 and max(values) <= 100:
-        return True
+    if all_int:
+        uniq = {int(round(v)) for v in finite_vals}
+        if len(uniq) <= 5 and min(finite_vals) >= 0 and max(finite_vals) <= 100:
+            return True
     # Monotonic non-decreasing with constant / near-constant step (time axis, bins)
-    if all(values[i] <= values[i + 1] + 1e-12 for i in range(n - 1)):
+    if all(finite_vals[i] <= finite_vals[i + 1] + 1e-12 for i in range(n - 1)):
         nz = [
-            values[i + 1] - values[i]
+            finite_vals[i + 1] - finite_vals[i]
             for i in range(n - 1)
-            if values[i + 1] > values[i] + 1e-12
+            if finite_vals[i + 1] > finite_vals[i] + 1e-12
         ]
         if len(nz) >= 2:
-            m = statistics.fmean(nz)
-            if m > 0 and statistics.pstdev(nz) / m < 0.05:
-                return True
+            stats_nz = _safe_mean_pstdev(nz)
+            if stats_nz is not None:
+                m, sd = stats_nz
+                if m > 0 and sd / m < 0.05:
+                    return True
     # Repeated integer block (e.g. 0,2,4,6 repeated per group)
     if all_int:
         for k in (2, 3, 4, 5, 6):
             if n % k == 0 and (n // k) >= 3:
                 chunk = n // k
-                first = values[:chunk]
-                if all(values[i * chunk : (i + 1) * chunk] == first for i in range(1, k)):
+                first = finite_vals[:chunk]
+                if all(finite_vals[i * chunk : (i + 1) * chunk] == first for i in range(1, k)):
                     return True
     return False
 
@@ -496,18 +561,21 @@ def _binom_tail(k: int, n: int, p: float) -> float:
     """
     if k <= 0:
         return 1.0
-    if k > n or p <= 0.0:
+    if not math.isfinite(p) or k > n or p <= 0.0:
         return 0.0
     if p >= 1.0:
         return 1.0
-    log_pmf = (
-        math.lgamma(n + 1)
-        - math.lgamma(k + 1)
-        - math.lgamma(n - k + 1)
-        + k * math.log(p)
-        + (n - k) * math.log1p(-p)
-    )
-    pmf = math.exp(log_pmf)
+    try:
+        log_pmf = (
+            math.lgamma(n + 1)
+            - math.lgamma(k + 1)
+            - math.lgamma(n - k + 1)
+            + k * math.log(p)
+            + (n - k) * math.log1p(-p)
+        )
+        pmf = math.exp(log_pmf)
+    except (ValueError, OverflowError):
+        return 0.0
     total = pmf
     x = k
     while x < n:
@@ -525,9 +593,12 @@ def _poisson_tail(k: int, lam: float) -> float:
     """Upper tail ``P(X >= k)`` for ``X ~ Poisson(lam)``."""
     if k <= 0:
         return 1.0
-    if lam <= 0.0:
+    if not math.isfinite(lam) or lam <= 0.0:
         return 0.0
-    pmf = math.exp(-lam + k * math.log(lam) - math.lgamma(k + 1))
+    try:
+        pmf = math.exp(-lam + k * math.log(lam) - math.lgamma(k + 1))
+    except (ValueError, OverflowError):
+        return 0.0
     total = pmf
     x = k
     while x < k + 100000:
@@ -548,13 +619,17 @@ def _bh_adjust(pvals: list[float]) -> list[float]:
     this, screening dozens of columns would false-positive by
     construction.
     """
-    m = len(pvals)
-    order = sorted(range(m), key=lambda i: pvals[i])
+    clean = [
+        p if (isinstance(p, (int, float)) and not isinstance(p, bool) and math.isfinite(p)) else 1.0
+        for p in pvals
+    ]
+    m = len(clean)
+    order = sorted(range(m), key=lambda i: clean[i])
     qvals = [1.0] * m
     prev = 1.0
     for rank_from_end, i in enumerate(reversed(order)):
         rank = m - rank_from_end
-        prev = min(prev, pvals[i] * m / rank)
+        prev = min(prev, clean[i] * m / rank)
         qvals[i] = min(1.0, prev)
     return qvals
 
@@ -589,6 +664,8 @@ def _chi2_sf_exact(x: float, df: int) -> float:
     true upper tail for all x, which the terminal-digit uniformity
     test needs for mid-range chi2 values.
     """
+    if not math.isfinite(x):
+        return 0.0 if (math.isinf(x) and x > 0) else 1.0
     if x <= 0:
         return 1.0
     a = df / 2.0
@@ -601,7 +678,10 @@ def _chi2_sf_exact(x: float, df: int) -> float:
             total += term
             if abs(term) < 1e-14 * abs(total):
                 break
-        p = math.exp(-z + a * math.log(z) - math.lgamma(a)) * total
+        try:
+            p = math.exp(-z + a * math.log(z) - math.lgamma(a)) * total
+        except (ValueError, OverflowError):
+            return 0.0
         return max(0.0, min(1.0, 1.0 - p))
     tiny = 1e-300
     b = z + 1.0 - a
@@ -622,7 +702,10 @@ def _chi2_sf_exact(x: float, df: int) -> float:
         h *= delta
         if abs(delta - 1.0) < 1e-14:
             break
-    q = math.exp(-z + a * math.log(z) - math.lgamma(a)) * h
+    try:
+        q = math.exp(-z + a * math.log(z) - math.lgamma(a)) * h
+    except (ValueError, OverflowError):
+        return 0.0
     return max(0.0, min(1.0, q))
 
 
@@ -825,7 +908,8 @@ class OutlierDetector:
             headers = getattr(table, "headers", []) or []
             rows = getattr(table, "rows", []) or []
             cols = _numeric_columns(headers, rows)
-            for col_idx, values in cols.items():
+            for col_idx, raw_values in cols.items():
+                values = [v for v in raw_values if math.isfinite(v)]
                 n_val = len(values)
                 # Under N(0,1), P(no |Z|>3) = (1-0.0027)^n is 87% at n=50;
                 # require n >= 400 AND calibrated tail-order-statistic + kurtosis test.
@@ -834,24 +918,32 @@ class OutlierDetector:
                 header = headers[col_idx] if col_idx < len(headers) else f"col_{col_idx + 1}"
                 if _is_axis_or_step_column(str(header), values):
                     continue
-                mean = statistics.fmean(values)
-                stdev = statistics.pstdev(values)
-                if stdev <= 1e-12:
+                mean_sd = _safe_mean_pstdev(values)
+                if mean_sd is None:
+                    continue
+                mean, stdev = mean_sd
+                if not math.isfinite(stdev) or stdev <= 1e-12:
                     continue
                 z = [(v - mean) / stdev for v in values]
-                max_z = max(abs(x) for x in z)
+                if not all(math.isfinite(x) for x in z):
+                    continue
                 extreme = sum(1 for x in z if abs(x) > 3.0)
                 ratio = extreme / n_val
+                if extreme > 0:
+                    continue
+                max_z = max(abs(x) for x in z)
                 rz = robust_z_scores(values)
-                extreme_mad = sum(1 for x in rz if abs(x) > 3.5)
+                extreme_mad = sum(1 for x in rz if math.isfinite(x) and abs(x) > 3.5)
                 mad_ratio = extreme_mad / n_val
                 iqr_info = iqr_outlier_fraction(values)
                 # Tail order-statistic p-value under i.i.d. Normal:
                 # P(max_i |Z_i| <= max_z) = erf(max_z / sqrt(2))^n
                 p_tail = math.erf(max_z / math.sqrt(2.0)) ** n_val
                 # Sample excess kurtosis (strongly negative when tails are truncated)
-                m4 = sum(x ** 4 for x in z) / n_val
+                m4 = math.fsum(x ** 4 for x in z) / n_val
                 excess_kurtosis = m4 - 3.0
+                if not (math.isfinite(p_tail) and math.isfinite(excess_kurtosis)):
+                    continue
                 too_clean = (
                     extreme == 0
                     and mad_ratio <= 0.001
@@ -938,9 +1030,12 @@ def _numeric_text_columns(
         for row in rows:
             if col >= len(row):
                 continue
-            text = str(row[col]).strip()
-            if _coerce_number(text) is not None:
-                texts.append(text)
+            raw_cell = row[col]
+            val = _coerce_number(raw_cell)
+            if val is not None and math.isfinite(val) and abs(val) <= _MAX_SAFE_INT_ABS:
+                text = str(raw_cell).strip()
+                if text:
+                    texts.append(text)
         if len(texts) >= 2:
             out[col] = texts
     return out
@@ -1185,10 +1280,15 @@ class RoundBiasDetector:
                     or not (10 <= len(values) < _TERMINAL_DIGIT_MIN_N)
                 ):
                     continue
+                safe_values = [
+                    v for v in values if math.isfinite(v) and abs(v) <= _MAX_SAFE_INT_ABS
+                ]
+                if not (10 <= len(safe_values) < _TERMINAL_DIGIT_MIN_N):
+                    continue
                 header = headers[col_idx] if col_idx < len(headers) else f"col_{col_idx + 1}"
                 texts = text_cols.get(col_idx, [])
                 stripped_zeros = _has_excel_stripped_zeros(texts, source_kind)
-                analysis = last_digit_round_bias(values)
+                analysis = last_digit_round_bias(safe_values)
                 ratio = float(analysis.get("round_ratio") or 0.0)
                 flags = list(analysis.get("flags") or [])
                 p_val = float(analysis.get("pvalue") or 1.0)

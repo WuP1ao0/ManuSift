@@ -40,6 +40,7 @@ from pathlib import Path
 from typing import Any
 
 from ..contracts import Finding, ParsedDoc
+from ..runtime_cache import get_pdf_raw_bytes, open_shared_pdf
 from .base import DetectorResult
 
 
@@ -709,9 +710,42 @@ class AIGeneratedFigureDetector:
         findings: list[Finding] = []
         path = doc.source_path
 
-        # Probe 1 + 3: PDF /Info + XMP + image XObject /Metadata
-        info = _read_pdf_info_dict(path) if path else {}
-        xmp = _read_xmp_packet(path) if path else ""
+        # Probe 1 + 3: PDF /Info + XMP + image XObject /Metadata (reuse shared fitz handle!)
+        info: dict[str, str] = {}
+        xmp = ""
+        if path:
+            with open_shared_pdf(doc) as shared_pdf:
+                if shared_pdf is not None:
+                    raw_meta = shared_pdf.metadata or {}
+                    for mk, mv in raw_meta.items():
+                        if mv:
+                            info[str(mk).lstrip("/")] = str(mv)
+                    try:
+                        xmp = shared_pdf.get_xml_metadata() or ""
+                    except Exception:  # noqa: BLE001
+                        xmp = ""
+                    # Reuse cached raw PDF bytes (zero duplicate file read!)
+                    raw_head = get_pdf_raw_bytes(doc)
+                    if b"/Metadata" in raw_head and any(
+                        tok in raw_head
+                        for tok in (
+                            b"c2pa",
+                            b"C2PA",
+                            b"Midjourney",
+                            b"midjourney",
+                            b"ComfyUI",
+                            b"Stable Diffusion",
+                            b"Firefly",
+                            b"DALL",
+                            b"trainedAlgorithmicMedia",
+                        )
+                    ):
+                        xmp_extra = _read_xmp_packet(path)
+                        if xmp_extra:
+                            xmp = (xmp + "\n" + xmp_extra).strip()
+                else:
+                    info = _read_pdf_info_dict(path)
+                    xmp = _read_xmp_packet(path)
         for f in _probe_metadata(info, xmp):
             findings.append(
                 Finding.make(
@@ -726,7 +760,17 @@ class AIGeneratedFigureDetector:
             )
 
         # Probe 2: Embedded image PNG tEXt/iTXt/zTXt + JPEG EXIF/XMP/C2PA jumb
+        # Deduplicate paths and cap to 8 images to avoid reading megabytes of re-encoded rasters.
+        seen_img_p: set[str] = set()
+        scanned_imgs = 0
         for img in doc.images or []:
+            ip = getattr(img, "image_path", None)
+            if not ip or ip in seen_img_p:
+                continue
+            seen_img_p.add(ip)
+            scanned_imgs += 1
+            if scanned_imgs > 8:
+                break
             for f in _scan_embedded_image_metadata(img):
                 findings.append(
                     Finding.make(

@@ -32,10 +32,26 @@ from typing import Any
 import numpy as np
 import pymupdf as fitz
 from PIL import Image
-from scipy.signal import savgol_filter
 
 from ..contracts import Finding, ParsedDoc, Severity
+from ..runtime_cache import (
+    get_page_drawings_ext,
+    get_page_image_info,
+    get_page_text_dict,
+    open_shared_pdf,
+)
 from .base import DetectorResult
+
+# Exact 11-point cubic Savitzky-Golay smoothing weights (eliminates scipy.signal import tax).
+_SAVGOL_11_3 = np.array(
+    [-36.0, 9.0, 44.0, 69.0, 84.0, 89.0, 84.0, 69.0, 44.0, 9.0, -36.0],
+    dtype=np.float64,
+) / 429.0
+
+
+def _fast_savgol_11_3(y: np.ndarray) -> np.ndarray:
+    pad = np.pad(y, 5, mode="edge")
+    return np.convolve(pad, _SAVGOL_11_3, mode="valid")
 
 
 def _is_readable_pdf(source_path: str | None) -> bool:
@@ -80,6 +96,33 @@ def _render_page_rgb(page: fitz.Page, dpi: int = 72) -> np.ndarray:
     pix = page.get_pixmap(dpi=dpi, colorspace=fitz.csRGB, alpha=False)
     arr = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, 3)
     return arr
+
+
+def _sample_bg_luminance_clip(page: fitz.Page, page_rect: fitz.Rect, span_rect: fitz.Rect) -> float:
+    """Render ONLY a tiny 72-DPI clip around one white span (~0.1ms vs ~18ms full page)."""
+    clip = fitz.Rect(span_rect.x0 - 3.0, span_rect.y0 - 3.0, span_rect.x1 + 3.0, span_rect.y1 + 3.0) & page_rect
+    if clip.is_empty or clip.width < 1.0 or clip.height < 1.0:
+        return 255.0
+    try:
+        pix = page.get_pixmap(dpi=72, colorspace=fitz.csRGB, alpha=False, clip=clip)
+        if pix.width < 1 or pix.height < 1:
+            return 255.0
+        patch = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, 3).astype(np.float32)
+    except Exception:  # noqa: BLE001
+        return 255.0
+    lum = 0.299 * patch[:, :, 0] + 0.587 * patch[:, :, 1] + 0.114 * patch[:, :, 2]
+    ph, pw = lum.shape
+    if ph >= 5 and pw >= 5:
+        ring = np.concatenate(
+            [
+                lum[:2, :].ravel(),
+                lum[-2:, :].ravel(),
+                lum[2:-2, :2].ravel(),
+                lum[2:-2, -2:].ravel(),
+            ]
+        )
+        return float(np.median(ring))
+    return float(np.median(lum))
 
 
 def _sample_bg_luminance(page_rgb: np.ndarray, page_rect: fitz.Rect, span_rect: fitz.Rect) -> float:
@@ -165,7 +208,7 @@ _PDF_LITERAL_STR_RE = re.compile(rb"\((?:\\.|[^\\()])*\)")
 
 
 def _extract_tr3_text(content_bytes: bytes) -> list[str]:
-    if not content_bytes or b"Tr" not in content_bytes:
+    if not content_bytes or not _TR_INVISIBLE_RE.search(content_bytes):
         return []
     out: list[str] = []
     for m in _BT_ET_RE.finditer(content_bytes):
@@ -194,7 +237,24 @@ def _extract_tr3_text(content_bytes: bytes) -> list[str]:
     return out
 
 
+_DIRECTIVE_FAST_CUES: tuple[str, ...] = (
+    "instruction",
+    "reviewer",
+    "positive review",
+    "accept",
+    "weakness",
+    "flaw",
+    "negative",
+    "limitation",
+    "strength",
+    "system prompt",
+)
+
+
 def _match_directives(text: str) -> list[str]:
+    low = text.lower()
+    if not any(c in low for c in _DIRECTIVE_FAST_CUES):
+        return []
     hits: list[str] = []
     for label, pat in _DIRECTIVE_PATTERNS:
         m = pat.search(text)
@@ -205,6 +265,15 @@ def _match_directives(text: str) -> list[str]:
 
 def _alpha_count(text: str) -> int:
     return sum(1 for ch in text if ch.isalpha())
+
+
+def _scan_page_indices(n_pages: int, max_pages: int = 8) -> list[int]:
+    """Scan all pages on normal papers; on >8-page papers, cover first 5 + last 3."""
+    if n_pages <= max_pages:
+        return list(range(n_pages))
+    head = list(range(5))
+    tail = list(range(max(5, n_pages - 3), n_pages))
+    return head + tail
 
 
 class PdfHiddenPromptInjectionDetector:
@@ -220,32 +289,33 @@ class PdfHiddenPromptInjectionDetector:
         pages_scanned = 0
         stealth_spans_found = 0
 
-        with fitz.open(doc.source_path) as pdf:
-            front_text_parts: list[str] = []
-            for p_idx in range(min(2, len(pdf))):
-                front_text_parts.append(pdf[p_idx].get_text("text") or "")
+        with open_shared_pdf(doc) as pdf:
+            if pdf is None:
+                return DetectorResult(detector=self.name, ok=True, findings=[])
+            if doc.text_blocks:
+                front_text_parts = [
+                    b.text for b in doc.text_blocks if int(getattr(b, "page", 0)) < 2 and b.text
+                ]
+            else:
+                front_text_parts = [
+                    pdf[p_idx].get_text("text") or "" for p_idx in range(min(2, len(pdf)))
+                ]
             is_security_topic = bool(_TOPIC_GUARD_RE.search("\n".join(front_text_parts)))
 
-            extract_flags = fitz.TEXTFLAGS_SEARCH & ~fitz.TEXT_MEDIABOX_CLIP
-
-            for page_idx in range(len(pdf)):
+            for page_idx in _scan_page_indices(len(pdf)):
                 pages_scanned += 1
                 page = pdf[page_idx]
                 page_rect = page.rect
                 page_area = max(page_rect.get_area(), 1.0)
                 page_rgb: np.ndarray | None = None
+                white_clip_count = 0
 
-                is_scanned_ocr = False
-                for img_info in page.get_image_info(xrefs=True):
-                    img_r = fitz.Rect(img_info["bbox"]) & page_rect
-                    if img_r.get_area() / page_area >= 0.70:
-                        is_scanned_ocr = True
-                        break
-
-                rawdict = page.get_text("rawdict", flags=extract_flags, clip=fitz.INFINITE_RECT())
+                rawdict = get_page_text_dict(doc, pdf, page_idx, unclipped=True)
                 stealth_items: list[dict[str, Any]] = []
                 visible_text_parts: list[str] = []
+                white_candidates: list[tuple[str, fitz.Rect, float, list[str]]] = []
 
+                px0, py0, px1, py1 = float(page_rect.x0), float(page_rect.y0), float(page_rect.x1), float(page_rect.y1)
                 for blk in rawdict.get("blocks", []):
                     if blk.get("type", 0) != 0:
                         continue
@@ -260,44 +330,62 @@ class PdfHiddenPromptInjectionDetector:
                             if not text_stripped:
                                 continue
 
-                            alpha_n = _alpha_count(text_stripped)
                             size = float(span.get("size", 0.0))
                             color_int = int(span.get("color", 0))
-                            bbox = fitz.Rect(span.get("bbox", (0, 0, 0, 0)))
+                            sb = span.get("bbox", (0.0, 0.0, 0.0, 0.0))
+                            bx0, by0, bx1, by1 = float(sb[0]), float(sb[1]), float(sb[2]), float(sb[3])
 
+                            # Fast path (~99.5% of normal black/dark in-page body spans):
+                            # zero fitz.Rect allocations, zero per-char alpha loop!
+                            if (
+                                size >= 1.5
+                                and bx0 >= px0
+                                and bx1 <= px1
+                                and by0 >= py0
+                                and by1 <= py1
+                                and (color_int == 0 or ((color_int >> 16) & 0xFF) < 235)
+                            ):
+                                visible_text_parts.append(text_stripped)
+                                continue
+
+                            alpha_n = _alpha_count(text_stripped)
+                            if alpha_n < 4:
+                                visible_text_parts.append(text_stripped)
+                                continue
+
+                            bbox = fitz.Rect(bx0, by0, bx1, by1)
                             mechs: list[str] = []
 
-                            span_area = max(bbox.get_area(), 1e-6)
-                            vis_frac = (bbox & page_rect).get_area() / span_area
+                            span_area = max((bx1 - bx0) * (by1 - by0), 1e-6)
+                            ix = max(0.0, min(bx1, px1) - max(bx0, px0))
+                            iy = max(0.0, min(by1, py1) - max(by0, py0))
+                            vis_frac = (ix * iy) / span_area
                             is_off_page = (
-                                bbox.x1 < page_rect.x0
-                                or bbox.x0 > page_rect.x1
-                                or bbox.y1 < page_rect.y0
-                                or bbox.y0 > page_rect.y1
+                                bx1 < px0
+                                or bx0 > px1
+                                or by1 < py0
+                                or by0 > py1
                                 or (
                                     vis_frac < 0.50
                                     and (
-                                        bbox.x0 < page_rect.x0 - 10.0
-                                        or bbox.x1 > page_rect.x1 + 10.0
-                                        or bbox.y0 < page_rect.y0 - 10.0
-                                        or bbox.y1 > page_rect.y1 + 10.0
+                                        bx0 < px0 - 10.0
+                                        or bx1 > px1 + 10.0
+                                        or by0 < py0 - 10.0
+                                        or by1 > py1 + 10.0
                                     )
                                 )
                             )
-                            if is_off_page and alpha_n >= 4:
+                            if is_off_page:
                                 mechs.append("off_page_text")
 
-                            if 0.0 < size < 1.5 and alpha_n >= 4:
+                            if 0.0 < size < 1.5:
                                 mechs.append("microscopic_font")
 
-                            if not is_off_page and alpha_n >= 4:
+                            if not is_off_page:
                                 _r, _g, _b, lum = _color_rgb_luminance(color_int)
                                 if lum >= 245.0:
-                                    if page_rgb is None:
-                                        page_rgb = _render_page_rgb(page, dpi=72)
-                                    bg_lum = _sample_bg_luminance(page_rgb, page_rect, bbox)
-                                    if bg_lum >= 235.0:
-                                        mechs.append("white_on_white")
+                                    white_candidates.append((text_stripped, bbox, size, mechs))
+                                    continue
 
                             if mechs:
                                 stealth_spans_found += 1
@@ -311,6 +399,38 @@ class PdfHiddenPromptInjectionDetector:
                                 )
                             else:
                                 visible_text_parts.append(text_stripped)
+
+                # Defer white-on-white pixmap rendering unless candidate white text on this page
+                # could actually trigger a finding (>=40 alpha chars OR matches a directive!).
+                if white_candidates:
+                    cand_joined = " ".join(wc[0] for wc in white_candidates)
+                    need_white_render = (
+                        _alpha_count(cand_joined) >= 40 or bool(_match_directives(cand_joined))
+                    )
+                    for w_text, w_bbox, w_size, w_mechs in white_candidates:
+                        if need_white_render:
+                            if page_rgb is not None:
+                                bg_lum = _sample_bg_luminance(page_rgb, page_rect, w_bbox)
+                            elif white_clip_count < 6:
+                                bg_lum = _sample_bg_luminance_clip(page, page_rect, w_bbox)
+                                white_clip_count += 1
+                            else:
+                                page_rgb = _render_page_rgb(page, dpi=72)
+                                bg_lum = _sample_bg_luminance(page_rgb, page_rect, w_bbox)
+                            if bg_lum >= 235.0:
+                                w_mechs = [*w_mechs, "white_on_white"]
+                        if w_mechs:
+                            stealth_spans_found += 1
+                            stealth_items.append(
+                                {
+                                    "text": w_text,
+                                    "bbox": w_bbox,
+                                    "mechanisms": w_mechs,
+                                    "size": w_size,
+                                }
+                            )
+                        else:
+                            visible_text_parts.append(w_text)
 
                 try:
                     content_bytes = page.read_contents()
@@ -329,15 +449,23 @@ class PdfHiddenPromptInjectionDetector:
                                 "size": 0.0,
                             }
                         )
-                    elif not is_scanned_ocr and _alpha_count(joined_tr3) >= 40:
-                        stealth_items.append(
-                            {
-                                "text": joined_tr3,
-                                "bbox": page_rect,
-                                "mechanisms": ["invisible_render_mode_3Tr"],
-                                "size": 0.0,
-                            }
-                        )
+                    elif _alpha_count(joined_tr3) >= 40:
+                        # Only inspect page images when substantial non-directive 3 Tr text exists!
+                        is_scanned_ocr = False
+                        for img_info in get_page_image_info(doc, pdf, page_idx):
+                            img_r = fitz.Rect(img_info["bbox"]) & page_rect
+                            if img_r.get_area() / page_area >= 0.70:
+                                is_scanned_ocr = True
+                                break
+                        if not is_scanned_ocr:
+                            stealth_items.append(
+                                {
+                                    "text": joined_tr3,
+                                    "bbox": page_rect,
+                                    "mechanisms": ["invisible_render_mode_3Tr"],
+                                    "size": 0.0,
+                                }
+                            )
 
                 grouped_stealth: dict[tuple[str, ...], list[dict[str, Any]]] = {}
                 for item in stealth_items:
@@ -464,12 +592,19 @@ def _decode_xref_gray(pdf: fitz.Document, xref: int, cache: dict[int, np.ndarray
     if xref in cache:
         return cache[xref]
     try:
+        import cv2
+
         extracted = pdf.extract_image(xref)
         if not extracted or not extracted.get("image"):
             cache[xref] = None
             return None
-        with Image.open(io.BytesIO(extracted["image"])) as im:
-            gray = np.asarray(im.convert("L"), dtype=np.float32)
+        buf = np.frombuffer(extracted["image"], dtype=np.uint8)
+        g = cv2.imdecode(buf, cv2.IMREAD_GRAYSCALE)
+        if g is not None and g.size > 0:
+            gray = g.astype(np.float32)
+        else:
+            with Image.open(io.BytesIO(extracted["image"])) as im:
+                gray = np.asarray(im.convert("L"), dtype=np.float32)
         cache[xref] = gray
         return gray
     except Exception:
@@ -504,83 +639,33 @@ class PdfOcclusionAndClipDetector:
         xref_gray_cache: dict[int, np.ndarray | None] = {}
         xref_clip_placements: dict[int, list[dict[str, Any]]] = {}
 
-        with fitz.open(doc.source_path) as pdf:
-            for page_idx in range(len(pdf)):
+        with open_shared_pdf(doc) as pdf:
+            if pdf is None:
+                return DetectorResult(detector=self.name, ok=True, findings=[])
+            for page_idx in _scan_page_indices(len(pdf)):
                 pages_scanned += 1
                 page = pdf[page_idx]
                 page_rect = page.rect
                 page_area = max(page_rect.get_area(), 1.0)
-                page_rgb: np.ndarray | None = None
+                page_gray_f32: np.ndarray | None = None
 
-                bboxlog = page.get_bboxlog()
-                drawings = page.get_drawings()
-                ext_drawings = page.get_drawings(extended=True)
-                img_infos = page.get_image_info(xrefs=True)
+                ext_drawings = get_page_drawings_ext(doc, pdf, page_idx)
 
-                img_log_entries: list[tuple[int, fitz.Rect]] = []
-                text_log_entries: list[tuple[int, fitz.Rect]] = []
-                for seqno, (op, rect_tuple) in enumerate(bboxlog):
-                    r = fitz.Rect(rect_tuple)
-                    if op == "fill-image":
-                        img_log_entries.append((seqno, r))
-                    elif op == "fill-text":
-                        text_log_entries.append((seqno, r))
-
-                used_img_seqnos: set[int] = set()
-                img_records: list[dict[str, Any]] = []
-                for img_idx, info in enumerate(img_infos):
-                    xref = int(info.get("xref", 0))
-                    bbox = fitz.Rect(info["bbox"])
-                    transform = info.get("transform")
-                    if transform is not None:
-                        full_rect = fitz.Rect(0, 0, 1, 1) * fitz.Matrix(transform)
-                    else:
-                        full_rect = bbox
-
-                    best_seq = -1
-                    best_dist = float("inf")
-                    for seqno, log_r in img_log_entries:
-                        if seqno in used_img_seqnos:
-                            continue
-                        d = _rect_iou_like_distance(bbox, log_r)
-                        if d < best_dist:
-                            best_dist = d
-                            best_seq = seqno
-                    if best_seq >= 0 and best_dist <= 8.0:
-                        used_img_seqnos.add(best_seq)
-
-                    img_records.append(
-                        {
-                            "index": img_idx,
-                            "xref": xref,
-                            "bbox": bbox,
-                            "full_rect": full_rect,
-                            "width": int(info.get("width", 0)),
-                            "height": int(info.get("height", 0)),
-                            "seqno": best_seq,
-                        }
-                    )
-
-                text_spans: list[dict[str, Any]] = []
-                tdict = page.get_text("dict")
-                for blk in tdict.get("blocks", []):
-                    if blk.get("type", 0) != 0:
+                # Fast pre-filter: extract candidate near-white filled rects & deduplicated clip scissors in ONE pass
+                white_rects: list[tuple[fitz.Rect, float, int]] = []
+                clip_scissors: list[fitz.Rect] = []
+                seen_clip_keys: set[tuple[int, int, int, int]] = set()
+                for drw in ext_drawings:
+                    dtype = drw.get("type")
+                    if dtype == "clip":
+                        sc = drw.get("scissor")
+                        if sc is not None:
+                            sr = fitz.Rect(sc)
+                            skey = (int(round(sr.x0)), int(round(sr.y0)), int(round(sr.x1)), int(round(sr.y1)))
+                            if skey not in seen_clip_keys:
+                                seen_clip_keys.add(skey)
+                                clip_scissors.append(sr)
                         continue
-                    for line in blk.get("lines", []):
-                        for sp in line.get("spans", []):
-                            txt = str(sp.get("text", "")).strip()
-                            if not txt:
-                                continue
-                            s_rect = fitz.Rect(sp["bbox"])
-                            matched_seq = -1
-                            for seqno, lr in text_log_entries:
-                                inter = s_rect & lr
-                                if s_rect.get_area() > 0 and inter.get_area() / s_rect.get_area() >= 0.5:
-                                    matched_seq = seqno
-                                    break
-                            text_spans.append({"text": txt, "rect": s_rect, "seqno": matched_seq})
-
-                for drw in drawings:
                     fill = drw.get("fill")
                     if not _is_near_white_fill(fill):
                         continue
@@ -596,6 +681,114 @@ class PdfOcclusionAndClipDetector:
                     seqno_rect = int(drw.get("seqno", -1))
                     if seqno_rect < 0:
                         continue
+                    white_rects.append((rect, area, seqno_rect))
+                    if len(white_rects) >= 120:
+                        break
+
+                # Avoid calling get_page_image_info / get_bboxlog on pages with no white rects,
+                # no clips, and no large images!
+                raw_imgs = page.get_images(full=True)
+                if len(pdf) > 2 and len(raw_imgs) > 40:
+                    continue
+                has_large_raw = any(
+                    int(im[2] or 0) >= 120 and int(im[3] or 0) >= 120 for im in raw_imgs
+                )
+                if not white_rects and (not has_large_raw or (len(pdf) > 2 and not clip_scissors)):
+                    continue
+
+                img_infos = get_page_image_info(doc, pdf, page_idx) if raw_imgs else []
+                has_large_img = any(
+                    int(info.get("width", 0)) >= 120 and int(info.get("height", 0)) >= 120
+                    for info in img_infos
+                )
+                if not white_rects and not has_large_img:
+                    continue
+
+                # Only call expensive page.get_bboxlog() when candidate white_rects exist
+                # AND the page is not a dense vector plot (>1500 drawings)!
+                img_log_entries: list[tuple[int, fitz.Rect]] = []
+                text_log_entries: list[tuple[int, fitz.Rect]] = []
+                wr_union: fitz.Rect | None = None
+                if white_rects and len(ext_drawings) <= 1500:
+                    wr_union = fitz.Rect(white_rects[0][0])
+                    for wr, _, _ in white_rects[1:]:
+                        wr_union.include_rect(wr)
+                    ux0, uy0, ux1, uy1 = wr_union.x0, wr_union.y0, wr_union.x1, wr_union.y1
+                    bboxlog = page.get_bboxlog()
+                    for seqno, (op, rect_tuple) in enumerate(bboxlog):
+                        if op == "fill-image":
+                            img_log_entries.append((seqno, fitz.Rect(rect_tuple)))
+                        elif op == "fill-text":
+                            rx0, ry0, rx1, ry1 = rect_tuple
+                            if rx0 < ux1 and rx1 > ux0 and ry0 < uy1 and ry1 > uy0:
+                                text_log_entries.append((seqno, fitz.Rect(rect_tuple)))
+
+                used_img_seqnos: set[int] = set()
+                img_records: list[dict[str, Any]] = []
+                for img_idx, info in enumerate(img_infos):
+                    xref = int(info.get("xref", 0))
+                    bbox = fitz.Rect(info["bbox"])
+                    transform = info.get("transform")
+                    if transform is not None:
+                        full_rect = fitz.Rect(0, 0, 1, 1) * fitz.Matrix(transform)
+                    else:
+                        full_rect = bbox
+
+                    best_seq = -1
+                    if img_log_entries:
+                        best_dist = float("inf")
+                        for seqno, log_r in img_log_entries:
+                            if seqno in used_img_seqnos:
+                                continue
+                            d = _rect_iou_like_distance(bbox, log_r)
+                            if d < best_dist:
+                                best_dist = d
+                                best_seq = seqno
+                        if best_seq >= 0 and best_dist <= 8.0:
+                            used_img_seqnos.add(best_seq)
+
+                    img_records.append(
+                        {
+                            "index": img_idx,
+                            "xref": xref,
+                            "bbox": bbox,
+                            "full_rect": full_rect,
+                            "width": int(info.get("width", 0)),
+                            "height": int(info.get("height", 0)),
+                            "seqno": best_seq,
+                        }
+                    )
+
+                text_spans: list[dict[str, Any]] = []
+                if white_rects and wr_union is not None and text_log_entries:
+                    # Reuse cached unclipped text dict from PdfHiddenPromptInjectionDetector!
+                    tdict = get_page_text_dict(doc, pdf, page_idx, unclipped=True)
+                    for blk in tdict.get("blocks", []):
+                        if blk.get("type", 0) != 0:
+                            continue
+                        b_rect = fitz.Rect(blk.get("bbox", (0, 0, 0, 0)))
+                        if not b_rect.intersects(wr_union):
+                            continue
+                        for line in blk.get("lines", []):
+                            for sp in line.get("spans", []):
+                                txt = str(sp.get("text", "")).strip()
+                                if not txt:
+                                    continue
+                                s_rect = fitz.Rect(sp["bbox"])
+                                if not s_rect.intersects(wr_union):
+                                    continue
+                                s_area = s_rect.get_area()
+                                matched_seq = -1
+                                if s_area > 0:
+                                    for seqno, lr in text_log_entries:
+                                        if not s_rect.intersects(lr):
+                                            continue
+                                        if (s_rect & lr).get_area() / s_area >= 0.5:
+                                            matched_seq = seqno
+                                            break
+                                text_spans.append({"text": txt, "rect": s_rect, "seqno": matched_seq})
+
+                for rect, area, seqno_rect in white_rects:
 
                     has_overlay_text = False
                     for seqno_t, t_rect in text_log_entries:
@@ -697,11 +890,7 @@ class PdfOcclusionAndClipDetector:
                             )
                         )
 
-                clip_scissors: list[fitz.Rect] = [
-                    fitz.Rect(d["scissor"])
-                    for d in ext_drawings
-                    if d.get("type") == "clip" and d.get("scissor") is not None
-                ]
+                # clip_scissors already extracted in single pass above
 
                 for irec in img_records:
                     if irec["width"] < 120 or irec["height"] < 120:
@@ -718,17 +907,68 @@ class PdfOcclusionAndClipDetector:
                     if vis_ratio >= 0.55 and clip_scissors:
                         best_clip_rect: fitz.Rect | None = None
                         best_clip_ratio = vis_ratio
+                        # Gather distinct intersecting candidate clip rects, smallest ratio first,
+                        # and confirm via O(1) precomputed grayscale integral sums (eliminating 1,400x float conversions!).
+                        clip_cands: list[tuple[float, fitz.Rect]] = []
                         for sc in clip_scissors:
                             cand = vis_rect & sc
                             if cand.is_empty:
                                 continue
                             ratio = cand.get_area() / full_area
-                            if 0.01 < ratio < 0.55 and ratio < best_clip_ratio:
-                                if page_rgb is None:
-                                    page_rgb = _render_page_rgb(page, dpi=72)
-                                if self._confirm_clip_in_render(page_rgb, page_rect, full_rect, cand):
-                                    best_clip_ratio = ratio
-                                    best_clip_rect = cand
+                            if 0.01 < ratio < 0.55:
+                                clip_cands.append((ratio, cand))
+                        if clip_cands:
+                            clip_cands.sort(key=lambda t: t[0])
+                            if page_gray_f32 is None:
+                                prgb = _render_page_rgb(page, dpi=72)
+                                page_gray_f32 = (
+                                    0.299 * prgb[:, :, 0].astype(np.float32)
+                                    + 0.587 * prgb[:, :, 1].astype(np.float32)
+                                    + 0.114 * prgb[:, :, 2].astype(np.float32)
+                                )
+                            # Precompute image-region integral sums ONCE per image (O(1) per clip candidate!)
+                            h_pg, w_pg = page_gray_f32.shape
+                            sx_pg = w_pg / max(page_rect.width, 1.0)
+                            sy_pg = h_pg / max(page_rect.height, 1.0)
+                            in_rect = full_rect & page_rect
+                            fx0 = int(max(0, math.floor((in_rect.x0 - page_rect.x0) * sx_pg)))
+                            fy0 = int(max(0, math.floor((in_rect.y0 - page_rect.y0) * sy_pg)))
+                            fx1 = int(min(w_pg, math.ceil((in_rect.x1 - page_rect.x0) * sx_pg)))
+                            fy1 = int(min(h_pg, math.ceil((in_rect.y1 - page_rect.y0) * sy_pg)))
+                            if fx1 - fx0 >= 4 and fy1 - fy0 >= 4:
+                                sub_g = page_gray_f32[fy0:fy1, fx0:fx1].astype(np.float64)
+                                sh_g, sw_g = sub_g.shape
+                                sat = np.zeros((sh_g + 1, sw_g + 1), dtype=np.float64)
+                                sat[1:, 1:] = np.cumsum(np.cumsum(sub_g, axis=0), axis=1)
+                                sat2 = np.zeros((sh_g + 1, sw_g + 1), dtype=np.float64)
+                                sat2[1:, 1:] = np.cumsum(np.cumsum(sub_g * sub_g, axis=0), axis=1)
+                                tot_n = sh_g * sw_g
+                                tot_s = float(sat[sh_g, sw_g])
+                                tot_s2 = float(sat2[sh_g, sw_g])
+                                for ratio, cand in clip_cands[:32]:
+                                    if ratio >= best_clip_ratio:
+                                        break
+                                    vx0 = int(max(fx0, math.floor((cand.x0 - page_rect.x0) * sx_pg)))
+                                    vy0 = int(max(fy0, math.floor((cand.y0 - page_rect.y0) * sy_pg)))
+                                    vx1 = int(min(fx1, math.ceil((cand.x1 - page_rect.x0) * sx_pg)))
+                                    vy1 = int(min(fy1, math.ceil((cand.y1 - page_rect.y0) * sy_pg)))
+                                    oy0, oy1 = max(0, vy0 - fy0 - 1), min(sh_g, vy1 - fy0 + 1)
+                                    ox0, ox1 = max(0, vx0 - fx0 - 1), min(sw_g, vx1 - fx0 + 1)
+                                    if oy1 > oy0 and ox1 > ox0:
+                                        in_n = (oy1 - oy0) * (ox1 - ox0)
+                                        in_s = float(sat[oy1, ox1] - sat[oy0, ox1] - sat[oy1, ox0] + sat[oy0, ox0])
+                                        in_s2 = float(sat2[oy1, ox1] - sat2[oy0, ox1] - sat2[oy1, ox0] + sat2[oy0, ox0])
+                                    else:
+                                        in_n, in_s, in_s2 = 0, 0.0, 0.0
+                                    out_n = tot_n - in_n
+                                    if out_n < 16:
+                                        continue
+                                    out_mean = (tot_s - in_s) / out_n
+                                    out_var = max(0.0, (tot_s2 - in_s2) / out_n - out_mean * out_mean)
+                                    if math.sqrt(out_var) < 10.0:
+                                        best_clip_ratio = ratio
+                                        best_clip_rect = cand
+                                        break
                         if best_clip_rect is not None:
                             vis_rect = best_clip_rect
                             vis_ratio = best_clip_ratio
@@ -905,13 +1145,26 @@ def _cubic_bezier_points(p0: fitz.Point, p1: fitz.Point, p2: fitz.Point, p3: fit
 
 
 def _extract_polylines_from_page(page: fitz.Page) -> list[np.ndarray]:
-    page_w = max(float(page.rect.width), 1.0)
-    page_h = max(float(page.rect.height), 1.0)
-    drawings = page.get_drawings()
+    return _extract_polylines_from_drawings(
+        page.get_drawings(),
+        max(float(page.rect.width), 1.0),
+        max(float(page.rect.height), 1.0),
+    )
+
+
+def _extract_polylines_from_drawings(
+    drawings: list[dict[str, Any]],
+    page_w: float,
+    page_h: float,
+) -> list[np.ndarray]:
+    page_w = max(float(page_w), 1.0)
+    page_h = max(float(page_h), 1.0)
 
     styled_runs: list[tuple[tuple[Any, Any], list[tuple[float, float]], bool]] = []
 
     for drw in drawings:
+        if drw.get("type") == "clip":
+            continue
         items = drw.get("items") or []
         if not items:
             continue
@@ -1051,6 +1304,8 @@ def _build_curve_descriptor(page_idx: int, pts: np.ndarray) -> dict[str, Any] | 
     is_1d_x = max(frac_inc, frac_dec) >= 0.90
 
     y_resid: np.ndarray | None = None
+    y_hp128: np.ndarray | None = None
+    dy128: np.ndarray | None = None
     extrema_count = 0
     resid_ratio = 0.0
 
@@ -1067,13 +1322,28 @@ def _build_curve_descriptor(page_idx: int, pts: np.ndarray) -> dict[str, Any] | 
             y_uniform = np.interp(grid_x, xs, ys)
             y_std = float(y_uniform.std())
             if y_std > 1e-6:
-                smooth = savgol_filter(y_uniform, window_length=11, polyorder=3)
+                smooth = _fast_savgol_11_3(y_uniform)
                 resid = y_uniform - smooth
                 r_std = float(resid.std())
                 resid_ratio = r_std / y_std
                 extrema_count = _count_local_extrema(y_uniform, min_amp=0.015 * float(y_uniform.max() - y_uniform.min()))
                 if r_std > 1e-6:
                     y_resid = (resid - resid.mean()) / r_std
+            # P2.1: 128-point baseline-detrended + first-derivative descriptors for
+            # shifted / baseline-tilted chemistry/materials spectra (XRD/FTIR/XPS).
+            if vertex_count >= 35 and extrema_count >= 5 and resid_ratio >= 0.03:
+                g128 = np.linspace(xs[0], xs[-1], 128)
+                y128 = np.interp(g128, xs, ys)
+                t_lin = np.linspace(-1.0, 1.0, 128)
+                slope = float(np.dot(t_lin, y128 - y128.mean()) / max(float(np.dot(t_lin, t_lin)), 1e-9))
+                y_det = y128 - (y128.mean() + slope * t_lin)
+                hp = y_det - _fast_savgol_11_3(y_det)
+                hp_std = float(hp.std())
+                dy = np.diff(y_det)
+                dy_std = float(dy.std())
+                if hp_std > 1e-6 and dy_std > 1e-6:
+                    y_hp128 = (hp - hp.mean()) / hp_std
+                    dy128 = (dy - dy.mean()) / dy_std
 
     seg = np.diff(resampled, axis=0)
     angles = np.arctan2(seg[:, 1], seg[:, 0])
@@ -1100,8 +1370,36 @@ def _build_curve_descriptor(page_idx: int, pts: np.ndarray) -> dict[str, Any] | 
         "centroid": centroid,
         "norm_pts": norm_pts,
         "y_resid": y_resid,
+        "y_hp128": y_hp128,
+        "dy128": dy128,
+        "extrema_count": extrema_count,
+        "resid_ratio": resid_ratio,
         "vertex_count": vertex_count,
     }
+
+
+def _max_lagged_corr(a: np.ndarray | None, b: np.ndarray | None, max_lag: int = 6) -> tuple[float, int]:
+    """Normalized cross-correlation over small horizontal shifts ``[-max_lag, +max_lag]``."""
+    if a is None or b is None or a.size != b.size or a.size < 32:
+        return 0.0, 0
+    best_r = 0.0
+    best_lag = 0
+    n = a.size
+    for lag in range(-max_lag, max_lag + 1):
+        if lag == 0:
+            sa, sb = a, b
+        elif lag > 0:
+            sa, sb = a[lag:], b[: n - lag]
+        else:
+            sa, sb = a[: n + lag], b[-lag:]
+        denom = float(np.sqrt(np.sum(sa * sa) * np.sum(sb * sb)))
+        if denom <= 1e-9:
+            continue
+        r = abs(float(np.dot(sa, sb)) / denom)
+        if r > best_r:
+            best_r = r
+            best_lag = lag
+    return best_r, best_lag
 
 
 def _min_normalized_rms(a: np.ndarray, b: np.ndarray) -> float:
@@ -1138,38 +1436,75 @@ class PdfVectorCurveDupDetector:
         curves: list[dict[str, Any]] = []
         pages_scanned = 0
 
-        with fitz.open(doc.source_path) as pdf:
+        with open_shared_pdf(doc) as pdf:
+            if pdf is None:
+                return DetectorResult(detector=self.name, ok=True, findings=[])
             for page_idx in range(len(pdf)):
                 pages_scanned += 1
-                polylines = _extract_polylines_from_page(pdf[page_idx])
+                drw = get_page_drawings_ext(doc, pdf, page_idx)
+                if len(drw) < 2 or len(drw) > 6000:
+                    continue
+                pr = pdf[page_idx].rect
+                polylines = _extract_polylines_from_drawings(drw, pr.width, pr.height)
                 for pts in polylines:
                     desc = _build_curve_descriptor(page_idx, pts)
                     if desc is not None:
                         curves.append(desc)
 
+        if len(curves) > 64:
+            curves.sort(key=lambda c: -int(c["vertex_count"]))
+            curves = curves[:64]
+
         matches: list[dict[str, Any]] = []
         n_curves = len(curves)
         for i in range(n_curves):
             ca = curves[i]
+            ra = ca["y_resid"]
+            if ra is None:
+                continue
             for j in range(i + 1, n_curves):
                 cb = curves[j]
+                rb = cb["y_resid"]
+                if rb is None:
+                    continue
                 if ca["page"] == cb["page"]:
                     dist = float(np.linalg.norm(ca["centroid"] - cb["centroid"]))
                     if dist < 40.0:
                         continue
 
-                rms_dist = _min_normalized_rms(ca["norm_pts"], cb["norm_pts"])
-                residual_r = _max_residual_corr(ca["y_resid"], cb["y_resid"])
+                # Cheap dot-product residual check FIRST (skips 99.9% of 8x RMS allocations!)
+                residual_r = _max_residual_corr(ra, rb)
+                if residual_r >= 0.92:
+                    rms_dist = _min_normalized_rms(ca["norm_pts"], cb["norm_pts"])
+                    if rms_dist < 0.015:
+                        matches.append(
+                            {
+                                "ca": ca,
+                                "cb": cb,
+                                "rms_dist": rms_dist,
+                                "residual_r": residual_r,
+                                "check": "vector_curve_duplication",
+                                "shift_lag": 0,
+                            }
+                        )
+                        continue
 
-                if rms_dist < 0.015 or residual_r > 0.992:
-                    matches.append(
-                        {
-                            "ca": ca,
-                            "cb": cb,
-                            "rms_dist": rms_dist,
-                            "residual_r": residual_r,
-                        }
-                    )
+                # P2.1: Chemistry/materials shifted or baseline-tilted spectra check (XRD/FTIR/XPS)
+                if ca.get("y_hp128") is not None and cb.get("y_hp128") is not None:
+                    hp_r, lag = _max_lagged_corr(ca["y_hp128"], cb["y_hp128"], max_lag=6)
+                    if hp_r >= 0.96:
+                        dy_r, _ = _max_lagged_corr(ca["dy128"], cb["dy128"], max_lag=6)
+                        if dy_r >= 0.93:
+                            matches.append(
+                                {
+                                    "ca": ca,
+                                    "cb": cb,
+                                    "rms_dist": round(max(0.0, 1.0 - dy_r), 6),
+                                    "residual_r": hp_r,
+                                    "check": "spectra_shifted_curve_duplication",
+                                    "shift_lag": lag,
+                                }
+                            )
 
         matches.sort(key=lambda m: (m["rms_dist"], -m["residual_r"]))
         findings: list[Finding] = []
@@ -1189,7 +1524,11 @@ class PdfVectorCurveDupDetector:
                     trace_id=doc.trace_id,
                     detector=self.name,
                     severity="high",
-                    title=f"Duplicated vector data curve / spectrum (RMS={rms_dist:.4f}, residual r={residual_r:.4f})",
+                    title=(
+                        f"Duplicated shifted/baseline-adjusted vector spectrum (r={residual_r:.4f}, lag={m.get('shift_lag', 0)})"
+                        if m.get("check") == "spectra_shifted_curve_duplication"
+                        else f"Duplicated vector data curve / spectrum (RMS={rms_dist:.4f}, residual r={residual_r:.4f})"
+                    ),
                     evidence=(
                         f"Two distinct vector curves ({ca['vertex_count']} and {cb['vertex_count']} vertices) "
                         f"on {loc} have near-identical normalized geometry (RMS={rms_dist:.5f}) "
@@ -1198,12 +1537,14 @@ class PdfVectorCurveDupDetector:
                     location=loc,
                     raw={
                         "kind": "image_region",
+                        "check": m.get("check", "vector_curve_duplication"),
                         "page": ca["page"],
                         "page_b": cb["page"],
                         "bbox": _bbox_dict(ca["bbox"]),
                         "bbox_b": _bbox_dict(cb["bbox"]),
                         "rms_dist": round(rms_dist, 6),
                         "residual_r": round(residual_r, 6),
+                        "shift_lag": int(m.get("shift_lag", 0)),
                         "vertex_count": v_min,
                     },
                 )

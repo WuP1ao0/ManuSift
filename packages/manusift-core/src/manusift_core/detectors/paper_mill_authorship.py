@@ -212,10 +212,12 @@ def _probe_affiliation_concentration(
         return out
     ratio = len(affs) / n_authors
     severity: str | None = None
+    # Large single-consortium teams (e.g. 20 authors across 2-3 hospitals/universities)
+    # are common in legitimate biomedical/environmental studies; keep low/informational.
     if n_authors >= 20 and ratio <= 0.15:
-        severity = "high"
+        severity = "low"
     elif n_authors > 12 and ratio <= 0.20:
-        severity = "medium"
+        severity = "low"
     if severity is not None:
         out.append(Finding.make(
             trace_id="",

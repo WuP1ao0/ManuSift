@@ -42,6 +42,13 @@ _HAS_NUMPY = find_spec("numpy") is not None
 _HAS_CV2 = find_spec("cv2") is not None
 
 from ..contracts import Finding, ParsedDoc
+from ..runtime_cache import (
+    fast_ncc_gray,
+    get_runtime_cache,
+    is_synthetic_chart_fast,
+    read_image_bgr_cached,
+    read_scaled_gray_cached,
+)
 from .base import DetectorResult
 
 
@@ -77,8 +84,9 @@ CROSS_MIN_INLIERS: int = int(os.environ.get("MANUSIFT_SIFT_CROSS_INLIERS", "8"))
 CROSS_HIGH_INLIERS: int = int(
     os.environ.get("MANUSIFT_SIFT_CROSS_HIGH_INLIERS", "25")
 )
-# Cap descriptors for speed on huge figures
-MAX_KEYPOINTS: int = int(os.environ.get("MANUSIFT_SIFT_MAX_KP", "2000"))
+# Cap descriptors and working dimension for speed on huge figures
+MAX_KEYPOINTS: int = int(os.environ.get("MANUSIFT_SIFT_MAX_KP", "280"))
+MAX_WORK_SIDE: int = int(os.environ.get("MANUSIFT_SIFT_MAX_SIDE", "320"))
 # Prefer SIFT; fall back to ORB when SIFT unavailable
 FEATURE_BACKEND: str = os.environ.get("MANUSIFT_SIFT_BACKEND", "auto")
 
@@ -139,57 +147,69 @@ def available() -> bool:
 
 
 def _read_image(path: str) -> Any | None:
-    """Read an image as a BGR numpy array."""
+    """Read an image as a BGR numpy array (using per-doc runtime cache when active)."""
+    return read_image_bgr_cached(path)
+
+
+def _downscale_gray(gray: Any, max_side: int = MAX_WORK_SIDE) -> tuple[Any, float]:
     cv2 = _load_cv2()
-    np = _load_numpy()
-    if cv2 is None or np is None:
-        return None
-    try:
-        arr = cv2.imread(path)
-    except Exception:  # noqa: BLE001
-        return None
-    if arr is None:
-        try:
-            pil = Image.open(path).convert("RGB")
-            arr = cv2.cvtColor(np.array(pil), cv2.COLOR_RGB2BGR)
-        except Exception:  # noqa: BLE001
-            return None
-    return arr
+    h, w = gray.shape[:2]
+    longest = max(h, w)
+    if cv2 is not None and max_side > 0 and longest > max_side:
+        scale = float(max_side) / float(longest)
+        nh = max(16, int(round(h * scale)))
+        nw = max(16, int(round(w * scale)))
+        return cv2.resize(gray, (nw, nh), interpolation=cv2.INTER_AREA), scale
+    return gray, 1.0
+
+
+def _scale_bbox_up(bbox: list[int] | None, scale: float) -> list[int] | None:
+    if bbox is None or scale >= 0.999 or scale <= 0.0:
+        return bbox
+    inv = 1.0 / scale
+    return [int(round(v * inv)) for v in bbox]
+
+
+_CACHED_DETECTOR: tuple[str, int, Any, str] | None = None
 
 
 def _create_detector(cv2: Any) -> tuple[Any, str] | None:
-    """Create SIFT (preferred) or ORB feature detector."""
+    """Create (and cache) SIFT or ORB feature detector."""
+    global _CACHED_DETECTOR
     prefer = (FEATURE_BACKEND or "auto").strip().lower()
+    if _CACHED_DETECTOR is not None and _CACHED_DETECTOR[0] == prefer and _CACHED_DETECTOR[1] == MAX_KEYPOINTS:
+        return _CACHED_DETECTOR[2], _CACHED_DETECTOR[3]
     if prefer in {"auto", "sift"}:
         try:
-            return cv2.SIFT_create(nfeatures=MAX_KEYPOINTS), "sift"
+            det = cv2.SIFT_create(nfeatures=MAX_KEYPOINTS)
+            _CACHED_DETECTOR = (prefer, MAX_KEYPOINTS, det, "sift")
+            return det, "sift"
         except Exception:  # noqa: BLE001
             if prefer == "sift":
                 return None
     if prefer in {"auto", "orb"}:
         try:
-            return cv2.ORB_create(nfeatures=MAX_KEYPOINTS), "orb"
+            det = cv2.ORB_create(nfeatures=MAX_KEYPOINTS)
+            _CACHED_DETECTOR = (prefer, MAX_KEYPOINTS, det, "orb")
+            return det, "orb"
         except Exception:  # noqa: BLE001
             return None
     return None
 
 
-def _detect_features(img_bgr: Any) -> tuple[Any, Any, str] | None:
-    """Detect keypoints + descriptors. Returns ``(kp, des, backend)``."""
+def _detect_features_gray(gray: Any) -> tuple[Any, Any, str] | None:
+    """Detect keypoints + descriptors directly on a grayscale array."""
     cv2 = _load_cv2()
-    if cv2 is None:
+    if cv2 is None or gray is None:
         return None
     created = _create_detector(cv2)
     if created is None:
         return None
     det, backend = created
-    gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
     kp, des = det.detectAndCompute(gray, None)
     if des is None or len(kp) < 2:
         return None
-    # Cap for speed / memory
     if len(kp) > MAX_KEYPOINTS:
-        # Keep strongest by response
         order = sorted(
             range(len(kp)),
             key=lambda i: float(getattr(kp[i], "response", 0.0)),
@@ -198,6 +218,61 @@ def _detect_features(img_bgr: Any) -> tuple[Any, Any, str] | None:
         kp = [kp[i] for i in order]
         des = des[order]
     return kp, des, backend
+
+
+def _detect_features(img_bgr: Any) -> tuple[Any, Any, str] | None:
+    """Detect keypoints + descriptors. Returns ``(kp, des, backend)``."""
+    cv2 = _load_cv2()
+    if cv2 is None:
+        return None
+    gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY) if img_bgr.ndim == 3 else img_bgr
+    return _detect_features_gray(gray)
+
+
+def extract_features_cached(
+    path: str,
+    *,
+    doc: ParsedDoc | None = None,
+    hflip: bool = False,
+) -> tuple[Any, Any, str, Any, float, int, int] | None:
+    """Extract & cache SIFT/ORB features ONCE per non-chart image.
+
+    Returns ``(kp, des, backend, gray_scaled, scale, orig_w, orig_h)`` or ``None``.
+    """
+    cache = get_runtime_cache(doc)
+    ckey = (path, MAX_WORK_SIDE, bool(hflip))
+    if cache is not None and ckey in cache.sift_features:
+        return cache.sift_features[ckey]
+
+    scaled = read_scaled_gray_cached(path, max_side=MAX_WORK_SIDE, doc=doc)
+    if scaled is None:
+        if cache is not None:
+            cache.sift_features[ckey] = None
+        return None
+    gray_s, scale = scaled
+    sh, sw = gray_s.shape[:2]
+    orig_w = int(round(sw / scale)) if scale > 0 else sw
+    orig_h = int(round(sh / scale)) if scale > 0 else sh
+    if min(orig_h, orig_w) < 64 or min(sh, sw) < 48:
+        if cache is not None:
+            cache.sift_features[ckey] = None
+        return None
+    if is_synthetic_chart_fast(gray_s):
+        if cache is not None:
+            cache.sift_features[ckey] = None
+        return None
+    cv2 = _load_cv2()
+    work_gray = cv2.flip(gray_s, 1) if (hflip and cv2 is not None) else gray_s
+    det = _detect_features_gray(work_gray)
+    if det is None:
+        if cache is not None:
+            cache.sift_features[ckey] = None
+        return None
+    kp, des, backend = det
+    result = (kp, des, backend, work_gray, scale, orig_w, orig_h)
+    if cache is not None:
+        cache.sift_features[ckey] = result
+    return result
 
 
 def _detect_sift(img_bgr: Any) -> tuple[Any, Any] | None:
@@ -230,11 +305,13 @@ def _knn_match(
     if k < 2:
         return []
 
-    # ORB uses Hamming; SIFT uses L2
+    # ORB uses Hamming; SIFT uses fast exact SIMD BFMatcher for <=600 descriptors
     if backend == "orb":
         matcher = cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=False)
+    elif len(des1) <= 600 and len(des2) <= 600:
+        matcher = cv2.BFMatcher(cv2.NORM_L2, crossCheck=False)
     else:
-        # FLANN for SIFT float descriptors
+        # FLANN for large SIFT descriptor sets
         try:
             flann = cv2.FlannBasedMatcher(
                 dict(algorithm=1, trees=4), dict(checks=64)
@@ -516,33 +593,82 @@ def _homography_matrix_ok(
     return True
 
 
-def _ransac_verify_detailed(
+def _verify_patch_ncc(
+    gray_a: Any,
+    gray_b: Any,
+    bbox_a: list[int] | None,
+    bbox_b: list[int] | None,
+    matrix: Any | None = None,
+    model: str = "",
+) -> tuple[float, float]:
+    """Compute warped-patch NCC and min patch texture std between matched regions."""
+    cv2 = _load_cv2()
+    np = _load_numpy()
+    if cv2 is None or np is None or gray_a is None or gray_b is None:
+        return 0.0, 0.0
+    if bbox_a is None or bbox_b is None:
+        return 0.0, 0.0
+    ha, wa = gray_a.shape[:2]
+    hb, wb = gray_b.shape[:2]
+    ax, ay, aw, ah = [int(v) for v in bbox_a]
+    bx, by, bw, bh = [int(v) for v in bbox_b]
+    ax0, ay0 = max(0, ax), max(0, ay)
+    ax1, ay1 = min(wa, ax + max(aw, 1)), min(ha, ay + max(ah, 1))
+    bx0, by0 = max(0, bx), max(0, by)
+    bx1, by1 = min(wb, bx + max(bw, 1)), min(hb, by + max(bh, 1))
+    if (ax1 - ax0) < 8 or (ay1 - ay0) < 8 or (bx1 - bx0) < 8 or (by1 - by0) < 8:
+        return 0.0, 0.0
+    crop_a = gray_a[ay0:ay1, ax0:ax1]
+    crop_b = gray_b[by0:by1, bx0:bx1]
+    min_std = float(min(crop_a.std(), crop_b.std()))
+
+    if matrix is not None and model == "affine":
+        try:
+            tw, th = bx1 - bx0, by1 - by0
+            M_shift = np.array(matrix, dtype=np.float64).copy()
+            M_shift[0, 2] -= float(bx0)
+            M_shift[1, 2] -= float(by0)
+            warped = cv2.warpAffine(gray_a, M_shift, (tw, th), flags=cv2.INTER_LINEAR, borderValue=0)
+            valid = cv2.warpAffine(
+                np.full_like(gray_a, 255), M_shift, (tw, th), flags=cv2.INTER_NEAREST, borderValue=0
+            ) > 127
+            if int(valid.sum()) >= 64:
+                wa_v = warped[valid].astype(np.float32)
+                wb_v = crop_b[valid].astype(np.float32)
+                std_w = float(min(wa_v.std(), wb_v.std()))
+                wa_v -= float(wa_v.mean())
+                wb_v -= float(wb_v.mean())
+                denom = float(np.sqrt(np.sum(wa_v * wa_v) * np.sum(wb_v * wb_v)))
+                if denom > 1e-6:
+                    return round(float(np.sum(wa_v * wb_v) / denom), 4), round(std_w, 2)
+        except Exception:  # noqa: BLE001
+            pass
+    return round(fast_ncc_gray(crop_a, crop_b), 4), round(min_std, 2)
+
+
+def _ransac_verify_with_matrix(
     keypoints: Any,
     pairs: list[tuple[int, int]],
     *,
     keypoints_b: Any | None = None,
-) -> tuple[int, str, list[int] | None, list[int] | None]:
-    """RANSAC affine (then homography) with geometric sanity checks.
-
-    Returns ``(inlier_count, model_name, bbox_a, bbox_b)``.
-    """
+) -> tuple[int, str, list[int] | None, list[int] | None, Any | None]:
+    """RANSAC affine (then homography) returning ``(inliers, model, bbox_a, bbox_b, matrix)``."""
     cv2 = _load_cv2()
     np = _load_numpy()
     if cv2 is None or np is None or len(pairs) < MIN_RANSAC_INLIERS:
-        return 0, "", None, None
+        return 0, "", None, None, None
 
     kpb = keypoints if keypoints_b is None else keypoints_b
     src = np.float32([keypoints[i].pt for i, _ in pairs]).reshape(-1, 1, 2)
     dst = np.float32([kpb[j].pt for _, j in pairs]).reshape(-1, 1, 2)
 
-    # Affine partial (similarity: translation + rotation + scale)
     try:
         M, mask = cv2.estimateAffinePartial2D(
             src,
             dst,
             method=cv2.RANSAC,
             ransacReprojThreshold=RANSAC_REPROJ_THRESH,
-            maxIters=2000,
+            maxIters=1000,
             confidence=0.99,
         )
         if mask is not None and _affine_matrix_ok(np, M):
@@ -552,11 +678,10 @@ def _ransac_verify_detailed(
                 ok_a, bbox_a = _inlier_geometry_ok(np, src[inlier_mask])
                 ok_b, bbox_b = _inlier_geometry_ok(np, dst[inlier_mask])
                 if ok_a and ok_b:
-                    return inl, "affine", bbox_a, bbox_b
+                    return inl, "affine", bbox_a, bbox_b, M
     except Exception:  # noqa: BLE001
         pass
 
-    # Homography fallback (handles stronger warps / perspective paste)
     if len(pairs) >= 4:
         try:
             H, mask = cv2.findHomography(
@@ -564,7 +689,7 @@ def _ransac_verify_detailed(
                 dst,
                 method=cv2.RANSAC,
                 ransacReprojThreshold=RANSAC_REPROJ_THRESH,
-                maxIters=2000,
+                maxIters=1000,
                 confidence=0.99,
             )
             if mask is not None:
@@ -579,10 +704,26 @@ def _ransac_verify_detailed(
                         and bbox_a is not None
                         and _homography_matrix_ok(np, H, bbox_a)
                     ):
-                        return inl, "homography", bbox_a, bbox_b
+                        return inl, "homography", bbox_a, bbox_b, H
         except Exception:  # noqa: BLE001
             pass
-    return 0, "", None, None
+    return 0, "", None, None, None
+
+
+def _ransac_verify_detailed(
+    keypoints: Any,
+    pairs: list[tuple[int, int]],
+    *,
+    keypoints_b: Any | None = None,
+) -> tuple[int, str, list[int] | None, list[int] | None]:
+    """RANSAC affine (then homography) with geometric sanity checks.
+
+    Returns ``(inlier_count, model_name, bbox_a, bbox_b)``.
+    """
+    inl, model, ba, bb, _mat = _ransac_verify_with_matrix(
+        keypoints, pairs, keypoints_b=keypoints_b
+    )
+    return inl, model, ba, bb
 
 
 def _ransac_verify(
@@ -602,104 +743,87 @@ def _ransac_verify(
     return inl, model
 
 
-def analyze_copymove_array(img_bgr: Any) -> CopyMoveAnalysis:
-    """Run SIFT-CMFD + RANSAC on a BGR numpy array."""
-    if img_bgr is None:
-        return CopyMoveAnalysis(ok=False, reason="null_image")
-    if not available():
-        return CopyMoveAnalysis(ok=False, reason="opencv_unavailable")
-
-    h, w = img_bgr.shape[:2]
-    if h < 64 or w < 64:
-        return CopyMoveAnalysis(
-            ok=True, reason="too_small", width=w, height=h
-        )
-
-    cv2 = _load_cv2()
-    np = _load_numpy()
-    if cv2 is not None and np is not None:
-        from .panel_segmentation import _is_chart_or_diagram
-
-        gray = (
-            cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
-            if img_bgr.ndim == 3
-            else img_bgr
-        )
-        if _is_chart_or_diagram(np, gray):
-            return CopyMoveAnalysis(
-                ok=True, reason="chart_or_diagram", width=w, height=h
-            )
-
-    detected = _detect_features(img_bgr)
-    if detected is None:
-        return CopyMoveAnalysis(
-            ok=True, reason="no_keypoints", width=w, height=h
-        )
-    keypoints, descriptors, backend = detected
+def _analyze_copymove_from_features(
+    keypoints: Any,
+    descriptors: Any,
+    backend: str,
+    gray_scaled: Any,
+    scale: float,
+    orig_w: int,
+    orig_h: int,
+) -> CopyMoveAnalysis:
+    sh, sw = gray_scaled.shape[:2]
     if len(keypoints) < MIN_CLUSTER_SIZE * 2:
         return CopyMoveAnalysis(
             ok=True,
             reason="few_keypoints",
             keypoint_count=len(keypoints),
-            width=w,
-            height=h,
+            width=orig_w,
+            height=orig_h,
             backend=backend,
         )
 
     matches = _match_self(descriptors, backend=backend, keypoints=keypoints)
-    cluster, best_pairs = _cluster_by_translation(keypoints, matches, w, h)
-    inliers, model, bbox_a, bbox_b = _ransac_verify_detailed(
+    cluster, best_pairs = _cluster_by_translation(keypoints, matches, sw, sh)
+    inliers, model, bbox_a, bbox_b, mat = _ransac_verify_with_matrix(
         keypoints, best_pairs
     )
 
-    # Fallback for rotated/scaled intra-image clones: if translation clustering
-    # did not reach threshold, run RANSAC directly on all spatially-separated
-    # matches so rotated/scaled clones can still be verified geometrically.
     if inliers < MIN_RANSAC_INLIERS and len(matches) >= MIN_CLUSTER_SIZE:
+        min_px_scaled = max(12.0, MIN_PIXEL_DISTANCE * scale)
         sep_pairs = [
             (qi, ti)
-            for qi, ti, _ in matches[:200]
-            if _spatial_distance(keypoints, qi, ti) >= MIN_PIXEL_DISTANCE
+            for qi, ti, _ in matches[:160]
+            if _spatial_distance(keypoints, qi, ti) >= min_px_scaled
         ]
         if len(sep_pairs) >= MIN_CLUSTER_SIZE:
-            r_inl, r_mod, r_ba, r_bb = _ransac_verify_detailed(
+            r_inl, r_mod, r_ba, r_bb, r_mat = _ransac_verify_with_matrix(
                 keypoints, sep_pairs
             )
             if r_inl >= max(MIN_CLUSTER_SIZE, MIN_RANSAC_INLIERS):
-                inliers, model, bbox_a, bbox_b = r_inl, r_mod, r_ba, r_bb
+                inliers, model, bbox_a, bbox_b, mat = r_inl, r_mod, r_ba, r_bb, r_mat
                 cluster = max(cluster, r_inl)
                 best_pairs = sep_pairs
 
-    # Flag when cluster large AND RANSAC confirms (or cluster very large
-    # even if RANSAC soft-fails — pure translation clones sometimes
-    # under-fit affine when noise is high).
     confirmed = inliers >= MIN_RANSAC_INLIERS
     soft_ok = cluster >= HIGH_SEVERITY_THRESHOLD and cluster >= MIN_CLUSTER_SIZE
     flagged = cluster >= MIN_CLUSTER_SIZE and (confirmed or soft_ok)
 
+    patch_ncc, patch_std = (0.0, 0.0)
+    if flagged and bbox_a is not None and bbox_b is not None:
+        patch_ncc, patch_std = _verify_patch_ncc(
+            gray_scaled, gray_scaled, bbox_a, bbox_b, matrix=mat, model=model
+        )
+
     if flagged and confirmed:
+        # Require pixel-level warped-patch NCC corroboration for HIGH severity
+        ncc_verified = patch_ncc >= 0.78 and patch_std >= 16.0
         severity = (
             "high"
-            if inliers >= HIGH_INLIERS or cluster >= HIGH_INLIERS
+            if (inliers >= HIGH_INLIERS or cluster >= HIGH_INLIERS) and ncc_verified
             else "medium"
         )
     elif flagged:
-        severity = "medium"  # soft-only, no solid RANSAC
+        severity = "medium"
     else:
         severity = "low"
 
+    orig_ba = _scale_bbox_up(bbox_a, scale)
+    orig_bb = _scale_bbox_up(bbox_b, scale)
     extra: dict[str, Any] = {
         "lowe_ratio": LOWE_RATIO,
         "min_cluster": MIN_CLUSTER_SIZE,
         "min_inliers": MIN_RANSAC_INLIERS,
         "cluster_pairs": len(best_pairs),
+        "patch_ncc": patch_ncc,
+        "patch_std": patch_std,
     }
-    if bbox_a is not None:
-        extra["bbox_a"] = bbox_a
-    if bbox_b is not None:
-        extra["bbox_b"] = bbox_b
-    if bbox_a is not None and bbox_b is not None:
-        extra["regions"] = [bbox_a, bbox_b]
+    if orig_ba is not None:
+        extra["bbox_a"] = orig_ba
+    if orig_bb is not None:
+        extra["bbox_b"] = orig_bb
+    if orig_ba is not None and orig_bb is not None:
+        extra["regions"] = [orig_ba, orig_bb]
 
     return CopyMoveAnalysis(
         ok=True,
@@ -709,8 +833,8 @@ def analyze_copymove_array(img_bgr: Any) -> CopyMoveAnalysis:
         largest_cluster=cluster,
         ransac_inliers=inliers,
         ransac_model=model,
-        width=w,
-        height=h,
+        width=orig_w,
+        height=orig_h,
         backend=backend,
         flagged=flagged,
         severity=severity,
@@ -718,77 +842,109 @@ def analyze_copymove_array(img_bgr: Any) -> CopyMoveAnalysis:
     )
 
 
-def analyze_copymove_path(path: str) -> CopyMoveAnalysis:
-    """Run CMFD on an image file path."""
-    arr = _read_image(path)
-    if arr is None:
-        return CopyMoveAnalysis(ok=False, reason="read_failed")
-    return analyze_copymove_array(arr)
-
-
-def match_two_arrays(
-    img_a_bgr: Any,
-    img_b_bgr: Any,
-) -> CrossMatchAnalysis:
-    """Cross-match two BGR arrays with SIFT/ORB + RANSAC."""
-    if img_a_bgr is None or img_b_bgr is None:
-        return CrossMatchAnalysis(ok=False, reason="null_image")
+def analyze_copymove_array(img_bgr: Any) -> CopyMoveAnalysis:
+    """Run SIFT-CMFD + RANSAC + patch-NCC verification on a BGR numpy array."""
+    if img_bgr is None:
+        return CopyMoveAnalysis(ok=False, reason="null_image")
     if not available():
-        return CrossMatchAnalysis(ok=False, reason="opencv_unavailable")
+        return CopyMoveAnalysis(ok=False, reason="opencv_unavailable")
 
-    ha, wa = img_a_bgr.shape[:2]
-    hb, wb = img_b_bgr.shape[:2]
-    if min(ha, wa, hb, wb) < 48:
-        return CrossMatchAnalysis(ok=True, reason="too_small")
+    h, w = img_bgr.shape[:2]
+    if h < 64 or w < 64:
+        return CopyMoveAnalysis(ok=True, reason="too_small", width=w, height=h)
 
-    da = _detect_features(img_a_bgr)
-    db = _detect_features(img_b_bgr)
-    if da is None or db is None:
-        return CrossMatchAnalysis(ok=True, reason="no_keypoints")
-    kp_a, des_a, backend_a = da
-    kp_b, des_b, backend_b = db
-    backend = backend_a if backend_a == backend_b else backend_a
+    cv2 = _load_cv2()
+    np = _load_numpy()
+    if cv2 is None or np is None:
+        return CopyMoveAnalysis(ok=False, reason="opencv_unavailable")
 
-    # Descriptor dtype/backend mismatch (SIFT float vs ORB uint8)
+    gray_full = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY) if img_bgr.ndim == 3 else img_bgr
+    gray_s, scale = _downscale_gray(gray_full, MAX_WORK_SIDE)
+    if is_synthetic_chart_fast(gray_s):
+        return CopyMoveAnalysis(ok=True, reason="chart_or_diagram", width=w, height=h)
+
+    detected = _detect_features_gray(gray_s)
+    if detected is None:
+        return CopyMoveAnalysis(ok=True, reason="no_keypoints", width=w, height=h)
+    keypoints, descriptors, backend = detected
+    return _analyze_copymove_from_features(
+        keypoints, descriptors, backend, gray_s, scale, w, h
+    )
+
+
+def analyze_copymove_path(path: str, *, doc: ParsedDoc | None = None) -> CopyMoveAnalysis:
+    """Run CMFD on an image file path (cached per-document when runtime_cache is active)."""
+    cache = get_runtime_cache(doc)
+    if cache is not None and path in cache.sift_copymove:
+        return cache.sift_copymove[path]
+    feats = extract_features_cached(path, doc=doc, hflip=False)
+    if feats is None:
+        scaled = read_scaled_gray_cached(path, max_side=MAX_WORK_SIDE, doc=doc)
+        if scaled is None:
+            res = CopyMoveAnalysis(ok=False, reason="read_failed")
+        else:
+            res = CopyMoveAnalysis(ok=True, reason="chart_or_no_keypoints")
+    else:
+        kp, des, backend, gray_s, scale, ow, oh = feats
+        res = _analyze_copymove_from_features(kp, des, backend, gray_s, scale, ow, oh)
+    if cache is not None:
+        cache.sift_copymove[path] = res
+    return res
+
+
+def match_feature_sets(
+    kp_a: Any,
+    des_a: Any,
+    backend_a: str,
+    gray_a: Any,
+    scale_a: float,
+    kp_b: Any,
+    des_b: Any,
+    backend_b: str,
+    gray_b: Any,
+    scale_b: float,
+) -> CrossMatchAnalysis:
+    """Cross-match two precomputed feature sets + warped-patch NCC verification."""
     if backend_a != backend_b:
-        return CrossMatchAnalysis(
-            ok=True, reason="backend_mismatch", backend=backend_a
-        )
-
+        return CrossMatchAnalysis(ok=True, reason="backend_mismatch", backend=backend_a)
+    backend = backend_a
     matches = _knn_match(des_a, des_b, backend, self_match=False)
     if len(matches) < CROSS_MIN_MATCHES:
         return CrossMatchAnalysis(
-            ok=True,
-            reason="few_matches",
-            match_count=len(matches),
-            backend=backend,
+            ok=True, reason="few_matches", match_count=len(matches), backend=backend
         )
-
     pairs = [(i, j) for i, j, _ in matches[: max(CROSS_MIN_MATCHES * 4, 80)]]
-    inliers, model, bbox_a, bbox_b = _ransac_verify_detailed(
+    inliers, model, bbox_a, bbox_b, mat = _ransac_verify_with_matrix(
         kp_a, pairs, keypoints_b=kp_b
     )
     flagged = inliers >= CROSS_MIN_INLIERS
+    patch_ncc, patch_std = (0.0, 0.0)
+    if flagged and bbox_a is not None and bbox_b is not None:
+        patch_ncc, patch_std = _verify_patch_ncc(
+            gray_a, gray_b, bbox_a, bbox_b, matrix=mat, model=model
+        )
     if flagged:
+        ncc_verified = patch_ncc >= 0.80 and patch_std >= 16.0
         severity = (
-            "high"
-            if inliers >= CROSS_HIGH_INLIERS
-            else "medium"
+            "high" if (inliers >= CROSS_HIGH_INLIERS and ncc_verified) else "medium"
         )
     else:
         severity = "low"
 
+    orig_ba = _scale_bbox_up(bbox_a, scale_a)
+    orig_bb = _scale_bbox_up(bbox_b, scale_b)
     extra: dict[str, Any] = {
         "kp_a": len(kp_a),
         "kp_b": len(kp_b),
         "min_matches": CROSS_MIN_MATCHES,
         "min_inliers": CROSS_MIN_INLIERS,
+        "patch_ncc": patch_ncc,
+        "patch_std": patch_std,
     }
-    if bbox_a is not None:
-        extra["bbox_a"] = bbox_a
-    if bbox_b is not None:
-        extra["bbox_b"] = bbox_b
-
+    if orig_ba is not None:
+        extra["bbox_a"] = orig_ba
+    if orig_bb is not None:
+        extra["bbox_b"] = orig_bb
     return CrossMatchAnalysis(
         ok=True,
         reason="ok" if flagged else "below_threshold",
@@ -802,13 +958,50 @@ def match_two_arrays(
     )
 
 
+def match_two_arrays(
+    img_a_bgr: Any,
+    img_b_bgr: Any,
+) -> CrossMatchAnalysis:
+    """Cross-match two BGR arrays with SIFT/ORB + RANSAC + patch-NCC."""
+    if img_a_bgr is None or img_b_bgr is None:
+        return CrossMatchAnalysis(ok=False, reason="null_image")
+    if not available():
+        return CrossMatchAnalysis(ok=False, reason="opencv_unavailable")
+
+    ha, wa = img_a_bgr.shape[:2]
+    hb, wb = img_b_bgr.shape[:2]
+    if min(ha, wa, hb, wb) < 48:
+        return CrossMatchAnalysis(ok=True, reason="too_small")
+
+    cv2 = _load_cv2()
+    if cv2 is None:
+        return CrossMatchAnalysis(ok=False, reason="opencv_unavailable")
+    ga_full = cv2.cvtColor(img_a_bgr, cv2.COLOR_BGR2GRAY) if img_a_bgr.ndim == 3 else img_a_bgr
+    gb_full = cv2.cvtColor(img_b_bgr, cv2.COLOR_BGR2GRAY) if img_b_bgr.ndim == 3 else img_b_bgr
+    ga, sa = _downscale_gray(ga_full, MAX_WORK_SIDE)
+    gb, sb = _downscale_gray(gb_full, MAX_WORK_SIDE)
+    if is_synthetic_chart_fast(ga) or is_synthetic_chart_fast(gb):
+        return CrossMatchAnalysis(ok=True, reason="chart_or_diagram")
+
+    da = _detect_features_gray(ga)
+    db = _detect_features_gray(gb)
+    if da is None or db is None:
+        return CrossMatchAnalysis(ok=True, reason="no_keypoints")
+    kp_a, des_a, backend_a = da
+    kp_b, des_b, backend_b = db
+    return match_feature_sets(kp_a, des_a, backend_a, ga, sa, kp_b, des_b, backend_b, gb, sb)
+
+
 def match_two_images(path_a: str, path_b: str) -> CrossMatchAnalysis:
     """Cross-match two image files."""
-    a = _read_image(path_a)
-    b = _read_image(path_b)
-    if a is None or b is None:
-        return CrossMatchAnalysis(ok=False, reason="read_failed")
-    return match_two_arrays(a, b)
+    fa = extract_features_cached(path_a, hflip=False)
+    fb = extract_features_cached(path_b, hflip=False)
+    if fa is None or fb is None:
+        return CrossMatchAnalysis(ok=True, reason="no_keypoints_or_chart")
+    return match_feature_sets(
+        fa[0], fa[1], fa[2], fa[3], fa[4],
+        fb[0], fb[1], fb[2], fb[3], fb[4],
+    )
 
 
 class SiftCopyMoveDetector:
@@ -827,15 +1020,26 @@ class SiftCopyMoveDetector:
         from ._image_size import summarize_image_sizes
 
         size_stats = summarize_image_sizes(doc.images)
-        for i, img in enumerate(doc.images):
+        seen_paths: set[str] = set()
+        candidates = []
+        for img in doc.images:
             path = img.image_path
-            if not path:
+            if not path or path in seen_paths:
                 continue
-            # Skip tiny / decorative by byte size when known
             if img.bytes_size and img.bytes_size < 5 * 1024:
                 if (img.width or 0) < 64 or (img.height or 0) < 64:
                     continue
-            analysis = analyze_copymove_path(path)
+            seen_paths.add(path)
+            candidates.append(img)
+        if len(candidates) > 6:
+            candidates.sort(
+                key=lambda im: -(int(im.width or 0) * int(im.height or 0) or int(im.bytes_size or 0))
+            )
+            candidates = candidates[:6]
+
+        for img in candidates:
+            path = img.image_path
+            analysis = analyze_copymove_path(path, doc=doc)
             if not analysis.ok or not analysis.flagged:
                 continue
             raw_payload: dict[str, Any] = {
@@ -852,7 +1056,7 @@ class SiftCopyMoveDetector:
                 "width": analysis.width,
                 "height": analysis.height,
             }
-            for k in ("bbox_a", "bbox_b", "regions"):
+            for k in ("bbox_a", "bbox_b", "regions", "patch_ncc", "patch_std"):
                 if k in analysis.extra:
                     raw_payload[k] = analysis.extra[k]
             findings.append(

@@ -144,7 +144,7 @@ class FigureStatTextDetector:
 
     def run(self, doc: ParsedDoc) -> DetectorResult:
         if not _HAS_FITZ or not _HAS_EASYOCR:
-            log.warning(
+            log.debug(
                 "figure_stat_text: PyMuPDF / EasyOCR "
                 "missing -- no-op"
             )

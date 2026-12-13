@@ -179,11 +179,13 @@ def normalize_finding(
             )
 
         if is_same_img_panel:
-            bbox_a = _to_bbox(merged.get("panel_a", merged.get("bbox_a")), xywh=True)
-            bbox_b = _to_bbox(merged.get("panel_b", merged.get("bbox_b")), xywh=True)
+            bbox_a = _to_bbox(merged.get("panel_a", merged.get("bbox_a")), xywh=not isinstance(merged.get("panel_a", merged.get("bbox_a")), dict))
+            bbox_b = _to_bbox(merged.get("panel_b", merged.get("bbox_b")), xywh=not isinstance(merged.get("panel_b", merged.get("bbox_b")), dict))
         else:
-            bbox_a = _to_bbox(merged.get("bbox_a"), xywh=True)
-            bbox_b = _to_bbox(merged.get("bbox_b"), xywh=True)
+            raw_bba = merged.get("bbox_a")
+            raw_bbb = merged.get("bbox_b")
+            bbox_a = _to_bbox(raw_bba, xywh=not isinstance(raw_bba, dict))
+            bbox_b = _to_bbox(raw_bbb, xywh=not isinstance(raw_bbb, dict))
 
         left_art = _lookup_artifact(art_map, pa, ia, allow_page_fallback=is_imagehash)
         right_art = (
@@ -385,9 +387,18 @@ def normalize_finding(
                 if sample_n is None:
                     sample_n = _safe_int(best_t.get("n"))
 
+        tbl_page = _safe_int(merged.get("page"))
+        if tbl_page is None:
+            mp = _RE_PAGE_NUM.search(finding.location or "")
+            if mp:
+                tbl_page = max(0, int(mp.group(1)) - 1)
+        tbl_bbox = _to_bbox(merged.get("bbox"), default_space="pdf_pt")
+
         evidence = {
             "kind": "table_relation",
             "check": str(merged.get("check") or merged.get("kind") or det),
+            "page": tbl_page,
+            "bbox": tbl_bbox,
             "left_table": str(left_table_raw) if left_table_raw is not None else None,
             "left_column": str(left_col_raw) if left_col_raw is not None else None,
             "right_table": str(right_table_raw) if right_table_raw is not None else None,

@@ -9,6 +9,9 @@ from __future__ import annotations
 import json
 import math
 import re
+import time
+import xml.etree.ElementTree as ET
+import zipfile
 from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -311,71 +314,160 @@ def _row_hamming(a: tuple[str, ...], b: tuple[str, ...]) -> int:
     return diffs
 
 
+MAX_ROWS_NEAR_DUP = 600
+MAX_SECONDS_NEAR_DUP = 1.5
+MAX_CANDIDATE_PAIRS_PER_TABLE = 15_000
+MAX_SECONDS_CROSS_COPY = 1.5
+MAX_SECONDS_FILE_METADATA = 1.5
+MAX_META_SHEETS_PER_WORKBOOK = 16
+MAX_SHEET_XML_SCAN_BYTES = 1_000_000
+MAX_TOTAL_XML_SCAN_BYTES = 4_000_000
+
+
+def _row_hamming_le2(a: tuple[str, ...], b: tuple[str, ...]) -> int:
+    """Return exact Hamming distance when <= 2, else 3 (early-exit)."""
+    diffs = 0
+    for av, bv in zip(a, b):
+        if av != bv:
+            diffs += 1
+            if diffs > 2:
+                return 3
+    return diffs
+
+
 class NearDuplicateRowDetector:
     """Flag rows that differ by only 1–2 cells (copy-paste + tweak).
 
     Requires >= 5 total columns and >= 4 matching numeric cells (ignoring
     categorical grouping columns) so 3-column replicate tables like
     ``Group | Day | Measurement`` never false-positive.
+
+    Uses exact 3-block pigeonhole signature bucketing: any two rows of equal
+    width that differ in <= 2 positions MUST match identically on at least
+    one of the 3 disjoint column slices (``0::3``, ``1::3``, ``2::3``). This
+    gives O(R) average-case indexing with 100% recall on Hamming <= 2 pairs,
+    plus a hard per-document wall-clock budget (1.5 s).
     """
 
     name = "table_near_duplicate_row"
-    # Cap pairwise work for large tables.
-    MAX_ROWS = 400
+    # Cap rows compared per table & pairwise work for large tables.
+    MAX_ROWS = MAX_ROWS_NEAR_DUP
     MAX_PAIRS_REPORTED = 25
     MIN_TOTAL_COLS = 5
     MIN_MATCHING_NUMERIC_CELLS = 4
 
     def run(self, doc: ParsedDoc) -> DetectorResult:
         findings: list[Finding] = []
+        deadline = time.perf_counter() + MAX_SECONDS_NEAR_DUP
+        rows_capped = 0
+        tables_row_capped = 0
+        budget_exceeded = False
+        candidate_cap_hit = False
         for t_index, table in enumerate(_safe_tables(doc)):
+            if time.perf_counter() >= deadline:
+                budget_exceeded = True
+                break
             rows = getattr(table, "rows", []) or []
             if len(rows) < 2:
                 continue
-            keys = [_row_key(r) for r in rows]
-            # Drop exact duplicates from near-dup scan (exact has its own det).
-            uniq_idx: dict[tuple[str, ...], int] = {}
-            unique_keys: list[tuple[str, ...]] = []
-            for k in keys:
-                if k not in uniq_idx:
-                    uniq_idx[k] = len(unique_keys)
-                    unique_keys.append(k)
-            if len(unique_keys) < 2:
+            # Drop exact duplicates from near-dup scan (exact has its own det),
+            # stopping once we have MAX_ROWS unique rows.
+            seen_keys: set[tuple[str, ...]] = set()
+            sample: list[tuple[str, ...]] = []
+            for r_pos, r in enumerate(rows):
+                k = _row_key(r)
+                if k not in seen_keys:
+                    if len(sample) >= self.MAX_ROWS:
+                        rows_capped += len(rows) - r_pos
+                        tables_row_capped += 1
+                        break
+                    seen_keys.add(k)
+                    sample.append(k)
+            if len(sample) < 2:
                 continue
-            sample = unique_keys[: self.MAX_ROWS]
-            min_cols = min(len(k) for k in sample) if sample else 0
+            min_cols = min(len(k) for k in sample)
             if min_cols < self.MIN_TOTAL_COLS:
                 continue
-            num_flags = [
-                [(_coerce_number(cell) is not None) for cell in row]
-                for row in sample
+            width = max(len(k) for k in sample)
+            padded: list[tuple[str, ...]] = [
+                k if len(k) == width else k + ("",) * (width - len(k))
+                for k in sample
             ]
+            num_flags: list[list[bool]] = []
+            eligible: list[int] = []
+            for idx, row in enumerate(padded):
+                flags = [(_coerce_number(cell) is not None) for cell in row]
+                num_flags.append(flags)
+                if sum(flags) >= self.MIN_MATCHING_NUMERIC_CELLS:
+                    eligible.append(idx)
+            if len(eligible) < 2:
+                continue
+
+            # Exact 3-block pigeonhole signature index (100% recall for d <= 2).
+            buckets: dict[tuple[int, tuple[str, ...]], list[int]] = defaultdict(list)
+            for idx in eligible:
+                row = padded[idx]
+                buckets[(0, row[0::3])].append(idx)
+                buckets[(1, row[1::3])].append(idx)
+                buckets[(2, row[2::3])].append(idx)
+
+            # Check smallest multi-row buckets first so genuine near-dup pairs
+            # are found immediately even if a table has degenerate sparse buckets.
+            multi_buckets = [m for m in buckets.values() if len(m) >= 2]
+            multi_buckets.sort(key=len)
+
             pairs: list[dict[str, Any]] = []
-            for i in range(len(sample)):
-                for j in range(i + 1, len(sample)):
-                    d = _row_hamming(sample[i], sample[j])
-                    if 1 <= d <= 2:
-                        shared_num = sum(
-                            1
-                            for c_idx in range(min(len(sample[i]), len(sample[j])))
-                            if sample[i][c_idx] == sample[j][c_idx]
-                            and num_flags[i][c_idx]
-                            and num_flags[j][c_idx]
-                        )
-                        if shared_num < self.MIN_MATCHING_NUMERIC_CELLS:
-                            continue
-                        pairs.append(
-                            {
-                                "row_a": list(sample[i])[:12],
-                                "row_b": list(sample[j])[:12],
-                                "diff_cells": d,
-                                "matching_numeric_cells": shared_num,
-                            }
-                        )
-                        if len(pairs) >= self.MAX_PAIRS_REPORTED:
-                            break
-                if len(pairs) >= self.MAX_PAIRS_REPORTED:
+            seen_pairs: set[tuple[int, int]] = set()
+            candidate_checks = 0
+            budget_hit = False
+            for members in multi_buckets:
+                if budget_hit or len(pairs) >= self.MAX_PAIRS_REPORTED:
                     break
+                m_len = len(members)
+                for a_pos in range(m_len):
+                    if budget_hit or len(pairs) >= self.MAX_PAIRS_REPORTED:
+                        break
+                    ia = members[a_pos]
+                    row_a = padded[ia]
+                    flags_a = num_flags[ia]
+                    for b_pos in range(a_pos + 1, m_len):
+                        ib = members[b_pos]
+                        pair_key = (ia, ib) if ia < ib else (ib, ia)
+                        if pair_key in seen_pairs:
+                            continue
+                        seen_pairs.add(pair_key)
+                        candidate_checks += 1
+                        if (candidate_checks & 255) == 0 and time.perf_counter() >= deadline:
+                            budget_hit = True
+                            budget_exceeded = True
+                            break
+                        if candidate_checks > MAX_CANDIDATE_PAIRS_PER_TABLE:
+                            budget_hit = True
+                            candidate_cap_hit = True
+                            break
+                        row_b = padded[ib]
+                        d = _row_hamming_le2(row_a, row_b)
+                        if 1 <= d <= 2:
+                            flags_b = num_flags[ib]
+                            shared_num = sum(
+                                1
+                                for c_idx in range(width)
+                                if row_a[c_idx] == row_b[c_idx]
+                                and flags_a[c_idx]
+                                and flags_b[c_idx]
+                            )
+                            if shared_num < self.MIN_MATCHING_NUMERIC_CELLS:
+                                continue
+                            pairs.append(
+                                {
+                                    "row_a": list(sample[pair_key[0]])[:12],
+                                    "row_b": list(sample[pair_key[1]])[:12],
+                                    "diff_cells": d,
+                                    "matching_numeric_cells": shared_num,
+                                }
+                            )
+                            if len(pairs) >= self.MAX_PAIRS_REPORTED:
+                                break
             if not pairs:
                 continue
             label = _format_table_label(table, t_index)
@@ -411,8 +503,16 @@ class NearDuplicateRowDetector:
                     },
                 )
             )
+        stats: dict[str, Any] = {}
+        if rows_capped > 0:
+            stats["rows_capped"] = rows_capped
+            stats["tables_row_capped"] = tables_row_capped
+        if budget_exceeded:
+            stats["budget_exceeded"] = True
+        if candidate_cap_hit:
+            stats["candidate_cap_hit"] = True
         return DetectorResult(
-            detector=self.name, findings=findings, ok=True
+            detector=self.name, findings=findings, ok=True, stats=stats
         )
 
 
@@ -449,15 +549,23 @@ class CrossTableCopyDetector:
             )
 
         # map row_hash -> list of (table_index, table_label, source)
+        deadline = time.perf_counter() + MAX_SECONDS_CROSS_COPY
+        budget_exceeded = False
         locations: dict[tuple[str, ...], list[dict[str, Any]]] = defaultdict(list)
         for t_index, table in enumerate(tables):
+            if time.perf_counter() >= deadline:
+                budget_exceeded = True
+                break
             rows = getattr(table, "rows", []) or []
             label = _format_table_label(table, t_index)
             tid = getattr(table, "table_id", "") or f"t{t_index}"
             path = getattr(table, "source_path", "") or ""
             sheet = getattr(table, "sheet_name", "") or ""
             seen_in_table: set[tuple[str, ...]] = set()
-            for row in rows:
+            for r_idx, row in enumerate(rows):
+                if (r_idx & 255) == 0 and time.perf_counter() >= deadline:
+                    budget_exceeded = True
+                    break
                 key = _row_key(row)
                 if len(key) < self.MIN_ROW_LEN:
                     continue
@@ -532,8 +640,9 @@ class CrossTableCopyDetector:
                 },
             )
         )
+        cc_stats: dict[str, Any] = {"budget_exceeded": True} if budget_exceeded else {}
         return DetectorResult(
-            detector=self.name, findings=findings, ok=True
+            detector=self.name, findings=findings, ok=True, stats=cc_stats
         )
 
 
@@ -562,7 +671,12 @@ class TableFileMetadataDetector:
             )
 
         meta_rows: list[dict[str, Any]] = []
+        deadline = time.perf_counter() + MAX_SECONDS_FILE_METADATA
+        budget_exceeded = False
         for path_str, labels in paths.items():
+            if time.perf_counter() >= deadline:
+                budget_exceeded = True
+                break
             p = Path(path_str)
             entry: dict[str, Any] = {
                 "path": path_str,
@@ -571,7 +685,7 @@ class TableFileMetadataDetector:
                 "exists": p.exists(),
             }
             if p.exists() and p.suffix.lower() in {".xlsx", ".xlsm"}:
-                props = _read_xlsx_props(p)
+                props = _read_xlsx_props(p, deadline=deadline)
                 entry.update(props)
             elif p.exists():
                 try:
@@ -730,8 +844,9 @@ class TableFileMetadataDetector:
                 )
             )
 
+        fm_stats: dict[str, Any] = {"budget_exceeded": True} if budget_exceeded else {}
         return DetectorResult(
-            detector=self.name, findings=findings, ok=True
+            detector=self.name, findings=findings, ok=True, stats=fm_stats
         )
 
 
@@ -741,49 +856,250 @@ def _strip_tz(dt: datetime) -> datetime:
     return dt
 
 
-def _read_xlsx_props(path: Path) -> dict[str, Any]:
+_HIDDEN_COL_TAG_RE = re.compile(
+    rb'<col\b[^>]*\bhidden="(?:1|true)"[^>]*>', re.IGNORECASE
+)
+_HIDDEN_ROW_TAG_RE = re.compile(
+    rb'<row\b[^>]*\bhidden="(?:1|true)"[^>]*>', re.IGNORECASE
+)
+_ATTR_MIN_RE = re.compile(rb'\bmin="(\d+)"')
+_ATTR_MAX_RE = re.compile(rb'\bmax="(\d+)"')
+_ATTR_ROW_R_RE = re.compile(rb'\br="(\d+)"')
+_CELL_REF_ROW_RE = re.compile(r"([A-Za-z]+)(\d+)")
+
+
+def _col_index_to_letters(idx: int) -> str:
+    if idx < 1:
+        return ""
+    chars: list[str] = []
+    n = idx
+    while n > 0:
+        n, rem = divmod(n - 1, 26)
+        chars.append(chr(65 + rem))
+    return "".join(reversed(chars))
+
+
+def _col_letters_to_index_str(letters: str) -> int:
+    idx = 0
+    for ch in letters.upper():
+        if "A" <= ch <= "Z":
+            idx = idx * 26 + (ord(ch) - 64)
+    return idx
+
+
+def _parse_iso_dt(raw: str | None) -> datetime | None:
+    if not raw:
+        return None
+    s = raw.strip()
+    if not s:
+        return None
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
     try:
-        import openpyxl
-    except ImportError:
-        return {"error": "openpyxl missing"}
+        return datetime.fromisoformat(s)
+    except ValueError:
+        return None
+
+
+def _local_tag(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1] if "}" in tag else tag
+
+
+def _scan_hidden_sheet_cells(
+    zf: zipfile.ZipFile,
+    target: str,
+    *,
+    deadline: float | None = None,
+) -> tuple[int, int]:
+    """Bounded streaming scan of a hidden worksheet XML for non-empty & numeric cells."""
+    non_empty = 0
+    num_cells = 0
     try:
-        wb = openpyxl.load_workbook(path, read_only=False, data_only=True)
-    except Exception as exc:  # noqa: BLE001
+        info = zf.getinfo(target)
+    except KeyError:
+        return 0, 0
+    if info.file_size <= 0:
+        return 0, 0
+    try:
+        with zf.open(info, "r") as fh:
+            for idx, (_ev, elem) in enumerate(ET.iterparse(fh, events=("end",))):
+                if (idx & 511) == 0 and deadline is not None and time.perf_counter() >= deadline:
+                    break
+                tag = _local_tag(elem.tag)
+                if tag == "c":
+                    ref = elem.attrib.get("r", "")
+                    if ref:
+                        m = _CELL_REF_ROW_RE.match(ref)
+                        if m:
+                            col_i = _col_letters_to_index_str(m.group(1))
+                            row_i = int(m.group(2))
+                            if row_i > 500:
+                                elem.clear()
+                                break
+                            if col_i > 50:
+                                elem.clear()
+                                continue
+                    t_attr = elem.attrib.get("t", "")
+                    val_text = ""
+                    for child in elem:
+                        ctag = _local_tag(child.tag)
+                        if ctag == "v" and child.text and child.text.strip():
+                            val_text = child.text.strip()
+                            break
+                        if ctag == "is":
+                            txt = "".join(child.itertext()).strip()
+                            if txt:
+                                val_text = txt
+                                break
+                    if val_text:
+                        non_empty += 1
+                        if t_attr in ("", "n"):
+                            try:
+                                fv = float(val_text)
+                                if math.isfinite(fv):
+                                    num_cells += 1
+                            except ValueError:
+                                pass
+                    elem.clear()
+                    if non_empty >= 25_000:
+                        break
+                elif tag == "row":
+                    r_attr = elem.attrib.get("r", "")
+                    if r_attr.isdigit() and int(r_attr) > 500:
+                        elem.clear()
+                        break
+                    elem.clear()
+    except Exception:  # noqa: BLE001
+        return non_empty, num_cells
+    return non_empty, num_cells
+
+
+def _read_xlsx_props(
+    path: Path,
+    *,
+    deadline: float | None = None,
+) -> dict[str, Any]:
+    """Read XLSX core metadata, hidden sheets, and hidden rows/cols via bounded ZIP/XML.
+
+    Avoids loading the full openpyxl DOM (``read_only=False``) which takes 15+ s
+    on giant multi-million-cell workbooks.
+    """
+    if deadline is None:
+        deadline = time.perf_counter() + MAX_SECONDS_FILE_METADATA
+    try:
+        zf_ctx = zipfile.ZipFile(path, "r")
+    except (zipfile.BadZipFile, OSError) as exc:
         return {"error": f"{type(exc).__name__}: {exc}"}
-    try:
-        props = wb.properties
 
-        def _dt_str(v: Any) -> str | None:
-            if v is None:
-                return None
-            if isinstance(v, datetime):
-                return v.isoformat(timespec="seconds")
-            return str(v)
+    with zf_ctx as zf:
+        names = set(zf.namelist())
+        creator = ""
+        last_modified_by = ""
+        title = ""
+        created_str: str | None = None
+        modified_str: str | None = None
+        created_dt: datetime | None = None
+        modified_dt: datetime | None = None
 
-        created_raw = getattr(props, "created", None)
-        modified_raw = getattr(props, "modified", None)
+        # 1. docProps/core.xml (always tiny, < 10 KB)
+        if "docProps/core.xml" in names:
+            try:
+                with zf.open("docProps/core.xml", "r") as fh:
+                    core_bytes = fh.read(65_536)
+                root = ET.fromstring(core_bytes)
+                for elem in root.iter():
+                    lt = _local_tag(elem.tag)
+                    txt = (elem.text or "").strip()
+                    if not txt:
+                        continue
+                    if lt == "creator":
+                        creator = txt
+                    elif lt == "lastModifiedBy":
+                        last_modified_by = txt
+                    elif lt == "title":
+                        title = txt
+                    elif lt == "created":
+                        created_dt = _parse_iso_dt(txt)
+                        created_str = (
+                            created_dt.isoformat(timespec="seconds")
+                            if created_dt is not None
+                            else txt
+                        )
+                    elif lt == "modified":
+                        modified_dt = _parse_iso_dt(txt)
+                        modified_str = (
+                            modified_dt.isoformat(timespec="seconds")
+                            if modified_dt is not None
+                            else txt
+                        )
+            except Exception:  # noqa: BLE001
+                pass
+
         timestamp_inversion = False
-        if isinstance(created_raw, datetime) and isinstance(modified_raw, datetime):
-            if (_strip_tz(created_raw) - _strip_tz(modified_raw)).total_seconds() > 60:
+        if created_dt is not None and modified_dt is not None:
+            if (_strip_tz(created_dt) - _strip_tz(modified_dt)).total_seconds() > 60:
                 timestamp_inversion = True
+
+        # 2. xl/_rels/workbook.xml.rels + xl/workbook.xml
+        rid_to_target: dict[str, str] = {}
+        if "xl/_rels/workbook.xml.rels" in names:
+            try:
+                with zf.open("xl/_rels/workbook.xml.rels", "r") as fh:
+                    rels_bytes = fh.read(524_288)
+                rels_root = ET.fromstring(rels_bytes)
+                for elem in rels_root.iter():
+                    if _local_tag(elem.tag) != "Relationship":
+                        continue
+                    rid = elem.attrib.get("Id", "")
+                    target = elem.attrib.get("Target", "").replace("\\", "/")
+                    if not rid or not target:
+                        continue
+                    if target.startswith("/"):
+                        norm = target.lstrip("/")
+                    elif target.startswith("xl/"):
+                        norm = target
+                    else:
+                        norm = f"xl/{target}"
+                    rid_to_target[rid] = norm
+            except Exception:  # noqa: BLE001
+                pass
+
+        sheets_meta: list[tuple[str, str, str]] = []
+        if "xl/workbook.xml" in names:
+            try:
+                with zf.open("xl/workbook.xml", "r") as fh:
+                    wb_bytes = fh.read(524_288)
+                wb_root = ET.fromstring(wb_bytes)
+                for elem in wb_root.iter():
+                    if _local_tag(elem.tag) != "sheet":
+                        continue
+                    sname = elem.attrib.get("name", "")
+                    state = elem.attrib.get("state", "visible") or "visible"
+                    rid = ""
+                    for ak, av in elem.attrib.items():
+                        if _local_tag(ak) == "id":
+                            rid = av
+                            break
+                    target = rid_to_target.get(rid, "")
+                    sheets_meta.append((sname, state, target))
+                    if len(sheets_meta) >= MAX_META_SHEETS_PER_WORKBOOK:
+                        break
+            except Exception:  # noqa: BLE001
+                pass
 
         hidden_sheets: list[dict[str, Any]] = []
         hidden_rows_cols: list[dict[str, Any]] = []
-        for sname in wb.sheetnames:
-            ws = wb[sname]
-            state = str(getattr(ws, "sheet_state", "visible") or "visible")
+        total_xml_scanned = 0
+
+        for sname, state, target in sheets_meta:
+            if time.perf_counter() >= deadline:
+                break
             if state in ("hidden", "veryHidden"):
-                non_empty = 0
-                num_cells = 0
-                max_r = min(ws.max_row or 0, 500)
-                max_c = min(ws.max_column or 0, 50)
-                for r in range(1, max_r + 1):
-                    for c in range(1, max_c + 1):
-                        val = ws.cell(row=r, column=c).value
-                        if val is not None and str(val).strip():
-                            non_empty += 1
-                            if isinstance(val, (int, float)) and not isinstance(val, bool):
-                                num_cells += 1
+                non_empty, num_cells = (
+                    _scan_hidden_sheet_cells(zf, target, deadline=deadline)
+                    if target and target in names
+                    else (0, 0)
+                )
                 hidden_sheets.append(
                     {
                         "sheet": sname,
@@ -792,43 +1108,72 @@ def _read_xlsx_props(path: Path) -> dict[str, Any]:
                         "numeric_cells": num_cells,
                     }
                 )
-            else:
-                h_rows = sorted(
-                    r
-                    for r, dim in (ws.row_dimensions or {}).items()
-                    if getattr(dim, "hidden", False)
+                continue
+
+            if not target or target not in names:
+                continue
+            remaining_bytes = MAX_TOTAL_XML_SCAN_BYTES - total_xml_scanned
+            if remaining_bytes <= 0:
+                continue
+            read_cap = min(MAX_SHEET_XML_SCAN_BYTES, remaining_bytes)
+            try:
+                with zf.open(target, "r") as fh:
+                    chunk = fh.read(read_cap)
+            except Exception:  # noqa: BLE001
+                continue
+            total_xml_scanned += len(chunk)
+
+            h_rows: list[int] = []
+            for m_row in _HIDDEN_ROW_TAG_RE.finditer(chunk):
+                m_r = _ATTR_ROW_R_RE.search(m_row.group(0))
+                if m_r:
+                    h_rows.append(int(m_r.group(1)))
+
+            h_cols_count = 0
+            h_cols_sample: list[str] = []
+            for m_col in _HIDDEN_COL_TAG_RE.finditer(chunk):
+                tag_bytes = m_col.group(0)
+                m_min = _ATTR_MIN_RE.search(tag_bytes)
+                m_max = _ATTR_MAX_RE.search(tag_bytes)
+                if not m_min:
+                    continue
+                c_min = int(m_min.group(1))
+                c_max = int(m_max.group(1)) if m_max else c_min
+                if c_max < c_min:
+                    c_max = c_min
+                span = c_max - c_min + 1
+                # Excel commonly hides all trailing unused columns (e.g. max=16384);
+                # count as 1 range marker if huge so counts stay realistic.
+                eff_span = 1 if span > 1000 else span
+                h_cols_count += eff_span
+                if len(h_cols_sample) < 12:
+                    for c_idx in range(c_min, min(c_min + eff_span, c_min + 12)):
+                        letter = _col_index_to_letters(c_idx)
+                        if letter and len(h_cols_sample) < 12:
+                            h_cols_sample.append(letter)
+
+            if h_rows or h_cols_count:
+                h_rows.sort()
+                hidden_rows_cols.append(
+                    {
+                        "sheet": sname,
+                        "hidden_row_count": len(h_rows),
+                        "hidden_col_count": h_cols_count,
+                        "hidden_rows_sample": h_rows[:12],
+                        "hidden_cols_sample": sorted(h_cols_sample)[:12],
+                    }
                 )
-                h_cols = sorted(
-                    str(c)
-                    for c, dim in (ws.column_dimensions or {}).items()
-                    if getattr(dim, "hidden", False)
-                )
-                if h_rows or h_cols:
-                    hidden_rows_cols.append(
-                        {
-                            "sheet": sname,
-                            "hidden_row_count": len(h_rows),
-                            "hidden_col_count": len(h_cols),
-                            "hidden_rows_sample": h_rows[:12],
-                            "hidden_cols_sample": h_cols[:12],
-                        }
-                    )
 
         return {
-            "creator": getattr(props, "creator", None) or "",
-            "last_modified_by": getattr(props, "lastModifiedBy", None) or "",
-            "created": _dt_str(created_raw),
-            "modified": _dt_str(modified_raw),
-            "title": getattr(props, "title", None) or "",
+            "creator": creator,
+            "last_modified_by": last_modified_by,
+            "created": created_str,
+            "modified": modified_str,
+            "title": title,
             "timestamp_inversion": timestamp_inversion,
             "hidden_sheets": hidden_sheets,
             "hidden_rows_cols": hidden_rows_cols,
         }
-    finally:
-        try:
-            wb.close()
-        except Exception:  # noqa: BLE001
-            pass
 
 
 class TableForensicsDetector:

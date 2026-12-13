@@ -4,6 +4,8 @@ Zero UI, zero FastAPI, zero LLM, zero ambient global directories.
 """
 from __future__ import annotations
 
+import math
+import os
 import shutil
 import time
 from dataclasses import dataclass, field
@@ -14,7 +16,16 @@ from typing import Any, Callable
 from .config import CoreConfig, use_config
 from .contracts import Finding, ParsedDoc
 from .detectors import _DETECTOR_SPECS, DetectorResult
-from .postprocess import Issue, aggregate_findings, calibrate_findings
+from .postprocess import (
+    EvidenceCoverage,
+    Issue,
+    aggregate_findings,
+    calibrate_findings,
+    compute_calibrated_verdict,
+    compute_evidence_coverage,
+    enrich_findings_with_locations,
+)
+from .runtime_cache import bind_runtime_cache
 from .skip_rules import should_skip_detector
 
 # Canonical 51 offline-pipeline detectors split into fast (<60ms) vs heavy vision/raster tiers.
@@ -78,6 +89,7 @@ HEAVY_VISION_DETECTORS: tuple[str, ...] = (
 BUILTIN_PIPELINE_DETECTORS: tuple[str, ...] = FAST_TIER_DETECTORS + HEAVY_VISION_DETECTORS
 
 _SPEC_BY_NAME = {s.detector_name: s for s in _DETECTOR_SPECS}
+_DETECTOR_CLASS_CACHE: dict[str, type[Any]] = {}
 
 
 @dataclass(frozen=True)
@@ -90,6 +102,7 @@ class DetectorStepOutcome:
     module_file: str = ""
     category: str = "other"
     tier: str = "fast"
+    stats: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -101,6 +114,7 @@ class ScreeningOutcome:
     score: float
     steps: list[DetectorStepOutcome] = field(default_factory=list)
     detector_errors: dict[str, str] = field(default_factory=dict)
+    evidence_coverage: EvidenceCoverage | None = None
 
 
 def list_registered_detectors() -> list[str]:
@@ -108,11 +122,15 @@ def list_registered_detectors() -> list[str]:
 
 
 def load_detector(detector_name: str) -> Any:
-    spec = _SPEC_BY_NAME.get(detector_name)
-    if spec is None:
-        raise KeyError(f"Unknown detector: {detector_name}")
-    mod = import_module(f"manusift_core.detectors.{spec.module}")
-    return getattr(mod, spec.class_name)()
+    cls = _DETECTOR_CLASS_CACHE.get(detector_name)
+    if cls is None:
+        spec = _SPEC_BY_NAME.get(detector_name)
+        if spec is None:
+            raise KeyError(f"Unknown detector: {detector_name}")
+        mod = import_module(f"manusift_core.detectors.{spec.module}")
+        cls = getattr(mod, spec.class_name)
+        _DETECTOR_CLASS_CACHE[detector_name] = cls
+    return cls()
 
 
 def ingest_document(
@@ -140,7 +158,10 @@ def ingest_document(
 
     staged_pdf = inputs_dir / "original.pdf"
     if not staged_pdf.exists():
-        shutil.copy2(pdf_path, staged_pdf)
+        try:
+            os.link(pdf_path, staged_pdf)
+        except OSError:
+            shutil.copy2(pdf_path, staged_pdf)
 
     if companion_paths:
         materials_dir.mkdir(parents=True, exist_ok=True)
@@ -148,7 +169,10 @@ def ingest_document(
             if cp.exists():
                 dst = materials_dir / cp.name
                 if not dst.exists():
-                    shutil.copy2(cp, dst)
+                    try:
+                        os.link(cp, dst)
+                    except OSError:
+                        shutil.copy2(cp, dst)
 
     with use_config(cfg):
         doc = parse_pdf(staged_pdf, trace_id=trace_id, workspace_dir=work_dir)
@@ -187,13 +211,17 @@ def run_single_detector(
             )
 
 
-def compute_verdict(issues: list[Issue], suspect_medium_threshold: int = 3) -> tuple[str, float]:
-    h = sum(1 for i in issues if i.severity == "high")
-    m = sum(1 for i in issues if i.severity == "medium")
-    l = sum(1 for i in issues if i.severity == "low")
-    verdict = "flagged" if h >= 1 else ("suspect" if m >= suspect_medium_threshold else "clean")
-    score = round(min(1.0, (1.0 * h + 0.4 * m + 0.1 * l) / 3.0), 3)
-    return verdict, score
+def compute_verdict(
+    issues: list[Issue],
+    suspect_medium_threshold: int | None = None,
+    *,
+    findings: list[Finding] | None = None,
+) -> tuple[str, float]:
+    return compute_calibrated_verdict(
+        issues,
+        findings=findings,
+        suspect_medium_threshold=suspect_medium_threshold,
+    )
 
 
 def run_screening(
@@ -220,7 +248,7 @@ def run_screening(
     total = len(selected)
     heavy_set = frozenset(HEAVY_VISION_DETECTORS)
 
-    with use_config(cfg):
+    with use_config(cfg), bind_runtime_cache(doc):
         for idx, dname in enumerate(selected, 1):
             spec = _SPEC_BY_NAME.get(dname)
             module_file = f"{spec.module}.py" if spec else f"{dname}.py"
@@ -261,6 +289,7 @@ def run_screening(
                         module_file=module_file,
                         category=category,
                         tier=det_tier,
+                        stats=dict(getattr(res, "stats", None) or {}),
                     )
                 else:
                     err = str(res.error or "unknown detector failure")
@@ -273,6 +302,7 @@ def run_screening(
                         module_file=module_file,
                         category=category,
                         tier=det_tier,
+                        stats=dict(getattr(res, "stats", None) or {}),
                     )
             except Exception as exc:  # noqa: BLE001
                 dur = round((time.perf_counter() - t0) * 1000.0, 1)
@@ -292,6 +322,8 @@ def run_screening(
             if on_step:
                 on_step(step, idx, total)
 
+        raw_findings = enrich_findings_with_locations(raw_findings, doc)
+
         if cfg.finding_calibrate:
             front_text = "\n".join(b.text for b in getattr(doc, "text_blocks", []) if getattr(b, "page", 99) < 2)
             calibrated = calibrate_findings(raw_findings, metadata=getattr(doc, "metadata", None), text=front_text)
@@ -299,7 +331,13 @@ def run_screening(
             calibrated = raw_findings
 
         issues = aggregate_findings(calibrated)
-        verdict, score = compute_verdict(issues)
+        verdict, score = compute_verdict(issues, findings=calibrated)
+        offline_mode = not (
+            bool(cfg.crossref_enabled)
+            or bool(cfg.openalex_enabled)
+            or cfg.fingerprint_index_path is not None
+        )
+        coverage = compute_evidence_coverage(doc, steps, verdict=verdict, offline_mode=offline_mode)
 
     return ScreeningOutcome(
         trace_id=doc.trace_id,
@@ -309,4 +347,5 @@ def run_screening(
         score=score,
         steps=steps,
         detector_errors=errors,
+        evidence_coverage=coverage,
     )

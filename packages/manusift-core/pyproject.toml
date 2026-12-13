@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "manusift-core"
-version = "0.3.1"
+version = "0.3.2"
 description = "Deterministic offline academic-integrity forensic kernel with 59 detector specs across image, statistical, tabular, PDF structural, biomedical reagent, and citation checks."
 requires-python = ">=3.11"
 license = { text = "MIT" }

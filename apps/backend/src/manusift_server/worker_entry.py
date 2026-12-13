@@ -29,8 +29,10 @@ from manusift_server.cas import CasStore
 from manusift_server.contracts import (
     AggregatedIssue,
     ArtifactRef,
+    BBox,
     CalibratedFinding,
     DocumentOverview,
+    EvidenceCoverageSummary,
     ImageSummary,
     JobProgressEvent,
     PageRenderResponse,
@@ -39,6 +41,7 @@ from manusift_server.contracts import (
     ScreeningStepRecord,
     TableSliceResponse,
     TableSummary,
+    VlmVisualCandidate,
 )
 
 
@@ -175,12 +178,25 @@ def _ingest_or_load_cas(
             key = (int(img.page), int(img.index))
             art_map[key] = ref.model_dump()
             serializable_art[f"{key[0]}:{key[1]}"] = ref.model_dump()
+        raw_bb = getattr(img, "bbox", None)
+        img_bbox = (
+            BBox(
+                x0=float(raw_bb[0]),
+                y0=float(raw_bb[1]),
+                x1=float(raw_bb[2]),
+                y1=float(raw_bb[3]),
+                coord_space="pdf_pt",
+            )
+            if raw_bb is not None and len(raw_bb) == 4
+            else None
+        )
         image_summaries.append(
             ImageSummary(
                 page=int(getattr(img, "page", 0)),
                 index=int(getattr(img, "index", 0)),
                 width=getattr(img, "width", None),
                 height=getattr(img, "height", None),
+                bbox=img_bbox,
                 artifact=ref,
             )
         )
@@ -370,6 +386,11 @@ def cmd_screen(args: argparse.Namespace) -> None:
             for s in outcome.steps
         ]
 
+        cov_summary = (
+            EvidenceCoverageSummary.model_validate(outcome.evidence_coverage.to_dict())
+            if getattr(outcome, "evidence_coverage", None) is not None
+            else None
+        )
         result = ScreenResult(
             job_id=args.job_id,
             doc_hash=doc_hash,
@@ -385,6 +406,7 @@ def cmd_screen(args: argparse.Namespace) -> None:
             issues=typed_issues,
             detector_errors=outcome.detector_errors,
             steps=typed_steps,
+            evidence_coverage=cov_summary,
         )
         _atomic_write_text(Path(args.result_out), result.model_dump_json(indent=2))
 
@@ -543,6 +565,189 @@ def cmd_render_page(args: argparse.Namespace) -> None:
     _atomic_write_text(Path(args.result_out), resp.model_dump_json(indent=2))
 
 
+def cmd_prepare_visual_crops(args: argparse.Namespace) -> None:
+    """Build side-by-side / region-highlighted PNG montages in CAS for Stage-2 VLM verification."""
+    import io
+    import pymupdf
+    from PIL import Image, ImageDraw
+    from manusift_core.postprocess.risk_scoring import CALIBRATED_MEDIUM_WEIGHTS
+
+    cas = CasStore(Path(args.cas_root))
+    res_path = Path(args.job_result)
+    if not res_path.exists():
+        raise FileNotFoundError(f"ScreenResult missing: {res_path}")
+    sr = ScreenResult.model_validate_json(res_path.read_text(encoding="utf-8"))
+    staged_pdf = cas.doc_dir(args.doc_hash) / "work" / args.doc_hash / "inputs" / "original.pdf"
+
+    visual_dets = {
+        "image_dup",
+        "image_forensics",
+        "image_sift_copymove",
+        "panel_duplicate",
+        "panel_dup",
+        "page_raster_dup",
+        "pdf_vector_curve_duplication",
+    }
+
+    def _prio(f: CalibratedFinding) -> tuple[float, str]:
+        ev_d = f.evidence.model_dump()
+        ch = f"image_forensics::{ev_d.get('sub_kind')}" if f.detector == "image_forensics" else f.detector
+        w = CALIBRATED_MEDIUM_WEIGHTS.get(ch, CALIBRATED_MEDIUM_WEIGHTS.get(f.detector, 0.1))
+        return (-w, f.finding_id)
+
+    cands = [f for f in sr.findings if f.detector in visual_dets and f.severity == "medium"]
+    cands.sort(key=_prio)
+    max_cands = max(1, min(int(args.max_candidates), 20))
+
+    pdf_doc = pymupdf.open(staged_pdf) if staged_pdf.exists() else None
+    out_items: list[dict[str, Any]] = []
+
+    def _load_art_img(ref: Any) -> Image.Image | None:
+        if ref is None:
+            return None
+        rel = getattr(ref, "rel_path", None) if not isinstance(ref, dict) else ref.get("rel_path")
+        if not rel:
+            return None
+        try:
+            p = cas.resolve_safe_artifact(str(rel))
+            with Image.open(p) as im:
+                return im.convert("RGB")
+        except Exception:
+            return None
+
+    def _render_pdf_crop(page_idx: int | None, bbox: Any) -> Image.Image | None:
+        if pdf_doc is None or page_idx is None or page_idx < 0 or page_idx >= len(pdf_doc):
+            return None
+        pg = pdf_doc[page_idx]
+        clip = pg.rect
+        if bbox is not None:
+            bb = bbox.model_dump() if hasattr(bbox, "model_dump") else bbox
+            if isinstance(bb, dict) and bb.get("coord_space") == "pdf_pt":
+                r = pymupdf.Rect(float(bb["x0"]) - 8, float(bb["y0"]) - 8, float(bb["x1"]) + 8, float(bb["y1"]) + 8) & pg.rect
+                if not r.is_empty and r.width >= 8 and r.height >= 8:
+                    clip = r
+        pix = pg.get_pixmap(dpi=144, clip=clip, alpha=False)
+        return Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+
+    def _fit_panel(im: Image.Image, max_side: int = 480) -> Image.Image:
+        w, h = im.size
+        if max(w, h) > max_side:
+            sc = max_side / float(max(w, h))
+            im = im.resize((max(16, int(w * sc)), max(16, int(h * sc))), Image.Resampling.LANCZOS)
+        return im
+
+    def _draw_box_if_px(im: Image.Image, bbox: Any) -> Image.Image:
+        if bbox is None:
+            return im
+        bb = bbox.model_dump() if hasattr(bbox, "model_dump") else bbox
+        if not isinstance(bb, dict) or bb.get("coord_space") != "image_px":
+            return im
+        out = im.copy()
+        draw = ImageDraw.Draw(out)
+        draw.rectangle(
+            [float(bb["x0"]), float(bb["y0"]), float(bb["x1"]), float(bb["y1"])],
+            outline=(220, 38, 38),
+            width=3,
+        )
+        return out
+
+    try:
+        for f in cands:
+            if len(out_items) >= max_cands:
+                break
+            ev = f.evidence
+            montage: Image.Image | None = None
+            pages: list[int] = []
+            if ev.kind == "image_pair":
+                if ev.page_a is not None:
+                    pages.append(int(ev.page_a))
+                if ev.page_b is not None and int(ev.page_b) not in pages:
+                    pages.append(int(ev.page_b))
+                left = _load_art_img(ev.left_artifact) or _render_pdf_crop(ev.page_a, ev.bbox_a)
+                right = _load_art_img(ev.right_artifact) or _render_pdf_crop(ev.page_b, ev.bbox_b)
+                if left is not None and right is not None:
+                    left = _fit_panel(_draw_box_if_px(left, ev.bbox_a))
+                    right = _fit_panel(_draw_box_if_px(right, ev.bbox_b))
+                    gap = 12
+                    hdr = 26
+                    mw = left.width + right.width + gap
+                    mh = max(left.height, right.height) + hdr
+                    canvas = Image.new("RGB", (mw, mh), (245, 245, 245))
+                    draw = ImageDraw.Draw(canvas)
+                    pa_lbl = f"P{(ev.page_a or 0) + 1}" if ev.page_a is not None else "Left"
+                    pb_lbl = f"P{(ev.page_b or 0) + 1}" if ev.page_b is not None else "Right"
+                    draw.text((8, 6), f"LEFT ({pa_lbl}) - {f.detector}", fill=(20, 20, 20))
+                    draw.text((left.width + gap + 8, 6), f"RIGHT ({pb_lbl})", fill=(20, 20, 20))
+                    canvas.paste(left, (0, hdr))
+                    canvas.paste(right, (left.width + gap, hdr))
+                    montage = canvas
+                elif left is not None:
+                    montage = _fit_panel(_draw_box_if_px(left, ev.bbox_a))
+            elif ev.kind == "image_region":
+                if ev.page is not None:
+                    pages.append(int(ev.page))
+                base_im = _load_art_img(ev.artifact)
+                if base_im is not None:
+                    im_box = base_im.copy()
+                    for reg in ev.regions[:8]:
+                        im_box = _draw_box_if_px(im_box, reg)
+                    montage = _fit_panel(im_box, max_side=640)
+                else:
+                    first_reg = ev.regions[0] if ev.regions else None
+                    crop = _render_pdf_crop(ev.page, first_reg)
+                    if crop is not None:
+                        montage = _fit_panel(crop, max_side=640)
+
+            if montage is None:
+                continue
+            buf = io.BytesIO()
+            montage.save(buf, format="PNG", optimize=True)
+            ref = _store_blob(cas, buf.getvalue(), ext=".png", mime="image/png", w=montage.width, h=montage.height)
+            cand_obj = VlmVisualCandidate(
+                finding_id=f.finding_id,
+                detector=f.detector,
+                severity=f.severity,
+                title=f.title,
+                location=f.location,
+                montage_artifact=ref,
+                pages=pages,
+            )
+            out_items.append(cand_obj.model_dump())
+    finally:
+        if pdf_doc is not None:
+            pdf_doc.close()
+
+    _atomic_write_text(Path(args.result_out), json.dumps(out_items, ensure_ascii=False, indent=2))
+
+
+def cmd_extract_phashes(args: argparse.Namespace) -> None:
+    """Export non-degenerate image pHashes from cached ParsedDoc IR (zero PDF re-parse)."""
+    cas = CasStore(Path(args.cas_root))
+    ir_path = cas.ir_path(args.doc_hash)
+    if not ir_path.exists():
+        raise FileNotFoundError(f"Cached ParsedDoc IR missing for doc_hash={args.doc_hash}")
+    doc = pickle.loads(ir_path.read_bytes())
+    entries: list[dict[str, Any]] = []
+    for im in getattr(doc, "images", []) or []:
+        ph = str(getattr(im, "phash", "") or "").strip().lower()
+        if len(ph) != 16:
+            continue
+        w = int(getattr(im, "width", 0) or 0)
+        h = int(getattr(im, "height", 0) or 0)
+        if w < 48 or h < 48:
+            continue
+        entries.append(
+            {
+                "page": int(getattr(im, "page", 0)),
+                "index": int(getattr(im, "index", 0)),
+                "phash": ph,
+                "width": w,
+                "height": h,
+            }
+        )
+    _atomic_write_text(Path(args.result_out), json.dumps(entries, ensure_ascii=False, indent=2))
+
+
 def cmd_list_detectors(args: argparse.Namespace) -> None:
     _atomic_write_text(Path(args.result_out), json.dumps(list_registered_detectors(), indent=2))
 
@@ -593,6 +798,18 @@ def main() -> None:
     pst.add_argument("--cas-root", required=True)
     pst.add_argument("--result-out", required=True)
 
+    pvc = sub.add_parser("prepare-visual-crops")
+    pvc.add_argument("--doc-hash", required=True)
+    pvc.add_argument("--job-result", required=True)
+    pvc.add_argument("--max-candidates", type=int, default=6)
+    pvc.add_argument("--cas-root", required=True)
+    pvc.add_argument("--result-out", required=True)
+
+    pep = sub.add_parser("extract-phashes")
+    pep.add_argument("--doc-hash", required=True)
+    pep.add_argument("--cas-root", required=True)
+    pep.add_argument("--result-out", required=True)
+
     pl = sub.add_parser("list-detectors")
     pl.add_argument("--result-out", required=True)
 
@@ -607,6 +824,10 @@ def main() -> None:
         cmd_render_page(args)
     elif args.cmd == "search-text":
         cmd_search_text(args)
+    elif args.cmd == "prepare-visual-crops":
+        cmd_prepare_visual_crops(args)
+    elif args.cmd == "extract-phashes":
+        cmd_extract_phashes(args)
     else:
         cmd_list_detectors(args)
 

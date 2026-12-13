@@ -26,6 +26,10 @@ from .contracts import (
     AgentToolSpec,
     AgentTurnRecord,
     CancelResponse,
+    CitationCheckRequest,
+    CitationCheckResponse,
+    CrossPaperCheckRequest,
+    CrossPaperCheckResponse,
     DocumentOverview,
     HealthResponse,
     JobCreatedResponse,
@@ -36,8 +40,12 @@ from .contracts import (
     ScreenRequest,
     ScreenResult,
     TableSliceResponse,
+    VlmVerifyRequest,
+    VlmVerifyResponse,
 )
 from .jobs_db import JobStore
+from .online_enrichment import CrossPaperPhashIndex, OnlineEnrichmentService
+from .vlm_verifier import VlmVisualVerifier
 from .worker_manager import WorkerManager
 
 HEAVY_FORBIDDEN_MODULES: tuple[str, ...] = (
@@ -76,6 +84,9 @@ def create_app(
         max_workers=max_workers or int(os.environ.get("MANUSIFT_MAX_WORKERS", "2")),
     )
     agent = ForensicAgentService(cas=cas, jobs_db=jobs_db, workers=workers)
+    vlm_verifier = VlmVisualVerifier(cas=cas, jobs_db=jobs_db, workers=workers)
+    phash_index = CrossPaperPhashIndex(ws_root / "cross_paper_phash.db")
+    online_enrichment = OnlineEnrichmentService(cas=cas, workers=workers, phash_index=phash_index)
     expected_token = auth_token if auth_token is not None else os.environ.get("MANUSIFT_AUTH_TOKEN", "")
 
     async def verify_auth(authorization: str | None = Header(default=None)) -> None:
@@ -90,6 +101,7 @@ def create_app(
             yield
         finally:
             await workers.shutdown()
+            phash_index.close()
             jobs_db.close()
 
     app = FastAPI(
@@ -101,6 +113,7 @@ def create_app(
     app.state.jobs_db = jobs_db
     app.state.cas = cas
     app.state.workers = workers
+    app.state.phash_index = phash_index
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[
@@ -263,6 +276,41 @@ def create_app(
             raise HTTPException(status_code=404, detail="job_not_found")
         return agent.list_turns(job_id)
 
+    @app.post(
+        "/api/v1/jobs/{job_id}/vlm-verify",
+        response_model=VlmVerifyResponse,
+        dependencies=[Depends(verify_auth)],
+    )
+    async def vlm_verify_job(job_id: str, req: VlmVerifyRequest) -> VlmVerifyResponse:
+        try:
+            return await vlm_verifier.verify_job(job_id, req)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=202, detail=str(exc)) from exc
+
+    @app.post(
+        "/api/v1/docs/{doc_hash}/cross-paper-check",
+        response_model=CrossPaperCheckResponse,
+        dependencies=[Depends(verify_auth)],
+    )
+    async def cross_paper_check(doc_hash: str, req: CrossPaperCheckRequest) -> CrossPaperCheckResponse:
+        try:
+            return await online_enrichment.check_cross_paper(doc_hash, req)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.post(
+        "/api/v1/docs/{doc_hash}/citation-check",
+        response_model=CitationCheckResponse,
+        dependencies=[Depends(verify_auth)],
+    )
+    async def citation_check(doc_hash: str, req: CitationCheckRequest) -> CitationCheckResponse:
+        try:
+            return await online_enrichment.check_citations(doc_hash, req)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
     return app
 
 
@@ -274,6 +322,7 @@ def export_openapi_schema() -> dict:
         try:
             return tmp_app.openapi()
         finally:
+            tmp_app.state.phash_index.close()
             tmp_app.state.jobs_db.close()
 
 

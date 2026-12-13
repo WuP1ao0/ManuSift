@@ -57,6 +57,8 @@ class ImageRegionEvidence(BaseModel):
 class TableRelationEvidence(BaseModel):
     kind: Literal["table_relation"] = "table_relation"
     check: str
+    page: int | None = None
+    bbox: BBox | None = None
     left_table: str | None = None
     left_column: str | None = None
     right_table: str | None = None
@@ -210,6 +212,24 @@ class ScreeningStepRecord(BaseModel):
     reason: str = ""
 
 
+class EvidenceCoverageSummary(BaseModel):
+    sufficiency_status: Literal["sufficient_for_screening", "partial_coverage", "insufficient_evidence"]
+    abstention_recommended: bool = False
+    clearance_withheld: bool = False
+    abstention_reasons: list[str] = Field(default_factory=list)
+    page_count: int = 0
+    text_char_count: int = 0
+    extracted_image_count: int = 0
+    pdf_table_count: int = 0
+    companion_table_count: int = 0
+    detectors_executed: int = 0
+    detectors_skipped: int = 0
+    detectors_failed: int = 0
+    checked_modalities: list[str] = Field(default_factory=list)
+    missing_modalities: list[str] = Field(default_factory=list)
+    unverifiable_reasons: list[str] = Field(default_factory=list)
+
+
 class ScreenResult(BaseModel):
     schema_version: Literal["manusift.v2.result"] = "manusift.v2.result"
     job_id: str
@@ -226,6 +246,7 @@ class ScreenResult(BaseModel):
     issues: list[AggregatedIssue]
     detector_errors: dict[str, str] = Field(default_factory=dict)
     steps: list[ScreeningStepRecord] = Field(default_factory=list)
+    evidence_coverage: EvidenceCoverageSummary | None = None
 
 
 class ProbeResult(BaseModel):
@@ -251,6 +272,7 @@ class ImageSummary(BaseModel):
     index: int
     width: int | None = None
     height: int | None = None
+    bbox: BBox | None = None
     artifact: ArtifactRef | None = None
 
 
@@ -380,3 +402,114 @@ class HealthResponse(BaseModel):
     cas_root: str
     heavy_modules_loaded: list[str]
     active_workers: int
+
+
+# --- P1.3 Stage-2 VLM Visual Verification Contracts ---
+
+VlmClassification = Literal[
+    "confirmed_experimental_duplication",
+    "confirmed_splicing_or_tampering",
+    "benign_schematic_or_diagram",
+    "benign_colorbar_or_legend",
+    "benign_unrelated_similarity",
+    "inconclusive",
+]
+
+VlmAction = Literal["promote_to_high", "keep_medium", "demote_to_info"]
+
+
+class VlmVisualCandidate(BaseModel):
+    finding_id: str
+    detector: str
+    severity: Severity
+    title: str
+    location: str
+    montage_artifact: ArtifactRef
+    pages: list[int] = Field(default_factory=list)
+
+
+class VlmVisualAdjudication(BaseModel):
+    finding_id: str
+    detector: str
+    prior_severity: Severity
+    new_severity: Severity
+    classification: VlmClassification
+    confidence: float
+    action: VlmAction
+    rationale: str
+    montage_artifact: ArtifactRef
+
+
+class VlmVerifyRequest(BaseModel):
+    max_candidates: int = Field(default=6, ge=1, le=20)
+    promote_confidence_threshold: float = Field(default=0.85, ge=0.5, le=1.0)
+    demote_confidence_threshold: float = Field(default=0.75, ge=0.5, le=1.0)
+    apply_verdict: bool = True
+    model: str | None = None
+
+
+class VlmVerifyResponse(BaseModel):
+    job_id: str
+    doc_hash: str
+    mode: Literal["vlm_verified", "unconfigured_offline"]
+    model: str = ""
+    candidates_prepared: int
+    promoted_count: int
+    demoted_count: int
+    prior_verdict: Verdict
+    new_verdict: Verdict
+    prior_score: float
+    new_score: float
+    adjudications: list[VlmVisualAdjudication] = Field(default_factory=list)
+    candidates: list[VlmVisualCandidate] = Field(default_factory=list)
+
+
+# --- P2.3 Optional Online & Cross-Paper Enrichment Contracts ---
+
+class CrossPaperMatch(BaseModel):
+    query_page: int
+    query_image_index: int
+    query_phash: str
+    matched_doc_hash: str
+    matched_source: str
+    matched_page: int
+    matched_image_index: int
+    matched_phash: str
+    hamming_distance: int
+
+
+class CrossPaperCheckRequest(BaseModel):
+    max_hamming: int = Field(default=4, ge=0, le=12)
+    index_document: bool = True
+
+
+class CrossPaperCheckResponse(BaseModel):
+    doc_hash: str
+    query_image_count: int
+    newly_indexed_count: int
+    match_count: int
+    matches: list[CrossPaperMatch] = Field(default_factory=list)
+
+
+class CitedRetractionHit(BaseModel):
+    cited_doi: str
+    page: int
+    source: Literal["local_rw_index", "crossref_api"]
+    title: str = ""
+    reason: str = ""
+    retraction_date: str = ""
+    notice_doi: str = ""
+
+
+class CitationCheckRequest(BaseModel):
+    max_dois: int = Field(default=60, ge=1, le=200)
+    allow_network: bool = False
+
+
+class CitationCheckResponse(BaseModel):
+    doc_hash: str
+    cited_dois_found: int
+    cited_dois_checked: int
+    retracted_citation_count: int
+    sources_used: list[str] = Field(default_factory=list)
+    hits: list[CitedRetractionHit] = Field(default_factory=list)

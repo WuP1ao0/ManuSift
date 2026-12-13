@@ -2,65 +2,93 @@
 @import "tw-animate-css";
 
 /*
- * ManuSift v2 — Codex/Linear-inspired pure-white ultra-crisp hairline workbench theme.
+ * ManuSift v2 — Orca-inspired pure-achromatic (R=G=B) workbench theme (Scheme B).
  *
- * Strictly light / pure-white palette (no dark-mode override). Core shadcn/ui
- * semantic tokens, Tailwind CSS v4 @theme inline mappings, and ManuSift
- * severity (--sev-*) / verdict (--verdict-*) tokens share a single source of truth.
+ * Strictly light / pure-achromatic palette (no dark-mode override; neutral charcoal
+ * darkroom reserved exclusively for ImageForensicsCanvas). Core shadcn/ui semantic
+ * tokens, Tailwind CSS v4 @theme inline mappings, and ManuSift severity (--sev-*) /
+ * verdict (--verdict-*) tokens share a single WCAG 2.1 AA calibrated source of truth.
  */
 
 :root {
   color-scheme: light;
 
-  /* Core shadcn/ui pure-white hairline semantic tokens */
+  /* Core Orca-inspired pure-achromatic (R=G=B) workbench tokens — Scheme B */
   --background: #ffffff;
-  --foreground: #111827;
+  --foreground: #171717;
+  --foreground-secondary: #525252;
   --card: #ffffff;
-  --card-foreground: #111827;
+  --card-foreground: #171717;
   --popover: #ffffff;
-  --popover-foreground: #111827;
-  --primary: #17557a;
+  --popover-foreground: #171717;
+  --primary: #171717;
   --primary-foreground: #ffffff;
-  --secondary: #f4f5f7;
-  --secondary-foreground: #111827;
-  --muted: #f7f7f8;
-  --muted-foreground: #6b7280;
-  --accent: #f3f4f6;
-  --accent-foreground: #111827;
+  --secondary: #eaeaea;
+  --secondary-foreground: #171717;
+  --muted: #f5f5f5;
+  --muted-foreground: #636363;
+  --accent: #eaeaea;
+  --accent-foreground: #171717;
+  --selection: #e1e1e1;
   --destructive: #b42318;
   --destructive-foreground: #ffffff;
-  --border: #e5e7eb;
-  --input: #d1d5db;
-  --ring: #2f7fb8;
-  --sidebar: #f7f7f8;
-  --sidebar-foreground: #111827;
-  --sidebar-border: #e5e7eb;
+  --border: #e5e5e5;
+  --input: #d4d4d4;
+  --ring: #171717;
+
+  /* Disabled control surfaces (clearly distinct from enabled --secondary #eaeaea) */
+  --disabled-bg: #f5f5f5;
+  --disabled-fill: #d4d4d4;
+  --disabled-foreground: #a3a3a3;
+  --disabled-border: #e5e5e5;
+
+  /* Symmetric flanking side rails (Scheme B) & 3-zone TitleBar alignment (2A) */
+  --sidebar: #f5f5f5;
+  --sidebar-foreground: #171717;
+  --sidebar-border: #e5e5e5;
+  --inspector: #f5f5f5;
+  --inspector-header: #f5f5f5;
+  --inspector-foreground: #171717;
+  --inspector-border: #e5e5e5;
   --radius: 0.375rem;
 
-  /* ManuSift forensic severity tokens (single source of truth for UI + SVG overlays) */
-  --sev-high: #b42318;
-  --sev-high-bg: #fef3f2;
-  --sev-high-border: #fecdca;
-  --sev-medium: #b54708;
-  --sev-medium-bg: #fff6e5;
-  --sev-medium-border: #fedf89;
-  --sev-low: #17557a;
-  --sev-low-bg: #eef6fb;
-  --sev-low-border: #b9d9ec;
-  --sev-info: #475467;
-  --sev-info-bg: #f2f4f7;
-  --sev-info-border: #d0d5dd;
+  /* Neutral charcoal darkroom for ImageForensicsCanvas (3A: pure achromatic) */
+  --darkroom-bg: #171717;
+  --darkroom-surface: #262626;
+  --darkroom-border: #333333;
+  --darkroom-foreground: #f5f5f5;
+  --darkroom-muted: #a3a3a3;
 
-  /* ManuSift verdict tokens */
-  --verdict-clean: #027a48;
-  --verdict-clean-bg: #ecfdf3;
-  --verdict-clean-border: #a6f4c5;
-  --verdict-suspect: #b54708;
-  --verdict-suspect-bg: #fff6e5;
-  --verdict-suspect-border: #fedf89;
+  /*
+   * ManuSift forensic severity tokens (1B policy):
+   * - Foreground/accent tokens (--sev-high, --sev-medium) used ONLY for 6px
+   *   semantic micro-dots, restrained critical numeric text, and PDF/image bbox strokes.
+   * - All chip/badge/table-row backgrounds & borders are pure achromatic gray
+   *   (zero pastel tint fills).
+   */
+  --sev-high: #b42318;
+  --sev-high-bg: #f5f5f5;
+  --sev-high-border: #e5e5e5;
+  --sev-medium: #a14006;
+  --sev-medium-bg: #f5f5f5;
+  --sev-medium-border: #e5e5e5;
+  --sev-low: #525252;
+  --sev-low-bg: #f5f5f5;
+  --sev-low-border: #e5e5e5;
+  --sev-info: #636363;
+  --sev-info-bg: #f5f5f5;
+  --sev-info-border: #e5e5e5;
+
+  /* ManuSift verdict tokens (6px dot / restrained label; pure neutral surfaces) */
+  --verdict-clean: #046c4e;
+  --verdict-clean-bg: #f5f5f5;
+  --verdict-clean-border: #e5e5e5;
+  --verdict-suspect: #a14006;
+  --verdict-suspect-bg: #f5f5f5;
+  --verdict-suspect-border: #e5e5e5;
   --verdict-flagged: #b42318;
-  --verdict-flagged-bg: #fef3f2;
-  --verdict-flagged-border: #fecdca;
+  --verdict-flagged-bg: #f5f5f5;
+  --verdict-flagged-border: #e5e5e5;
 
   /* Typography tokens (also referenced by SVG overlays) */
   --ms-font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -72,6 +100,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-foreground-secondary: var(--foreground-secondary);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
@@ -84,14 +113,28 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-selection: var(--selection);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-disabled-bg: var(--disabled-bg);
+  --color-disabled-fill: var(--disabled-fill);
+  --color-disabled-foreground: var(--disabled-foreground);
+  --color-disabled-border: var(--disabled-border);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-border: var(--sidebar-border);
+  --color-inspector: var(--inspector);
+  --color-inspector-header: var(--inspector-header);
+  --color-inspector-foreground: var(--inspector-foreground);
+  --color-inspector-border: var(--inspector-border);
+  --color-darkroom-bg: var(--darkroom-bg);
+  --color-darkroom-surface: var(--darkroom-surface);
+  --color-darkroom-border: var(--darkroom-border);
+  --color-darkroom-foreground: var(--darkroom-foreground);
+  --color-darkroom-muted: var(--darkroom-muted);
 
   /* ManuSift severity & verdict tokens mapped to Tailwind v4 utilities */
   --color-sev-high: var(--sev-high);

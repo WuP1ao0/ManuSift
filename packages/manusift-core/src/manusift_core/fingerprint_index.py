@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from .config import get_settings
+from .path_utils import existing_file_path
 
 
 def _resolve_index_path(path: Path | None = None) -> Path | None:
@@ -34,8 +35,8 @@ def _hamming_hex(a: str, b: str) -> int:
 
 
 def load_records(path: Path | None = None) -> list[dict[str, Any]]:
-    p = _resolve_index_path(path)
-    if p is None or not p.exists():
+    p = existing_file_path(_resolve_index_path(path))
+    if p is None:
         return []
     out: list[dict[str, Any]] = []
     try:

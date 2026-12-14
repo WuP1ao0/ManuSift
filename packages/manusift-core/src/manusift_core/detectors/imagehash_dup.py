@@ -91,25 +91,25 @@ def _compute_hash(algo: str, image_path: str | None) -> str | None:
     return None and the calling
     code skips the pair.
     """
-    if not image_path:
+    from ..path_utils import existing_file_path
+
+    p = existing_file_path(image_path)
+    if p is None:
         return None
     try:
-        img = Image.open(image_path)
-    except Exception:  # noqa: BLE001
-        return None
-    try:
-        if algo == "phash":
-            h = imagehash.phash(img)
-        elif algo == "ahash":
-            h = imagehash.average_hash(img)
-        elif algo == "dhash":
-            h = imagehash.dhash(img)
-        elif algo == "whash":
-            h = imagehash.whash(img)
-        else:
-            # Unknown algorithm --
-            # fall back to phash.
-            h = imagehash.phash(img)
+        with Image.open(p) as img:
+            if algo == "phash":
+                h = imagehash.phash(img)
+            elif algo == "ahash":
+                h = imagehash.average_hash(img)
+            elif algo == "dhash":
+                h = imagehash.dhash(img)
+            elif algo == "whash":
+                h = imagehash.whash(img)
+            else:
+                # Unknown algorithm --
+                # fall back to phash.
+                h = imagehash.phash(img)
     except Exception:  # noqa: BLE001
         return None
     return str(h)

@@ -24,6 +24,7 @@ import cv2
 import numpy as np
 
 from .contracts import ParsedDoc
+from .path_utils import existing_file_path
 
 _POPCOUNT_LUT = np.array([bin(i).count("1") for i in range(256)], dtype=np.uint8)
 
@@ -57,10 +58,10 @@ class DocRuntimeCache:
     def get_fitz_doc(self) -> Any | None:
         if self._fitz_doc is not None:
             return self._fitz_doc
-        if self._fitz_failed or not self.source_path:
+        if self._fitz_failed:
             return None
-        p = Path(self.source_path)
-        if not p.is_file():
+        p = existing_file_path(self.source_path)
+        if p is None:
             self._fitz_failed = True
             return None
         try:
@@ -128,14 +129,14 @@ def open_shared_pdf(doc: ParsedDoc) -> Iterator[Any | None]:
     if cache is not None:
         yield cache.get_fitz_doc()
         return
-    src = str(getattr(doc, "source_path", "") or "")
-    if not src or not Path(src).is_file():
+    p = existing_file_path(getattr(doc, "source_path", None))
+    if p is None:
         yield None
         return
     try:
         import pymupdf as fitz
 
-        pdf = fitz.open(src)
+        pdf = fitz.open(str(p))
     except Exception:  # noqa: BLE001
         yield None
         return
@@ -228,11 +229,13 @@ def get_pdf_raw_bytes(doc: ParsedDoc) -> bytes:
     cache = get_runtime_cache(doc)
     if cache is not None and cache.pdf_raw_bytes is not None:
         return cache.pdf_raw_bytes
-    src = str(getattr(doc, "source_path", "") or "")
-    if not src:
+    p = existing_file_path(getattr(doc, "source_path", None))
+    if p is None:
+        if cache is not None:
+            cache.pdf_raw_bytes = b""
         return b""
     try:
-        data = Path(src).read_bytes()
+        data = p.read_bytes()
     except OSError:
         data = b""
     if cache is not None:
@@ -268,18 +271,22 @@ def get_page_text_dict(
     return d
 
 
-def read_image_bgr_cached(path: str, doc: ParsedDoc | None = None) -> np.ndarray | None:
+def read_image_bgr_cached(path: str | os.PathLike[str] | None, doc: ParsedDoc | None = None) -> np.ndarray | None:
+    p = existing_file_path(path)
+    if p is None:
+        return None
+    path_str = str(p)
     cache = get_runtime_cache(doc)
-    if cache is not None and path in cache.img_bgr:
-        return cache.img_bgr[path]
+    if cache is not None and path_str in cache.img_bgr:
+        return cache.img_bgr[path_str]
     arr: np.ndarray | None = None
     try:
-        arr = cv2.imread(path, cv2.IMREAD_COLOR)
+        arr = cv2.imread(path_str, cv2.IMREAD_COLOR)
     except Exception:  # noqa: BLE001
         arr = None
     if arr is None:
         try:
-            raw = Path(path).read_bytes()
+            raw = p.read_bytes()
             buf = np.frombuffer(raw, dtype=np.uint8)
             arr = cv2.imdecode(buf, cv2.IMREAD_COLOR)
         except Exception:  # noqa: BLE001
@@ -288,7 +295,7 @@ def read_image_bgr_cached(path: str, doc: ParsedDoc | None = None) -> np.ndarray
         try:
             from PIL import Image
 
-            with Image.open(path) as im:
+            with Image.open(p) as im:
                 if int(im.width) * int(im.height) > 40_000_000:
                     arr = None
                 else:
@@ -298,41 +305,49 @@ def read_image_bgr_cached(path: str, doc: ParsedDoc | None = None) -> np.ndarray
         except Exception:  # noqa: BLE001
             arr = None
     if cache is not None:
-        cache.img_bgr[path] = arr
+        cache.img_bgr[path_str] = arr
     return arr
 
 
-def read_image_gray_cached(path: str, doc: ParsedDoc | None = None) -> np.ndarray | None:
+def read_image_gray_cached(path: str | os.PathLike[str] | None, doc: ParsedDoc | None = None) -> np.ndarray | None:
+    p = existing_file_path(path)
+    if p is None:
+        return None
+    path_str = str(p)
     cache = get_runtime_cache(doc)
-    if cache is not None and path in cache.img_gray:
-        return cache.img_gray[path]
-    if cache is not None and path in cache.img_bgr:
-        bgr = cache.img_bgr[path]
+    if cache is not None and path_str in cache.img_gray:
+        return cache.img_gray[path_str]
+    if cache is not None and path_str in cache.img_bgr:
+        bgr = cache.img_bgr[path_str]
         gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY) if bgr is not None else None
-        cache.img_gray[path] = gray
+        cache.img_gray[path_str] = gray
         return gray
     gray: np.ndarray | None = None
     try:
-        gray = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
+        gray = cv2.imread(path_str, cv2.IMREAD_GRAYSCALE)
     except Exception:  # noqa: BLE001
         gray = None
     if gray is None:
-        bgr = read_image_bgr_cached(path, doc=doc)
+        bgr = read_image_bgr_cached(path_str, doc=doc)
         gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY) if bgr is not None else None
     if cache is not None:
-        cache.img_gray[path] = gray
+        cache.img_gray[path_str] = gray
     return gray
 
 
-def _fast_jpeg_reduced_read(path: str, max_side: int, *, color: bool) -> tuple[np.ndarray, float] | None:
+def _fast_jpeg_reduced_read(path: str | os.PathLike[str] | None, max_side: int, *, color: bool) -> tuple[np.ndarray, float] | None:
     """Use libjpeg hardware 1/2 or 1/4 DCT decode for large JPEGs when only downscaled views are needed."""
-    low = path.lower()
+    p = existing_file_path(path)
+    if p is None:
+        return None
+    path_str = str(p)
+    low = path_str.lower()
     if not (low.endswith(".jpg") or low.endswith(".jpeg") or low.endswith(".jpe")):
         return None
     if max_side <= 0 or max_side > 640:
         return None
     try:
-        fsize = os.path.getsize(path)
+        fsize = os.path.getsize(path_str)
     except OSError:
         return None
     if fsize < 65_000:
@@ -350,7 +365,7 @@ def _fast_jpeg_reduced_read(path: str, max_side: int, *, color: bool) -> tuple[n
         red_scale = 0.5
         min_dim = 24
     try:
-        arr = cv2.imread(path, flag)
+        arr = cv2.imread(path_str, flag)
     except Exception:  # noqa: BLE001
         return None
     if arr is None or arr.size == 0 or min(arr.shape[0], arr.shape[1]) < min_dim:
@@ -359,19 +374,23 @@ def _fast_jpeg_reduced_read(path: str, max_side: int, *, color: bool) -> tuple[n
 
 
 def read_scaled_gray_cached(
-    path: str,
+    path: str | os.PathLike[str] | None,
     max_side: int = 512,
     doc: ParsedDoc | None = None,
 ) -> tuple[np.ndarray, float] | None:
     """Return ``(gray_scaled, scale_factor)`` where ``orig_coord = scaled_coord / scale_factor``."""
+    p = existing_file_path(path)
+    if p is None:
+        return None
+    path_str = str(p)
     cache = get_runtime_cache(doc)
-    key = (path, max_side)
+    key = (path_str, max_side)
     if cache is not None and key in cache.img_scaled_gray:
         return cache.img_scaled_gray[key]
     # Reuse a larger already-cached scaled gray instead of re-decoding full resolution!
     if cache is not None:
         for (cp, cm), val in list(cache.img_scaled_gray.items()):
-            if cp == path and val is not None and cm >= max_side:
+            if cp == path_str and val is not None and cm >= max_side:
                 src_g, src_s = val
                 h, w = src_g.shape[:2]
                 longest = max(h, w)
@@ -389,14 +408,14 @@ def read_scaled_gray_cached(
                 return out
     base_scale = 1.0
     gray: np.ndarray | None = None
-    if cache is not None and path in cache.img_gray:
-        gray = cache.img_gray[path]
+    if cache is not None and path_str in cache.img_gray:
+        gray = cache.img_gray[path_str]
     else:
-        red = _fast_jpeg_reduced_read(path, max_side, color=False)
+        red = _fast_jpeg_reduced_read(path_str, max_side, color=False)
         if red is not None:
             gray, base_scale = red
         else:
-            gray = read_image_gray_cached(path, doc=doc)
+            gray = read_image_gray_cached(path_str, doc=doc)
     if gray is None or gray.size == 0:
         if cache is not None:
             cache.img_scaled_gray[key] = None
@@ -417,24 +436,28 @@ def read_scaled_gray_cached(
 
 
 def read_scaled_bgr_cached(
-    path: str,
+    path: str | os.PathLike[str] | None,
     max_side: int = 512,
     doc: ParsedDoc | None = None,
 ) -> tuple[np.ndarray, float] | None:
+    p = existing_file_path(path)
+    if p is None:
+        return None
+    path_str = str(p)
     cache = get_runtime_cache(doc)
-    key = (path, max_side)
+    key = (path_str, max_side)
     if cache is not None and key in cache.img_scaled_bgr:
         return cache.img_scaled_bgr[key]
     base_scale = 1.0
     bgr: np.ndarray | None = None
-    if cache is not None and path in cache.img_bgr:
-        bgr = cache.img_bgr[path]
+    if cache is not None and path_str in cache.img_bgr:
+        bgr = cache.img_bgr[path_str]
     else:
-        red = _fast_jpeg_reduced_read(path, max_side, color=True)
+        red = _fast_jpeg_reduced_read(path_str, max_side, color=True)
         if red is not None:
             bgr, base_scale = red
         else:
-            bgr = read_image_bgr_cached(path, doc=doc)
+            bgr = read_image_bgr_cached(path_str, doc=doc)
     if bgr is None or bgr.size == 0:
         if cache is not None:
             cache.img_scaled_bgr[key] = None
@@ -503,14 +526,18 @@ def is_synthetic_chart_fast(gray: np.ndarray) -> bool:
     return False
 
 
-def is_synthetic_chart_cached(path: str, doc: ParsedDoc | None = None) -> bool:
+def is_synthetic_chart_cached(path: str | os.PathLike[str] | None, doc: ParsedDoc | None = None) -> bool:
+    p = existing_file_path(path)
+    if p is None:
+        return False
+    path_str = str(p)
     cache = get_runtime_cache(doc)
-    if cache is not None and path in cache.img_is_chart:
-        return cache.img_is_chart[path]
-    scaled = read_scaled_gray_cached(path, max_side=512, doc=doc)
+    if cache is not None and path_str in cache.img_is_chart:
+        return cache.img_is_chart[path_str]
+    scaled = read_scaled_gray_cached(path_str, max_side=512, doc=doc)
     res = is_synthetic_chart_fast(scaled[0]) if scaled is not None else False
     if cache is not None:
-        cache.img_is_chart[path] = res
+        cache.img_is_chart[path_str] = res
     return res
 
 

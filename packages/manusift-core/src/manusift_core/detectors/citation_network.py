@@ -432,7 +432,7 @@ def _load_cache(settings: Settings) -> dict[str, dict]:
     We never raise from the cache — a bad
     cache means a fresh fetch, not a crash."""
     path = _cache_path(settings)
-    if not path.exists():
+    if not path.is_file():
         return {}
     try:
         return json.loads(path.read_text(encoding="utf-8"))

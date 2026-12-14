@@ -96,17 +96,23 @@ except Exception:  # noqa: BLE001
     _cv2 = None
 
 
-def _read_image(path: str) -> np.ndarray | None:
+def _read_image(path: str | None) -> np.ndarray | None:
     """Read an image as a ``uint8`` grayscale numpy array."""
+    from ..path_utils import existing_file_path
+
+    p = existing_file_path(path)
+    if p is None:
+        return None
+    path_str = str(p)
     if _cv2 is not None:
         try:
-            arr = _cv2.imread(path, _cv2.IMREAD_GRAYSCALE)
+            arr = _cv2.imread(path_str, _cv2.IMREAD_GRAYSCALE)
             if arr is not None and arr.ndim == 2:
                 return arr
         except Exception:  # noqa: BLE001
             pass
     try:
-        with Image.open(path) as img:
+        with Image.open(p) as img:
             return np.asarray(img.convert("L"), dtype=np.uint8)
     except Exception:  # noqa: BLE001
         return None

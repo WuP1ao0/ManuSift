@@ -169,17 +169,22 @@ def _load_cv2() -> Any | None:
     return cv2
 
 
-def _read_image_gray(path: str) -> Any | None:
+def _read_image_gray(path: str | None) -> Any | None:
     """Read a downscaled grayscale numpy array via shared runtime cache (avoids 145MP PIL bombs)."""
-    scaled = read_scaled_gray_cached(path, max_side=512)
+    from ..path_utils import existing_file_path
+
+    p = existing_file_path(path)
+    if p is None:
+        return None
+    scaled = read_scaled_gray_cached(str(p), max_side=512)
     if scaled is not None:
         return scaled[0]
     np = _load_numpy()
     if np is None:
         return None
     try:
-        img = Image.open(path)
-        return np.array(img.convert("L"))
+        with Image.open(p) as img:
+            return np.array(img.convert("L"))
     except Exception:  # noqa: BLE001
         return None
 

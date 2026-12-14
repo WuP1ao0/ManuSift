@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Literal, Sequence
 
 from ..contracts import ParsedDoc
+from ..path_utils import existing_file_path
 
 SufficiencyStatus = Literal["sufficient_for_screening", "partial_coverage", "insufficient_evidence"]
 
@@ -302,10 +303,10 @@ def _has_attached_companions(
         if bool(meta.get("has_companions")) or int(meta.get("companion_file_count") or 0) > 0:
             return True
 
-    source_path = getattr(doc, "source_path", None)
-    if source_path:
+    source_path = existing_file_path(getattr(doc, "source_path", None))
+    if source_path is not None:
         try:
-            materials_dir = Path(str(source_path)).parent / "materials"
+            materials_dir = source_path.parent / "materials"
             if materials_dir.is_dir():
                 for entry in materials_dir.iterdir():
                     if entry.name.startswith(".") or entry.name == "_archives":

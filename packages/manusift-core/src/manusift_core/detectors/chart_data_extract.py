@@ -151,18 +151,20 @@ def _load_cv2() -> Any | None:
     return cv2
 
 
-def _read_image_gray(path: str) -> Any | None:
+def _read_image_gray(path: str | None) -> Any | None:
     """Read an image as a
     grayscale numpy array."""
+    from ..path_utils import existing_file_path
+
+    p = existing_file_path(path)
+    if p is None:
+        return None
     np = _load_numpy()
     if np is None:
         return None
     try:
-        img = Image.open(path)
-    except Exception:  # noqa: BLE001
-        return None
-    try:
-        return np.array(img.convert("L"))
+        with Image.open(p) as img:
+            return np.array(img.convert("L"))
     except Exception:  # noqa: BLE001
         return None
 

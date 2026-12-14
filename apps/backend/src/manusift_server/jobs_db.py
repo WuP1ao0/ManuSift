@@ -201,7 +201,12 @@ class JobStore:
     def get_result_path(self, job_id: str) -> Path | None:
         with self._lock:
             row = self._conn.execute("SELECT result_path FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
-        return Path(row["result_path"]) if row else None
+        if not row:
+            return None
+        raw = str(row["result_path"] or "").strip()
+        if not raw or raw in (".", ".."):
+            return None
+        return Path(raw)
 
     def list_recent(self, limit: int = 50) -> list[JobSummary]:
         with self._lock:

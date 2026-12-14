@@ -194,7 +194,7 @@ class VlmVisualVerifier:
         if job is None:
             raise KeyError(f"job_not_found:{job_id}")
         res_path = self.jobs_db.get_result_path(job_id)
-        if res_path is None or not res_path.exists():
+        if res_path is None or not res_path.is_file():
             raise FileNotFoundError(f"job_result_not_ready:{job_id}")
 
         sr = ScreenResult.model_validate_json(res_path.read_text(encoding="utf-8"))

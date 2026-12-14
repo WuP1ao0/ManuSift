@@ -113,7 +113,7 @@ def _cache_path(settings: Settings) -> Path:
 
 def _load_cache(settings: Settings) -> dict[str, dict]:
     path = _cache_path(settings)
-    if not path.exists():
+    if not path.is_file():
         return {}
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -205,8 +205,10 @@ def _resolve_rw_db_path(settings: Settings) -> Path | None:
     """Locate an optional offline Retraction Watch index file."""
     env_path = os.environ.get("MANUSIFT_RETRACTION_WATCH_DB", "").strip()
     if env_path:
-        p = Path(env_path)
-        if p.is_file():
+        from ..path_utils import existing_file_path
+
+        p = existing_file_path(env_path)
+        if p is not None:
             return p
     search_dirs: list[Path] = []
     if settings.cache_dir is not None:

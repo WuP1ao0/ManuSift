@@ -227,7 +227,7 @@ def _try_cli(image_path: str) -> list[dict[str, Any]]:
             # Scan tmp for any json/png scores
             peak = None
             for p in Path(tmp).rglob("*"):
-                if p.suffix.lower() in {".json", ".txt"}:
+                if p.is_file() and p.suffix.lower() in {".json", ".txt"}:
                     try:
                         text = p.read_text(encoding="utf-8", errors="ignore")
                         data = json.loads(text) if p.suffix == ".json" else None
@@ -304,12 +304,16 @@ class PhotoHolmesBackend:
         *,
         context: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
-        if not image_path or not Path(image_path).is_file():
+        from ..path_utils import existing_file_path
+
+        p = existing_file_path(image_path)
+        if p is None:
             return []
-        hits = _try_method_factory(image_path)
+        path_str = str(p)
+        hits = _try_method_factory(path_str)
         if hits:
             return hits
-        return _try_cli(image_path)
+        return _try_cli(path_str)
 
 
 def get_manusift_backend() -> PhotoHolmesBackend:

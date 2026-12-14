@@ -80,6 +80,7 @@ import numpy as np
 from PIL import Image
 
 from ..contracts import Finding, ParsedDoc
+from ..path_utils import existing_file_path
 from .base import DetectorResult
 
 
@@ -97,13 +98,13 @@ HISTOGRAM_ENTROPY_LOW: float = 4.0
 COLOR_COUNT_LOW: int = 200
 
 
-def _read_image(path: str) -> np.ndarray | None:
-    try:
-        img = Image.open(path)
-    except Exception:  # noqa: BLE001
+def _read_image(path: str | None) -> np.ndarray | None:
+    p = existing_file_path(path)
+    if p is None:
         return None
     try:
-        return np.array(img.convert("RGB"))
+        with Image.open(p) as img:
+            return np.array(img.convert("RGB"))
     except Exception:  # noqa: BLE001
         return None
 

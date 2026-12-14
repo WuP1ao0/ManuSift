@@ -7,6 +7,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from .path_utils import existing_file_path
+
 _SKIP_RULES: dict[str, tuple[str, str]] = {
     "stat_grim": (
         "no eligible integer table",
@@ -301,28 +303,25 @@ def _collect_doc_paths(doc: Any) -> list[str]:
 
 def _has_companion_ext(doc: Any, exts: tuple[str, ...]) -> bool:
     for raw_p in _collect_doc_paths(doc):
-        if not raw_p:
-            continue
-        p = Path(raw_p)
-        if p.suffix.lower() in exts and p.is_file():
+        p = existing_file_path(raw_p)
+        if p is not None and p.suffix.lower() in exts:
             return True
     return False
 
 
 def _is_readable_pdf(source_path: Any) -> bool:
-    if not source_path:
-        return False
-    p = Path(str(source_path))
-    return p.is_file() and p.suffix.lower() == ".pdf"
+    p = existing_file_path(source_path)
+    return p is not None and p.suffix.lower() == ".pdf"
 
 
 def _pdf_has_pages(source_path: Any) -> bool:
-    if not _is_readable_pdf(source_path):
+    p = existing_file_path(source_path)
+    if p is None or p.suffix.lower() != ".pdf":
         return False
     import pymupdf as fitz
 
     try:
-        with fitz.open(str(source_path)) as pdf:
+        with fitz.open(str(p)) as pdf:
             return len(pdf) >= 1
     except (fitz.FileDataError, OSError, RuntimeError, ValueError):
         return False

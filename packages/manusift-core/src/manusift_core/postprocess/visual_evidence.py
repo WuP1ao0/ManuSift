@@ -61,6 +61,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from .evidence import BoundingBox, Location, VisualFinding
+from ..path_utils import existing_file_path
 
 
 # Re-use
@@ -136,9 +137,10 @@ def _load_font(size: int) -> ImageFont.ImageFont:
         "/System/Library/Fonts/Helvetica.ttc",
     ]
     for path in candidates:
-        if Path(path).exists():
+        p = existing_file_path(path)
+        if p is not None:
             try:
-                return ImageFont.truetype(path, size=size)
+                return ImageFont.truetype(str(p), size=size)
             except Exception:  # noqa: BLE001
                 continue
     return ImageFont.load_default()
@@ -239,10 +241,8 @@ def _safe_open(path: str | Path | None) -> Image.Image | None:
     letting the renderer
     show a placeholder."""
 
-    if path is None:
-        return None
-    p = Path(path)
-    if not p.exists():
+    p = existing_file_path(path)
+    if p is None:
         return None
     try:
         return Image.open(p).convert("RGB")
@@ -322,10 +322,11 @@ def _re_extract_panel(
     page's pixel
     coordinates."""
 
-    if not Path(pdf_path).exists():
+    p = existing_file_path(pdf_path)
+    if p is None:
         return None
     try:
-        with fitz.open(str(pdf_path)) as doc:
+        with fitz.open(str(p)) as doc:
             if page_1based < 1 or page_1based > len(doc):
                 return None
             page = doc[page_1based - 1]

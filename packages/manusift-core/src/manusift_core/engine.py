@@ -147,6 +147,11 @@ def ingest_document(
     """
     from .ingest.companion_pdf import merge_companion_pdf_images
     from .ingest.pdf import parse_pdf
+    from .path_utils import existing_file_path
+
+    src_pdf = existing_file_path(pdf_path)
+    if src_pdf is None:
+        raise FileNotFoundError(f"PDF file not found: {pdf_path!r}")
 
     cfg = config or CoreConfig(cache_dir=work_dir / "_cache")
     job_root = work_dir / trace_id
@@ -157,17 +162,18 @@ def ingest_document(
     images_dir.mkdir(parents=True, exist_ok=True)
 
     staged_pdf = inputs_dir / "original.pdf"
-    if not staged_pdf.exists():
+    if not staged_pdf.is_file():
         try:
-            os.link(pdf_path, staged_pdf)
+            os.link(src_pdf, staged_pdf)
         except OSError:
-            shutil.copy2(pdf_path, staged_pdf)
+            shutil.copy2(src_pdf, staged_pdf)
 
     if companion_paths:
         materials_dir.mkdir(parents=True, exist_ok=True)
         seen_sources: set[Path] = set()
-        for idx, cp in enumerate(companion_paths):
-            if not cp.exists():
+        for idx, raw_cp in enumerate(companion_paths):
+            cp = existing_file_path(raw_cp)
+            if cp is None:
                 continue
             try:
                 resolved_cp = cp.resolve()
@@ -184,7 +190,7 @@ def ingest_document(
                 except OSError:
                     pass
                 dst = materials_dir / f"{idx:02d}__{cp.name}"
-            if not dst.exists():
+            if not dst.is_file():
                 try:
                     os.link(cp, dst)
                 except OSError:
@@ -192,7 +198,7 @@ def ingest_document(
 
     with use_config(cfg):
         doc = parse_pdf(staged_pdf, trace_id=trace_id, workspace_dir=work_dir)
-        if materials_dir.exists():
+        if materials_dir.is_dir():
             doc = merge_companion_pdf_images(doc, materials_dir=materials_dir, images_dir=images_dir)
         return doc
 

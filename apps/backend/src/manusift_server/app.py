@@ -219,7 +219,7 @@ def create_app(
         if job.status == "cancelled":
             raise HTTPException(status_code=409, detail="job_cancelled")
         res_path = jobs_db.get_result_path(job_id)
-        if res_path is None or not res_path.exists():
+        if res_path is None or not res_path.is_file():
             raise HTTPException(status_code=202, detail=f"job_status={job.status}")
         return ScreenResult.model_validate_json(res_path.read_text(encoding="utf-8"))
 
@@ -363,9 +363,10 @@ def main() -> None:
     p.add_argument("--port", type=int, default=int(os.environ.get("MANUSIFT_CONTROL_PORT", "18765")))
     p.add_argument("--workspace", default=os.environ.get("MANUSIFT_V2_WORKSPACE", ""))
     args = p.parse_args()
-    if args.workspace:
-        os.environ["MANUSIFT_V2_WORKSPACE"] = args.workspace
-    application = create_app(workspace_root=Path(args.workspace) if args.workspace else None)
+    ws_arg = (args.workspace or "").strip()
+    if ws_arg:
+        os.environ["MANUSIFT_V2_WORKSPACE"] = ws_arg
+    application = create_app(workspace_root=Path(ws_arg) if ws_arg else None)
     uvicorn.run(application, host=args.host, port=args.port, log_level="warning")
 
 

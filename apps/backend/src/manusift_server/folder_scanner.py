@@ -15,9 +15,12 @@ from dataclasses import dataclass, field
 import os
 from pathlib import Path, PurePosixPath
 import re
+import stat
 import time
 from typing import Any, Literal
 import zipfile
+
+from .path_utils import coerce_concrete_path
 
 # Must stay 100% aligned with manusift_core.ingest.xlsx.{SUPPORTED_EXTENSIONS,ARCHIVE_EXTENSIONS}.
 SUPPORTED_SOURCE_DATA_EXTENSIONS: frozenset[str] = frozenset(
@@ -354,10 +357,14 @@ def scan_paper_folder(
     """Scan a paper folder using pure stdlib bounded BFS and deterministic heuristics."""
     t0 = time.perf_counter()
 
-    root = Path(folder_path)
-    if not root.exists():
-        raise FileNotFoundError(f"Paper folder does not exist: {folder_path}")
-    if not root.is_dir():
+    root = coerce_concrete_path(folder_path)
+    if root is None:
+        raise ValueError("folder_path must be a concrete directory path")
+    try:
+        root_entry_stat = os.stat(root)
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(f"Paper folder does not exist: {folder_path}") from exc
+    if not stat.S_ISDIR(root_entry_stat.st_mode):
         raise NotADirectoryError(f"Paper folder path is not a directory: {folder_path}")
 
     resolved_root = root.resolve()

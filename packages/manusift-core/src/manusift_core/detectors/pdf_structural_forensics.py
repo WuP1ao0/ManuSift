@@ -55,10 +55,10 @@ def _fast_savgol_11_3(y: np.ndarray) -> np.ndarray:
 
 
 def _is_readable_pdf(source_path: str | None) -> bool:
-    if not source_path:
-        return False
-    p = Path(source_path)
-    return p.is_file() and p.suffix.lower() == ".pdf"
+    from ..path_utils import existing_file_path
+
+    p = existing_file_path(source_path)
+    return p is not None and p.suffix.lower() == ".pdf"
 
 
 def _bbox_dict(rect: fitz.Rect) -> dict[str, Any]:

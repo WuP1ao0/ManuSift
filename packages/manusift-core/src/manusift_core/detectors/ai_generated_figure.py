@@ -40,6 +40,7 @@ from pathlib import Path
 from typing import Any
 
 from ..contracts import Finding, ParsedDoc
+from ..path_utils import existing_file_path
 from ..runtime_cache import get_pdf_raw_bytes, open_shared_pdf
 from .base import DetectorResult
 
@@ -140,14 +141,17 @@ def _match_prompt_tokens(text: str) -> list[str]:
     return []
 
 
-def _read_pdf_info_dict(path: str) -> dict[str, str]:
+def _read_pdf_info_dict(path: str | None) -> dict[str, str]:
     """Read the ``/Info`` dictionary as a plain ``dict[str, str]``."""
+    p = existing_file_path(path)
+    if p is None:
+        return {}
     try:
         import pikepdf
     except Exception:  # noqa: BLE001
         return {}
     try:
-        with pikepdf.open(path) as pdf:
+        with pikepdf.open(p) as pdf:
             info = dict(pdf.docinfo or {})
     except Exception:  # noqa: BLE001
         return {}
@@ -161,15 +165,18 @@ def _read_pdf_info_dict(path: str) -> dict[str, str]:
     return out
 
 
-def _read_xmp_packet(path: str) -> str:
+def _read_xmp_packet(path: str | None) -> str:
     """Read document XMP + any image XObject ``/Metadata`` streams."""
+    p = existing_file_path(path)
+    if p is None:
+        return ""
     try:
         import pikepdf
     except Exception:  # noqa: BLE001
         return ""
     parts: list[str] = []
     try:
-        with pikepdf.open(path) as pdf:
+        with pikepdf.open(p) as pdf:
             try:
                 with pdf.open_metadata() as meta:
                     s = str(meta) or ""
@@ -318,11 +325,8 @@ def _extract_jpeg_metadata_segments(data: bytes) -> list[tuple[str, str]]:
 
 def _scan_embedded_image_metadata(img: Any) -> list[Finding]:
     """Scan an extracted image file for PNG text chunks & JPEG EXIF/XMP/C2PA."""
-    path_str = getattr(img, "image_path", None)
-    if not path_str:
-        return []
-    p = Path(path_str)
-    if not p.is_file():
+    p = existing_file_path(getattr(img, "image_path", None))
+    if p is None:
         return []
     try:
         # Read up to 4 MB (headers/chunks are at start; PNG trailing chunks can be near end)
@@ -610,13 +614,14 @@ _AI_TYPICAL_DIMS: frozenset[tuple[int, int]] = frozenset(
 
 
 def _image_gray_entropy(path: str | None) -> float | None:
-    if not path:
+    p = existing_file_path(path)
+    if p is None:
         return None
     try:
         import numpy as np
         from PIL import Image
 
-        with Image.open(path) as im:
+        with Image.open(p) as im:
             g = np.asarray(im.convert("L").resize((128, 128)), dtype=np.uint8)
         hist = np.bincount(g.ravel(), minlength=256)
         probs = hist[hist > 0].astype(np.float64) / float(g.size)

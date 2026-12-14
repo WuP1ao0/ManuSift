@@ -58,23 +58,32 @@ def _paper_id(doc: ParsedDoc) -> str:
         v = str(meta.get(key) or "").strip()
         if len(v) >= 12:
             return v[:200]
-    sp = Path(str(getattr(doc, "source_path", "") or ""))
-    for part in (
-        sp.parent.name,
-        sp.parent.parent.name,
-        sp.parent.parent.parent.name,
-        sp.stem,
-    ):
-        p = str(part or "").strip()
-        if p.lower() in _GENERIC_PAPER_IDS:
-            continue
-        if _looks_like_trace_id(p):
-            continue
-        if p:
-            return p[:200]
+    raw_sp = str(getattr(doc, "source_path", "") or "").strip()
+    sp: Path | None = None
+    if raw_sp and raw_sp not in {".", ".."} and "\x00" not in raw_sp:
+        try:
+            cand = Path(raw_sp)
+            if str(cand) not in {"", ".", ".."}:
+                sp = cand
+        except (OSError, ValueError):
+            sp = None
+    if sp is not None:
+        for part in (
+            sp.parent.name,
+            sp.parent.parent.name,
+            sp.parent.parent.parent.name,
+            sp.stem,
+        ):
+            p = str(part or "").strip()
+            if p.lower() in _GENERIC_PAPER_IDS:
+                continue
+            if _looks_like_trace_id(p):
+                continue
+            if p:
+                return p[:200]
     tid = str(getattr(doc, "trace_id", "") or "").strip()
     # Prefer a non-trace fallback so re-runs of the same PDF share a key.
-    return f"path:{sp}"[:200] if sp.name else (tid[:200] if tid else "unknown")
+    return f"path:{sp}"[:200] if (sp is not None and sp.name) else (tid[:200] if tid else "unknown")
 class CrossPaperImageDetector:
     """Flag figures whose pHash matches another paper in the local index."""
 

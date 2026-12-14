@@ -922,13 +922,13 @@ class XlsxFormulaAndXmlDetector:
                 for v in vals:
                     candidates.append(str(v))
 
+        from ..path_utils import existing_file_path
+
         seen: set[Path] = set()
         out: list[Path] = []
         for raw_p in candidates:
-            if not raw_p:
-                continue
-            p = Path(raw_p)
-            if p.suffix.lower() not in (".xlsx", ".xlsm"):
+            p = existing_file_path(raw_p)
+            if p is None or p.suffix.lower() not in (".xlsx", ".xlsm"):
                 continue
             try:
                 rp = p.resolve()

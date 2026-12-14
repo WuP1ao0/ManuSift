@@ -680,7 +680,7 @@ class ForensicAgentService:
             raise ValueError(f"Invalid regex pattern: {exc}") from exc
 
         tb_path = self.cas.doc_dir(doc_hash) / "text_blocks.json"
-        if tb_path.exists():
+        if tb_path.is_file():
             blocks = json.loads(tb_path.read_text(encoding="utf-8"))
             matches: list[dict[str, Any]] = []
             total_hits = 0
@@ -1433,7 +1433,7 @@ class ForensicAgentService:
 
     def _load_screen_result(self, job_id: str) -> ScreenResult:
         res_path = self.jobs_db.get_result_path(job_id)
-        if res_path is None or not res_path.exists():
+        if res_path is None or not res_path.is_file():
             raise FileNotFoundError(f"Result not ready for job_id={job_id}")
         return ScreenResult.model_validate_json(res_path.read_text(encoding="utf-8"))
 

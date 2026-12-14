@@ -13,6 +13,7 @@ import json
 import os
 import pickle
 import socket
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -25,7 +26,9 @@ from manusift_core import (
     run_screening,
     run_single_detector,
 )
+from manusift_core.contracts import ParsedDoc
 from manusift_server.cas import CasStore
+from manusift_server.path_utils import existing_file_path
 from manusift_server.contracts import (
     AggregatedIssue,
     ArtifactRef,
@@ -79,14 +82,14 @@ def _store_blob(cas: CasStore, data: bytes, ext: str, mime: str, w: int | None =
     clean_ext = ext if ext.startswith(".") else f".{ext}"
     rel = f"blobs/{digest}{clean_ext}"
     abs_p = cas.root / rel
-    if not abs_p.exists():
+    if not abs_p.is_file():
         _atomic_write_bytes(abs_p, data)
     return ArtifactRef(artifact_id=digest, rel_path=rel, mime_type=mime, width=w, height=h)
 
 
 def _table_display_meta(tbl: Any, *, fallback_source: str = "") -> tuple[str, str]:
     tid = str(getattr(tbl, "table_id", "") or "")
-    src_path = str(getattr(tbl, "source_path", "") or getattr(tbl, "source_file", "") or "")
+    src_path = str(getattr(tbl, "source_path", "") or getattr(tbl, "source_file", "") or "").strip()
     source_file = Path(src_path).name if src_path else fallback_source
 
     fig = str(getattr(tbl, "fig_name", "") or "").strip()
@@ -134,17 +137,34 @@ def _ingest_or_load_cas(
     manifest_path = cas.manifest_path(doc_hash)
 
     t0 = time.perf_counter()
-    if ir_path.exists() and art_idx_path.exists() and manifest_path.exists():
-        doc = pickle.loads(ir_path.read_bytes())
-        raw_map = json.loads(art_idx_path.read_text(encoding="utf-8"))
-        art_map = {
-            (int(k.split(":")[0]), int(k.split(":")[1])): v
-            for k, v in raw_map.items()
-        }
-        tb_path = cas.doc_dir(doc_hash) / "text_blocks.json"
-        if not tb_path.exists():
-            _write_text_blocks_cache(cas, doc_hash, doc)
-        return doc, art_map, True, round((time.perf_counter() - t0) * 1000.0, 1)
+    if ir_path.is_file() and art_idx_path.is_file() and manifest_path.is_file():
+        try:
+            doc = pickle.loads(ir_path.read_bytes())
+            if not isinstance(doc, ParsedDoc):
+                raise TypeError(f"cached IR has unexpected type: {type(doc).__name__}")
+            raw_map = json.loads(art_idx_path.read_text(encoding="utf-8"))
+            if not isinstance(raw_map, dict):
+                raise TypeError("artifacts index must be a mapping")
+            art_map = {
+                (int(k.split(":")[0]), int(k.split(":")[1])): v
+                for k, v in raw_map.items()
+            }
+        except (
+            OSError,
+            EOFError,
+            pickle.UnpicklingError,
+            ImportError,
+            ValueError,
+            KeyError,
+            TypeError,
+            AttributeError,
+        ) as exc:
+            sys.stderr.write(f"cas_cache_corrupt doc_hash={doc_hash} err={exc!r}; re-ingesting\n")
+        else:
+            tb_path = cas.doc_dir(doc_hash) / "text_blocks.json"
+            if not tb_path.is_file():
+                _write_text_blocks_cache(cas, doc_hash, doc)
+            return doc, art_map, True, round((time.perf_counter() - t0) * 1000.0, 1)
 
     doc_dir = cas.doc_dir(doc_hash)
     doc_dir.mkdir(parents=True, exist_ok=True)
@@ -162,22 +182,26 @@ def _ingest_or_load_cas(
     image_summaries: list[ImageSummary] = []
 
     for img in getattr(doc, "images", []) or []:
-        ip = Path(getattr(img, "image_path", "") or "")
+        ip = existing_file_path(getattr(img, "image_path", None))
         ref: ArtifactRef | None = None
-        if ip.exists():
+        if ip is not None:
             ext = ip.suffix.lower() or ".png"
             mime = "image/jpeg" if ext in (".jpg", ".jpeg") else "image/png"
-            ref = _store_blob(
-                cas,
-                ip.read_bytes(),
-                ext=ext,
-                mime=mime,
-                w=getattr(img, "width", None),
-                h=getattr(img, "height", None),
-            )
-            key = (int(img.page), int(img.index))
-            art_map[key] = ref.model_dump()
-            serializable_art[f"{key[0]}:{key[1]}"] = ref.model_dump()
+            try:
+                ref = _store_blob(
+                    cas,
+                    ip.read_bytes(),
+                    ext=ext,
+                    mime=mime,
+                    w=getattr(img, "width", None),
+                    h=getattr(img, "height", None),
+                )
+            except OSError:
+                ref = None
+            if ref is not None:
+                key = (int(img.page), int(img.index))
+                art_map[key] = ref.model_dump()
+                serializable_art[f"{key[0]}:{key[1]}"] = ref.model_dump()
         raw_bb = getattr(img, "bbox", None)
         img_bbox = (
             BBox(
@@ -229,7 +253,7 @@ def _ingest_or_load_cas(
         page_count=page_count,
         image_count=len(image_summaries),
         table_count=len(table_summaries),
-        companion_files=[cp.name for cp in companion_paths if cp.exists()],
+        companion_files=[cp.name for cp in companion_paths if existing_file_path(cp) is not None],
         images=image_summaries,
         tables=table_summaries,
     )
@@ -244,8 +268,12 @@ def _ingest_or_load_cas(
 
 def cmd_screen(args: argparse.Namespace) -> None:
     cas = CasStore(Path(args.cas_root))
-    pdf_path = Path(args.pdf)
-    companions = [Path(p) for p in (args.companion or [])]
+    pdf_path = existing_file_path(args.pdf)
+    if pdf_path is None:
+        raise FileNotFoundError(f"PDF not found or not a file: {args.pdf!r}")
+    companions = [
+        p for raw in (args.companion or []) if (p := existing_file_path(raw)) is not None
+    ]
     doc_hash = args.doc_hash or cas.compute_doc_hash(pdf_path, companions)
 
     cfg = CoreConfig(
@@ -430,12 +458,12 @@ def cmd_probe(args: argparse.Namespace) -> None:
     cas = CasStore(Path(args.cas_root))
     ir_path = cas.ir_path(args.doc_hash)
     art_idx_path = cas.artifacts_index_path(args.doc_hash)
-    if not ir_path.exists():
+    if not ir_path.is_file():
         raise FileNotFoundError(f"Cached ParsedDoc IR missing for doc_hash={args.doc_hash}")
 
     t0 = time.perf_counter()
     doc = pickle.loads(ir_path.read_bytes())
-    raw_map = json.loads(art_idx_path.read_text(encoding="utf-8")) if art_idx_path.exists() else {}
+    raw_map = json.loads(art_idx_path.read_text(encoding="utf-8")) if art_idx_path.is_file() else {}
     art_map = {(int(k.split(":")[0]), int(k.split(":")[1])): v for k, v in raw_map.items()}
     cfg = CoreConfig(cache_dir=cas.root / "_net_cache", fingerprint_index_path=None)
     res = run_single_detector(doc, args.detector, config=cfg)
@@ -456,7 +484,7 @@ def cmd_probe(args: argparse.Namespace) -> None:
 def cmd_table_slice(args: argparse.Namespace) -> None:
     cas = CasStore(Path(args.cas_root))
     ir_path = cas.ir_path(args.doc_hash)
-    if not ir_path.exists():
+    if not ir_path.is_file():
         raise FileNotFoundError(f"Cached ParsedDoc IR missing for doc_hash={args.doc_hash}")
 
     doc = pickle.loads(ir_path.read_bytes())
@@ -495,11 +523,11 @@ def cmd_search_text(args: argparse.Namespace) -> None:
 
     cas = CasStore(Path(args.cas_root))
     tb_path = cas.doc_dir(args.doc_hash) / "text_blocks.json"
-    if tb_path.exists():
+    if tb_path.is_file():
         blocks = json.loads(tb_path.read_text(encoding="utf-8"))
     else:
         ir_path = cas.ir_path(args.doc_hash)
-        if not ir_path.exists():
+        if not ir_path.is_file():
             raise FileNotFoundError(f"Cached ParsedDoc IR missing for doc_hash={args.doc_hash}")
         doc = pickle.loads(ir_path.read_bytes())
         _write_text_blocks_cache(cas, args.doc_hash, doc)
@@ -546,7 +574,7 @@ def cmd_render_page(args: argparse.Namespace) -> None:
 
     cas = CasStore(Path(args.cas_root))
     staged_pdf = cas.doc_dir(args.doc_hash) / "work" / args.doc_hash / "inputs" / "original.pdf"
-    if not staged_pdf.exists():
+    if not staged_pdf.is_file():
         raise FileNotFoundError(f"Staged PDF not found for doc_hash={args.doc_hash}")
 
     dpi = max(72, min(int(args.dpi), 300))
@@ -573,9 +601,9 @@ def cmd_prepare_visual_crops(args: argparse.Namespace) -> None:
     from manusift_core.postprocess.risk_scoring import CALIBRATED_MEDIUM_WEIGHTS
 
     cas = CasStore(Path(args.cas_root))
-    res_path = Path(args.job_result)
-    if not res_path.exists():
-        raise FileNotFoundError(f"ScreenResult missing: {res_path}")
+    res_path = existing_file_path(args.job_result)
+    if res_path is None:
+        raise FileNotFoundError(f"ScreenResult missing: {args.job_result}")
     sr = ScreenResult.model_validate_json(res_path.read_text(encoding="utf-8"))
     staged_pdf = cas.doc_dir(args.doc_hash) / "work" / args.doc_hash / "inputs" / "original.pdf"
 
@@ -599,7 +627,7 @@ def cmd_prepare_visual_crops(args: argparse.Namespace) -> None:
     cands.sort(key=_prio)
     max_cands = max(1, min(int(args.max_candidates), 20))
 
-    pdf_doc = pymupdf.open(staged_pdf) if staged_pdf.exists() else None
+    pdf_doc = pymupdf.open(staged_pdf) if staged_pdf.is_file() else None
     out_items: list[dict[str, Any]] = []
 
     def _load_art_img(ref: Any) -> Image.Image | None:
@@ -724,7 +752,7 @@ def cmd_extract_phashes(args: argparse.Namespace) -> None:
     """Export non-degenerate image pHashes from cached ParsedDoc IR (zero PDF re-parse)."""
     cas = CasStore(Path(args.cas_root))
     ir_path = cas.ir_path(args.doc_hash)
-    if not ir_path.exists():
+    if not ir_path.is_file():
         raise FileNotFoundError(f"Cached ParsedDoc IR missing for doc_hash={args.doc_hash}")
     doc = pickle.loads(ir_path.read_bytes())
     entries: list[dict[str, Any]] = []

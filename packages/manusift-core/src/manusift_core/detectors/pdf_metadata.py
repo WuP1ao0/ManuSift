@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from ..contracts import Finding, ParsedDoc
+from ..path_utils import existing_file_path
 from ..runtime_cache import get_pdf_raw_bytes, open_shared_pdf
 from .base import DetectorResult
 
@@ -203,16 +204,17 @@ def _parse_xmp_xml(xml_text: str) -> dict[str, Any]:
     return out
 
 
-def _read_pdf_metadata(path: str) -> dict[str, Any]:
+def _read_pdf_metadata(path: str | None) -> dict[str, Any]:
     """Extract the ``/Info`` dictionary and parsed XMP packet from the PDF."""
-    if not path:
+    p = existing_file_path(path)
+    if p is None:
         return {}
     try:
         pikepdf = __import__("pikepdf")
     except ImportError:
         return {}
     try:
-        with pikepdf.open(path) as pdf:
+        with pikepdf.open(p) as pdf:
             info = dict(pdf.docinfo or {})
             xmp_raw: str | None = None
             try:
@@ -376,11 +378,12 @@ def _count_eof_bytes(data: bytes) -> int:
     return count
 
 
-def _count_eof_revisions(path: str) -> int:
-    if not path:
+def _count_eof_revisions(path: str | None) -> int:
+    p = existing_file_path(path)
+    if p is None:
         return 0
     try:
-        with open(path, "rb") as fh:
+        with p.open("rb") as fh:
             data = fh.read()
         return _count_eof_bytes(data)
     except OSError:
@@ -388,15 +391,19 @@ def _count_eof_revisions(path: str) -> int:
 
 
 def _read_pdf_structure(
-    path: str, *, pdf_doc: Any | None = None, raw_bytes: bytes | None = None
+    path: str | None, *, pdf_doc: Any | None = None, raw_bytes: bytes | None = None
 ) -> dict[str, Any]:
     """Read fonts, JS/launch actions, embedded files, %%EOF revisions, and XMP using shared fitz handle."""
-    if not path:
+    p = existing_file_path(path)
+    if p is None and pdf_doc is None and not raw_bytes:
         return {}
     if raw_bytes is None:
-        try:
-            raw_bytes = Path(path).read_bytes()
-        except OSError:
+        if p is not None:
+            try:
+                raw_bytes = p.read_bytes()
+            except OSError:
+                raw_bytes = b""
+        else:
             raw_bytes = b""
     eof_count = _count_eof_bytes(raw_bytes) if raw_bytes else 0
     # Fast byte pre-check: require exact JS/Launch/SubmitForm/EmbeddedFile token boundary
@@ -416,8 +423,10 @@ def _read_pdf_structure(
     owned = False
     doc = pdf_doc
     if doc is None:
+        if p is None:
+            return {"eof_count": eof_count}
         try:
-            doc = fitz.open(path)
+            doc = fitz.open(str(p))
             owned = True
         except Exception:  # noqa: BLE001
             return {"eof_count": eof_count}

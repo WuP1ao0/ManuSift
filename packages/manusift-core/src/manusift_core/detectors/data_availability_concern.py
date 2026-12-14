@@ -534,7 +534,7 @@ def _load_link_cache(settings: Settings) -> dict[str, dict]:
     """Best-effort cache read; a missing or malformed file is an
     empty cache, never an exception."""
     path = _link_cache_path(settings)
-    if not path.exists():
+    if not path.is_file():
         return {}
     try:
         return json.loads(path.read_text(encoding="utf-8"))

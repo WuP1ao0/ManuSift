@@ -259,6 +259,12 @@ class FigureTableOCRDetector:
             log.warning("figure_table_ocr: PyMuPDF/EasyOCR missing — no-op")
             return DetectorResult(detector=self.name, findings=[], ok=True)
 
+        from ..path_utils import existing_file_path
+
+        src_pdf = existing_file_path(doc.source_path)
+        if src_pdf is None:
+            return DetectorResult(detector=self.name, findings=[], ok=True)
+
         reader = self._get_reader()
         if reader is None:
             return DetectorResult(detector=self.name, findings=[], ok=True)
@@ -266,7 +272,7 @@ class FigureTableOCRDetector:
         try:
             import pymupdf as fitz  # type: ignore
 
-            pdf = fitz.open(doc.source_path)
+            pdf = fitz.open(str(src_pdf))
         except Exception as exc:  # noqa: BLE001
             log.warning("figure_table_ocr: open failed: %s", exc)
             return DetectorResult(detector=self.name, findings=[], ok=True)

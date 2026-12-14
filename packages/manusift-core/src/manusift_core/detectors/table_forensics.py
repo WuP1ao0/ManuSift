@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from ..contracts import Finding, ParsedDoc
+from ..path_utils import existing_file_path
 from .base import DetectorResult
 from .table_stats import (
     BenfordDetector,
@@ -655,13 +656,21 @@ class TableFileMetadataDetector:
         findings: list[Finding] = []
         paths: dict[str, list[str]] = defaultdict(list)
         for t_index, table in enumerate(_safe_tables(doc)):
-            path = str(getattr(table, "source_path", "") or "")
-            if not path:
+            path = str(getattr(table, "source_path", "") or "").strip()
+            if not path or path in {".", ".."} or "\x00" in path:
                 continue
-            p = Path(path)
+            existing = existing_file_path(path)
+            try:
+                p = existing if existing is not None else Path(path)
+            except (OSError, ValueError):
+                continue
             if p.suffix.lower() not in {".xlsx", ".xlsm", ".csv", ".tsv"}:
                 continue
-            paths[str(p.resolve()) if p.exists() else path].append(
+            try:
+                key = str(existing.resolve()) if existing is not None else path
+            except OSError:
+                key = str(existing) if existing is not None else path
+            paths[key].append(
                 _format_table_label(table, t_index)
             )
 
@@ -677,19 +686,20 @@ class TableFileMetadataDetector:
             if time.perf_counter() >= deadline:
                 budget_exceeded = True
                 break
-            p = Path(path_str)
+            existing = existing_file_path(path_str)
+            p = existing if existing is not None else Path(path_str)
             entry: dict[str, Any] = {
                 "path": path_str,
                 "name": p.name,
                 "labels": labels[:4],
-                "exists": p.exists(),
+                "exists": existing is not None,
             }
-            if p.exists() and p.suffix.lower() in {".xlsx", ".xlsm"}:
-                props = _read_xlsx_props(p, deadline=deadline)
+            if existing is not None and existing.suffix.lower() in {".xlsx", ".xlsm"}:
+                props = _read_xlsx_props(existing, deadline=deadline)
                 entry.update(props)
-            elif p.exists():
+            elif existing is not None:
                 try:
-                    st = p.stat()
+                    st = existing.stat()
                     entry["mtime"] = datetime.fromtimestamp(
                         st.st_mtime
                     ).isoformat(timespec="seconds")

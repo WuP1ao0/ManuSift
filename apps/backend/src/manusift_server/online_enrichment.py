@@ -306,7 +306,7 @@ class OnlineEnrichmentService:
         self, doc_hash: str, req: CitationCheckRequest
     ) -> CitationCheckResponse:
         tb_path = self.cas.doc_dir(doc_hash) / "text_blocks.json"
-        if not tb_path.exists():
+        if not tb_path.is_file():
             raise FileNotFoundError(f"document_text_not_cached:{doc_hash}")
         blocks = json.loads(tb_path.read_text(encoding="utf-8"))
 

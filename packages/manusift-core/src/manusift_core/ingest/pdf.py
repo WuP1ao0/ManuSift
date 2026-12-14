@@ -126,8 +126,12 @@ def parse_pdf(pdf_path: Path, trace_id: str, workspace_dir: Path | None = None) 
         FileNotFoundError: ``pdf_path`` does not exist.
         RuntimeError: PDF is encrypted or otherwise unreadable.
     """
-    if not pdf_path.exists():
+    from ..path_utils import existing_file_path
+
+    resolved_pdf = existing_file_path(pdf_path)
+    if resolved_pdf is None:
         raise FileNotFoundError(pdf_path)
+    pdf_path = resolved_pdf
 
     text_blocks: list[TextBlock] = []
     images: list[ExtractedImage] = []
@@ -544,7 +548,7 @@ def _extract_tables(
         parse_data_file,
     )
     for d in candidate_dirs:
-        if not d.exists():
+        if not d.is_dir():
             continue
         for fp in discover_companion_files(
             d,

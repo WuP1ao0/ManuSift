@@ -29,6 +29,7 @@ from .contracts import (
 )
 from .folder_scanner import scan_paper_folder
 from .jobs_db import JobStore
+from .path_utils import existing_dir_path, existing_file_path, format_worker_stderr_tail
 
 
 @dataclass
@@ -91,24 +92,32 @@ class WorkerManager:
             resolved_folder = scan_res.folder_path
             if scan_res.primary_pdf is None:
                 raise FileNotFoundError(f"No PDF found in folder: {raw_folder}")
-            pdf_path = Path(scan_res.primary_pdf.abs_path)
+            pdf_path = existing_file_path(scan_res.primary_pdf.abs_path)
+            if pdf_path is None:
+                raise FileNotFoundError(f"PDF not found: {scan_res.primary_pdf.abs_path}")
             if req.companion_paths:
-                companions = [Path(p) for p in req.companion_paths]
+                companions = [
+                    p for raw in req.companion_paths if (p := existing_file_path(raw)) is not None
+                ]
             else:
-                companions = [Path(item.abs_path) for item in scan_res.source_data_files]
+                companions = [
+                    p
+                    for item in scan_res.source_data_files
+                    if (p := existing_file_path(item.abs_path)) is not None
+                ]
         else:
-            pdf_path = Path(raw_pdf)
-            if not pdf_path.exists() or not pdf_path.is_file():
+            pdf_path = existing_file_path(raw_pdf)
+            if pdf_path is None:
                 raise FileNotFoundError(f"PDF not found: {req.pdf_path}")
-            companions = [Path(p) for p in req.companion_paths]
+            companions = [
+                p for raw in req.companion_paths if (p := existing_file_path(raw)) is not None
+            ]
             if raw_folder:
-                fp = Path(raw_folder)
-                resolved_folder = str(fp.resolve()) if fp.exists() else raw_folder
+                fp = existing_dir_path(raw_folder)
+                resolved_folder = str(fp.resolve()) if fp is not None else raw_folder
 
         resolved_pdf = str(pdf_path.resolve())
-        resolved_companions = list(
-            dict.fromkeys(str(p.resolve()) for p in companions if p.exists() and p.is_file())
-        )
+        resolved_companions = list(dict.fromkeys(str(p.resolve()) for p in companions))
         doc_hash = self.cas.compute_doc_hash(pdf_path, [Path(p) for p in resolved_companions])
         job_id = f"job_{uuid.uuid4().hex[:12]}"
         result_path = self.cas.job_result_path(job_id)
@@ -235,7 +244,7 @@ class WorkerManager:
                         stage="cancelled",
                         message="Cancelled by user; isolated worker terminated",
                     ))
-                elif rc == 0 and result_path.exists():
+                elif rc == 0 and result_path.is_file():
                     res = ScreenResult.model_validate_json(result_path.read_text(encoding="utf-8"))
                     self.jobs_db.update(
                         active.job_id,
@@ -264,7 +273,7 @@ class WorkerManager:
                     )
                     active.publish(done_ev)
                 else:
-                    tail = err.decode("utf-8", errors="replace")[-500:].strip()
+                    tail = format_worker_stderr_tail(err)
                     msg = f"worker_crashed(exit_code={rc}): {tail or 'native exit / OOM'}"
                     self.jobs_db.update(
                         active.job_id,
@@ -346,8 +355,8 @@ class WorkerManager:
             stderr=asyncio.subprocess.PIPE,
         )
         _, err = await proc.communicate()
-        if proc.returncode != 0 or not out_file.exists():
-            raise RuntimeError(err.decode("utf-8", errors="replace")[-500:].strip() or f"worker exit {proc.returncode}")
+        if proc.returncode != 0 or not out_file.is_file():
+            raise RuntimeError(format_worker_stderr_tail(err) or f"worker exit {proc.returncode}")
 
     async def run_probe(self, doc_hash: str, detector: str) -> ProbeResult:
         out = self.cas.probes_dir / f"probe_{doc_hash}_{detector}_{uuid.uuid4().hex[:6]}.json"

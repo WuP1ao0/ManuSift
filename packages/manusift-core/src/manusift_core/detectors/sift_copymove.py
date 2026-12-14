@@ -230,7 +230,7 @@ def _detect_features(img_bgr: Any) -> tuple[Any, Any, str] | None:
 
 
 def extract_features_cached(
-    path: str,
+    path: str | None,
     *,
     doc: ParsedDoc | None = None,
     hflip: bool = False,
@@ -239,12 +239,18 @@ def extract_features_cached(
 
     Returns ``(kp, des, backend, gray_scaled, scale, orig_w, orig_h)`` or ``None``.
     """
+    from ..path_utils import existing_file_path
+
+    p = existing_file_path(path)
+    if p is None:
+        return None
+    path_str = str(p)
     cache = get_runtime_cache(doc)
-    ckey = (path, MAX_WORK_SIDE, bool(hflip))
+    ckey = (path_str, MAX_WORK_SIDE, bool(hflip))
     if cache is not None and ckey in cache.sift_features:
         return cache.sift_features[ckey]
 
-    scaled = read_scaled_gray_cached(path, max_side=MAX_WORK_SIDE, doc=doc)
+    scaled = read_scaled_gray_cached(path_str, max_side=MAX_WORK_SIDE, doc=doc)
     if scaled is None:
         if cache is not None:
             cache.sift_features[ckey] = None
@@ -872,14 +878,20 @@ def analyze_copymove_array(img_bgr: Any) -> CopyMoveAnalysis:
     )
 
 
-def analyze_copymove_path(path: str, *, doc: ParsedDoc | None = None) -> CopyMoveAnalysis:
+def analyze_copymove_path(path: str | None, *, doc: ParsedDoc | None = None) -> CopyMoveAnalysis:
     """Run CMFD on an image file path (cached per-document when runtime_cache is active)."""
+    from ..path_utils import existing_file_path
+
+    p = existing_file_path(path)
+    if p is None:
+        return CopyMoveAnalysis(ok=False, reason="read_failed")
+    path_str = str(p)
     cache = get_runtime_cache(doc)
-    if cache is not None and path in cache.sift_copymove:
-        return cache.sift_copymove[path]
-    feats = extract_features_cached(path, doc=doc, hflip=False)
+    if cache is not None and path_str in cache.sift_copymove:
+        return cache.sift_copymove[path_str]
+    feats = extract_features_cached(path_str, doc=doc, hflip=False)
     if feats is None:
-        scaled = read_scaled_gray_cached(path, max_side=MAX_WORK_SIDE, doc=doc)
+        scaled = read_scaled_gray_cached(path_str, max_side=MAX_WORK_SIDE, doc=doc)
         if scaled is None:
             res = CopyMoveAnalysis(ok=False, reason="read_failed")
         else:
@@ -888,7 +900,7 @@ def analyze_copymove_path(path: str, *, doc: ParsedDoc | None = None) -> CopyMov
         kp, des, backend, gray_s, scale, ow, oh = feats
         res = _analyze_copymove_from_features(kp, des, backend, gray_s, scale, ow, oh)
     if cache is not None:
-        cache.sift_copymove[path] = res
+        cache.sift_copymove[path_str] = res
     return res
 
 
@@ -1022,9 +1034,14 @@ class SiftCopyMoveDetector:
         size_stats = summarize_image_sizes(doc.images)
         seen_paths: set[str] = set()
         candidates = []
+        from ..path_utils import existing_file_path
+
         for img in doc.images:
-            path = img.image_path
-            if not path or path in seen_paths:
+            p_file = existing_file_path(img.image_path)
+            if p_file is None:
+                continue
+            path = str(p_file)
+            if path in seen_paths:
                 continue
             if img.bytes_size and img.bytes_size < 5 * 1024:
                 if (img.width or 0) < 64 or (img.height or 0) < 64:

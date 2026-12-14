@@ -24,12 +24,14 @@ class CasStore:
 
     @staticmethod
     def compute_doc_hash(pdf_path: Path, companion_paths: list[Path]) -> str:
+        if not pdf_path.is_file():
+            raise FileNotFoundError(f"PDF not found or not a file: {pdf_path}")
         h = hashlib.sha256()
         with pdf_path.open("rb") as fh:
             for chunk in iter(lambda: fh.read(1 << 16), b""):
                 h.update(chunk)
         for cp in sorted(companion_paths, key=lambda p: (p.name, str(p.resolve()))):
-            if cp.exists() and cp.is_file():
+            if cp.is_file():
                 h.update(b"\x00" + cp.name.encode("utf-8") + b"\x00")
                 with cp.open("rb") as fh:
                     for chunk in iter(lambda: fh.read(1 << 16), b""):
@@ -55,7 +57,7 @@ class CasStore:
 
     def read_manifest(self, doc_hash: str) -> dict[str, Any] | None:
         mp = self.manifest_path(doc_hash)
-        if not mp.exists():
+        if not mp.is_file():
             return None
         return json.loads(mp.read_text(encoding="utf-8"))
 
@@ -67,7 +69,7 @@ class CasStore:
             candidate.relative_to(self.root)
         except ValueError as exc:
             raise ValueError(f"Path traversal blocked: {rel_path}") from exc
-        if not candidate.exists() or not candidate.is_file():
+        if not candidate.is_file():
             raise FileNotFoundError(f"Artifact not found: {rel_path}")
         return candidate
 

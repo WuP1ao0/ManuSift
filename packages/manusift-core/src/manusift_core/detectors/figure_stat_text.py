@@ -152,10 +152,18 @@ class FigureStatTextDetector:
                 detector=self.name, findings=[], ok=True,
             )
 
+        from ..path_utils import existing_file_path
+
+        src_pdf = existing_file_path(doc.source_path)
+        if src_pdf is None:
+            return DetectorResult(
+                detector=self.name, findings=[], ok=True,
+            )
+
         try:
             import pymupdf as fitz  # type: ignore
 
-            pdf = fitz.open(doc.source_path)
+            pdf = fitz.open(str(src_pdf))
         except Exception as exc:  # noqa: BLE001
             log.warning(
                 "figure_stat_text: failed to open %s: %s",

@@ -75,6 +75,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Iterable
 
 from ..contracts import ExtractedTable
+from ..path_utils import existing_dir_path, existing_file_path
 
 log = logging.getLogger(__name__)
 
@@ -460,9 +461,9 @@ def parse_xlsx(
     """
     import openpyxl  # type: ignore
 
-    p = Path(path)
-    if not p.exists():
-        raise FileNotFoundError(str(p))
+    p = existing_file_path(path)
+    if p is None:
+        raise FileNotFoundError(str(path))
     out: list[ExtractedTable] = []
     sp = source_path or str(p)
     t_start = time.perf_counter()
@@ -1182,9 +1183,9 @@ def parse_csv(
     TSV files that confuse
     the sniffer.
     """
-    p = Path(path)
-    if not p.exists():
-        raise FileNotFoundError(str(p))
+    p = existing_file_path(path)
+    if p is None:
+        raise FileNotFoundError(str(path))
     sp = source_path or str(p)
     truncated_bytes = False
     with open(p, "rb") as bf:
@@ -1345,9 +1346,9 @@ def parse_json_table(
     """
     import json
 
-    p = Path(path)
-    if not p.exists():
-        raise FileNotFoundError(str(p))
+    p = existing_file_path(path)
+    if p is None:
+        raise FileNotFoundError(str(path))
     try:
         if p.stat().st_size > MAX_ARCHIVE_MEMBER_BYTES:
             log.info("json table skipped as too large: %s", p.name)
@@ -1419,9 +1420,9 @@ def parse_data_file(
     user rather than a
     bare ``ModuleNotFoundError``).
     """
-    p = Path(path)
-    if not p.exists():
-        raise FileNotFoundError(str(p))
+    p = existing_file_path(path)
+    if p is None:
+        raise FileNotFoundError(str(path))
     ext = p.suffix.lower()
     if ext not in SUPPORTED_EXTENSIONS:
         return []
@@ -1521,8 +1522,8 @@ def iter_data_files_in(
     up ``.git`` /
     ``__pycache__`` etc.
     """
-    root_p = Path(root)
-    if not root_p.exists():
+    root_p = existing_dir_path(root)
+    if root_p is None:
         return
     base_depth = len(root_p.resolve().parts)
     for p in root_p.rglob("*"):

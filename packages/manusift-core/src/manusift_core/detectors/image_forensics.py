@@ -53,6 +53,7 @@ from PIL import Image
 
 from ..config import Settings, get_settings
 from ..contracts import ExtractedImage, Finding, ParsedDoc
+from ..path_utils import existing_file_path
 from ..runtime_cache import (
     hamming_matrix_u64,
     is_synthetic_chart_cached,
@@ -207,13 +208,12 @@ def _image_geometry(img: ExtractedImage) -> tuple[int, int, int]:
     w = int(getattr(img, "width", 0) or 0)
     h = int(getattr(img, "height", 0) or 0)
     b = int(getattr(img, "bytes_size", 0) or 0)
-    path = getattr(img, "image_path", None)
-    if path and (w <= 0 or h <= 0 or b <= 0):
+    p = existing_file_path(getattr(img, "image_path", None))
+    if p is not None and (w <= 0 or h <= 0 or b <= 0):
         try:
-            p = Path(path)
-            if b <= 0 and p.exists():
+            if b <= 0:
                 b = p.stat().st_size
-            if (w <= 0 or h <= 0) and p.exists():
+            if w <= 0 or h <= 0:
                 with Image.open(p) as im:
                     w, h = im.size
         except Exception:  # noqa: BLE001
@@ -301,10 +301,8 @@ def _ela_check(
 ) -> tuple[str, str, str, str, dict] | None:
     """Compute ELA. Returns ``(severity, title, evidence, location, raw)`` or
     ``None`` if the image should be skipped."""
-    if img.image_path is None:
-        return None
-    path = Path(img.image_path)
-    if not path.exists():
+    path = existing_file_path(img.image_path)
+    if path is None:
         return None
     if _is_decorative_or_too_small(img):
         return None
@@ -414,12 +412,10 @@ def _copy_move_pairs(
     settings: Settings,
 ) -> list[tuple[int, int, int, int, int]]:
     """Return list of ``(row_a, col_a, row_b, col_b, hamming)`` matches."""
-    if img.image_path is None:
+    path = existing_file_path(img.image_path)
+    if path is None:
         return []
     if _is_decorative_or_too_small(img):
-        return []
-    path = Path(img.image_path)
-    if not path.exists():
         return []
     try:
         with Image.open(path) as im:
@@ -629,7 +625,8 @@ def _sift_copy_move_check(
     doc: ParsedDoc | None = None,
 ) -> tuple[str, str, str, str, dict] | None:
     """Primary copy-move via SIFT + RANSAC + patch-NCC (cached per-doc)."""
-    if img.image_path is None:
+    path = existing_file_path(img.image_path)
+    if path is None:
         return None
     if _is_decorative_or_too_small(img):
         return None
@@ -639,7 +636,7 @@ def _sift_copy_move_check(
         return None
     if not available():
         return None
-    analysis = analyze_copymove_path(img.image_path, doc=doc)
+    analysis = analyze_copymove_path(str(path), doc=doc)
     if not analysis.ok or not analysis.flagged:
         return None
     title = (
@@ -670,7 +667,7 @@ def _sift_copy_move_check(
         "backend": analysis.backend,
         "width": analysis.width,
         "height": analysis.height,
-        "image_path": img.image_path,
+        "image_path": str(path),
         "primary": True,
     }
     for k in ("bbox_a", "bbox_b", "regions", "patch_ncc", "patch_std"):
@@ -846,12 +843,10 @@ def _jpeg_ghost_check(
     img: ExtractedImage,
 ) -> tuple[str, str, str, str, dict] | None:
     """JPEG ghost only for native JPEG extractions."""
-    if img.image_path is None:
+    path = existing_file_path(img.image_path)
+    if path is None:
         return None
     if _is_decorative_or_too_small(img):
-        return None
-    path = Path(img.image_path)
-    if not path.exists():
         return None
     fmt = _source_format(path)
     if fmt not in {"jpg", "jpeg", "jpe"}:
@@ -905,9 +900,10 @@ def _vertical_gel_seam_check(
     (exposure shifts or noise-floor jumps) are caught without firing on clean
     blots, bar charts, or multi-panel gutters.
     """
-    if not img.image_path:
+    path = existing_file_path(img.image_path)
+    if path is None:
         return None
-    scaled = read_scaled_gray_cached(img.image_path, max_side=_SEAM_MAX_SIDE)
+    scaled = read_scaled_gray_cached(str(path), max_side=_SEAM_MAX_SIDE)
     if scaled is None:
         return None
     arr_u8, _scale = scaled
@@ -1159,9 +1155,10 @@ def _cross_image_sift_findings(doc: ParsedDoc) -> list[Finding]:
     for img in doc.images or []:
         if _is_decorative_or_too_small(img):
             continue
-        if not img.image_path or img.image_path in seen_paths or not Path(img.image_path).exists():
+        p_file = existing_file_path(img.image_path)
+        if p_file is None or img.image_path in seen_paths:
             continue
-        if is_synthetic_chart_cached(img.image_path, doc=doc):
+        if is_synthetic_chart_cached(str(p_file), doc=doc):
             continue
         seen_paths.add(img.image_path)
         candidates.append(img)
@@ -1175,13 +1172,15 @@ def _cross_image_sift_findings(doc: ParsedDoc) -> list[Finding]:
     _sha1s: dict[str, str | None] = {}
     _feats: dict[str, Any] = {}
     for img in candidates:
-        p = Path(img.image_path)
+        p = existing_file_path(img.image_path)
+        if p is None:
+            continue
         try:
             _sizes[img.image_path] = p.stat().st_size
         except OSError:
             _sizes[img.image_path] = -1
         _sha1s[img.image_path] = _file_sha1(p)
-        _feats[img.image_path] = extract_features_cached(img.image_path, doc=doc, hflip=False)
+        _feats[img.image_path] = extract_features_cached(str(p), doc=doc, hflip=False)
 
     findings: list[Finding] = []
     allow_hflip = len(candidates) <= 8
@@ -1302,7 +1301,7 @@ def _panel_then_match_findings(doc: ParsedDoc) -> list[Finding]:
     for img in doc.images or []:
         if _is_decorative_or_too_small(img):
             continue
-        if not img.image_path or img.image_path in seen_paths:
+        if existing_file_path(img.image_path) is None or img.image_path in seen_paths:
             continue
         seen_paths.add(img.image_path)
         panel_imgs.append(img)
@@ -1422,10 +1421,11 @@ def _optional_backend_findings(doc: ParsedDoc) -> list[Finding]:
     for img in doc.images or []:
         if _is_decorative_or_too_small(img):
             continue
-        if not img.image_path or not Path(img.image_path).exists():
+        p = existing_file_path(img.image_path)
+        if p is None:
             continue
         hits = run_backends_on_path(
-            img.image_path,
+            str(p),
             context={
                 "page": img.page,
                 "index": img.index,
@@ -1485,11 +1485,12 @@ def _texture_cells(
     """Fast NumPy/OpenCV grid-cell fingerprints returning uint64 average hashes."""
     import cv2
 
-    if img.image_path is None or _is_decorative_or_too_small(img):
+    p = existing_file_path(img.image_path)
+    if p is None or _is_decorative_or_too_small(img):
         return []
-    if is_synthetic_chart_cached(img.image_path):
+    if is_synthetic_chart_cached(str(p)):
         return []
-    scaled = read_scaled_gray_cached(img.image_path, max_side=256)
+    scaled = read_scaled_gray_cached(str(p), max_side=256)
     if scaled is None:
         return []
     gray, _ = scaled
@@ -1540,11 +1541,8 @@ def _full_image_duplicate_findings(doc: ParsedDoc) -> list[Finding]:
     for img in doc.images:
         if _is_decorative_or_too_small(img):
             continue
-        path = img.image_path
-        if not path:
-            continue
-        p = Path(path)
-        if not p.exists():
+        p = existing_file_path(img.image_path)
+        if p is None:
             continue
         digest = _file_sha1(p)
         if not digest:
@@ -1678,7 +1676,7 @@ def _texture_overlap_findings(
     all_cells: list[tuple[ExtractedImage, int, int, int, tuple[int, int, int], float]] = []
     seen_img_paths: set[str] = set()
     for img in doc.images:
-        if _is_decorative_or_too_small(img) or not img.image_path:
+        if _is_decorative_or_too_small(img) or existing_file_path(img.image_path) is None:
             continue
         if img.image_path in seen_img_paths:
             continue
@@ -1888,10 +1886,13 @@ class ImageForensicsDetector:
             if _is_decorative_or_too_small(img):
                 n_skipped += 1
                 continue
-            if img.image_path:
-                if img.image_path in seen_img_paths:
-                    continue
-                seen_img_paths.add(img.image_path)
+            p_file = existing_file_path(img.image_path)
+            if p_file is None:
+                continue
+            p_key = str(p_file)
+            if p_key in seen_img_paths:
+                continue
+            seen_img_paths.add(p_key)
             unique_imgs.append(img)
         if len(unique_imgs) > 4:
             unique_imgs.sort(
@@ -2009,8 +2010,7 @@ class ImageForensicsDetector:
         for img in doc.images or []:
             if _is_decorative_or_too_small(img):
                 continue
-            p = img.image_path
-            if p and Path(p).exists():
+            if existing_file_path(img.image_path) is not None:
                 attempted += 1
         if n_images == 0 or (attempted == 0 and not findings):
             return DetectorResult(

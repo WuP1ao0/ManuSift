@@ -890,10 +890,12 @@ _DOI_RE = re.compile(r"\b(10\.\d{4,5})/[^\s\"'<>\])}]+")
 
 def _load_publisher_baselines() -> list[dict[str, Any]]:
     """Load the whitelist rule table; missing/corrupt JSON -> no rules."""
-    path = Path(
-        (os.environ.get("MANUSIFT_PUBLISHER_BASELINES") or "").strip()
-        or _BASELINES_PATH
-    )
+    from ..path_utils import existing_file_path
+
+    env_path = (os.environ.get("MANUSIFT_PUBLISHER_BASELINES") or "").strip()
+    path = existing_file_path(env_path) if env_path else existing_file_path(_BASELINES_PATH)
+    if path is None:
+        return []
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):

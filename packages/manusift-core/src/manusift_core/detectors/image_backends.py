@@ -218,11 +218,17 @@ def run_backends_on_path(
     Safe for offline RSIID / PhotoHolmes-style eval: exceptions are
     swallowed per backend so one plugin cannot kill the pipeline.
     """
+    from ..path_utils import existing_file_path
+
+    p = existing_file_path(image_path)
+    if p is None:
+        return []
+    path_str = str(p)
     hits: list[BackendHit] = []
     for backend in get_optional_backends():
         name = getattr(backend, "name", "unknown")
         try:
-            rows = backend.analyze(image_path, context=context or {})
+            rows = backend.analyze(path_str, context=context or {})
         except Exception as exc:  # noqa: BLE001
             log.warning(
                 "image backend analyze failed",

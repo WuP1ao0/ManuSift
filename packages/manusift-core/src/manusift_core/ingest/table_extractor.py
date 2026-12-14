@@ -611,8 +611,13 @@ def extract_tables_from_pdf_path(
             "no-op"
         )
         return []
+    from ..path_utils import existing_file_path
+
+    resolved_pdf = existing_file_path(pdf_path)
+    if resolved_pdf is None:
+        return []
     try:
-        pdf = fitz.open(str(pdf_path))
+        pdf = fitz.open(str(resolved_pdf))
     except Exception as exc:  # noqa: BLE001
         log.warning(
             "extract_tables_from_pdf_path: failed to open %s: %s",

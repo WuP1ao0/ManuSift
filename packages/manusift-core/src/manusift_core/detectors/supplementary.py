@@ -43,16 +43,19 @@ _EXTERNAL_LINK_RE = re.compile(
 )
 
 
-def _read_embedded_files(path: str) -> list[dict[str, Any]]:
+def _read_embedded_files(path: str | None) -> list[dict[str, Any]]:
     """Read the embedded-file list from a PDF using ``pikepdf``."""
-    if not path:
+    from ..path_utils import existing_file_path
+
+    p = existing_file_path(path)
+    if p is None:
         return []
     try:
         import pikepdf
     except ImportError:
         return []
     try:
-        with pikepdf.open(path) as pdf:
+        with pikepdf.open(p) as pdf:
             try:
                 count = len(pdf.attachments)
             except Exception:  # noqa: BLE001

@@ -76,6 +76,7 @@ import json
 import numpy as np
 
 from ..contracts import Finding, ParsedDoc
+from ..path_utils import existing_file_path
 from ..runtime_cache import fast_ssim_gray, read_image_gray_cached
 from .base import DetectorResult
 
@@ -86,11 +87,12 @@ MAX_IMAGES: int = 32
 SSIM_WIN_SIZE: int = 7
 
 
-def _read_image_gray(path: str) -> np.ndarray | None:
+def _read_image_gray(path: str | None) -> np.ndarray | None:
     """Read an image via OpenCV (using per-doc runtime cache when active)."""
-    if not path:
+    p = existing_file_path(path)
+    if p is None:
         return None
-    return read_image_gray_cached(path)
+    return read_image_gray_cached(str(p))
 
 
 def _ssim_one_pair(
@@ -139,7 +141,7 @@ class SsimDuplicateDetector:
         arrays: list[np.ndarray | None] = []
         for img in images:
             arrays.append(
-                _read_image_gray(img.image_path or "")
+                _read_image_gray(img.image_path)
             )
         for i in range(len(arrays)):
             if arrays[i] is None:

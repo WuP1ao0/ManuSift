@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from ..contracts import ExtractedImage, ParsedDoc
+from ..path_utils import existing_file_path
 import logging
 
 get_logger = logging.getLogger
@@ -54,10 +55,13 @@ def extract_images_from_pdf(
         return []
     from .pdf import _compute_phash, _extract_exif
 
+    resolved_pdf = existing_file_path(pdf_path)
+    if resolved_pdf is None:
+        return []
     images: list[ExtractedImage] = []
     images_dir.mkdir(parents=True, exist_ok=True)
     try:
-        doc = fitz.open(pdf_path)
+        doc = fitz.open(resolved_pdf)
     except Exception as exc:  # noqa: BLE001
         log.info(
             "companion pdf open failed",

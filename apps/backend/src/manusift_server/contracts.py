@@ -56,6 +56,39 @@ class ImageRegionEvidence(BaseModel):
     metrics: dict[str, float] = Field(default_factory=dict)
 
 
+TableCellRole = Literal["left", "right", "third", "anomaly", "diff", "formula", "highlight"]
+
+
+class TableCellHighlight(BaseModel):
+    table_id: str | None = None
+    row_idx: int
+    col_idx: int
+    excel_row: int | None = None
+    cell_ref: str | None = None
+    role: TableCellRole = "anomaly"
+    value: str | None = None
+    note: str | None = None
+
+
+class TableAlignedPair(BaseModel):
+    left_row_idx: int
+    left_col_idx: int | None = None
+    left_excel_row: int | None = None
+    left_cell_ref: str | None = None
+    left_value: str | None = None
+    right_row_idx: int | None = None
+    right_col_idx: int | None = None
+    right_excel_row: int | None = None
+    right_cell_ref: str | None = None
+    right_value: str | None = None
+    third_row_idx: int | None = None
+    third_col_idx: int | None = None
+    third_excel_row: int | None = None
+    third_cell_ref: str | None = None
+    third_value: str | None = None
+    relation_note: str | None = None
+
+
 class TableRelationEvidence(BaseModel):
     kind: Literal["table_relation"] = "table_relation"
     check: str
@@ -72,6 +105,19 @@ class TableRelationEvidence(BaseModel):
     p_value: float | None = None
     q_bh: float | None = None
     pubpeer_pattern: str | None = None
+    left_table_id: str | None = None
+    right_table_id: str | None = None
+    left_col_idx: int | None = None
+    right_col_idx: int | None = None
+    third_col_idx: int | None = None
+    third_column: str | None = None
+    row_indices: list[int] = Field(default_factory=list)
+    right_row_indices: list[int] = Field(default_factory=list)
+    first_row_idx: int | None = None
+    total_matched_rows: int | None = None
+    cell_highlights: list[TableCellHighlight] = Field(default_factory=list)
+    aligned_pairs: list[TableAlignedPair] = Field(default_factory=list)
+    formula_detail: str | None = None
 
 
 class StatCheckEvidence(BaseModel):
@@ -82,6 +128,11 @@ class StatCheckEvidence(BaseModel):
     reported_value: float | None = None
     recomputed_value: float | None = None
     sample_n: int | None = None
+    test_statistic: str | None = None
+    df: str | None = None
+    decision_error: bool | None = None
+    context_snippet: str | None = None
+    bbox: BBox | None = None
 
 
 class TextSpanEvidence(BaseModel):
@@ -91,6 +142,8 @@ class TextSpanEvidence(BaseModel):
     phrase: str | None = None
     count: int = 1
     bbox: BBox | None = None
+    context_snippet: str | None = None
+    matched_items: list[str] = Field(default_factory=list)
 
 
 class MetadataEvidence(BaseModel):
@@ -348,6 +401,8 @@ class TableSliceResponse(BaseModel):
     total_rows: int
     offset: int
     limit: int
+    row_source_numbers: list[int] = Field(default_factory=list)
+    col_source_offset: int = 0
 
 
 class PageRenderResponse(BaseModel):

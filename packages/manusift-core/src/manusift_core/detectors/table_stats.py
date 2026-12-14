@@ -92,6 +92,13 @@ from decimal import Decimal
 from typing import Any
 
 from ..contracts import Finding, ParsedDoc
+from ..table_coords import (
+    MAX_ALIGNED_PAIRS,
+    MAX_ANNOTATED_ROWS,
+    MAX_CELL_HIGHLIGHTS,
+    make_aligned_pair,
+    make_cell_highlight,
+)
 from .base import DetectorResult
 
 
@@ -373,6 +380,29 @@ def _is_axis_or_step_column(header: str, values: list[float]) -> bool:
     return False
 
 
+def _table_id_of(table: Any) -> str | None:
+    tid = str(getattr(table, "table_id", "") or "").strip()
+    return tid or None
+
+
+def _first_numeric_col_idx(row: list[Any]) -> int:
+    for idx, cell in enumerate(row):
+        if _coerce_number(cell) is not None:
+            return idx
+    for idx, cell in enumerate(row):
+        if str(cell).strip():
+            return idx
+    return 0
+
+
+def _leading_digit(val: float) -> int | None:
+    av = abs(val)
+    if not math.isfinite(av) or av <= 0.0:
+        return None
+    ch = f"{av:.15e}"[0]
+    return int(ch) if "1" <= ch <= "9" else None
+
+
 def _numeric_columns(
     headers: list[str],
     rows: list[list[str]],
@@ -399,6 +429,26 @@ def _numeric_columns(
                 values.append(v)
         if len(values) >= 2:
             out[col] = values
+    return out
+
+
+def _indexed_numeric_columns(
+    headers: list[str],
+    rows: list[list[str]],
+) -> dict[int, list[tuple[int, float, str]]]:
+    """Like ``_numeric_columns`` but preserves exact 0-based ``row_idx`` and cell text."""
+    out: dict[int, list[tuple[int, float, str]]] = {}
+    for col in range(len(headers)):
+        entries: list[tuple[int, float, str]] = []
+        for r_idx, row in enumerate(rows):
+            if col >= len(row):
+                continue
+            raw_cell = row[col]
+            v = _coerce_number(raw_cell)
+            if v is not None:
+                entries.append((r_idx, v, str(raw_cell).strip()))
+        if len(entries) >= 2:
+            out[col] = entries
     return out
 
 
@@ -444,8 +494,10 @@ class BenfordDetector:
             rows = getattr(table, "rows", []) or []
             fig_name = getattr(table, "fig_name", "") or ""
             sheet_name = getattr(table, "sheet_name", "") or ""
-            cols = _numeric_columns(headers, rows)
-            for col_idx, values in cols.items():
+            cols = _indexed_numeric_columns(headers, rows)
+            tid = _table_id_of(table)
+            for col_idx, entries in cols.items():
+                values = [v for _r, v, _t in entries]
                 from ..stats_algo import benford_analyze
 
                 analysis = benford_analyze(values, alpha=0.01)
@@ -484,6 +536,43 @@ class BenfordDetector:
                     severity, str(gate.get("max_severity") or "high")
                 )
                 tbl_label = _format_table_label(table, t_index)
+                total_obs = sum(observed_list) or 1
+                over_digits = sorted(
+                    [
+                        d
+                        for d in range(1, 10)
+                        if (observed_list[d - 1] / total_obs) > _BENFORD_EXPECTED[d - 1]
+                    ],
+                    key=lambda d: (
+                        (observed_list[d - 1] / total_obs) - _BENFORD_EXPECTED[d - 1]
+                    ),
+                    reverse=True,
+                )
+                target_digits: set[int] = set()
+                chosen_count = 0
+                for d in over_digits:
+                    target_digits.add(d)
+                    chosen_count += int(observed_list[d - 1])
+                    if chosen_count >= MAX_ANNOTATED_ROWS:
+                        break
+                matched_benford: list[tuple[int, str, int]] = []
+                for r_idx, v, raw_txt in entries:
+                    ld = _leading_digit(v)
+                    if ld is not None and (not target_digits or ld in target_digits):
+                        matched_benford.append((r_idx, raw_txt, ld))
+                row_indices = [r for r, _t, _d in matched_benford[:MAX_ANNOTATED_ROWS]]
+                cell_highlights = [
+                    make_cell_highlight(
+                        table=table,
+                        table_id=tid,
+                        row_idx=r,
+                        col_idx=col_idx,
+                        role="anomaly",
+                        value=raw_txt,
+                        note=f"illustrative: leading digit {ld}",
+                    )
+                    for r, raw_txt, ld in matched_benford[:MAX_CELL_HIGHLIGHTS]
+                ]
                 benford_ev = {
                     "n": analysis.get("n"),
                     "chi2": analysis.get("chi2"),
@@ -523,7 +612,13 @@ class BenfordDetector:
                         raw={
                             "check": "table_benford",
                             "left_table": tbl_label,
+                            "left_table_id": tid,
                             "left_column": str(header),
+                            "left_col_idx": col_idx,
+                            "row_indices": row_indices,
+                            "first_row_idx": row_indices[0] if row_indices else None,
+                            "total_matched_rows": len(matched_benford),
+                            "cell_highlights": cell_highlights,
                             "n": int(analysis.get("n") or len(values)),
                             "p_raw": pvalue,
                             "chi2": float(analysis.get("chi2") or 0.0),
@@ -748,19 +843,24 @@ class DuplicateRowDetector:
             rows = getattr(table, "rows", []) or []
             if not rows:
                 continue
-            # Exact string rows.
-            counts = Counter(_row_key_exact(row) for row in rows)
-            dup_groups = [
-                (row, n) for row, n in counts.items() if n > 1 and any(row)
-            ]
-            # Numeric near-dups (same number multiset).
-            num_counts: Counter[tuple[str, ...]] = Counter()
-            for row in rows:
+            # Exact string rows + numeric near-dups with exact 0-based row indices.
+            exact_rows_by_key: dict[tuple[str, ...], list[int]] = {}
+            num_rows_by_key: dict[tuple[str, ...], list[int]] = {}
+            for r_idx, row in enumerate(rows):
+                ek = _row_key_exact(row)
+                exact_rows_by_key.setdefault(ek, []).append(r_idx)
                 nk = _row_key_numeric(row)
                 if nk is not None:
-                    num_counts[nk] += 1
+                    num_rows_by_key.setdefault(nk, []).append(r_idx)
+            dup_groups = [
+                (row, len(r_idxs))
+                for row, r_idxs in exact_rows_by_key.items()
+                if len(r_idxs) > 1 and any(row)
+            ]
             num_dups = [
-                (row, n) for row, n in num_counts.items() if n > 1
+                (row, len(r_idxs))
+                for row, r_idxs in num_rows_by_key.items()
+                if len(r_idxs) > 1
             ]
             if not dup_groups and not num_dups:
                 continue
@@ -771,7 +871,69 @@ class DuplicateRowDetector:
                 else "medium"
             )
             tbl_label = _format_table_label(table, t_index)
+            tid = _table_id_of(table)
             total_groups = len(dup_groups) + len(num_dups)
+            all_dup_row_set: set[int] = set()
+            for ek, _n in dup_groups:
+                for r_i in exact_rows_by_key[ek]:
+                    all_dup_row_set.add(r_i)
+            for nk, _n in num_dups:
+                for r_i in num_rows_by_key[nk]:
+                    all_dup_row_set.add(r_i)
+            all_dup_rows = sorted(all_dup_row_set)
+            row_indices = all_dup_rows[:MAX_ANNOTATED_ROWS]
+            aligned_pairs: list[dict[str, Any]] = []
+            seen_pair_keys: set[tuple[int, int]] = set()
+            for ek, _n in dup_groups:
+                if len(aligned_pairs) >= MAX_ALIGNED_PAIRS:
+                    break
+                r_list = exact_rows_by_key[ek]
+                r0 = r_list[0]
+                c0 = _first_numeric_col_idx(rows[r0])
+                for r_dup in r_list[1:]:
+                    if len(aligned_pairs) >= MAX_ALIGNED_PAIRS:
+                        break
+                    pk = (r0, r_dup)
+                    if pk in seen_pair_keys:
+                        continue
+                    seen_pair_keys.add(pk)
+                    c_dup = _first_numeric_col_idx(rows[r_dup])
+                    aligned_pairs.append(
+                        make_aligned_pair(
+                            left_table=table,
+                            right_table=table,
+                            left_row_idx=r0,
+                            right_row_idx=r_dup,
+                            left_col_idx=c0,
+                            right_col_idx=c_dup,
+                            relation_note="exact duplicate row",
+                        )
+                    )
+            for nk, _n in num_dups:
+                if len(aligned_pairs) >= MAX_ALIGNED_PAIRS:
+                    break
+                r_list = num_rows_by_key[nk]
+                r0 = r_list[0]
+                c0 = _first_numeric_col_idx(rows[r0])
+                for r_dup in r_list[1:]:
+                    if len(aligned_pairs) >= MAX_ALIGNED_PAIRS:
+                        break
+                    pk = (r0, r_dup)
+                    if pk in seen_pair_keys:
+                        continue
+                    seen_pair_keys.add(pk)
+                    c_dup = _first_numeric_col_idx(rows[r_dup])
+                    aligned_pairs.append(
+                        make_aligned_pair(
+                            left_table=table,
+                            right_table=table,
+                            left_row_idx=r0,
+                            right_row_idx=r_dup,
+                            left_col_idx=c0,
+                            right_col_idx=c_dup,
+                            relation_note="numeric duplicate row",
+                        )
+                    )
             findings.append(
                 Finding.make(
                     trace_id=doc.trace_id,
@@ -804,6 +966,12 @@ class DuplicateRowDetector:
                     raw={
                         "check": "duplicate_row",
                         "left_table": tbl_label,
+                        "left_table_id": tid,
+                        "row_indices": row_indices,
+                        "first_row_idx": row_indices[0] if row_indices else None,
+                        "total_matched_rows": len(all_dup_rows),
+                        "aligned_pairs": aligned_pairs,
+                        "cell_highlights": [],
                         "n": total_groups,
                         "exact_duplicate_groups": len(dup_groups),
                         "numeric_duplicate_groups": len(num_dups),
@@ -907,9 +1075,15 @@ class OutlierDetector:
         for t_index, table in enumerate(_safe_tables(doc)):
             headers = getattr(table, "headers", []) or []
             rows = getattr(table, "rows", []) or []
-            cols = _numeric_columns(headers, rows)
-            for col_idx, raw_values in cols.items():
-                values = [v for v in raw_values if math.isfinite(v)]
+            cols = _indexed_numeric_columns(headers, rows)
+            tid = _table_id_of(table)
+            for col_idx, raw_entries in cols.items():
+                entries = [
+                    (r_idx, v, raw_txt)
+                    for r_idx, v, raw_txt in raw_entries
+                    if math.isfinite(v)
+                ]
+                values = [v for _r, v, _t in entries]
                 n_val = len(values)
                 # Under N(0,1), P(no |Z|>3) = (1-0.0027)^n is 87% at n=50;
                 # require n >= 400 AND calibrated tail-order-statistic + kurtosis test.
@@ -953,6 +1127,34 @@ class OutlierDetector:
                 if not too_clean:
                     continue
                 tbl_label = _format_table_label(table, t_index)
+                scored_cells: list[tuple[int, int, str, float, float | None]] = []
+                for idx_i, (r_idx, _v, raw_txt) in enumerate(entries):
+                    zi = z[idx_i]
+                    mzi = rz[idx_i] if idx_i < len(rz) and math.isfinite(rz[idx_i]) else None
+                    is_mad_ext = 1 if (mzi is not None and abs(mzi) > 3.5) else 0
+                    scored_cells.append((is_mad_ext, r_idx, raw_txt, zi, mzi))
+                scored_cells.sort(
+                    key=lambda item: (-item[0], -abs(item[3]), item[1])
+                )
+                row_indices = [item[1] for item in scored_cells[:MAX_ANNOTATED_ROWS]]
+                cell_highlights = [
+                    make_cell_highlight(
+                        table=table,
+                        table_id=tid,
+                        row_idx=r_idx,
+                        col_idx=col_idx,
+                        role="anomaly",
+                        value=raw_txt,
+                        note=(
+                            f"illustrative: mad_z={mzi:.2f}"
+                            if is_mad_ext and mzi is not None
+                            else f"illustrative: z={zi:.2f}"
+                        ),
+                    )
+                    for is_mad_ext, r_idx, raw_txt, zi, mzi in scored_cells[
+                        :MAX_CELL_HIGHLIGHTS
+                    ]
+                ]
                 out_ev = {
                     "n": n_val,
                     "mean": mean,
@@ -985,7 +1187,13 @@ class OutlierDetector:
                         raw={
                             "check": "table_outlier",
                             "left_table": tbl_label,
+                            "left_table_id": tid,
                             "left_column": str(header),
+                            "left_col_idx": col_idx,
+                            "row_indices": row_indices,
+                            "first_row_idx": row_indices[0] if row_indices else None,
+                            "total_matched_rows": n_val,
+                            "cell_highlights": cell_highlights,
                             "n": n_val,
                             "p_raw": p_tail,
                             "max_abs_z": round(max_z, 4),
@@ -1014,6 +1222,28 @@ _TERMINAL_PAIR_EFFECT = 3.0  # top pair count >= 3x the 1% expectation
 _TERMINAL_PAIR_BONFERRONI = 100  # selecting the max of 100 pairs
 
 
+def _indexed_numeric_text_columns(
+    headers: list[str],
+    rows: list[list[str]],
+) -> dict[int, list[tuple[int, str]]]:
+    """Like ``_numeric_text_columns`` but preserves exact 0-based ``row_idx``."""
+    out: dict[int, list[tuple[int, str]]] = {}
+    for col in range(len(headers)):
+        entries: list[tuple[int, str]] = []
+        for r_idx, row in enumerate(rows):
+            if col >= len(row):
+                continue
+            raw_cell = row[col]
+            val = _coerce_number(raw_cell)
+            if val is not None and math.isfinite(val) and abs(val) <= _MAX_SAFE_INT_ABS:
+                text = str(raw_cell).strip()
+                if text:
+                    entries.append((r_idx, text))
+        if len(entries) >= 2:
+            out[col] = entries
+    return out
+
+
 def _numeric_text_columns(
     headers: list[str],
     rows: list[list[str]],
@@ -1024,21 +1254,10 @@ def _numeric_text_columns(
     text, not on parsed floats: parsing collapses trailing zeros
     (``"1.50"`` -> ``1.5``) and destroys the very signal under test.
     """
-    out: dict[int, list[str]] = {}
-    for col in range(len(headers)):
-        texts: list[str] = []
-        for row in rows:
-            if col >= len(row):
-                continue
-            raw_cell = row[col]
-            val = _coerce_number(raw_cell)
-            if val is not None and math.isfinite(val) and abs(val) <= _MAX_SAFE_INT_ABS:
-                text = str(raw_cell).strip()
-                if text:
-                    texts.append(text)
-        if len(texts) >= 2:
-            out[col] = texts
-    return out
+    return {
+        col: [t for _r, t in entries]
+        for col, entries in _indexed_numeric_text_columns(headers, rows).items()
+    }
 
 
 def _last_digit_of_text(text: str) -> str | None:
@@ -1247,7 +1466,12 @@ class RoundBiasDetector:
             rows = getattr(table, "rows", []) or []
             source_kind = str(getattr(table, "source_kind", "") or "")
             label = _format_table_label(table, t_index)
-            text_cols = _numeric_text_columns(headers, rows)
+            tid = _table_id_of(table)
+            indexed_text_cols = _indexed_numeric_text_columns(headers, rows)
+            text_cols = {
+                c: [t for _r, t in entries]
+                for c, entries in indexed_text_cols.items()
+            }
             cols = _numeric_columns(headers, rows)
             # Exclude axis/time/day/integer-step columns from both layers
             axis_cols = {
@@ -1261,6 +1485,9 @@ class RoundBiasDetector:
             filtered_text_cols = {
                 c: ts for c, ts in text_cols.items() if c not in axis_cols
             }
+            filtered_indexed_text_cols = {
+                c: entries for c, entries in indexed_text_cols.items() if c not in axis_cols
+            }
             covered = self._statistical_findings(
                 doc,
                 table,
@@ -1270,6 +1497,7 @@ class RoundBiasDetector:
                 filtered_text_cols,
                 findings,
                 source_kind=source_kind,
+                indexed_text_cols=filtered_indexed_text_cols,
             )
             # Legacy heuristic strictly restricted to 10 <= n < _TERMINAL_DIGIT_MIN_N
             # (never re-test n >= 30 columns that were non-significant under BH!).
@@ -1302,6 +1530,46 @@ class RoundBiasDetector:
                 severity = "high" if ratio > 0.6 else "medium"
                 if ratio <= 0.35 and "last_digit_nonuniform" in flags:
                     severity = "low"
+                col_entries = indexed_text_cols.get(col_idx, [])
+                if ratio > 0.35 or "last_digit_round_bias" in flags:
+                    leg_matched = [
+                        (r_idx, txt)
+                        for r_idx, txt in col_entries
+                        if _last_digit_of_text(txt) in ("0", "5")
+                    ]
+                    leg_note = "ends in 0/5"
+                else:
+                    counts_map = analysis.get("counts") or {}
+                    top_d = (
+                        str(max(counts_map.items(), key=lambda kv: kv[1])[0])
+                        if isinstance(counts_map, dict) and counts_map
+                        else None
+                    )
+                    leg_matched = (
+                        [
+                            (r_idx, txt)
+                            for r_idx, txt in col_entries
+                            if _last_digit_of_text(txt) == top_d
+                        ]
+                        if top_d is not None
+                        else []
+                    )
+                    leg_note = f"modal last digit {top_d}" if top_d is not None else "modal last digit"
+                if not leg_matched:
+                    leg_matched = list(col_entries)
+                row_indices = [r for r, _t in leg_matched[:MAX_ANNOTATED_ROWS]]
+                cell_highlights = [
+                    make_cell_highlight(
+                        table=table,
+                        table_id=tid,
+                        row_idx=r,
+                        col_idx=col_idx,
+                        role="anomaly",
+                        value=txt,
+                        note=leg_note,
+                    )
+                    for r, txt in leg_matched[:MAX_CELL_HIGHLIGHTS]
+                ]
                 ev_payload = {
                     "n": analysis.get("n"),
                     "round_ratio": ratio,
@@ -1329,7 +1597,13 @@ class RoundBiasDetector:
                         raw={
                             "check": "round_bias_legacy",
                             "left_table": label,
+                            "left_table_id": tid,
                             "left_column": str(header),
+                            "left_col_idx": col_idx,
+                            "row_indices": row_indices,
+                            "first_row_idx": row_indices[0] if row_indices else None,
+                            "total_matched_rows": len(leg_matched),
+                            "cell_highlights": cell_highlights,
                             "n": int(analysis.get("n") or len(values)),
                             "round_ratio": ratio,
                             "p_raw": p_val,
@@ -1351,6 +1625,7 @@ class RoundBiasDetector:
         findings: list[Finding],
         *,
         source_kind: str = "",
+        indexed_text_cols: dict[int, list[tuple[int, str]]] | None = None,
     ) -> set[int]:
         """Run the BH-corrected terminal-digit tests for one table.
 
@@ -1385,6 +1660,8 @@ class RoundBiasDetector:
             sev = _severity_for_q(float(rec["q_bh"]))
             if sev is not None:
                 by_scope.setdefault(rec["scope"], []).append(rec)
+        tid = _table_id_of(table)
+        idx_cols = indexed_text_cols or {}
         for (scope, col_idx), scope_records in sorted(
             by_scope.items(), key=lambda item: str(item[0])
         ):
@@ -1395,6 +1672,34 @@ class RoundBiasDetector:
             severity = _severity_for_q(best_q) or "low"
             checks = [str(r["check"]) for r in scope_records]
             col_name: str | None = None
+            best_check = str(best_rec["check"])
+            best_detail = best_rec.get("detail") or {}
+            if best_check == "terminal_digit_round_bias":
+                hl_note = "ends in 0/5"
+
+                def _matches_td(txt: str) -> bool:
+                    return _last_digit_of_text(txt) in ("0", "5")
+            elif best_check == "terminal_digit_five_bias":
+                hl_note = "ends in 5"
+
+                def _matches_td(txt: str) -> bool:
+                    return _last_digit_of_text(txt) == "5"
+            elif best_check == "terminal_digit_pair_binomial":
+                pair_str = str(best_detail.get("pair") or "")
+                hl_note = f"ends in .{pair_str}" if pair_str else "modal last-2 digits"
+
+                def _matches_td(txt: str, _p: str = pair_str) -> bool:
+                    frac = _fraction_of_text(txt)
+                    return len(frac) >= 2 and frac[-2:] == _p
+            else:
+                top_info = best_detail.get("top_digit")
+                top_d = str(top_info[0]) if isinstance(top_info, (list, tuple)) and top_info else ""
+                hl_note = f"modal last digit {top_d}" if top_d else "modal last digit"
+
+                def _matches_td(txt: str, _d: str = top_d) -> bool:
+                    return bool(_d) and _last_digit_of_text(txt) == _d
+
+            matched_cells: list[tuple[int, int, str]] = []
             if scope == "column":
                 header = (
                     headers[col_idx] if col_idx < len(headers) else f"col_{col_idx + 1}"
@@ -1405,12 +1710,56 @@ class RoundBiasDetector:
                     f"improbable terminal digits"
                 )
                 location = f"{label}, column {col_idx} ('{header}')"
+                for r_idx, txt in idx_cols.get(col_idx, []):
+                    if _matches_td(txt):
+                        matched_cells.append((r_idx, col_idx, txt))
             else:
                 title = (
                     f"{label} shows statistically improbable terminal "
                     f"digits (pooled across columns)"
                 )
                 location = label
+                for c_idx, entries in sorted(idx_cols.items()):
+                    for r_idx, txt in entries:
+                        if _matches_td(txt):
+                            matched_cells.append((r_idx, c_idx, txt))
+            unique_rows_rb: list[int] = []
+            seen_rb_rows: set[int] = set()
+            for r_idx, _c_idx, _txt in matched_cells:
+                if r_idx not in seen_rb_rows:
+                    seen_rb_rows.add(r_idx)
+                    unique_rows_rb.append(r_idx)
+            row_indices = unique_rows_rb[:MAX_ANNOTATED_ROWS]
+            cell_note = f"illustrative: {hl_note}" if scope != "column" else hl_note
+            cell_highlights = [
+                make_cell_highlight(
+                    table=table,
+                    table_id=tid,
+                    row_idx=r_idx,
+                    col_idx=c_idx,
+                    role="anomaly",
+                    value=txt,
+                    note=cell_note,
+                )
+                for r_idx, c_idx, txt in matched_cells[:MAX_CELL_HIGHLIGHTS]
+            ]
+            raw_stat: dict[str, Any] = {
+                "check": best_check,
+                "scope": scope,
+                "left_table": label,
+                "left_table_id": tid,
+                "left_column": col_name,
+                "row_indices": row_indices,
+                "first_row_idx": row_indices[0] if row_indices else None,
+                "total_matched_rows": len(unique_rows_rb),
+                "cell_highlights": cell_highlights,
+                "n": best_n,
+                "p_raw": best_p,
+                "q_bh": round(best_q, 6),
+                "checks": checks,
+            }
+            if scope == "column":
+                raw_stat["left_col_idx"] = col_idx
             findings.append(
                 Finding.make(
                     trace_id=doc.trace_id,
@@ -1440,16 +1789,7 @@ class RoundBiasDetector:
                             "family_size": len(records),
                         }
                     ),
-                    raw={
-                        "check": str(best_rec["check"]),
-                        "scope": scope,
-                        "left_table": label,
-                        "left_column": col_name,
-                        "n": best_n,
-                        "p_raw": best_p,
-                        "q_bh": round(best_q, 6),
-                        "checks": checks,
-                    },
+                    raw=raw_stat,
                 )
             )
         return covered

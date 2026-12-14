@@ -341,6 +341,9 @@ class FigureGRIMDetector:
                                         "decimals": dec,
                                         "implied_count": count,
                                         "expected": round(count) * 100.0 / n_used,
+                                        "test_statistic": f"{pct_str}% (N={n_used})",
+                                        "df": str(n_used),
+                                        "context_snippet": re.sub(r"\s+", " ", region_blob).strip()[:240],
                                     },
                                 )
                             )

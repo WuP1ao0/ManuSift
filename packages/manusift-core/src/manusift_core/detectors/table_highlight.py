@@ -23,6 +23,13 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
 from ..contracts import Finding, ParsedDoc
+from ..table_coords import (
+    MAX_ALIGNED_PAIRS,
+    MAX_ANNOTATED_ROWS,
+    MAX_CELL_HIGHLIGHTS,
+    make_aligned_pair,
+    make_cell_highlight,
+)
 from .base import DetectorResult
 from .table_stats import _format_table_label, _safe_tables
 
@@ -97,6 +104,41 @@ def _json(payload: dict[str, Any]) -> str:
     return json.dumps(conv(payload), ensure_ascii=False)
 
 
+def _safe_nonneg_int(val: Any) -> int | None:
+    if isinstance(val, bool) or val is None:
+        return None
+    try:
+        iv = int(val)
+    except (TypeError, ValueError):
+        return None
+    return iv if iv >= 0 else None
+
+
+def _safe_pos_int(val: Any) -> int | None:
+    iv = _safe_nonneg_int(val)
+    return iv if (iv is not None and iv > 0) else None
+
+
+def _cell_value_str(c: dict[str, Any], rows: list[list[Any]], ri: int, ci: int) -> str | None:
+    val = c.get("value")
+    if val is None and 0 <= ri < len(rows) and 0 <= ci < len(rows[ri]):
+        val = rows[ri][ci]
+    if val is None:
+        return None
+    return str(val).strip()
+
+
+def _fill_note(fill: str | None, prefix: str = "") -> str:
+    f = str(fill or "").strip().lstrip("#")
+    if prefix and f:
+        return f"{prefix} (fill #{f})"
+    if prefix:
+        return prefix
+    if f:
+        return f"fill #{f}"
+    return "highlighted cell"
+
+
 class TableHighlightFocusDetector:
     """Prioritize author-highlighted spreadsheet cells for deep table checks."""
 
@@ -109,6 +151,11 @@ class TableHighlightFocusDetector:
         n_hl_cells = 0
         n_yellow = 0
         seen_offset_pairs: set[tuple[str, int, int]] = set()
+        first_hl_label: str | None = None
+        first_hl_tid: str | None = None
+        first_hl_rows: list[int] = []
+        first_hl_total_rows = 0
+        summary_cell_highlights: list[dict[str, Any]] = []
 
         for t_index, table in enumerate(tables):
             cells = list(getattr(table, "highlighted_cells", None) or [])
@@ -120,11 +167,50 @@ class TableHighlightFocusDetector:
             headers = list(getattr(table, "headers", None) or [])
             rows = list(getattr(table, "rows", None) or [])
             fig_name = getattr(table, "fig_name", "") or ""
-            table_id = getattr(table, "table_id", "") or ""
+            table_id = str(getattr(table, "table_id", "") or "").strip()
+            tid_or_none = table_id or None
 
             yellow = [c for c in cells if _is_yellow_like(str(c.get("fill") or ""))]
             n_yellow += len(yellow)
             fills = Counter(str(c.get("fill") or "?") for c in cells)
+
+            inv_unique_rows: list[int] = []
+            seen_inv_rows: set[int] = set()
+            inv_highlights: list[dict[str, Any]] = []
+            for c in cells:
+                ri = _safe_nonneg_int(c.get("row"))
+                ci = _safe_nonneg_int(c.get("col"))
+                if ri is None:
+                    continue
+                if ri not in seen_inv_rows:
+                    seen_inv_rows.add(ri)
+                    inv_unique_rows.append(ri)
+                if ci is not None and len(inv_highlights) < MAX_CELL_HIGHLIGHTS:
+                    fill_str = str(c.get("fill") or "").strip()
+                    val_str = _cell_value_str(c, rows, ri, ci)
+                    src_row = _safe_pos_int(c.get("source_row"))
+                    hl_item = make_cell_highlight(
+                        table=table,
+                        table_id=tid_or_none,
+                        row_idx=ri,
+                        col_idx=ci,
+                        role="highlight",
+                        value=val_str,
+                        note=_fill_note(
+                            fill_str,
+                            "yellow highlight" if _is_yellow_like(fill_str) else "",
+                        ),
+                        excel_row=src_row,
+                    )
+                    inv_highlights.append(hl_item)
+                    if len(summary_cell_highlights) < MAX_CELL_HIGHLIGHTS:
+                        summary_cell_highlights.append(hl_item)
+            inv_row_indices = inv_unique_rows[:MAX_ANNOTATED_ROWS]
+            if first_hl_tid is None and tid_or_none is not None:
+                first_hl_label = label
+                first_hl_tid = tid_or_none
+                first_hl_rows = inv_row_indices
+                first_hl_total_rows = len(inv_unique_rows)
 
             # --- 1) Inventory finding ---
             sev = "medium" if yellow or len(cells) >= 5 else "low"
@@ -162,6 +248,12 @@ class TableHighlightFocusDetector:
                     raw={
                         "kind": "highlight_inventory",
                         "table_id": table_id,
+                        "annotation_left_table": label,
+                        "left_table_id": tid_or_none,
+                        "row_indices": inv_row_indices,
+                        "first_row_idx": inv_row_indices[0] if inv_row_indices else None,
+                        "total_matched_rows": len(inv_unique_rows),
+                        "cell_highlights": inv_highlights,
                         "fig_name": fig_name,
                         "n_highlighted": len(cells),
                         "n_yellow_like": len(yellow),
@@ -188,16 +280,14 @@ class TableHighlightFocusDetector:
                 )
                 values: list[Decimal] = []
                 texts: list[str] = []
+                col_num_entries: list[tuple[int | None, Decimal, str, str, int | None]] = []
                 for c in col_cells:
+                    r = c.get("row")
+                    ri = _safe_nonneg_int(r)
                     val = c.get("value")
                     if val is None:
                         # fall back to table grid
-                        r = c.get("row")
-                        try:
-                            ri = int(r) if r is not None else -1
-                        except (TypeError, ValueError):
-                            ri = -1
-                        if 0 <= ri < len(rows) and col < len(rows[ri]):
+                        if ri is not None and ri < len(rows) and col < len(rows[ri]):
                             val = rows[ri][col]
                     text = str(val or "").strip()
                     if not text:
@@ -206,12 +296,45 @@ class TableHighlightFocusDetector:
                     d = _decimal_cell(text)
                     if d is not None:
                         values.append(d)
+                        col_num_entries.append(
+                            (
+                                ri,
+                                d,
+                                text,
+                                str(c.get("fill") or "").strip(),
+                                _safe_pos_int(c.get("source_row")),
+                            )
+                        )
 
                 if len(values) >= MIN_MARKED_VALUES:
                     # Improbable exact repeats among marked cells (ignore routine sparse 0 / binary 1 repeats)
                     most_val, most_n = Counter(values).most_common(1)[0]
                     is_trivial_repeat = most_val in (Decimal("0"), Decimal("1"), Decimal("-1"))
                     if most_n / len(values) >= 0.75 and most_n >= MIN_MARKED_VALUES:
+                        rep_entries = [
+                            e for e in col_num_entries if e[1] == most_val and e[0] is not None
+                        ]
+                        rep_unique_rows: list[int] = []
+                        seen_rep_r: set[int] = set()
+                        for ri, _d, _txt, _fl, _sr in rep_entries:
+                            if ri is not None and ri not in seen_rep_r:
+                                seen_rep_r.add(ri)
+                                rep_unique_rows.append(ri)
+                        rep_row_indices = rep_unique_rows[:MAX_ANNOTATED_ROWS]
+                        rep_highlights = [
+                            make_cell_highlight(
+                                table=table,
+                                table_id=tid_or_none,
+                                row_idx=ri,
+                                col_idx=col,
+                                role="highlight",
+                                value=txt,
+                                note=_fill_note(fl, f"repeated {most_val}"),
+                                excel_row=sr,
+                            )
+                            for ri, _d, txt, fl, sr in rep_entries[:MAX_CELL_HIGHLIGHTS]
+                            if ri is not None
+                        ]
                         findings.append(
                             Finding.make(
                                 trace_id=doc.trace_id,
@@ -238,6 +361,15 @@ class TableHighlightFocusDetector:
                                 raw={
                                     "kind": "highlight_column_repeated_values",
                                     "column": header,
+                                    "annotation_left_table": label,
+                                    "left_table_id": tid_or_none,
+                                    "left_col_idx": col,
+                                    "row_indices": rep_row_indices,
+                                    "first_row_idx": (
+                                        rep_row_indices[0] if rep_row_indices else None
+                                    ),
+                                    "total_matched_rows": len(rep_unique_rows),
+                                    "cell_highlights": rep_highlights,
                                     "repeat_count": most_n,
                                     "n": len(values),
                                 },
@@ -245,6 +377,28 @@ class TableHighlightFocusDetector:
                         )
                     # Zero variance on marked cells
                     if len(set(values)) == 1:
+                        zv_entries = [e for e in col_num_entries if e[0] is not None]
+                        zv_unique_rows: list[int] = []
+                        seen_zv_r: set[int] = set()
+                        for ri, _d, _txt, _fl, _sr in zv_entries:
+                            if ri is not None and ri not in seen_zv_r:
+                                seen_zv_r.add(ri)
+                                zv_unique_rows.append(ri)
+                        zv_row_indices = zv_unique_rows[:MAX_ANNOTATED_ROWS]
+                        zv_highlights = [
+                            make_cell_highlight(
+                                table=table,
+                                table_id=tid_or_none,
+                                row_idx=ri,
+                                col_idx=col,
+                                role="highlight",
+                                value=txt,
+                                note=_fill_note(fl, f"constant {values[0]}"),
+                                excel_row=sr,
+                            )
+                            for ri, _d, txt, fl, sr in zv_entries[:MAX_CELL_HIGHLIGHTS]
+                            if ri is not None
+                        ]
                         findings.append(
                             Finding.make(
                                 trace_id=doc.trace_id,
@@ -267,6 +421,15 @@ class TableHighlightFocusDetector:
                                 raw={
                                     "kind": "highlight_column_zero_variance",
                                     "column": header,
+                                    "annotation_left_table": label,
+                                    "left_table_id": tid_or_none,
+                                    "left_col_idx": col,
+                                    "row_indices": zv_row_indices,
+                                    "first_row_idx": (
+                                        zv_row_indices[0] if zv_row_indices else None
+                                    ),
+                                    "total_matched_rows": len(zv_unique_rows),
+                                    "cell_highlights": zv_highlights,
                                 },
                             )
                         )
@@ -277,24 +440,52 @@ class TableHighlightFocusDetector:
                         key=lambda x: int(x.get("row") or 0),
                     )
                     seq: list[Decimal] = []
+                    seq_entries: list[tuple[int | None, str, str, int | None]] = []
                     for c in ordered:
+                        ri = _safe_nonneg_int(c.get("row"))
                         d = _decimal_cell(c.get("value"))
+                        val_txt = str(c.get("value") or "").strip() if d is not None else ""
                         if d is None:
-                            r = c.get("row")
-                            try:
-                                ri = int(r) if r is not None else -1
-                            except (TypeError, ValueError):
-                                ri = -1
-                            if 0 <= ri < len(rows) and col < len(rows[ri]):
+                            if ri is not None and ri < len(rows) and col < len(rows[ri]):
                                 d = _decimal_cell(rows[ri][col])
+                                val_txt = str(rows[ri][col]).strip()
                         if d is not None:
                             seq.append(d)
+                            seq_entries.append(
+                                (
+                                    ri,
+                                    val_txt or str(d),
+                                    str(c.get("fill") or "").strip(),
+                                    _safe_pos_int(c.get("source_row")),
+                                )
+                            )
                     if len(seq) >= 4:
                         diffs = [
                             _round_d(seq[i + 1] - seq[i])
                             for i in range(len(seq) - 1)
                         ]
                         if len(set(diffs)) == 1 and diffs[0] != 0:
+                            ap_unique_rows: list[int] = []
+                            seen_ap_r: set[int] = set()
+                            for ri, _txt, _fl, _sr in seq_entries:
+                                if ri is not None and ri not in seen_ap_r:
+                                    seen_ap_r.add(ri)
+                                    ap_unique_rows.append(ri)
+                            ap_row_indices = ap_unique_rows[:MAX_ANNOTATED_ROWS]
+                            ap_highlights = [
+                                make_cell_highlight(
+                                    table=table,
+                                    table_id=tid_or_none,
+                                    row_idx=ri,
+                                    col_idx=col,
+                                    role="highlight",
+                                    value=txt,
+                                    note=_fill_note(fl, f"AP step {diffs[0]}"),
+                                    excel_row=sr,
+                                )
+                                for ri, txt, fl, sr in seq_entries[:MAX_CELL_HIGHLIGHTS]
+                                if ri is not None
+                            ]
                             findings.append(
                                 Finding.make(
                                     trace_id=doc.trace_id,
@@ -317,6 +508,16 @@ class TableHighlightFocusDetector:
                                     raw={
                                         "kind": "highlight_arithmetic_progression",
                                         "step": str(diffs[0]),
+                                        "annotation_left_table": label,
+                                        "left_table_id": tid_or_none,
+                                        "left_col_idx": col,
+                                        "row_indices": ap_row_indices,
+                                        "first_row_idx": (
+                                            ap_row_indices[0] if ap_row_indices else None
+                                        ),
+                                        "total_matched_rows": len(ap_unique_rows),
+                                        "cell_highlights": ap_highlights,
+                                        "formula_detail": f"step = {diffs[0]}",
                                     },
                                 )
                             )
@@ -324,8 +525,10 @@ class TableHighlightFocusDetector:
             # --- 3) Pair of highlighted columns: fixed offset ---
             col_items = sorted(by_col.items())
             col_row_values: dict[int, dict[int, Decimal]] = {}
+            col_row_meta: dict[int, dict[int, tuple[str, str, int | None]]] = {}
             for col, col_cells in col_items:
                 row_map: dict[int, Decimal] = {}
+                meta_map: dict[int, tuple[str, str, int | None]] = {}
                 for c in sorted(col_cells, key=lambda x: int(x.get("row") or 0)):
                     r = c.get("row")
                     try:
@@ -335,13 +538,21 @@ class TableHighlightFocusDetector:
                     if ri < 0 or ri in row_map:
                         continue
                     d = _decimal_cell(c.get("value"))
+                    val_txt = str(c.get("value") or "").strip() if d is not None else ""
                     if d is None:
                         if 0 <= ri < len(rows) and col < len(rows[ri]):
                             d = _decimal_cell(rows[ri][col])
+                            val_txt = str(rows[ri][col]).strip()
                     if d is not None:
                         row_map[ri] = d
+                        meta_map[ri] = (
+                            val_txt or str(d),
+                            str(c.get("fill") or "").strip(),
+                            _safe_pos_int(c.get("source_row")),
+                        )
                 if len(row_map) >= MIN_MARKED_VALUES:
                     col_row_values[col] = row_map
+                    col_row_meta[col] = meta_map
 
             table_pair_key = table_id or f"table_{t_index}"
             offset_candidates: list[tuple[int, int, int, int, int, Finding]] = []
@@ -404,6 +615,24 @@ class TableHighlightFocusDetector:
                         if right_col < len(headers)
                         else f"col_{right_col + 1}"
                     )
+                    off_row_indices = shared_rows[:MAX_ANNOTATED_ROWS]
+                    formula_text = f"{rh} - {lh} = {offset}"
+                    left_meta = col_row_meta.get(left_col, {})
+                    right_meta = col_row_meta.get(right_col, {})
+                    off_aligned_pairs = [
+                        make_aligned_pair(
+                            left_table=table,
+                            right_table=table,
+                            left_row_idx=ri,
+                            right_row_idx=ri,
+                            left_col_idx=left_col,
+                            right_col_idx=right_col,
+                            left_value=left_meta[ri][0] if ri in left_meta else None,
+                            right_value=right_meta[ri][0] if ri in right_meta else None,
+                            relation_note=formula_text,
+                        )
+                        for ri in shared_rows[:MAX_ALIGNED_PAIRS]
+                    ]
                     offset_candidates.append(
                         (
                             sev_rank,
@@ -441,8 +670,23 @@ class TableHighlightFocusDetector:
                                     "offset": str(offset),
                                     "n": n,
                                     "distinct_values": distinct_values,
+                                    "annotation_left_table": label,
+                                    "left_table_id": tid_or_none,
+                                    "annotation_right_table": label,
+                                    "right_table_id": tid_or_none,
                                     "left_column": lh,
+                                    "left_col_idx": left_col,
                                     "right_column": rh,
+                                    "right_col_idx": right_col,
+                                    "row_indices": off_row_indices,
+                                    "right_row_indices": off_row_indices,
+                                    "first_row_idx": (
+                                        off_row_indices[0] if off_row_indices else None
+                                    ),
+                                    "total_matched_rows": len(shared_rows),
+                                    "aligned_pairs": off_aligned_pairs,
+                                    "cell_highlights": [],
+                                    "formula_detail": formula_text,
                                     "table_id": table_id,
                                 },
                             ),
@@ -456,6 +700,23 @@ class TableHighlightFocusDetector:
         if n_with_hl == 0:
             return DetectorResult(detector=self.name, findings=[], ok=True)
 
+        summary_raw: dict[str, Any] = {
+            "kind": "highlight_summary",
+            "n_tables_with_highlights": n_with_hl,
+            "n_highlighted_cells": n_hl_cells,
+            "n_yellow_like": n_yellow,
+        }
+        if first_hl_tid is not None:
+            summary_raw.update(
+                {
+                    "annotation_left_table": first_hl_label,
+                    "left_table_id": first_hl_tid,
+                    "row_indices": first_hl_rows,
+                    "first_row_idx": first_hl_rows[0] if first_hl_rows else None,
+                    "total_matched_rows": first_hl_total_rows,
+                    "cell_highlights": summary_cell_highlights,
+                }
+            )
         summary = Finding.make(
             trace_id=doc.trace_id,
             detector=self.name,
@@ -480,12 +741,7 @@ class TableHighlightFocusDetector:
                     ),
                 }
             ),
-            raw={
-                "kind": "highlight_summary",
-                "n_tables_with_highlights": n_with_hl,
-                "n_highlighted_cells": n_hl_cells,
-                "n_yellow_like": n_yellow,
-            },
+            raw=summary_raw,
         )
         return DetectorResult(
             detector=self.name,

@@ -240,6 +240,12 @@ class PValuePileupDetector:
                     "expected": round(expected_frac, 4),
                     "p_raw": p_binom,
                     "p_binomial": p_binom,
+                    "decision_error": False,
+                    "test_statistic": f"binomial({len(in_band)}/{len(window)})",
+                    "context_snippet": (
+                        f"Exact p in ({_PILE_LO}, {_PILE_HI}]: "
+                        + ", ".join(f"p={x['p']:g}" for x in in_band[:10])
+                    )[:240],
                     "pubpeer_pattern": "stat_phacking_cue",
                 },
             )
@@ -371,6 +377,7 @@ class SpriteLiteDetector:
                     "hi": hi,
                     "scale": scale,
                     "snippet": m.group(0)[:80].replace("\n", " "),
+                    "context_snippet": re.sub(r"\s+", " ", ctx).strip()[:240],
                 }
             )
         # Dedup by rounded triple
@@ -408,6 +415,8 @@ class SpriteLiteDetector:
                             "sd": sd,
                             "n": n,
                             "scale": scale,
+                            "test_statistic": f"M={mean:g}, SD={sd:g} (n={n})",
+                            "context_snippet": str(h.get("context_snippet") or h.get("snippet") or "")[:240],
                         },
                     )
                 )
@@ -464,6 +473,8 @@ class SpriteLiteDetector:
                             "n": n,
                             "max_sd": max_sd,
                             "scale": scale,
+                            "test_statistic": f"M={mean:g}, SD={sd:g} (n={n})",
+                            "context_snippet": str(h.get("context_snippet") or h.get("snippet") or "")[:240],
                             "pubpeer_pattern": "stat_impossible_summary",
                         },
                     )
@@ -709,6 +720,9 @@ class CorrelationMatrixPSDDetector:
                         "weyl_rounding_bound": rounding_bound,
                         "noise_floor": noise_floor,
                         "decimals": dec,
+                        "test_statistic": f"lambda_min = {min_ev:.4g}",
+                        "df": str(n),
+                        "context_snippet": f"Variables: {', '.join(names[:10])}"[:240],
                         "pubpeer_pattern": "stat_impossible_corr_matrix",
                     },
                 )

@@ -167,6 +167,8 @@ def _check_placeholders(
                     "kind": label,
                     "count": len(bs),
                     "sample_block_page": bs[0].page,
+                    "context_snippet": _truncate(re.sub(r"\s+", " ", bs[0].text).strip(), 240),
+                    "matched_items": [label],
                 },
             )
         )
@@ -241,6 +243,8 @@ def _check_chatbot_disclaimer(
                     "phrase": phrase,
                     "count": len(bs),
                     "sample_block_page": bs[0].page,
+                    "context_snippet": _truncate(re.sub(r"\s+", " ", bs[0].text).strip(), 240),
+                    "matched_items": [phrase],
                 },
             )
         )
@@ -279,6 +283,8 @@ def _check_citation_anomaly(
                     "kind": label,
                     "count": len(bs),
                     "sample_block_page": bs[0].page,
+                    "context_snippet": _truncate(re.sub(r"\s+", " ", bs[0].text).strip(), 240),
+                    "matched_items": [label],
                 },
             )
         )
@@ -390,6 +396,11 @@ def _check_duplicate_passage(
                         "cluster_size": len(cluster),
                         "pages": sorted({b.page for b in cluster}),
                         "sample_block_page": cluster[0].page,
+                        "context_snippet": _truncate(re.sub(r"\s+", " ", cluster[0].text).strip(), 240),
+                        "matched_items": [
+                            _truncate(re.sub(r"\s+", " ", b.text).strip(), 160)
+                            for b in cluster[:20]
+                        ],
                     },
                 )
             )
@@ -464,6 +475,8 @@ def _check_duplicate_passage(
                         "repetitions": reps,
                         "span_tokens": span,
                         "sample_block_page": b.page,
+                        "context_snippet": _truncate(re.sub(r"\s+", " ", b.text).strip(), 240),
+                        "matched_items": [_truncate(re.sub(r"\s+", " ", b.text).strip(), 160)],
                     },
                 )
             )
@@ -516,6 +529,8 @@ def _check_kobak_llm_vocab_burst(
                 "total_hits": len(hits),
                 "word_count": word_count,
                 "density_per_1k": round(density, 2),
+                "context_snippet": _truncate(re.sub(r"\s+", " ", full).strip(), 240),
+                "matched_items": distinct[:20],
             },
         )
     ]
@@ -557,6 +572,8 @@ def _check_template_phrase(
                     "kind": reason,
                     "count": len(bs),
                     "sample_block_page": bs[0].page,
+                    "context_snippet": _truncate(re.sub(r"\s+", " ", bs[0].text).strip(), 240),
+                    "matched_items": [reason],
                 },
             )
         )

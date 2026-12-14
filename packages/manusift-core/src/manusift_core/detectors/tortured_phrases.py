@@ -254,11 +254,16 @@ class TorturedPhrasesDetector:
             )
 
         matches: list[dict[str, Any]] = []
+        first_context_snippet = ""
         for page in sorted(page_texts.keys()):
             raw_page_text = "\n".join(page_texts[page])
             norm_text = _normalise_text_for_scan(raw_page_text)
             if _FIRST_WORD_INDEX:
-                for phrase, mstart, _mend in _find_ascii_phrase_matches(norm_text):
+                for phrase, mstart, mend in _find_ascii_phrase_matches(norm_text):
+                    if not first_context_snippet:
+                        first_context_snippet = norm_text[
+                            max(0, mstart - 90) : min(len(norm_text), mend + 90)
+                        ].strip()[:240]
                     matches.append(
                         {
                             "phrase": phrase,
@@ -277,6 +282,10 @@ class TorturedPhrasesDetector:
                     window_norm = (left + " " + right).lower()
                     for phrase, mstart, mend in _find_ascii_phrase_matches(window_norm):
                         if mstart <= hyph_pos < mend:
+                            if not first_context_snippet:
+                                first_context_snippet = window_norm[
+                                    max(0, mstart - 90) : min(len(window_norm), mend + 90)
+                                ].strip()[:240]
                             matches.append(
                                 {
                                     "phrase": phrase,
@@ -289,6 +298,10 @@ class TorturedPhrasesDetector:
             if any("\u4e00" <= ch <= "\u9fff" for ch in norm_text):
                 for pat, phrase, intended in _CJK_PATTERNS:
                     for m in pat.finditer(norm_text):
+                        if not first_context_snippet:
+                            first_context_snippet = norm_text[
+                                max(0, m.start() - 90) : min(len(norm_text), m.end() + 90)
+                            ].strip()[:240]
                         matches.append(
                             {
                                 "phrase": phrase,
@@ -345,6 +358,8 @@ class TorturedPhrasesDetector:
                 "distinct_count": len(distinct),
                 "total_occurrences": total,
                 "phrases": distinct,
+                "context_snippet": first_context_snippet or distinct[0][:240],
+                "matched_items": distinct[:20],
             },
         )
         return DetectorResult(

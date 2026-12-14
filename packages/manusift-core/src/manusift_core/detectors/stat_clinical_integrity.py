@@ -422,6 +422,13 @@ class ClinicalStatIntegrityDetector:
                             "p_combined": round(p_stouffer, 8),
                             "p_fisher_sim": float(f"{p_fisher_sim:.4e}"),
                             "row_pvalues": {lbl: round(p, 5) for lbl, p in row_pvals[:20]},
+                            "decision_error": False,
+                            "test_statistic": f"Z = {z_stouffer:.2f}",
+                            "df": str(k),
+                            "context_snippet": (
+                                f"Table {table.table_id}: {len(arm_cols)} arms, {k} baseline rows, "
+                                f"Stouffer Z={z_stouffer:.2f}"
+                            )[:240],
                         },
                     )
                 )
@@ -452,6 +459,13 @@ class ClinicalStatIntegrityDetector:
                             "p_combined": float(f"{p_stouffer:.4e}"),
                             "p_fisher_diff": float(f"{p_fisher_diff:.4e}"),
                             "row_pvalues": {lbl: round(p, 5) for lbl, p in row_pvals[:20]},
+                            "decision_error": False,
+                            "test_statistic": f"Z = {z_stouffer:.2f}",
+                            "df": str(k),
+                            "context_snippet": (
+                                f"Table {table.table_id}: {len(arm_cols)} arms, {k} baseline rows, "
+                                f"Stouffer Z={z_stouffer:.2f}"
+                            )[:240],
                         },
                     )
                 )
@@ -620,6 +634,8 @@ class ClinicalStatIntegrityDetector:
                         "ci_low": lo,
                         "ci_high": hi,
                         "snippet": snippet,
+                        "context_snippet": snippet[:240],
+                        "test_statistic": f"{metric} = {est_s} (95% CI {lo_s}-{hi_s})",
                     },
                 )
             )
@@ -664,6 +680,8 @@ class ClinicalStatIntegrityDetector:
                                 "ci_high": hi,
                                 "rel_asymmetry": round(rel_asym, 4),
                                 "snippet": snippet,
+                                "context_snippet": snippet[:240],
+                                "test_statistic": f"{metric} = {est_s} (95% CI {lo_s}-{hi_s})",
                             },
                         )
                     )
@@ -728,7 +746,10 @@ class ClinicalStatIntegrityDetector:
                                 "reported_p": p_rep,
                                 "computed_p": round(p_wald_nom, 6),
                                 "decision_reversal": decision_reversal,
+                                "decision_error": bool(decision_reversal),
+                                "test_statistic": f"{metric} = {est_s} (95% CI {lo_s}-{hi_s})",
                                 "snippet": snippet,
+                                "context_snippet": snippet[:240],
                             },
                         )
                     )
@@ -799,6 +820,8 @@ class ClinicalStatIntegrityDetector:
                         "expected": round(expected, 4),
                         "gap_pct": round(gap, 4),
                         "snippet": snippet,
+                        "context_snippet": snippet[:240],
+                        "test_statistic": f"{k}/{n} = {pct_s}%",
                     },
                 )
             )
@@ -915,6 +938,7 @@ class ClinicalStatIntegrityDetector:
                                 "reported": r_val,
                                 "expected": expected_r,
                                 "snippet": snip,
+                                "context_snippet": snip[:240],
                             },
                         )
                     )

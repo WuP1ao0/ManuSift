@@ -608,6 +608,7 @@ def _parse_xlsx_sheet_streaming(
         return [], 0
     headers: list[str] = []
     rows: list[list[str]] = []
+    row_source_numbers: list[int] = []
     header_found = False
     banner_candidate: str | None = None
     synthetic_headers = False
@@ -696,6 +697,7 @@ def _parse_xlsx_sheet_streaming(
             truncated_rows = True
             break
         rows.append(cells)
+        row_source_numbers.append(i + 1)
         max_width = max(max_width, row_w)
         cells_used += max(row_w, max_width)
     if not rows or not any(h.strip() for h in headers):
@@ -737,6 +739,8 @@ def _parse_xlsx_sheet_streaming(
             bbox=None,
             highlighted_cells=[],
             truncation_info=trunc_info,
+            row_source_numbers=row_source_numbers,
+            col_source_offset=0,
         )
     ], cells_used
 
@@ -851,6 +855,7 @@ def _parse_xlsx_sheet(
             break
         headers: list[str] = []
         rows: list[list[str]] = []
+        row_source_numbers: list[int] = []
         highlighted_cells: list[dict[str, object]] = []
         orig_right = int(bb["right"])
         orig_bottom = int(bb["bottom"])
@@ -893,6 +898,7 @@ def _parse_xlsx_sheet(
                         for i in range(len(row_cells))
                     ]
                     rows.append(row_cells)
+                    row_source_numbers.append(r + 1)
                     highlighted_cells.extend(row_highlights)
                 total_used += len(row_cells)
             else:
@@ -902,6 +908,7 @@ def _parse_xlsx_sheet(
                     bb_truncated_rows = True
                     break
                 rows.append(row_cells)
+                row_source_numbers.append(r + 1)
                 highlighted_cells.extend(row_highlights)
                 total_used += len(row_cells)
         if not rows:
@@ -933,6 +940,8 @@ def _parse_xlsx_sheet(
                 },
                 highlighted_cells=highlighted_cells,
                 truncation_info=bb_trunc_info,
+                row_source_numbers=row_source_numbers,
+                col_source_offset=int(bb["left"]),
             )
         )
     return out, total_used
@@ -955,6 +964,7 @@ def _append_sheet_as_one_table(
         return 0
     headers: list[str] = []
     rows: list[list[str]] = []
+    row_source_numbers: list[int] = []
     highlighted_cells: list[dict[str, object]] = []
     header_found = False
     banner_candidate: str | None = None
@@ -1043,6 +1053,9 @@ def _append_sheet_as_one_table(
             if entry is not None:
                 highlighted_cells.append(entry)
         rows.append(cells)
+        row_source_numbers.append(
+            int(getattr(row[0], "row", 0) or (i + 1)) if row else (i + 1)
+        )
         max_width = max(max_width, row_w)
         cells_used += max(row_w, max_width)
     if (
@@ -1114,6 +1127,8 @@ def _append_sheet_as_one_table(
             bbox=bbox,
             highlighted_cells=highlighted_cells,
             truncation_info=trunc_info,
+            row_source_numbers=row_source_numbers,
+            col_source_offset=0,
         )
     )
     return cells_used
@@ -1255,9 +1270,13 @@ def parse_csv(
     synthetic_headers = False
     fig_name = ""
     rows: list[list[str]] = []
+    row_source_numbers: list[int] = []
     max_width = _effective_row_width(headers)
     total_cells = max_width
+    prev_line_num = reader.line_num
     for idx, r in enumerate(reader):
+        row_start_line = prev_line_num + 1
+        prev_line_num = reader.line_num
         if idx > 0 and (idx % 200 == 0) and time.perf_counter() >= deadline:
             deadline_hit = True
             truncated_rows = True
@@ -1286,6 +1305,7 @@ def parse_csv(
             truncated_rows = True
             break
         rows.append(cells)
+        row_source_numbers.append(row_start_line)
         max_width = max(max_width, row_w)
         total_cells += max(row_w, max_width)
     if not rows:
@@ -1318,6 +1338,8 @@ def parse_csv(
             rows=norm_rows,
             fig_name=fig_name,
             truncation_info=trunc_info,
+            row_source_numbers=row_source_numbers,
+            col_source_offset=0,
         )
     ]
 

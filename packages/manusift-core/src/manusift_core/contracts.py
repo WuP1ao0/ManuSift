@@ -317,6 +317,12 @@ class ExtractedTable:
     # rows/cols/sheets/highlights so EvidenceCoverage never endorses silently
     # truncated spreadsheets as full coverage.
     truncation_info: dict[str, Any] = field(default_factory=dict)
+    # 1-based Excel/CSV source row number corresponding to each entry in ``rows``
+    # (empty list for synthetic or PDF-native tables where unknown).
+    row_source_numbers: list[int] = field(default_factory=list)
+    # 0-based column offset of ``headers[0]`` within the source sheet
+    # (0 for single-sheet/CSV tables, ``bbox["left"]`` for multi-fig sub-tables).
+    col_source_offset: int = 0
 
 
 @dataclass(frozen=True)

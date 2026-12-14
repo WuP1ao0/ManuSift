@@ -142,6 +142,17 @@ def _ingest_or_load_cas(
             doc = pickle.loads(ir_path.read_bytes())
             if not isinstance(doc, ParsedDoc):
                 raise TypeError(f"cached IR has unexpected type: {type(doc).__name__}")
+            for tbl in getattr(doc, "tables", None) or []:
+                sk = str(getattr(tbl, "source_kind", "") or "").strip().lower()
+                rows = getattr(tbl, "rows", None) or []
+                if sk in ("xlsx", "csv") and rows:
+                    if (
+                        not hasattr(tbl, "row_source_numbers")
+                        or not hasattr(tbl, "col_source_offset")
+                        or not isinstance(tbl.row_source_numbers, (list, tuple))
+                        or len(tbl.row_source_numbers) != len(rows)
+                    ):
+                        raise ValueError("stale_ir_missing_row_source_numbers")
             raw_map = json.loads(art_idx_path.read_text(encoding="utf-8"))
             if not isinstance(raw_map, dict):
                 raise TypeError("artifacts index must be a mapping")
@@ -502,6 +513,9 @@ def cmd_table_slice(args: argparse.Namespace) -> None:
     offset = max(0, int(args.offset))
     limit = max(1, min(int(args.limit), 500))
     sliced = [[str(c) if c is not None else "" for c in row] for row in all_rows[offset : offset + limit]]
+    raw_row_nums = getattr(target, "row_source_numbers", None) or []
+    sliced_row_nums = [int(x) for x in raw_row_nums[offset : offset + limit]]
+    col_offset = int(getattr(target, "col_source_offset", 0) or 0)
 
     tbl_title, tbl_source = _table_display_meta(target, fallback_source="")
     resp = TableSliceResponse(
@@ -514,6 +528,8 @@ def cmd_table_slice(args: argparse.Namespace) -> None:
         total_rows=len(all_rows),
         offset=offset,
         limit=limit,
+        row_source_numbers=sliced_row_nums,
+        col_source_offset=col_offset,
     )
     _atomic_write_text(Path(args.result_out), resp.model_dump_json(indent=2))
 

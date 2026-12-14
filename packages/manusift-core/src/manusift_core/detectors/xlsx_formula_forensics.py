@@ -29,7 +29,15 @@ from typing import Any
 from openpyxl.utils import column_index_from_string, get_column_letter
 
 from ..contracts import Finding, ParsedDoc, Severity
+from ..table_coords import (
+    MAX_ANNOTATED_ROWS,
+    MAX_CELL_HIGHLIGHTS,
+    cell_text,
+    make_cell_highlight,
+    resolve_a1_to_table_coord,
+)
 from .base import DetectorResult
+from .table_stats import _format_table_label
 
 
 MAX_WORKSHEETS_PER_WORKBOOK = 12
@@ -834,6 +842,127 @@ class _SimpleExcelEvaluator:
         raise _EvalError(f"unhandled {fn}")
 
 
+def _match_sheet_table_unique(
+    tables: list[Any],
+    *,
+    file_name: str,
+    sheet_name: str | None = None,
+) -> tuple[str, Any] | None:
+    """Return ``(table_id, table)`` if ``(file_name, sheet_name)`` uniquely matches a table."""
+    want_base = file_name.strip().replace("\\", "/").rsplit("/", 1)[-1].lower()
+    want_sheet = (sheet_name or "").strip().lower()
+    matches: list[tuple[str, Any]] = []
+    for tbl in tables:
+        tid = str(getattr(tbl, "table_id", "") or "").strip()
+        if not tid:
+            continue
+        sp = str(getattr(tbl, "source_path", "") or "").strip().replace("\\", "/")
+        t_base = sp.rsplit("/", 1)[-1].lower() if sp else ""
+        if want_base and t_base != want_base:
+            continue
+        if want_sheet:
+            t_sheet = str(getattr(tbl, "sheet_name", "") or "").strip().lower()
+            if t_sheet != want_sheet:
+                continue
+        matches.append((tid, tbl))
+    uniq_ids = {tid for tid, _t in matches}
+    if len(uniq_ids) == 1 and matches:
+        return matches[0]
+    return None
+
+
+def _resolve_xlsx_cells_coords(
+    doc: ParsedDoc,
+    *,
+    file_name: str,
+    sheet_name: str | None,
+    cell_refs: list[str],
+    note: str,
+    formula_detail: str | None = None,
+    fallback_values: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Resolve one or more Excel A1 cell refs to standardized table coordinate fields."""
+    tables = list(getattr(doc, "tables", None) or [])
+    table_by_id: dict[str, tuple[int, Any]] = {}
+    for idx, tbl in enumerate(tables):
+        tid = str(getattr(tbl, "table_id", "") or "").strip()
+        if tid and tid not in table_by_id:
+            table_by_id[tid] = (idx, tbl)
+
+    resolved_entries: list[tuple[str, int, Any, int, int, str]] = []
+    for c_ref in cell_refs:
+        hit = resolve_a1_to_table_coord(
+            tables,
+            file_name=file_name,
+            sheet_name=sheet_name,
+            cell_ref=c_ref,
+        )
+        if hit is None:
+            continue
+        tid, r_idx, c_idx = hit
+        if tid in table_by_id:
+            t_idx, tbl = table_by_id[tid]
+            resolved_entries.append((tid, t_idx, tbl, r_idx, c_idx, c_ref))
+
+    out: dict[str, Any] = {}
+    if formula_detail is not None:
+        out["formula_detail"] = formula_detail
+
+    if not resolved_entries:
+        uniq = _match_sheet_table_unique(
+            tables, file_name=file_name, sheet_name=sheet_name
+        )
+        if uniq is not None:
+            tid, tbl = uniq
+            out["left_table_id"] = tid
+            out["annotation_left_table"] = _format_table_label(
+                tbl, table_by_id[tid][0] if tid in table_by_id else 0
+            )
+        return out
+
+    first_tid, first_t_idx, first_tbl, _first_r, first_c, _first_ref = resolved_entries[0]
+    out["left_table_id"] = first_tid
+    out["annotation_left_table"] = _format_table_label(first_tbl, first_t_idx)
+    out["left_col_idx"] = first_c
+    headers = getattr(first_tbl, "headers", None) or []
+    if 0 <= first_c < len(headers):
+        hdr_txt = str(headers[first_c] or "").strip()
+        if hdr_txt:
+            out["left_column"] = hdr_txt
+
+    unique_rows: list[int] = []
+    seen_rows: set[int] = set()
+    for tid, _t_idx, _tbl, r_idx, _c_idx, _c_ref in resolved_entries:
+        if tid == first_tid and r_idx not in seen_rows:
+            seen_rows.add(r_idx)
+            unique_rows.append(r_idx)
+    row_indices = unique_rows[:MAX_ANNOTATED_ROWS]
+    out["row_indices"] = row_indices
+    out["first_row_idx"] = row_indices[0] if row_indices else None
+    out["total_matched_rows"] = len(unique_rows)
+
+    fb = fallback_values or {}
+    highlights: list[dict[str, Any]] = []
+    for tid, _t_idx, tbl, r_idx, c_idx, c_ref in resolved_entries[:MAX_CELL_HIGHLIGHTS]:
+        val = cell_text(tbl, r_idx, c_idx)
+        if val is None and c_ref in fb:
+            val = fb[c_ref]
+        highlights.append(
+            make_cell_highlight(
+                table=tbl,
+                table_id=tid,
+                row_idx=r_idx,
+                col_idx=c_idx,
+                role="formula",
+                cell_ref=c_ref,
+                value=val,
+                note=note,
+            )
+        )
+    out["cell_highlights"] = highlights
+    return out
+
+
 class XlsxFormulaAndXmlDetector:
     """Offline Excel formula, calcChain.xml, hidden-layer, and raw-vs-PDF forensics."""
 
@@ -1061,6 +1190,19 @@ class XlsxFormulaAndXmlDetector:
                     or (formula_frac >= 0.85 and total_num >= 6 and len(l_cells) <= 2)
                 )
                 sev: Severity = "high" if is_high else "medium"
+                nearest_r = min(col_formula_rows, key=lambda rr: abs(rr - r))
+                sibling_formula = col_formula_rows[nearest_r]
+                coord_fields = _resolve_xlsx_cells_coords(
+                    doc,
+                    file_name=fname,
+                    sheet_name=sheet_name,
+                    cell_refs=[coord],
+                    note="hardcoded literal in formula col",
+                    formula_detail=(
+                        f"literal {lit_val:g} overrides column formula {sibling_formula}"
+                    ),
+                    fallback_values={coord: f"{lit_val:g}"},
+                )
                 findings.append(
                     Finding.make(
                         trace_id=doc.trace_id,
@@ -1084,6 +1226,7 @@ class XlsxFormulaAndXmlDetector:
                             "total_numeric": total_num,
                             "formula_density": round(formula_frac, 4),
                             "contiguous_pattern_run": contig_run,
+                            **coord_fields,
                         },
                     )
                 )
@@ -1134,6 +1277,19 @@ class XlsxFormulaAndXmlDetector:
                     or (formula_frac >= 0.85 and total_num >= 6 and len(l_cells_r) <= 2)
                 )
                 sev_r: Severity = "high" if is_high else "medium"
+                nearest_c = min(row_formula_cols, key=lambda cc: abs(cc - c))
+                sibling_formula_r = row_formula_cols[nearest_c]
+                coord_fields_r = _resolve_xlsx_cells_coords(
+                    doc,
+                    file_name=fname,
+                    sheet_name=sheet_name,
+                    cell_refs=[coord],
+                    note="hardcoded literal in formula row",
+                    formula_detail=(
+                        f"literal {lit_val:g} overrides row formula {sibling_formula_r}"
+                    ),
+                    fallback_values={coord: f"{lit_val:g}"},
+                )
                 findings.append(
                     Finding.make(
                         trace_id=doc.trace_id,
@@ -1158,6 +1314,7 @@ class XlsxFormulaAndXmlDetector:
                             "total_numeric": total_num,
                             "formula_density": round(formula_frac, 4),
                             "contiguous_pattern_run": contig_run,
+                            **coord_fields_r,
                         },
                     )
                 )
@@ -1266,6 +1423,18 @@ class XlsxFormulaAndXmlDetector:
             formula = info["formula"]
 
             if info["is_rng"]:
+                val_rng = sheet.values.get((r, c))
+                coord_fields_rng = _resolve_xlsx_cells_coords(
+                    doc,
+                    file_name=fname,
+                    sheet_name=sheet_name,
+                    cell_refs=[coord],
+                    note="volatile RNG formula",
+                    formula_detail=formula,
+                    fallback_values=(
+                        {coord: str(val_rng)} if val_rng is not None else None
+                    ),
+                )
                 findings.append(
                     Finding.make(
                         trace_id=doc.trace_id,
@@ -1282,6 +1451,7 @@ class XlsxFormulaAndXmlDetector:
                             "cell": coord,
                             "formula": formula,
                             "reason": "rng_formula",
+                            **coord_fields_rng,
                         },
                     )
                 )
@@ -1382,6 +1552,16 @@ class XlsxFormulaAndXmlDetector:
                 continue
 
             has_agg = bool(info["has_agg"])
+            val_ff = sheet.values.get((r, c))
+            coord_fields_ff = _resolve_xlsx_cells_coords(
+                doc,
+                file_name=fname,
+                sheet_name=sheet_name,
+                cell_refs=[coord],
+                note=f"rogue constant {op}{num:g}",
+                formula_detail=formula,
+                fallback_values={coord: str(val_ff)} if val_ff is not None else None,
+            )
             findings.append(
                 Finding.make(
                     trace_id=doc.trace_id,
@@ -1408,6 +1588,7 @@ class XlsxFormulaAndXmlDetector:
                         "clean_row_siblings": clean_row,
                         "same_col_constant_count": same_col,
                         "same_row_constant_count": same_row,
+                        **coord_fields_ff,
                     },
                 )
             )
@@ -1419,6 +1600,14 @@ class XlsxFormulaAndXmlDetector:
             col_letter = get_column_letter(c)
             op = first["op"]
             num = first["num"]
+            coord_fields_grp = _resolve_xlsx_cells_coords(
+                doc,
+                file_name=fname,
+                sheet_name=sheet_name,
+                cell_refs=cells_list,
+                note=f"rogue constant {op}{num:g}",
+                formula_detail=first["formula"],
+            )
             findings.append(
                 Finding.make(
                     trace_id=doc.trace_id,
@@ -1450,6 +1639,7 @@ class XlsxFormulaAndXmlDetector:
                         "clean_row_siblings": first["clean_row"],
                         "same_col_constant_count": first["same_col"],
                         "same_row_constant_count": first["same_row"],
+                        **coord_fields_grp,
                     },
                 )
             )
@@ -1490,6 +1680,15 @@ class XlsxFormulaAndXmlDetector:
             rel_diff = abs_diff / max(abs(computed), abs(cached), 1e-12)
             if rel_diff > 1e-3 and abs_diff > 1e-5:
                 coord = f"{get_column_letter(c)}{r}"
+                coord_fields_ev = _resolve_xlsx_cells_coords(
+                    doc,
+                    file_name=fname,
+                    sheet_name=sheet_name,
+                    cell_refs=[coord],
+                    note="cached!=recomputed",
+                    formula_detail=f"{vf} -> recomputed {computed:g} vs cached {cached:g}",
+                    fallback_values={coord: f"{cached:g}"},
+                )
                 findings.append(
                     Finding.make(
                         trace_id=doc.trace_id,
@@ -1511,6 +1710,7 @@ class XlsxFormulaAndXmlDetector:
                             "cached_value": cached,
                             "computed_value": round(computed, 8),
                             "rel_diff": round(rel_diff, 6),
+                            **coord_fields_ev,
                         },
                     )
                 )
@@ -1619,6 +1819,17 @@ class XlsxFormulaAndXmlDetector:
                                 sev_cc: Severity = (
                                     "medium" if (max_jump >= 8 or len(jumped) <= 2) else "low"
                                 )
+                                coord_fields_cc = _resolve_xlsx_cells_coords(
+                                    doc,
+                                    file_name=fname,
+                                    sheet_name=sname,
+                                    cell_refs=jumped_refs,
+                                    note="calcChain edit-order jump",
+                                    formula_detail=(
+                                        f"calcChain jump up to {max_jump} positions "
+                                        f"across {m_len} cells ({', '.join(jumped_refs)})"
+                                    ),
+                                )
                                 findings.append(
                                     Finding.make(
                                         trace_id=doc.trace_id,
@@ -1645,6 +1856,7 @@ class XlsxFormulaAndXmlDetector:
                                             "max_jump": max_jump,
                                             "series_len": m_len,
                                             "monotonicity": round(max(mono_frac, in_place_frac), 4),
+                                            **coord_fields_cc,
                                         },
                                     )
                                 )
@@ -1662,6 +1874,13 @@ class XlsxFormulaAndXmlDetector:
                                 if _local_tag(elem.tag) == "text" and (elem.text or "").strip():
                                     txt = elem.text.strip()
                                     is_manip = bool(_COMMENT_MANIP_RE.search(txt))
+                                    uniq_tc = _match_sheet_table_unique(
+                                        list(getattr(doc, "tables", None) or []),
+                                        file_name=fname,
+                                    )
+                                    tc_extra: dict[str, Any] = {}
+                                    if uniq_tc is not None:
+                                        tc_extra["left_table_id"] = uniq_tc[0]
                                     findings.append(
                                         Finding.make(
                                             trace_id=doc.trace_id,
@@ -1680,6 +1899,7 @@ class XlsxFormulaAndXmlDetector:
                                                 "file": fname,
                                                 "comment": txt[:240],
                                                 "manipulation_keyword": is_manip,
+                                                **tc_extra,
                                             },
                                         )
                                     )
@@ -1704,6 +1924,15 @@ class XlsxFormulaAndXmlDetector:
             num_count = sum(1 for v in sheet.values.values() if _is_numeric_value(v))
             if num_count >= 3:
                 sev: Severity = "high" if state == "veryHidden" else "medium"
+                uniq_hw = _match_sheet_table_unique(
+                    list(getattr(doc, "tables", None) or []),
+                    file_name=fname,
+                    sheet_name=sheet_name,
+                )
+                hw_extra: dict[str, Any] = {}
+                if uniq_hw is not None:
+                    hw_extra["left_table_id"] = uniq_hw[0]
+                    hw_extra["annotation_left_table"] = _format_table_label(uniq_hw[1], 0)
                 findings.append(
                     Finding.make(
                         trace_id=doc.trace_id,
@@ -1722,6 +1951,7 @@ class XlsxFormulaAndXmlDetector:
                             "sheet": sheet_name,
                             "sheet_state": state,
                             "numeric_cells": num_count,
+                            **hw_extra,
                         },
                     )
                 )
@@ -1734,6 +1964,21 @@ class XlsxFormulaAndXmlDetector:
             }
             if rows_with_num:
                 hidden_rows_with_num = sorted(rows_with_num)
+                hr_refs: list[str] = []
+                for hr in hidden_rows_with_num[:MAX_CELL_HIGHLIGHTS]:
+                    cols_in_hr = sorted(
+                        c for (rr, c), v in sheet.values.items()
+                        if rr == hr and _is_numeric_value(v)
+                    )
+                    if cols_in_hr:
+                        hr_refs.append(f"{get_column_letter(cols_in_hr[0])}{hr}")
+                hr_coords = _resolve_xlsx_cells_coords(
+                    doc,
+                    file_name=fname,
+                    sheet_name=sheet_name,
+                    cell_refs=hr_refs,
+                    note="hidden row with numeric data",
+                )
                 findings.append(
                     Finding.make(
                         trace_id=doc.trace_id,
@@ -1751,6 +1996,7 @@ class XlsxFormulaAndXmlDetector:
                             "file": fname,
                             "sheet": sheet_name,
                             "hidden_rows": hidden_rows_with_num[:50],
+                            **hr_coords,
                         },
                     )
                 )
@@ -1762,6 +2008,19 @@ class XlsxFormulaAndXmlDetector:
             }
             if cols_with_num:
                 hidden_cols_with_num = [get_column_letter(ci) for ci in sorted(cols_with_num)]
+                hc_refs: list[str] = []
+                for (rr, cc), v in sorted(sheet.values.items()):
+                    if cc in cols_with_num and _is_numeric_value(v):
+                        hc_refs.append(f"{get_column_letter(cc)}{rr}")
+                        if len(hc_refs) >= MAX_CELL_HIGHLIGHTS:
+                            break
+                hc_coords = _resolve_xlsx_cells_coords(
+                    doc,
+                    file_name=fname,
+                    sheet_name=sheet_name,
+                    cell_refs=hc_refs,
+                    note="hidden column with numeric data",
+                )
                 findings.append(
                     Finding.make(
                         trace_id=doc.trace_id,
@@ -1779,6 +2038,7 @@ class XlsxFormulaAndXmlDetector:
                             "file": fname,
                             "sheet": sheet_name,
                             "hidden_columns": hidden_cols_with_num[:50],
+                            **hc_coords,
                         },
                     )
                 )
@@ -1799,6 +2059,16 @@ class XlsxFormulaAndXmlDetector:
                 continue
             coord = f"{get_column_letter(c)}{r}"
             is_manip = bool(_COMMENT_MANIP_RE.search(txt))
+            val_cm = sheet.values.get((r, c))
+            coord_fields_cm = _resolve_xlsx_cells_coords(
+                doc,
+                file_name=fname,
+                sheet_name=sheet_name,
+                cell_refs=[coord],
+                note="manipulative cell comment" if is_manip else "cell comment",
+                formula_detail=f"comment: {txt[:160]}",
+                fallback_values={coord: str(val_cm)} if val_cm is not None else None,
+            )
             findings.append(
                 Finding.make(
                     trace_id=doc.trace_id,
@@ -1819,6 +2089,7 @@ class XlsxFormulaAndXmlDetector:
                         "cell": coord,
                         "comment": txt[:240],
                         "manipulation_keyword": is_manip,
+                        **coord_fields_cm,
                     },
                 )
             )
@@ -1932,6 +2203,49 @@ class XlsxFormulaAndXmlDetector:
                     if mean_bad or sd_bad:
                         # PDF table extraction rounding, unit conversions, and partial sheet
                         # matching routinely disagree with raw replicate means -> cap at medium.
+                        pdf_tid = str(getattr(table, "table_id", "") or "").strip() or None
+                        pdf_col_hdr = (
+                            headers[c_idx]
+                            if c_idx < len(headers) and headers[c_idx]
+                            else None
+                        )
+                        raw_pdf_cmp: dict[str, Any] = {
+                            "kind": "table_relation",
+                            "check": "raw_replicate_vs_pdf_summary",
+                            "page": page_0idx,
+                            "file": matched_group["file"],
+                            "sheet": matched_group["sheet"],
+                            "label": matched_group["label"],
+                            "n": matched_group["n"],
+                            "reported_mean": rep_mean,
+                            "recomputed_mean": round(exp_mean, 6),
+                            "reported_sd": rep_sd,
+                            "recomputed_sd": round(matched_group["sd_s"], 6),
+                            "recomputed_sem": round(matched_group["sem"], 6),
+                            "annotation_left_table": loc,
+                            "left_table_id": pdf_tid,
+                            "left_col_idx": c_idx,
+                            "row_indices": [r_idx],
+                            "first_row_idx": r_idx,
+                            "total_matched_rows": 1,
+                            "formula_detail": (
+                                f"Excel Mean={exp_mean:.4g}, SD={matched_group['sd_s']:.4g} "
+                                f"vs PDF {m_str} ± {s_str}"
+                            ),
+                            "cell_highlights": [
+                                make_cell_highlight(
+                                    table=table,
+                                    table_id=pdf_tid,
+                                    row_idx=r_idx,
+                                    col_idx=c_idx,
+                                    role="formula",
+                                    value=cell,
+                                    note="disagrees with raw Excel replicates",
+                                )
+                            ],
+                        }
+                        if pdf_col_hdr:
+                            raw_pdf_cmp["left_column"] = pdf_col_hdr
                         findings.append(
                             Finding.make(
                                 trace_id=doc.trace_id,
@@ -1949,20 +2263,7 @@ class XlsxFormulaAndXmlDetector:
                                     f"reports {m_str} ± {s_str}."
                                 ),
                                 location=loc,
-                                raw={
-                                    "kind": "table_relation",
-                                    "check": "raw_replicate_vs_pdf_summary",
-                                    "page": page_0idx,
-                                    "file": matched_group["file"],
-                                    "sheet": matched_group["sheet"],
-                                    "label": matched_group["label"],
-                                    "n": matched_group["n"],
-                                    "reported_mean": rep_mean,
-                                    "recomputed_mean": round(exp_mean, 6),
-                                    "reported_sd": rep_sd,
-                                    "recomputed_sd": round(matched_group["sd_s"], 6),
-                                    "recomputed_sem": round(matched_group["sem"], 6),
-                                },
+                                raw=raw_pdf_cmp,
                             )
                         )
         return findings

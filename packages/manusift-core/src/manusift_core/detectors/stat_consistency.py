@@ -341,6 +341,7 @@ class GrimTestDetector:
                         [0.0] * n, v, decimals
                     ):
                         continue
+                    row_snip = " | ".join(str(c or "").strip() for c in row if str(c or "").strip())[:240]
                     grim_payload = {
                         "check": "grim_mean",
                         "table": t_idx + 1,
@@ -354,6 +355,8 @@ class GrimTestDetector:
                         "decimals": decimals,
                         "expected_product": v * n,
                         "expected": round(v * n) / n,
+                        "test_statistic": f"Mean = {cell} (N={n})",
+                        "context_snippet": row_snip,
                     }
                     findings.append(
                         Finding.make(
@@ -501,6 +504,7 @@ class GrimTestDetector:
                             continue
                         expected_count = v * n
                         expected_val = round(expected_count) / n
+                    row_snip_s = " | ".join(str(c or "").strip() for c in row if str(c or "").strip())[:240]
                     sens_payload = {
                         "check": "grim_sensitive",
                         "table": t_idx + 1,
@@ -515,6 +519,8 @@ class GrimTestDetector:
                         "expected_product": expected_count,
                         "implied_count": expected_count,
                         "expected": expected_val,
+                        "test_statistic": f"{cell_raw} (N={n})",
+                        "context_snippet": row_snip_s,
                     }
                     is_text_stat = getattr(table, "source_kind", "") == "pdf_text_stat"
                     findings.append(
@@ -652,6 +658,7 @@ class GrimTestDetector:
             )
             if res["consistent"]:
                 continue
+            row_snip_d = " | ".join(str(c or "").strip() for c in row if str(c or "").strip())[:240]
             debit_payload = {
                 "check": "debit",
                 "table": t_idx + 1,
@@ -667,6 +674,8 @@ class GrimTestDetector:
                 "expected": res["expected_sd"],
                 "delta": res["delta"],
                 "tol": res["tol"],
+                "test_statistic": f"SD = {s_cell} (p={p_cell_raw}, N={n})",
+                "context_snippet": row_snip_d,
             }
             out.append(
                 Finding.make(
@@ -772,6 +781,7 @@ class GrimTestDetector:
                     if exceeds_bound
                     else "fails exact analytic GRIMMER integer-variance/parity test"
                 )
+                row_snip_g = " | ".join(str(c or "").strip() for c in row if str(c or "").strip())[:240]
                 grimmer_payload = {
                     "check": check_name,
                     "table": t_idx + 1,
@@ -788,6 +798,8 @@ class GrimTestDetector:
                     "scale_hi": hi_b,
                     "sd_max": bound,
                     "expected": bound,
+                    "test_statistic": f"M={m_cell}, SD={s_cell} (N={n})",
+                    "context_snippet": row_snip_g,
                 }
                 out.append(
                     Finding.make(
@@ -1261,6 +1273,7 @@ class PercentDivisibilityDetector:
                             continue
                         expected = pct * n / 100.0
                         expected_rep = round(expected) * 100.0 / n
+                    row_snip_p = " | ".join(str(c or "").strip() for c in row if str(c or "").strip())[:240]
                     pct_payload = {
                         "check": "percent_divisibility",
                         "table": t_idx + 1,
@@ -1275,6 +1288,8 @@ class PercentDivisibilityDetector:
                         "expected_count": expected,
                         "implied_count": expected,
                         "expected": expected_rep,
+                        "test_statistic": f"{pct}% (N={n})",
+                        "context_snippet": row_snip_p,
                     }
                     findings.append(
                         Finding.make(
@@ -1510,6 +1525,12 @@ class PValueConsistencyDetector:
         # rounding-interval decision, with operator-aware exact recomputation)
         from ..stats_algo import extract_statcheck_hits
 
+        norm_text_for_ctx = (
+            text.replace("−", "-")
+            .replace("–", "-")
+            .replace("≤", "<")
+            .replace("≥", ">")
+        )
         for hit in extract_statcheck_hits(text):
             if not hit.get("inconsistent"):
                 continue
@@ -1521,15 +1542,50 @@ class PValueConsistencyDetector:
                     "decision error: significance reverses at alpha=.05"
                 )
             suffix = f" ({'; '.join(flags)})" if flags else ""
+            stat_name = str(hit.get("stat") or "")
+            stat_val = hit.get("value")
+            stat_op = str(hit.get("stat_op") or "=")
+            df_str = ""
+            if hit.get("df1") is not None and hit.get("df2") is not None:
+                df_str = f"{float(hit['df1']):g}, {float(hit['df2']):g}"
+            elif hit.get("df") is not None:
+                try:
+                    df_str = f"{float(hit['df']):g}"
+                except (TypeError, ValueError):
+                    df_str = str(hit["df"])
+            val_fmt = (
+                f"{float(stat_val):g}"
+                if isinstance(stat_val, (int, float))
+                else str(stat_val)
+            )
+            test_stat_str = (
+                f"{stat_name}({df_str}) {stat_op} {val_fmt}"
+                if df_str
+                else f"{stat_name} {stat_op} {val_fmt}"
+            )
+            span_str = str(hit.get("span") or "")
+            pos = norm_text_for_ctx.find(span_str) if span_str else -1
+            if pos >= 0:
+                raw_ctx = norm_text_for_ctx[
+                    max(0, pos - 90) : min(len(norm_text_for_ctx), pos + len(span_str) + 90)
+                ]
+                ctx_snip = re.sub(r"\s+", " ", raw_ctx).strip()[:240]
+            else:
+                ctx_snip = re.sub(r"\s+", " ", span_str).strip()[:240]
             stat_payload = {
                 **{k: hit[k] for k in hit if k != "span"},
                 "test": hit.get("stat"),
                 "reported_p": hit.get("p_reported"),
                 "computed_p": hit.get("p_computed"),
-                "match": str(hit.get("span") or "")[:120],
+                "match": span_str[:120],
+                "decision_error": bool(hit.get("decision_error", False)),
+                "test_statistic": test_stat_str,
+                "context_snippet": ctx_snip,
                 "method": "statcheck_t_F_chi2_z_r",
                 "source": "Nuijten et al. statcheck-compatible",
             }
+            if df_str:
+                stat_payload["df"] = df_str
             findings.append(
                 Finding.make(
                     trace_id=doc.trace_id,
@@ -1635,6 +1691,10 @@ class PValueConsistencyDetector:
                     "coarse screen, wide tolerance"
                 ),
             }
+            tp_dec_err = (first_inc["p_reported"] < 0.05) != (
+                first_inc["p_recomputed"] < 0.05
+            )
+            tp_ctx = " | ".join(first_inc.get("row") or [])[:240]
             tp_raw = {
                 "check": "table_tp_pairs",
                 "test": "t",
@@ -1644,6 +1704,9 @@ class PValueConsistencyDetector:
                 "computed_p": first_inc["p_recomputed"],
                 "t": first_inc["t"],
                 "delta": first_inc["delta"],
+                "decision_error": bool(tp_dec_err),
+                "test_statistic": f"t = {first_inc['t']:g}",
+                "context_snippet": tp_ctx,
                 "method": "normal_approx_two_tailed",
             }
             out.append(
@@ -1882,6 +1945,9 @@ def _scan_summary_stat_blocks_impl(self, doc: ParsedDoc) -> list[Finding]:
                             "t_welch": round(t_welch, 3),
                             "t_pooled": round(t_pooled, 3),
                             "delta": round(delta, 3),
+                            "df": str(df_pool),
+                            "test_statistic": f"t({df_pool}) = {blk['t']:g}",
+                            "decision_error": False,
                         })
             # ---- one-way ANOVA F (k>=2) vs reported F ----
             if blk["f"] is not None:
@@ -1893,6 +1959,7 @@ def _scan_summary_stat_blocks_impl(self, doc: ParsedDoc) -> list[Finding]:
                     if ssw > 0:
                         f_re = (ssb / (k - 1)) / (ssw / (n_tot - k))
                         delta_f = abs(f_re - blk["f"])
+                        df_f_str = f"{k - 1}, {n_tot - k}"
                         if delta_f > 0.35 * max(1.0, abs(blk["f"])):
                             mismatches.append({
                                 "kind": "anova_f",
@@ -1900,6 +1967,9 @@ def _scan_summary_stat_blocks_impl(self, doc: ParsedDoc) -> list[Finding]:
                                 "reported": blk["f"],
                                 "recomputed": round(f_re, 3),
                                 "delta": round(delta_f, 3),
+                                "df": df_f_str,
+                                "test_statistic": f"F({df_f_str}) = {blk['f']:g}",
+                                "decision_error": False,
                             })
                         # ---- F -> p ----
                         if blk["p"] is not None:
@@ -1912,6 +1982,9 @@ def _scan_summary_stat_blocks_impl(self, doc: ParsedDoc) -> list[Finding]:
                                     "reported": blk["p"],
                                     "recomputed": round(p_re, 4),
                                     "delta": round(delta_p, 4),
+                                    "df": df_f_str,
+                                    "test_statistic": f"F({df_f_str}) = {blk['f']:g}, p = {blk['p']:g}",
+                                    "decision_error": bool((blk["p"] < 0.05) != (p_re < 0.05)),
                                 })
         if not mismatches:
             continue
@@ -1929,6 +2002,10 @@ def _scan_summary_stat_blocks_impl(self, doc: ParsedDoc) -> list[Finding]:
             "method": "summary_stat_recompute",
             "tolerances": {"welch_t": 0.35, "anova_f": "0.35rel", "f_to_p": 0.15},
         }
+        mm_ctx = (
+            f"{first_mm['variable']}: {first_mm.get('test_statistic', first_mm['kind'])} "
+            f"(recomputed {first_mm['recomputed']})"
+        )[:240]
         mm_raw = {
             "check": "summary_stat_recompute",
             "kind": first_mm["kind"],
@@ -1938,7 +2015,12 @@ def _scan_summary_stat_blocks_impl(self, doc: ParsedDoc) -> list[Finding]:
             "expected": first_mm["recomputed"],
             "delta": first_mm["delta"],
             "mismatch_count": len(mismatches),
+            "decision_error": bool(first_mm.get("decision_error", False)),
+            "test_statistic": str(first_mm.get("test_statistic") or ""),
+            "context_snippet": mm_ctx,
         }
+        if first_mm.get("df"):
+            mm_raw["df"] = str(first_mm["df"])
         out.append(
             Finding.make(
                 trace_id=doc.trace_id,

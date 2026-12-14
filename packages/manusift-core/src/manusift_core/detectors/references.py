@@ -548,6 +548,10 @@ class ReferenceFormatAnomalyDetector:
                                 "reference_count": len(refs),
                             }
                         ),
+                        raw={
+                            "context_snippet": re.sub(r"\s+", " ", refs[0]).strip()[:240],
+                            "matched_items": sorted(real)[:20],
+                        },
                     )
                 )
 
@@ -571,6 +575,10 @@ class ReferenceFormatAnomalyDetector:
                             "examples": bad_dois[:10],
                         }
                     ),
+                    raw={
+                        "context_snippet": str(bad_dois[0])[:240],
+                        "matched_items": [str(x)[:160] for x in bad_dois[:20]],
+                    },
                 )
             )
 
@@ -594,6 +602,10 @@ class ReferenceFormatAnomalyDetector:
                             "examples": bad_years[:10],
                         }
                     ),
+                    raw={
+                        "context_snippet": str(bad_years[0])[:240],
+                        "matched_items": [str(x)[:160] for x in bad_years[:20]],
+                    },
                 )
             )
 
@@ -617,6 +629,10 @@ class ReferenceFormatAnomalyDetector:
                             "examples": bad_pages[:10],
                         }
                     ),
+                    raw={
+                        "context_snippet": str(bad_pages[0])[:240],
+                        "matched_items": [str(x)[:160] for x in bad_pages[:20]],
+                    },
                 )
             )
 
@@ -630,11 +646,14 @@ class ReferenceFormatAnomalyDetector:
                 )
                 matched_refs = 0
                 matched_names: Counter[str] = Counter()
+                first_matched_ref = ""
                 for r in refs:
                     # Check the author segment (first 180 chars of the reference).
                     hits = surname_pat.findall(r[:180])
                     if hits:
                         matched_refs += 1
+                        if not first_matched_ref:
+                            first_matched_ref = r
                         for h in set(w.lower() for w in hits):
                             matched_names[h] += 1
                 ratio = matched_refs / len(refs)
@@ -659,6 +678,12 @@ class ReferenceFormatAnomalyDetector:
                                     "matched_surnames": dict(matched_names.most_common(10)),
                                 }
                             ),
+                            raw={
+                                "context_snippet": re.sub(r"\s+", " ", first_matched_ref).strip()[:240],
+                                "matched_items": [
+                                    name for name, _cnt in matched_names.most_common(20)
+                                ],
+                            },
                         )
                     )
 
@@ -752,6 +777,13 @@ class DuplicateReferenceDetector:
                                     "ref_b": other[:200],
                                 }
                             ),
+                            raw={
+                                "context_snippet": re.sub(r"\s+", " ", base).strip()[:240],
+                                "matched_items": [
+                                    re.sub(r"\s+", " ", base).strip()[:160],
+                                    re.sub(r"\s+", " ", other).strip()[:160],
+                                ],
+                            },
                         )
                     )
                     emitted_conflict = True
@@ -781,6 +813,13 @@ class DuplicateReferenceDetector:
                                     "ref_b": other[:200],
                                 }
                             ),
+                            raw={
+                                "context_snippet": re.sub(r"\s+", " ", base).strip()[:240],
+                                "matched_items": [
+                                    re.sub(r"\s+", " ", r_txt).strip()[:160]
+                                    for _idx, r_txt in group[:20]
+                                ],
+                            },
                         )
                     )
 
@@ -819,6 +858,13 @@ class DuplicateReferenceDetector:
                             "ref_b": r1[:200],
                         }
                     ),
+                    raw={
+                        "context_snippet": re.sub(r"\s+", " ", r0).strip()[:240],
+                        "matched_items": [
+                            re.sub(r"\s+", " ", r_txt).strip()[:160]
+                            for _idx, r_txt in group[:20]
+                        ],
+                    },
                 )
             )
 

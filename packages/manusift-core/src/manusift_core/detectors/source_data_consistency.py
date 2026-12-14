@@ -28,7 +28,13 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from ..contracts import Finding, ParsedDoc
+from ..table_coords import (
+    MAX_ANNOTATED_ROWS,
+    MAX_CELL_HIGHLIGHTS,
+    make_cell_highlight,
+)
 from .base import DetectorResult
+from .table_stats import _format_table_label
 
 # Giant-workbook indexing & latency budgets for Source Data consistency checks.
 MAX_SRC_NUMBERS_PER_WORKBOOK = 25_000
@@ -365,6 +371,166 @@ def _any_table_truncated(
     return False
 
 
+def _build_si_table_coords(
+    table: Any,
+    t_index: int,
+    *,
+    reference_nums: list[float],
+    prefer_missing: bool = True,
+    matched_note: str = "matches PDF value",
+    missing_note: str = "missing from PDF",
+) -> dict[str, Any]:
+    """Bind a source_data_consistency finding to an ExtractedTable with cell highlights."""
+    tid = str(getattr(table, "table_id", "") or "").strip() or None
+    label = _format_table_label(table, t_index)
+    rows = getattr(table, "rows", None) or []
+    ref_keys: set[float] = set()
+    for v in reference_nums:
+        for k in _ordered_match_keys(v):
+            ref_keys.add(k)
+
+    matched_cells: list[tuple[int, int, str]] = []
+    missing_cells: list[tuple[int, int, str]] = []
+    max_scan_rows = min(len(rows), 500)
+    for r_idx in range(max_scan_rows):
+        row = rows[r_idx]
+        for c_idx, cell in enumerate(row):
+            v = _parse_number(cell)
+            if v is None:
+                continue
+            txt = str(cell).strip()
+            in_ref = bool(ref_keys) and any(k in ref_keys for k in _ordered_match_keys(v))
+            if in_ref:
+                if len(matched_cells) < MAX_CELL_HIGHLIGHTS * 2:
+                    matched_cells.append((r_idx, c_idx, txt))
+            else:
+                if len(missing_cells) < MAX_CELL_HIGHLIGHTS * 2:
+                    missing_cells.append((r_idx, c_idx, txt))
+
+    if prefer_missing:
+        primary = [(r, c, txt, False) for r, c, txt in missing_cells]
+        secondary = [(r, c, txt, True) for r, c, txt in matched_cells]
+    else:
+        primary = [(r, c, txt, True) for r, c, txt in matched_cells]
+        secondary = [(r, c, txt, False) for r, c, txt in missing_cells]
+    chosen = (primary + secondary)[:MAX_CELL_HIGHLIGHTS]
+
+    unique_rows: list[int] = []
+    seen_rows: set[int] = set()
+    for r_idx, _c_idx, _txt, _is_match in primary or secondary:
+        if r_idx not in seen_rows:
+            seen_rows.add(r_idx)
+            unique_rows.append(r_idx)
+    row_indices = unique_rows[:MAX_ANNOTATED_ROWS]
+    cell_highlights = [
+        make_cell_highlight(
+            table=table,
+            table_id=tid,
+            row_idx=r_idx,
+            col_idx=c_idx,
+            role="left" if is_match else "anomaly",
+            value=txt,
+            note=matched_note if is_match else missing_note,
+        )
+        for r_idx, c_idx, txt, is_match in chosen
+    ]
+    return {
+        "annotation_left_table": label,
+        "left_table_id": tid,
+        "row_indices": row_indices,
+        "first_row_idx": row_indices[0] if row_indices else None,
+        "total_matched_rows": len(unique_rows),
+        "cell_highlights": cell_highlights,
+    }
+
+
+_STRICT_ED_FIG_RE = re.compile(
+    r"(?<![A-Za-z])(?:extended[\s._-]*data|ext\.?[\s._-]*data|ed)[\s._-]*fig(?:ure)?\.?[\s._-]*(\d+[a-zA-Z]?)(?![A-Za-z0-9])",
+    re.I,
+)
+_STRICT_SUPP_FIG_RE = re.compile(
+    r"(?<![A-Za-z])(?:"
+    r"(?:supp(?:lementary)?\.?[\s._-]+)?s[\s._-]*fig(?:ure)?\.?[\s._-]*(\d+[a-zA-Z]?)"
+    r"|supp(?:lementary)?\.?[\s._-]+fig(?:ure)?\.?[\s._-]*(\d+[a-zA-Z]?)"
+    r"|fig(?:ure)?[\s._-]+s[\s._-]*(\d+[a-zA-Z]?)"
+    r"|figs(\d+[a-zA-Z]?)"
+    r")(?![A-Za-z0-9])",
+    re.I,
+)
+_STRICT_MAIN_FIG_RE = re.compile(
+    r"(?<![A-Za-z])fig(?:ure)?\.?[\s._-]*(\d+[a-zA-Z]?)(?![A-Za-z0-9])",
+    re.I,
+)
+
+
+def _leading_digits(tag: str) -> str:
+    m = re.match(r"(\d+)", tag)
+    return m.group(1) if m else ""
+
+
+def _match_strict_supp_tag(text: str) -> str | None:
+    m = _STRICT_SUPP_FIG_RE.search(text)
+    if not m:
+        return None
+    for grp in m.groups():
+        if grp:
+            return grp.lower()
+    return None
+
+
+def _strict_table_fig_key(table: Any) -> str | None:
+    """Disambiguate supplementary/extended-data figure prefixes from main ``fig`` tables.
+
+    Ensures ``Sfig.2`` / ``Supp Fig 2`` / ``Extended Data Fig 2`` / ``ED Fig 2``
+    NEVER resolve to main ``fig2`` when binding SI tables to findings.
+    """
+    fig = str(getattr(table, "fig_name", "") or "").strip()
+    sheet = str(getattr(table, "sheet_name", "") or "").strip()
+    sp = str(getattr(table, "source_path", "") or "").strip()
+    sp_name = sp.replace("\\", "/").rsplit("/", 1)[-1] if sp else ""
+
+    sheet_ed = _STRICT_ED_FIG_RE.search(sheet) if sheet else None
+    sheet_supp = _match_strict_supp_tag(sheet) if sheet else None
+
+    for idx_part, part in enumerate((fig, sheet, sp_name)):
+        if not part:
+            continue
+        m_ed = _STRICT_ED_FIG_RE.search(part)
+        if m_ed:
+            return f"edfig{m_ed.group(1).lower()}"
+        supp_tag = _match_strict_supp_tag(part)
+        if supp_tag is not None:
+            return f"figs{supp_tag}"
+        m_main = _STRICT_MAIN_FIG_RE.search(part)
+        if m_main:
+            tag = m_main.group(1).lower()
+            # If fig_name says bare "Fig. 2a" inside an ED or Supp sheet for the same number,
+            # preserve the sheet's ED / Supp scope instead of binding to main fig.
+            if idx_part == 0:
+                d_main = _leading_digits(tag)
+                if sheet_ed and _leading_digits(sheet_ed.group(1)) == d_main:
+                    return f"edfig{tag}"
+                if sheet_supp and _leading_digits(sheet_supp) == d_main:
+                    return f"figs{tag}"
+            return f"fig{tag}"
+    return None
+
+
+def _index_tables_by_fig_key(
+    tables: Iterable[Any],
+    *,
+    kinds: frozenset[str],
+) -> dict[str, list[tuple[int, Any]]]:
+    by_fig: dict[str, list[tuple[int, Any]]] = defaultdict(list)
+    for idx, t in enumerate(tables):
+        if str(getattr(t, "source_kind", "") or "") not in kinds:
+            continue
+        fkey = _strict_table_fig_key(t)
+        if fkey:
+            by_fig[fkey].append((idx, t))
+    return dict(by_fig)
+
+
 class SourceDataConsistencyDetector:
     """Cross-check PDF table numbers against companion Source Data / SI."""
 
@@ -392,6 +558,7 @@ class SourceDataConsistencyDetector:
         src_truncated = bool(
             src_capped or _any_table_truncated(tables, kinds=_SRC_KINDS)
         )
+        src_tables_by_fig = _index_tables_by_fig_key(tables, kinds=_SRC_KINDS)
 
         # Also harvest figure mentions from PDF text for soft SI alignment
         text_blob = "\n".join(
@@ -489,6 +656,21 @@ class SourceDataConsistencyDetector:
 
         # Cap SI alignment findings
         for rec in poor_si[:8]:
+            fk = rec["fig_key"]
+            fig_tbls = src_tables_by_fig.get(fk) or []
+            si_coord_fields: dict[str, Any] = {}
+            if fig_tbls:
+                si_idx, si_tbl = fig_tbls[0]
+                pref_pool = pdf_by_fig.get(fk) or []
+                ref_pool = pref_pool if len(pref_pool) >= 4 else pdf_nums
+                si_coord_fields = _build_si_table_coords(
+                    si_tbl,
+                    si_idx,
+                    reference_nums=ref_pool,
+                    prefer_missing=True,
+                    matched_note="matches PDF value",
+                    missing_note="missing from PDF",
+                )
             findings.append(
                 Finding.make(
                     trace_id=doc.trace_id,
@@ -512,6 +694,7 @@ class SourceDataConsistencyDetector:
                         "check": "source_data_si_align",
                         "pubpeer_pattern": "source_data_vs_figure_mismatch",
                         **rec,
+                        **si_coord_fields,
                     },
                 )
             )

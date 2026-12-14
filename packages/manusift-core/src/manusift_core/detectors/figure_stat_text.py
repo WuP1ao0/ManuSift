@@ -242,6 +242,7 @@ class FigureStatTextDetector:
                                 "region": r_idx,
                                 "text": text,
                                 "confidence": conf,
+                                "context_snippet": str(text).strip()[:240],
                             },
                         )
                     )

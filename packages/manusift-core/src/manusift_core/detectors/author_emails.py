@@ -123,6 +123,18 @@ def _collect_author_emails(doc: ParsedDoc) -> list[str]:
     return unique_emails
 
 
+def _email_context_snippet(doc: ParsedDoc, target_email: str) -> str:
+    """Extract <=240 char context snippet around the first occurrence of ``target_email``."""
+    full_text = "\n".join(getattr(b, "text", "") or "" for b in doc.text_blocks)
+    if not full_text or not target_email:
+        return target_email[:240]
+    pos = full_text.lower().find(target_email.lower())
+    if pos < 0:
+        return target_email[:240]
+    raw_snip = full_text[max(0, pos - 90) : min(len(full_text), pos + len(target_email) + 90)]
+    return re.sub(r"\s+", " ", raw_snip).strip()[:240]
+
+
 class AuthorEmailAnalyzer:
     """Inspect front and back matter author emails for free-mail / disposable
     domain patterns without penalizing institutional domains or repeated
@@ -201,6 +213,10 @@ class AuthorEmailAnalyzer:
                             "total": len(emails),
                         }
                     ),
+                    raw={
+                        "context_snippet": _email_context_snippet(doc, disposable_emails[0]),
+                        "matched_items": disposable_emails[:20],
+                    },
                 )
             )
 
@@ -212,6 +228,9 @@ class AuthorEmailAnalyzer:
                 and top_free_count > len(emails) / 2
                 and len(emails) >= 3
             ):
+                top_free_emails = [
+                    e for e in emails if e.split("@", 1)[1] == top_free
+                ]
                 findings.append(
                     Finding.make(
                         trace_id=doc.trace_id,
@@ -230,6 +249,12 @@ class AuthorEmailAnalyzer:
                                 "domain_counts": dict(domains),
                             }
                         ),
+                        raw={
+                            "context_snippet": _email_context_snippet(
+                                doc, top_free_emails[0] if top_free_emails else top_free
+                            ),
+                            "matched_items": top_free_emails[:20],
+                        },
                     )
                 )
 
@@ -241,6 +266,9 @@ class AuthorEmailAnalyzer:
                 "share free-mail domain" in f.title for f in findings
             )
         ):
+            all_free_emails = [
+                e for e in emails if e.split("@", 1)[1] in free_domains
+            ]
             findings.append(
                 Finding.make(
                     trace_id=doc.trace_id,
@@ -259,6 +287,12 @@ class AuthorEmailAnalyzer:
                             "domains": dict(domains),
                         }
                     ),
+                    raw={
+                        "context_snippet": _email_context_snippet(
+                            doc, all_free_emails[0] if all_free_emails else ""
+                        ),
+                        "matched_items": all_free_emails[:20],
+                    },
                 )
             )
 

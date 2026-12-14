@@ -19,6 +19,13 @@ from typing import Any
 
 from ..contracts import Finding, ParsedDoc
 from ..path_utils import existing_file_path
+from ..table_coords import (
+    MAX_ALIGNED_PAIRS,
+    MAX_ANNOTATED_ROWS,
+    MAX_CELL_HIGHLIGHTS,
+    make_aligned_pair,
+    make_cell_highlight,
+)
 from .base import DetectorResult
 from .table_stats import (
     BenfordDetector,
@@ -336,6 +343,21 @@ def _row_hamming_le2(a: tuple[str, ...], b: tuple[str, ...]) -> int:
     return diffs
 
 
+def _table_id_of(table: Any) -> str | None:
+    tid = str(getattr(table, "table_id", "") or "").strip()
+    return tid or None
+
+
+def _first_numeric_col(row: list[Any] | tuple[str, ...]) -> int:
+    for idx, cell in enumerate(row):
+        if _coerce_number(cell) is not None:
+            return idx
+    for idx, cell in enumerate(row):
+        if str(cell).strip():
+            return idx
+    return 0
+
+
 class NearDuplicateRowDetector:
     """Flag rows that differ by only 1–2 cells (copy-paste + tweak).
 
@@ -375,6 +397,7 @@ class NearDuplicateRowDetector:
             # stopping once we have MAX_ROWS unique rows.
             seen_keys: set[tuple[str, ...]] = set()
             sample: list[tuple[str, ...]] = []
+            sample_orig_rows: list[int] = []
             for r_pos, r in enumerate(rows):
                 k = _row_key(r)
                 if k not in seen_keys:
@@ -384,6 +407,7 @@ class NearDuplicateRowDetector:
                         break
                     seen_keys.add(k)
                     sample.append(k)
+                    sample_orig_rows.append(r_pos)
             if len(sample) < 2:
                 continue
             min_cols = min(len(k) for k in sample)
@@ -418,6 +442,7 @@ class NearDuplicateRowDetector:
             multi_buckets.sort(key=len)
 
             pairs: list[dict[str, Any]] = []
+            pair_meta: list[tuple[int, int, list[int], int]] = []
             seen_pairs: set[tuple[int, int]] = set()
             candidate_checks = 0
             budget_hit = False
@@ -459,6 +484,16 @@ class NearDuplicateRowDetector:
                             )
                             if shared_num < self.MIN_MATCHING_NUMERIC_CELLS:
                                 continue
+                            ra_orig = sample_orig_rows[pair_key[0]]
+                            rb_orig = sample_orig_rows[pair_key[1]]
+                            pad_a = padded[pair_key[0]]
+                            pad_b = padded[pair_key[1]]
+                            diff_cols = [
+                                c_idx
+                                for c_idx in range(width)
+                                if pad_a[c_idx] != pad_b[c_idx]
+                            ]
+                            pair_meta.append((ra_orig, rb_orig, diff_cols, shared_num))
                             pairs.append(
                                 {
                                     "row_a": list(sample[pair_key[0]])[:12],
@@ -472,6 +507,78 @@ class NearDuplicateRowDetector:
             if not pairs:
                 continue
             label = _format_table_label(table, t_index)
+            tid = _table_id_of(table)
+            headers = getattr(table, "headers", []) or []
+            unique_rows_list: list[int] = []
+            seen_row_set: set[int] = set()
+            for ra_orig, rb_orig, _dcols, _snum in pair_meta:
+                for r_i in (ra_orig, rb_orig):
+                    if r_i not in seen_row_set:
+                        seen_row_set.add(r_i)
+                        unique_rows_list.append(r_i)
+            row_indices = unique_rows_list[:MAX_ANNOTATED_ROWS]
+            first_diff_col = (
+                pair_meta[0][2][0] if pair_meta and pair_meta[0][2] else None
+            )
+            aligned_pairs: list[dict[str, Any]] = []
+            for ra_orig, rb_orig, diff_cols, shared_num in pair_meta[:MAX_ALIGNED_PAIRS]:
+                dc0 = diff_cols[0] if diff_cols else None
+                col_labels = ", ".join(
+                    str(headers[c]).strip()
+                    if c < len(headers) and str(headers[c]).strip()
+                    else f"col_{c + 1}"
+                    for c in diff_cols
+                )
+                rel_note = (
+                    f"diff col(s) {col_labels}; {shared_num} identical numeric cells"
+                )
+                aligned_pairs.append(
+                    make_aligned_pair(
+                        left_table=table,
+                        right_table=table,
+                        left_row_idx=ra_orig,
+                        right_row_idx=rb_orig,
+                        left_col_idx=dc0,
+                        right_col_idx=dc0,
+                        relation_note=rel_note,
+                    )
+                )
+            cell_highlights: list[dict[str, Any]] = []
+            seen_hl: set[tuple[int, int]] = set()
+            for ra_orig, rb_orig, diff_cols, _shared_num in pair_meta:
+                if len(cell_highlights) >= MAX_CELL_HIGHLIGHTS:
+                    break
+                for dc in diff_cols:
+                    if (
+                        (ra_orig, dc) not in seen_hl
+                        and len(cell_highlights) < MAX_CELL_HIGHLIGHTS
+                    ):
+                        seen_hl.add((ra_orig, dc))
+                        cell_highlights.append(
+                            make_cell_highlight(
+                                table=table,
+                                table_id=tid,
+                                row_idx=ra_orig,
+                                col_idx=dc,
+                                role="diff",
+                                note=f"differs vs row {rb_orig + 1}",
+                            )
+                        )
+                    if (
+                        (rb_orig, dc) not in seen_hl
+                        and len(cell_highlights) < MAX_CELL_HIGHLIGHTS
+                    ):
+                        seen_hl.add((rb_orig, dc))
+                        cell_highlights.append(
+                            make_cell_highlight(
+                                table=table,
+                                table_id=tid,
+                                row_idx=rb_orig,
+                                col_idx=dc,
+                                role="diff",
+                                note=f"differs vs row {ra_orig + 1}",
+                            )
+                        )
             severity = "high" if any(p["diff_cells"] == 1 for p in pairs) else "medium"
             findings.append(
                 Finding.make(
@@ -498,6 +605,14 @@ class NearDuplicateRowDetector:
                     raw={
                         "check": "near_duplicate_row",
                         "left_table": label,
+                        "left_table_id": tid,
+                        "right_table_id": tid,
+                        "left_col_idx": first_diff_col,
+                        "row_indices": row_indices,
+                        "first_row_idx": row_indices[0] if row_indices else None,
+                        "total_matched_rows": len(unique_rows_list),
+                        "aligned_pairs": aligned_pairs,
+                        "cell_highlights": cell_highlights,
                         "n": len(pairs),
                         "pair_count": len(pairs),
                         "min_diff_cells": min(p["diff_cells"] for p in pairs),
@@ -577,15 +692,18 @@ class CrossTableCopyDetector:
                 seen_in_table.add(key)
                 locations[key].append(
                     {
+                        "table": table,
                         "table_index": t_index,
                         "table_id": tid,
                         "label": label,
                         "source_path": path,
                         "sheet_name": sheet,
+                        "row_idx": r_idx,
                     }
                 )
 
         shared: list[dict[str, Any]] = []
+        shared_entries: list[tuple[tuple[str, ...], list[dict[str, Any]]]] = []
         for key, locs in locations.items():
             # Distinct tables (by table_id)
             distinct = {loc["table_id"] for loc in locs}
@@ -599,6 +717,7 @@ class CrossTableCopyDetector:
                     "n_tables": len(distinct),
                 }
             )
+            shared_entries.append((key, locs))
             if len(shared) >= self.MAX_SHARED_REPORT:
                 break
 
@@ -610,6 +729,70 @@ class CrossTableCopyDetector:
         multi = [s for s in shared if s["n_tables"] >= 3]
         severity = "high" if multi else "medium"
         first_labels = shared[0]["labels"]
+        first_locs = shared_entries[0][1]
+        left_loc = first_locs[0]
+        right_loc = next(
+            (loc for loc in first_locs[1:] if loc["table_id"] != left_loc["table_id"]),
+            first_locs[1] if len(first_locs) > 1 else left_loc,
+        )
+        left_tbl = left_loc["table"]
+        right_tbl = right_loc["table"]
+        left_tid = _table_id_of(left_tbl) or left_loc["table_id"]
+        right_tid = _table_id_of(right_tbl) or right_loc["table_id"]
+        left_rows_all = getattr(left_tbl, "rows", []) or []
+        right_rows_all = getattr(right_tbl, "rows", []) or []
+
+        cc_pairs: list[tuple[tuple[str, ...], int, int, int]] = []
+        for key, locs in locations.items():
+            l_hit = next(
+                (loc for loc in locs if loc["table_id"] == left_loc["table_id"]),
+                None,
+            )
+            r_hit = next(
+                (loc for loc in locs if loc["table_id"] == right_loc["table_id"]),
+                None,
+            )
+            if l_hit is not None and r_hit is not None:
+                n_tbls = len({loc["table_id"] for loc in locs})
+                cc_pairs.append(
+                    (key, int(l_hit["row_idx"]), int(r_hit["row_idx"]), n_tbls)
+                )
+
+        left_unique_rows: list[int] = []
+        right_unique_rows: list[int] = []
+        seen_lr: set[int] = set()
+        seen_rr: set[int] = set()
+        for _key, lr, rr, _n_tbls in cc_pairs:
+            if lr not in seen_lr:
+                seen_lr.add(lr)
+                left_unique_rows.append(lr)
+            if rr not in seen_rr:
+                seen_rr.add(rr)
+                right_unique_rows.append(rr)
+
+        cc_aligned_pairs: list[dict[str, Any]] = []
+        for key, lr, rr, n_tbls in cc_pairs[:MAX_ALIGNED_PAIRS]:
+            l_col = _first_numeric_col(left_rows_all[lr]) if 0 <= lr < len(left_rows_all) else 0
+            r_col = _first_numeric_col(right_rows_all[rr]) if 0 <= rr < len(right_rows_all) else 0
+            rel_note = (
+                f"identical row ({len(key)} cells; {n_tbls} tables)"
+                if n_tbls > 2
+                else f"identical row ({len(key)} cells)"
+            )
+            cc_aligned_pairs.append(
+                make_aligned_pair(
+                    left_table=left_tbl,
+                    right_table=right_tbl,
+                    left_row_idx=lr,
+                    right_row_idx=rr,
+                    left_col_idx=l_col,
+                    right_col_idx=r_col,
+                    relation_note=rel_note,
+                )
+            )
+
+        row_indices = left_unique_rows[:MAX_ANNOTATED_ROWS]
+        right_row_indices = right_unique_rows[:MAX_ANNOTATED_ROWS]
         findings.append(
             Finding.make(
                 trace_id=doc.trace_id,
@@ -637,7 +820,15 @@ class CrossTableCopyDetector:
                     "shared_count": len(shared),
                     "max_tables": max(s["n_tables"] for s in shared),
                     "left_table": first_labels[0] if len(first_labels) > 0 else None,
+                    "left_table_id": left_tid,
                     "right_table": first_labels[1] if len(first_labels) > 1 else None,
+                    "right_table_id": right_tid,
+                    "row_indices": row_indices,
+                    "right_row_indices": right_row_indices,
+                    "first_row_idx": row_indices[0] if row_indices else None,
+                    "total_matched_rows": len(left_unique_rows),
+                    "aligned_pairs": cc_aligned_pairs,
+                    "cell_highlights": [],
                 },
             )
         )
@@ -655,6 +846,7 @@ class TableFileMetadataDetector:
     def run(self, doc: ParsedDoc) -> DetectorResult:
         findings: list[Finding] = []
         paths: dict[str, list[str]] = defaultdict(list)
+        tables_by_path: dict[str, list[tuple[str, str]]] = defaultdict(list)
         for t_index, table in enumerate(_safe_tables(doc)):
             path = str(getattr(table, "source_path", "") or "").strip()
             if not path or path in {".", ".."} or "\x00" in path:
@@ -673,6 +865,14 @@ class TableFileMetadataDetector:
             paths[key].append(
                 _format_table_label(table, t_index)
             )
+            tid = _table_id_of(table)
+            if tid:
+                sname = str(getattr(table, "sheet_name", "") or "").strip().lower()
+                tables_by_path[key].append((tid, sname))
+
+        def _unique_tid(tids: list[str]) -> str | None:
+            uniq = {t for t in tids if t}
+            return next(iter(uniq)) if len(uniq) == 1 else None
 
         if not paths:
             return DetectorResult(
@@ -708,8 +908,19 @@ class TableFileMetadataDetector:
                     pass
             meta_rows.append(entry)
 
+            file_tables = tables_by_path.get(path_str, [])
+            file_unique_tid = _unique_tid([t for t, _s in file_tables])
+
             # 1. Timestamp inversion: created > modified
             if entry.get("timestamp_inversion"):
+                raw_ts: dict[str, Any] = {
+                    "check": "timestamp_inversion",
+                    "left_table": p.name,
+                    "created": entry.get("created"),
+                    "modified": entry.get("modified"),
+                }
+                if file_unique_tid:
+                    raw_ts["left_table_id"] = file_unique_tid
                 findings.append(
                     Finding.make(
                         trace_id=doc.trace_id,
@@ -731,12 +942,7 @@ class TableFileMetadataDetector:
                             },
                             ensure_ascii=False,
                         ),
-                        raw={
-                            "check": "timestamp_inversion",
-                            "left_table": p.name,
-                            "created": entry.get("created"),
-                            "modified": entry.get("modified"),
-                        },
+                        raw=raw_ts,
                     )
                 )
 
@@ -751,6 +957,19 @@ class TableFileMetadataDetector:
                     if state == "veryHidden" and num_cells > 0
                     else "medium"
                 )
+                hs_sheet_norm = str(hs.get("sheet") or "").strip().lower()
+                hs_tid = _unique_tid(
+                    [t for t, s in file_tables if s and s == hs_sheet_norm]
+                )
+                raw_hs: dict[str, Any] = {
+                    "check": "hidden_worksheet",
+                    "left_table": f"{p.name}:{hs['sheet']}",
+                    "state": state,
+                    "n": int(hs.get("non_empty_cells") or 0),
+                    "numeric_cells": num_cells,
+                }
+                if hs_tid:
+                    raw_hs["left_table_id"] = hs_tid
                 findings.append(
                     Finding.make(
                         trace_id=doc.trace_id,
@@ -769,13 +988,7 @@ class TableFileMetadataDetector:
                             },
                             ensure_ascii=False,
                         ),
-                        raw={
-                            "check": "hidden_worksheet",
-                            "left_table": f"{p.name}:{hs['sheet']}",
-                            "state": state,
-                            "n": int(hs.get("non_empty_cells") or 0),
-                            "numeric_cells": num_cells,
-                        },
+                        raw=raw_hs,
                     )
                 )
 
@@ -784,6 +997,28 @@ class TableFileMetadataDetector:
             if hidden_rc:
                 total_hr = sum(int(x.get("hidden_row_count") or 0) for x in hidden_rc)
                 total_hc = sum(int(x.get("hidden_col_count") or 0) for x in hidden_rc)
+                rc_sheets = {
+                    str(x.get("sheet") or "").strip().lower()
+                    for x in hidden_rc
+                    if str(x.get("sheet") or "").strip()
+                }
+                rc_tid: str | None = None
+                if len(rc_sheets) == 1:
+                    only_sheet = next(iter(rc_sheets))
+                    rc_tid = _unique_tid(
+                        [t for t, s in file_tables if s and s == only_sheet]
+                    )
+                if rc_tid is None:
+                    rc_tid = file_unique_tid
+                raw_rc: dict[str, Any] = {
+                    "check": "hidden_rows_or_columns",
+                    "left_table": p.name,
+                    "n": total_hr + total_hc,
+                    "total_hidden_rows": total_hr,
+                    "total_hidden_cols": total_hc,
+                }
+                if rc_tid:
+                    raw_rc["left_table_id"] = rc_tid
                 findings.append(
                     Finding.make(
                         trace_id=doc.trace_id,
@@ -804,13 +1039,7 @@ class TableFileMetadataDetector:
                             },
                             ensure_ascii=False,
                         ),
-                        raw={
-                            "check": "hidden_rows_or_columns",
-                            "left_table": p.name,
-                            "n": total_hr + total_hc,
-                            "total_hidden_rows": total_hr,
-                            "total_hidden_cols": total_hc,
-                        },
+                        raw=raw_rc,
                     )
                 )
 

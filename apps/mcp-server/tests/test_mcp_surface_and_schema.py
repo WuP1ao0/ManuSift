@@ -1,4 +1,4 @@
-"""Layer 3 MCP surface, exact 15-tool contract, ToolAnnotations, schema budget & 6 resources tests."""
+"""Layer 3 MCP surface, exact 15-tool contract, ToolAnnotations, schema budget & 7 resources tests."""
 
 from __future__ import annotations
 
@@ -149,8 +149,9 @@ async def test_resource_templates_registered(tmp_path: Path) -> None:
         templates = await server.list_resource_templates()
         uris = {t.uri_template for t in templates}
         assert set(RESOURCE_TEMPLATE_URIS) == uris
-        assert len(templates) == 6
+        assert len(templates) == 7
         assert "manusift://ledger/{ledger_id}/rocrate" in uris
+        assert "manusift://graph/{graph_id}/claims" in uris
     finally:
         await ctx.close()
 
@@ -178,7 +179,13 @@ async def test_adapter_catalog_progressive_discovery(tmp_path: Path) -> None:
             assert required_v1 in adapters
             assert adapters[required_v1]["status"] == "available"
             assert "param_schema" not in adapters[required_v1]
-        for phase2_active in ("equation_symbolic_dim", "formal_proof_check", "curve_visual_diff"):
+        for phase2_active in (
+            "equation_symbolic_dim",
+            "formal_proof_check",
+            "curve_visual_diff",
+            "wetlab_protocol_lint",
+            "offline_replay",
+        ):
             assert phase2_active in adapters
             assert adapters[phase2_active]["status"] == "active"
             assert "param_schema" not in adapters[phase2_active]
@@ -188,14 +195,20 @@ async def test_adapter_catalog_progressive_discovery(tmp_path: Path) -> None:
             "equation_symbolic_dim",
             "formal_proof_check",
             "curve_visual_diff",
+            "wetlab_protocol_lint",
+            "offline_replay",
+            "provenance_graph",
             "time_travel_uv_pixi",
             "airgapped_container_runner",
+            "hpc_slurm_apptainer",
+            "hpc_ssh_gpu",
             "cas_rocrate_exporter",
         ):
             detail_res = await server.call_tool("adapter_catalog", {"adapter_id": active_detail_id})
             detail_sc = detail_res.structured_content
             assert detail_sc["status"] == "ok"
             assert detail_sc["payload"]["mode"] == "detail"
+            assert detail_sc["payload"]["adapter"]["status"] in ("available", "active")
             assert "param_schema" in detail_sc["payload"]["adapter"]
             assert detail_sc["payload"]["adapter"]["param_schema"].get("properties")
     finally:
@@ -261,3 +274,14 @@ def test_cli_arg_parser_and_console_script_help() -> None:
     )
     assert "--transport" in proc.stdout
     assert "streamable-http" in proc.stdout
+
+    replay_help = subprocess.run(
+        [sys.executable, "-m", "manusift_mcp.server", "replay", "--help"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+        timeout=20,
+    )
+    assert "--offline" in replay_help.stdout
+    assert "--crate" in replay_help.stdout

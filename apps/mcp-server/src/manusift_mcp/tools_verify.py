@@ -34,6 +34,7 @@ _AVAILABLE_VERIFIERS: frozenset[str] = frozenset(
         "equation_symbolic_dim",
         "formal_proof_check",
         "curve_visual_diff",
+        "wetlab_protocol_lint",
     }
 )
 
@@ -75,6 +76,9 @@ async def handle_verify_run(
     t0 = time.perf_counter()
     eff_adapter = adapter.strip()
     p = dict(params or {})
+    prov_target_ids = p.pop("target_ids", None)
+    prov_artifact_ids = p.pop("artifact_ids", None)
+    prov_env_digest = p.pop("env_digest", None)
     check_id = f"chk_{uuid.uuid4().hex[:12]}"
     decisions = [decision_log_id] if decision_log_id else []
 
@@ -647,6 +651,83 @@ async def handle_verify_run(
             "overlay_sha256": full_result.get("overlay_sha256"),
         }
 
+    # 11. Phase 3 worker-delegated wetlab_protocol_lint (wetlab_static_lint_only)
+    elif eff_adapter == "wetlab_protocol_lint":
+        protocol_source = p.get("protocol_source")
+        if protocol_source is None:
+            wall_ms = int((time.perf_counter() - t0) * 1000)
+            return build_dual_channel_result(
+                tool="verify_run",
+                status="failed_deterministic",
+                summary_text=(
+                    "wetlab_protocol_lint requires params.protocol_source "
+                    "(Autoprotocol/LabOP/Protocols.io dict, prose text, or file path)."
+                ),
+                payload={
+                    "error": {
+                        "code": "UNSUPPORTED_INPUT",
+                        "message": "params.protocol_source is required",
+                    }
+                },
+                bundle_id=bundle_id,
+                wall_ms=wall_ms,
+            )
+        worker_params = {
+            "protocol_source": protocol_source,
+            "protocol_format": str(p.get("protocol_format", "auto")),
+            "dilutions": p.get("dilutions"),
+            "molarity_recipes": p.get("molarity_recipes"),
+            "allow_network": bool(p.get("allow_network", False)),
+        }
+        wres = await ctx.worker_manager.run_command("lint-wetlab", worker_params, timeout_s=120.0)
+        if not wres.ok:
+            wall_ms = int((time.perf_counter() - t0) * 1000)
+            return build_dual_channel_result(
+                tool="verify_run",
+                status="failed_deterministic",
+                summary_text=f"wetlab_protocol_lint failed: {wres.error}",
+                payload={"error": {"code": "WORKER_CRASHED", "message": wres.error}},
+                bundle_id=bundle_id,
+                wall_ms=wall_ms,
+            )
+        full_result = dict(wres.result)
+        verdict_status = str(full_result.get("status") or "completed")
+        escalations = list(full_result.get("escalations") or ())
+        stoich = dict(full_result.get("stoichiometry") or {})
+        chklist = dict(full_result.get("reporting_checklist") or {})
+        compact_payload = {
+            "check_id": check_id,
+            "adapter": "wetlab_protocol_lint",
+            "verifiability_class": str(
+                full_result.get("verifiability_class") or "wetlab_static_lint_only"
+            ),
+            "protocol_format": full_result.get("protocol_format"),
+            "verdict": verdict_status,
+            "summary": full_result.get("summary") or {},
+            "findings": [
+                {
+                    "code": f.get("code"),
+                    "severity": f.get("severity"),
+                    "anchor": f.get("anchor"),
+                    "message": str(f.get("message") or "")[:160],
+                }
+                for f in (full_result.get("findings") or ())[:10]
+                if isinstance(f, Mapping)
+            ],
+            "stoichiometry": {
+                "backend": stoich.get("backend"),
+                "dilutions": list(stoich.get("dilutions") or ())[:5],
+                "molarity_recipes": list(stoich.get("molarity_recipes") or ())[:5],
+            },
+            "reporting_checklist": {
+                "checklist_score": chklist.get("checklist_score"),
+                "present_items": list(chklist.get("present_items") or ()),
+                "missing_items": list(chklist.get("missing_items") or ()),
+            },
+            "blocker_certificate": full_result.get("blocker_certificate"),
+            "blockers": list(full_result.get("blockers") or ())[:2],
+        }
+
     receipt_handle = ctx.store_json_artifact(
         {
             "check_id": check_id,
@@ -665,6 +746,9 @@ async def handle_verify_run(
     suppressed += receipt_handle["bytes"]
     compact_payload["receipt_uri"] = receipt_handle["uri"]
 
+    eff_claim_id = (
+        claim_id.strip() if isinstance(claim_id, str) and claim_id.strip() else f"claim:{check_id}"
+    )
     ctx.state_db.record_ledger_check(
         check_id=check_id,
         bundle_id=eff_bundle,
@@ -680,6 +764,63 @@ async def handle_verify_run(
             "summary": compact_payload,
         },
     )
+
+    if bundle_id is not None and bundle_id.strip() and bundle_id != "unbound":
+        target_ids: list[str] = []
+        if isinstance(prov_target_ids, list):
+            target_ids.extend(str(t) for t in prov_target_ids if str(t).strip())
+        if p.get("table_id"):
+            target_ids.append(str(p["table_id"]))
+        elif compact_payload.get("table_id"):
+            target_ids.append(str(compact_payload["table_id"]))
+        if eff_adapter == "equation_symbolic_dim":
+            for eq in p.get("equations") or ():
+                if isinstance(eq, Mapping) and eq.get("id"):
+                    target_ids.append(str(eq["id"]))
+
+        eff_env_digest: str | None = (
+            str(prov_env_digest).strip()
+            if isinstance(prov_env_digest, str) and prov_env_digest.strip()
+            else None
+        )
+        if eff_env_digest is None and run_id is not None:
+            run_rec = ctx.state_db.get_run(run_id)
+            if run_rec is not None:
+                raw_ed = (run_rec.get("telemetry") or {}).get("env_digest")
+                if isinstance(raw_ed, str) and raw_ed.strip():
+                    eff_env_digest = raw_ed.strip()
+        if eff_env_digest is None:
+            builds = ctx.state_db.list_env_builds(bundle_id=bundle_id, limit=1)
+            if builds:
+                eff_env_digest = str(builds[0]["env_digest"])
+
+        artifact_ids = (
+            [str(a) for a in prov_artifact_ids if str(a).strip()]
+            if isinstance(prov_artifact_ids, list)
+            else []
+        )
+        blocker_codes: list[str] = []
+        bc = full_result.get("blocker_certificate")
+        if isinstance(bc, Mapping) and bc.get("blocker_code"):
+            blocker_codes.append(str(bc["blocker_code"]))
+        for b_item in full_result.get("blockers") or ():
+            if isinstance(b_item, Mapping) and b_item.get("blocker_code"):
+                blocker_codes.append(str(b_item["blocker_code"]))
+
+        ctx.graph.record_claim_verification(
+            bundle_id,
+            claim_id=eff_claim_id,
+            target_ids=target_ids,
+            run_id=run_id,
+            env_digest=eff_env_digest,
+            artifact_ids=artifact_ids,
+            check_id=check_id,
+            verifier=eff_adapter,
+            status=verdict_status,
+            decision_log_ids=decisions,
+            blocker_codes=blocker_codes,
+        )
+        compact_payload["claim_id"] = eff_claim_id
 
     wall_ms = int((time.perf_counter() - t0) * 1000)
     summary = f"Verifier {eff_adapter} ({check_id}): verdict={verdict_status}."
@@ -711,8 +852,11 @@ async def handle_ledger_report(
     *,
     bundle_id: str,
     format: str = "summary",
+    claim_id: str | None = None,
+    impact_node_id: str | None = None,
+    include_graph: bool = False,
 ) -> tuple[str, ManuSiftMcpResponse]:
-    """Tool #11: Compute L0-L5 achieved tier, L_max ceiling, BlockerCertificates, ACM badges & CAS receipt."""
+    """Tool #11: Compute L0-L5 tier, BlockerCertificates, ACM badges, provenance lineage & CAS receipt."""
     t0 = time.perf_counter()
     manifest = ctx.ir_store.load_manifest(bundle_id)
     if manifest is None:
@@ -768,6 +912,7 @@ async def handle_ledger_report(
             "reproduced_within_tol",
             "completed",
             "static_audit_clean",
+            "static_lint_clean",
             "directionally_consistent",
         ):
             check_counts["passed"] += 1
@@ -778,6 +923,15 @@ async def handle_ledger_report(
         else:
             check_counts["failed"] += 1
 
+        if chk["verifier"] == "wetlab_protocol_lint":
+            chk_summary = dict(chk_payload.get("summary") or {})
+            raw_bc = chk_summary.get("blocker_certificate")
+            if isinstance(raw_bc, Mapping) and raw_bc.get("blocker_code"):
+                bcode = str(raw_bc["blocker_code"])
+                if bcode not in seen_blocker_codes:
+                    seen_blocker_codes.add(bcode)
+                    blockers.append(BlockerCertificate.from_dict(raw_bc))
+
         if chk["verifier"] in (
             "stat_recompute",
             "doc_stats",
@@ -786,6 +940,7 @@ async def handle_ledger_report(
             "pdf_security",
             "equation_symbolic_dim",
             "formal_proof_check",
+            "wetlab_protocol_lint",
         ):
             has_l1_check = True
         if chk["verifier"] in (
@@ -874,6 +1029,81 @@ async def handle_ledger_report(
         ),
     }
 
+    full_claim_lineage: dict[str, Any] | None = None
+    compact_claim_lineage: dict[str, Any] | None = None
+    if claim_id is not None and claim_id.strip():
+        full_claim_lineage = ctx.graph.trace_claim_lineage(bundle_id, claim_id.strip())
+        compact_claim_lineage = {
+            "claim_id": full_claim_lineage["claim_id"],
+            "found": full_claim_lineage["found"],
+            "complete_chain": full_claim_lineage["complete_chain"],
+            "paper_id": (
+                full_claim_lineage["paper"]["node_id"] if full_claim_lineage["paper"] else None
+            ),
+            "target_ids": [n["node_id"] for n in full_claim_lineage["targets"][:8]],
+            "artifact_ids": [n["node_id"] for n in full_claim_lineage["artifacts"][:8]],
+            "env_build_ids": [n["node_id"] for n in full_claim_lineage["env_builds"][:8]],
+            "execution_run_ids": [n["node_id"] for n in full_claim_lineage["execution_runs"][:8]],
+            "verification_checks": [
+                {
+                    "check_id": n["node_id"],
+                    "verifier": (n.get("payload") or {}).get("verifier"),
+                    "status": (n.get("payload") or {}).get("status"),
+                }
+                for n in full_claim_lineage["verification_checks"][:8]
+            ],
+            "decision_override_ids": [
+                n["node_id"] for n in full_claim_lineage["decision_overrides"][:8]
+            ],
+            "blocker_codes": [n["label"] for n in full_claim_lineage["blockers"][:8]],
+            "node_count": len(full_claim_lineage["nodes"]),
+            "edge_count": len(full_claim_lineage["edges"]),
+        }
+
+    full_artifact_impact: dict[str, Any] | None = None
+    compact_artifact_impact: dict[str, Any] | None = None
+    if impact_node_id is not None and impact_node_id.strip():
+        full_artifact_impact = ctx.graph.trace_artifact_impact(bundle_id, impact_node_id.strip())
+        compact_artifact_impact = {
+            "start_node_id": full_artifact_impact["start_node_id"],
+            "found": full_artifact_impact["found"],
+            "start_kind": (
+                full_artifact_impact["start_node"]["node_kind"]
+                if full_artifact_impact["start_node"]
+                else None
+            ),
+            "affected_count": full_artifact_impact["affected_count"],
+            "affected_node_ids": full_artifact_impact["affected_node_ids"][:16],
+            "claim_ids": [n["node_id"] for n in full_artifact_impact["claims"][:8]],
+            "target_ids": [n["node_id"] for n in full_artifact_impact["targets"][:8]],
+            "env_build_ids": [n["node_id"] for n in full_artifact_impact["env_builds"][:8]],
+            "execution_run_ids": [n["node_id"] for n in full_artifact_impact["execution_runs"][:8]],
+            "verification_check_ids": [
+                n["node_id"] for n in full_artifact_impact["verification_checks"][:8]
+            ],
+            "edge_count": len(full_artifact_impact["edges"]),
+        }
+
+    graph_uri = f"manusift://graph/{bundle_id}/claims"
+    full_graph_snapshot: dict[str, Any] | None = None
+    compact_graph_summary: dict[str, Any] | None = None
+    if include_graph:
+        full_graph_snapshot = ctx.graph.export_graph_snapshot(bundle_id, limit=200)
+        kind_counts: dict[str, int] = {}
+        for node in full_graph_snapshot["nodes"]:
+            nk = str(node.get("node_kind") or "unknown")
+            kind_counts[nk] = kind_counts.get(nk, 0) + 1
+        compact_graph_summary = {
+            "bundle_id": bundle_id,
+            "node_count": full_graph_snapshot["node_count"],
+            "edge_count": full_graph_snapshot["edge_count"],
+            "total_nodes": full_graph_snapshot["total_nodes"],
+            "total_edges": full_graph_snapshot["total_edges"],
+            "truncated": full_graph_snapshot["truncated"],
+            "node_counts_by_kind": dict(sorted(kind_counts.items())),
+            "graph_uri": graph_uri,
+        }
+
     full_receipt: dict[str, Any] = {
         "bundle_id": bundle_id,
         "title": manifest.get("title", ""),
@@ -894,6 +1124,13 @@ async def handle_ledger_report(
             for c in checks
         ],
     }
+    if full_claim_lineage is not None:
+        full_receipt["claim_lineage"] = full_claim_lineage
+    if full_artifact_impact is not None:
+        full_receipt["artifact_impact"] = full_artifact_impact
+    if full_graph_snapshot is not None:
+        full_receipt["provenance_graph"] = full_graph_snapshot
+
     receipt_handle = ctx.store_json_artifact(
         full_receipt,
         kind="receipt",
@@ -909,7 +1146,7 @@ async def handle_ledger_report(
     ctx.cache_set_json("ledger_latest", bundle_id, receipt_ref)
 
     ledger_uri = f"manusift://ledger/{ledger_id}/report"
-    payload = {
+    payload: dict[str, Any] = {
         "ledger_id": ledger_id,
         "bundle_id": bundle_id,
         "achieved_tier": achieved.value,
@@ -925,7 +1162,41 @@ async def handle_ledger_report(
         "decision_log_ids": sorted(decision_ids),
         "receipt_uri": receipt_handle["uri"],
         "ledger_uri": ledger_uri,
+        "graph_uri": graph_uri,
     }
+    if compact_claim_lineage is not None:
+        payload["claim_lineage"] = compact_claim_lineage
+    if compact_artifact_impact is not None:
+        payload["artifact_impact"] = compact_artifact_impact
+    if compact_graph_summary is not None:
+        payload["provenance_graph"] = compact_graph_summary
+
+    ledger_handles: list[dict[str, Any]] = [
+        receipt_handle,
+        {
+            "uri": ledger_uri,
+            "kind": "receipt",
+            "sha256": receipt_handle["sha256"],
+            "bytes": receipt_handle["bytes"],
+            "summary": f"Ledger report resource for {ledger_id}",
+            "media_type": "application/json",
+        },
+    ]
+    if (
+        compact_claim_lineage is not None
+        or compact_artifact_impact is not None
+        or compact_graph_summary is not None
+    ):
+        ledger_handles.append(
+            {
+                "uri": graph_uri,
+                "kind": "receipt",
+                "sha256": "",
+                "bytes": 0,
+                "summary": f"Provenance graph claims snapshot for {bundle_id}",
+                "media_type": "application/json",
+            }
+        )
 
     wall_ms = int((time.perf_counter() - t0) * 1000)
     summary = (
@@ -940,19 +1211,9 @@ async def handle_ledger_report(
         payload=payload,
         cas=ctx.cas,
         bundle_id=bundle_id,
-        adapter_versions={"ledger_report": "0.4.0"},
+        adapter_versions={"ledger_report": "0.4.0", "provenance_graph": "0.4.0"},
         decision_log_ids=sorted(decision_ids),
-        handles=[
-            receipt_handle,
-            {
-                "uri": ledger_uri,
-                "kind": "receipt",
-                "sha256": receipt_handle["sha256"],
-                "bytes": receipt_handle["bytes"],
-                "summary": f"Ledger report resource for {ledger_id}",
-                "media_type": "application/json",
-            },
-        ],
+        handles=ledger_handles,
         wall_ms=wall_ms,
         cache_hit=False,
         raw_bytes_suppressed=receipt_handle["bytes"],

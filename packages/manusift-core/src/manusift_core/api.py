@@ -501,6 +501,26 @@ def diff_curves_or_figures(
     )
 
 
+def lint_wetlab_protocol(
+    protocol_source: str | dict[str, Any],
+    *,
+    protocol_format: str = "auto",
+    dilutions: list[dict[str, Any]] | None = None,
+    molarity_recipes: list[dict[str, Any]] | None = None,
+    allow_network: bool = False,
+) -> dict[str, Any]:
+    """Deterministically lint a wet-lab protocol (``wetlab_static_lint_only``)."""
+    from .verify.wetlab_lint import lint_wetlab_protocol as _lint_wetlab_protocol
+
+    return _lint_wetlab_protocol(
+        protocol_source,
+        protocol_format=protocol_format,
+        dilutions=dilutions,
+        molarity_recipes=molarity_recipes,
+        allow_network=allow_network,
+    )
+
+
 __all__ = [
     "audit_repository",
     "check_bio_reagents",
@@ -510,6 +530,7 @@ __all__ = [
     "extract_vector_curves",
     "ingest_bundle",
     "ingest_jats",
+    "lint_wetlab_protocol",
     "read_scientific_data",
     "render_page_png",
     "scan_pdf_security",

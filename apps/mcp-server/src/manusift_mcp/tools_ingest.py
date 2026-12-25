@@ -243,6 +243,19 @@ async def handle_paper_ingest(
         existing_manifest = ctx.ir_store.load_manifest(bundle_id)
         cached_entry = ctx.state_db.cache_get(cache_key)
         if existing_manifest is not None and cached_entry is not None:
+            if ctx.state_db.get_provenance_node(bundle_id) is None:
+                ctx.graph.record_node(
+                    bundle_id,
+                    bundle_id,
+                    "paper",
+                    label=str(existing_manifest.get("title") or bundle_id),
+                    payload={
+                        "bundle_id": bundle_id,
+                        "doc_hash": doc_hash,
+                        "pub_date": existing_manifest.get("pub_date"),
+                        "parser_tier": parser_tier,
+                    },
+                )
             cached_payload = dict(cached_entry.get("result") or {})
             wall_ms = int((time.perf_counter() - t0) * 1000)
             return build_dual_channel_result(
@@ -342,6 +355,21 @@ async def handle_paper_ingest(
         "metadata": merged_meta,
     }
     manifest = ctx.ir_store.save_bundle(bundle_id, doc_to_save)
+    ctx.graph.record_node(
+        bundle_id,
+        bundle_id,
+        "paper",
+        label=title,
+        payload={
+            "bundle_id": bundle_id,
+            "doc_hash": doc_hash,
+            "title": title,
+            "pub_date": pub_date_val,
+            "doi": str(doc_meta_raw.get("doi") or "") or None,
+            "parser_tier": parser_tier,
+            "primary_path": str(resolved_primary),
+        },
+    )
 
     if prompt_injection.get("flagged"):
         ctx.state_db.record_ledger_check(
@@ -1136,6 +1164,7 @@ async def handle_claims_extract(
         "claims_extract",
         {"graph_id": graph_id, "payload": payload, "handles": [graph_handle]},
     )
+    ctx.cache_set_json("graph_bundle", graph_id, {"bundle_id": bundle_id})
 
     wall_ms = int((time.perf_counter() - t0) * 1000)
     summary = (

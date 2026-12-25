@@ -286,11 +286,60 @@ ADAPTER_REGISTRY: dict[str, dict[str, Any]] = {
         "adapter_id": "wetlab_protocol_lint",
         "kind": "verifier",
         "version": "0.4.0",
-        "status": "planned_phase3",
+        "status": "active",
         "execution_mode": "worker",
-        "summary": "Static Autoprotocol/LabOP & RRID/Cellosaurus wet-lab protocol linter (Phase 3).",
-        "capabilities": ["wetlab_static_lint_only", "rrid_check"],
-        "param_schema": {"type": "object", "properties": {}},
+        "summary": "Static pre-execution Autoprotocol/LabOP/Protocols.io/prose wet-lab protocol linter (Pint stoichiometry, instrument bounds, RRID/ICLAC, ARRIVE/MDAR/CONSORT; wetlab_static_lint_only).",
+        "capabilities": [
+            "wetlab_static_lint_only",
+            "pint_stoichiometry",
+            "instrument_physical_bounds",
+            "rrid_iclac_screen",
+            "arrive_mdar_consort_checklist",
+        ],
+        "param_schema": {
+            "type": "object",
+            "required": ["protocol_source"],
+            "properties": {
+                "protocol_source": {
+                    "description": "Inline Autoprotocol/LabOP/Protocols.io dict, prose text, or path to protocol file",
+                },
+                "protocol_format": {
+                    "type": "string",
+                    "enum": ["auto", "autoprotocol", "labop", "protocols_io", "prose"],
+                    "default": "auto",
+                },
+                "dilutions": {"type": "array", "items": {"type": "object"}},
+                "molarity_recipes": {"type": "array", "items": {"type": "object"}},
+                "allow_network": {"type": "boolean", "default": False},
+            },
+        },
+    },
+    "offline_replay": {
+        "adapter_id": "offline_replay",
+        "kind": "verifier",
+        "version": "0.4.0",
+        "status": "active",
+        "execution_mode": "in_process",
+        "summary": "100% air-gapped cryptographic verifier for exported RO-Crate 1.1 & IEEE 2791 BCO replay crates (`manusift-mcp replay --offline`).",
+        "capabilities": [
+            "air_gapped_sha256_verify",
+            "ro_crate_1_1_validation",
+            "ieee_2791_bco_etag",
+            "path_jail_symlink_guard",
+            "deterministic_replay_digest",
+        ],
+        "param_schema": {
+            "type": "object",
+            "required": ["crate_dir"],
+            "properties": {
+                "crate_dir": {
+                    "type": "string",
+                    "description": "Path to exported replay crate directory",
+                },
+                "verify_bco": {"type": "boolean", "default": True},
+                "strict_extra_files": {"type": "boolean", "default": False},
+            },
+        },
     },
     # ------------------------------------------------------------------
     # Resolvers
@@ -413,6 +462,30 @@ ADAPTER_REGISTRY: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "provenance_graph": {
+        "adapter_id": "provenance_graph",
+        "kind": "resolver",
+        "version": "0.4.0",
+        "status": "active",
+        "execution_mode": "in_process",
+        "summary": "SQLite-backed Paper -> Claim -> Target -> Env -> Run -> VerificationCheck lineage & causal artifact impact engine.",
+        "capabilities": [
+            "claim_lineage_bfs",
+            "artifact_impact_analysis",
+            "idempotent_graph_upserts",
+            "graph_snapshot_resource",
+        ],
+        "param_schema": {
+            "type": "object",
+            "required": ["bundle_id"],
+            "properties": {
+                "bundle_id": {"type": "string"},
+                "claim_id": {"type": "string"},
+                "impact_node_id": {"type": "string"},
+                "include_graph": {"type": "boolean", "default": False},
+            },
+        },
+    },
     # ------------------------------------------------------------------
     # Environment Builders & Static Auditors
     # ------------------------------------------------------------------
@@ -526,15 +599,74 @@ ADAPTER_REGISTRY: dict[str, dict[str, Any]] = {
             },
         },
     },
-    "remote_hpc_slurm": {
-        "adapter_id": "remote_hpc_slurm",
+    "hpc_slurm_apptainer": {
+        "adapter_id": "hpc_slurm_apptainer",
         "kind": "runner",
         "version": "0.4.0",
-        "status": "planned_phase3",
-        "execution_mode": "worker",
-        "summary": "Remote Slurm + Apptainer .sif GPU runner with explicit compute budget approval gate (Phase 3).",
-        "capabilities": ["slurm_sbatch", "apptainer_sif", "budget_gate"],
-        "param_schema": {"type": "object", "properties": {}},
+        "status": "active",
+        "execution_mode": "in_process",
+        "summary": "Remote Slurm + air-gapped Apptainer .sif GPU runner with fail-closed E_POLICY_BUDGET_EXCEEDED approval gate.",
+        "capabilities": [
+            "slurm_sbatch_render",
+            "apptainer_network_none",
+            "compute_budget_gate",
+            "squeue_sacct_scancel",
+        ],
+        "param_schema": {
+            "type": "object",
+            "required": ["host", "user"],
+            "properties": {
+                "host": {"type": "string"},
+                "user": {"type": "string"},
+                "sif_path": {"type": "string"},
+                "gpu_type": {"type": "string", "default": "default"},
+                "gpu_count": {"type": "integer", "default": 0},
+                "cpus": {"type": "integer", "default": 4},
+                "mem_gb": {"type": "integer", "default": 16},
+                "wall_minutes": {"type": "integer", "default": 60},
+                "max_usd": {"type": "number", "default": 10.0},
+                "max_wall_minutes": {"type": "integer", "default": 120},
+                "approval_token": {"type": "string"},
+                "execute": {"type": "boolean", "default": False},
+            },
+        },
+    },
+    "hpc_ssh_gpu": {
+        "adapter_id": "hpc_ssh_gpu",
+        "kind": "runner",
+        "version": "0.4.0",
+        "status": "active",
+        "execution_mode": "in_process",
+        "summary": "Remote non-interactive SSH air-gapped GPU container runner (Podman/Docker --network=none) with fail-closed budget gate.",
+        "capabilities": [
+            "ssh_batchmode_runner",
+            "container_network_none",
+            "rsync_artifact_staging",
+            "compute_budget_gate",
+        ],
+        "param_schema": {
+            "type": "object",
+            "required": ["host", "user"],
+            "properties": {
+                "host": {"type": "string"},
+                "user": {"type": "string"},
+                "image_ref": {"type": "string"},
+                "ssh_runtime": {
+                    "type": "string",
+                    "enum": ["podman", "docker"],
+                    "default": "podman",
+                },
+                "gpu_type": {"type": "string", "default": "default"},
+                "gpu_count": {"type": "integer", "default": 0},
+                "cpus": {"type": "integer", "default": 4},
+                "mem_gb": {"type": "integer", "default": 16},
+                "wall_minutes": {"type": "integer", "default": 60},
+                "max_usd": {"type": "number", "default": 10.0},
+                "max_wall_minutes": {"type": "integer", "default": 120},
+                "approval_token": {"type": "string"},
+                "execute": {"type": "boolean", "default": False},
+            },
+        },
     },
     # ------------------------------------------------------------------
     # Exporters
@@ -614,8 +746,8 @@ def list_adapters(*, kind: str | None = None) -> list[dict[str, Any]]:
             "version": entry["version"],
             "status": entry["status"],
             "execution_mode": entry["execution_mode"],
-            "summary": entry["summary"],
-            "capabilities": list(entry.get("capabilities") or ()),
+            "summary": str(entry["summary"])[:96],
+            "capabilities": list(entry.get("capabilities") or ())[:3],
         }
         for entry in filtered
     ]

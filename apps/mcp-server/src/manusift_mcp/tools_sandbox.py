@@ -538,6 +538,23 @@ async def handle_artifacts_fetch(
         },
         finished=True,
     )
+    if bundle_id:
+        art_sha = str(fetch_res["sha256"])
+        ctx.graph.record_node(
+            bundle_id,
+            art_sha,
+            "artifact",
+            label=str(fetch_res["url"]),
+            payload={
+                "sha256": art_sha,
+                "url": str(fetch_res["url"]),
+                "registry": classified["registry"],
+                "bytes": int(fetch_res["bytes"]),
+                "cas_uri": str(fetch_res["cas_uri"]),
+            },
+        )
+        if ctx.state_db.get_provenance_node(bundle_id) is not None:
+            ctx.graph.link(bundle_id, bundle_id, art_sha, "USES_ARTIFACT")
 
     payload: dict[str, Any] = {
         "job_id": job_id,
@@ -703,6 +720,40 @@ async def handle_env_build(
         spec={**spec, "env_digest": built["env_digest"]},
         uris=uris_record,
     )
+    if bundle_id:
+        env_digest_str = str(built["env_digest"])
+        if ctx.state_db.get_provenance_node(bundle_id) is None:
+            m_rec = ctx.ir_store.load_manifest(bundle_id)
+            ctx.graph.record_node(
+                bundle_id,
+                bundle_id,
+                "paper",
+                label=str((m_rec or {}).get("title") or bundle_id),
+                payload={"bundle_id": bundle_id},
+            )
+        ctx.graph.record_node(
+            bundle_id,
+            env_digest_str,
+            "env_build",
+            label=f"{backend}:{env_digest_str}",
+            payload={
+                "env_digest": env_digest_str,
+                "backend": backend,
+                "anchor_date": str(built["anchor_date"]),
+                "spec_id": spec["spec_id"],
+                "lockfile_sha256": built["lockfile_sha256"],
+                "dockerfile_sha256": built["dockerfile_sha256"],
+                "apptainer_sha256": built["apptainer_sha256"],
+                "sbom_sha256": built["sbom_sha256"],
+            },
+        )
+        ctx.graph.link(
+            bundle_id,
+            bundle_id,
+            env_digest_str,
+            "BUILT_ENV",
+            metadata={"backend": backend, "anchor_date": str(built["anchor_date"])},
+        )
     ctx.state_db.update_job(
         job_id,
         status="succeeded",

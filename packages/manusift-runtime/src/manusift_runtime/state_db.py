@@ -3,9 +3,10 @@
 Pure Python stdlib ``sqlite3`` (zero heavy imports, zero ``pickle``). Provides:
 - WAL-mode durability and forward-compatible ``PRAGMA table_info`` migrations;
 - Startup crash recovery marking orphaned ``queued``/``running`` jobs ``failed``;
-- Eight canonical tables: ``bundles``, ``text_fts`` (FTS5), ``jobs``, ``runs``,
-  ``ledger_checks``, deterministic idempotent ``op_cache``, Phase 2 ``env_builds``,
-  and TTL-aware ``registry_cache``.
+- Ten canonical tables: ``bundles``, ``text_fts`` (FTS5), ``jobs``, ``runs``,
+  ``ledger_checks``, deterministic idempotent ``op_cache``, Phase 2 ``env_builds``
+  and TTL-aware ``registry_cache``, and Phase 3 ``provenance_nodes`` /
+  ``provenance_edges``.
 """
 
 from __future__ import annotations
@@ -83,6 +84,21 @@ _SCHEMA_MIGRATIONS: dict[str, tuple[tuple[str, str], ...]] = {
         ("payload_json", "TEXT NOT NULL DEFAULT '{}'"),
         ("fetched_at", "REAL NOT NULL DEFAULT 0"),
         ("ttl_s", "REAL NOT NULL DEFAULT 0"),
+    ),
+    "provenance_nodes": (
+        ("bundle_id", "TEXT NOT NULL DEFAULT ''"),
+        ("node_kind", "TEXT NOT NULL DEFAULT ''"),
+        ("label", "TEXT NOT NULL DEFAULT ''"),
+        ("payload_json", "TEXT NOT NULL DEFAULT '{}'"),
+        ("created_at", "REAL NOT NULL DEFAULT 0"),
+    ),
+    "provenance_edges": (
+        ("bundle_id", "TEXT NOT NULL DEFAULT ''"),
+        ("src_id", "TEXT NOT NULL DEFAULT ''"),
+        ("dst_id", "TEXT NOT NULL DEFAULT ''"),
+        ("relation", "TEXT NOT NULL DEFAULT ''"),
+        ("metadata_json", "TEXT NOT NULL DEFAULT '{}'"),
+        ("created_at", "REAL NOT NULL DEFAULT 0"),
     ),
 }
 
@@ -266,6 +282,31 @@ class StateDB:
                 )
                 """
             )
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS provenance_nodes (
+                    node_id TEXT PRIMARY KEY,
+                    bundle_id TEXT NOT NULL,
+                    node_kind TEXT NOT NULL,
+                    label TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    created_at REAL NOT NULL
+                )
+                """
+            )
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS provenance_edges (
+                    edge_id TEXT PRIMARY KEY,
+                    bundle_id TEXT NOT NULL,
+                    src_id TEXT NOT NULL,
+                    dst_id TEXT NOT NULL,
+                    relation TEXT NOT NULL,
+                    metadata_json TEXT NOT NULL,
+                    created_at REAL NOT NULL
+                )
+                """
+            )
 
             self._apply_column_migrations()
 
@@ -290,6 +331,22 @@ class StateDB:
             self._conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_registry_cache_fetched "
                 "ON registry_cache(provider, fetched_at DESC)"
+            )
+            self._conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_provenance_nodes_bundle "
+                "ON provenance_nodes(bundle_id, node_kind, node_id)"
+            )
+            self._conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_provenance_edges_bundle "
+                "ON provenance_edges(bundle_id, relation, edge_id)"
+            )
+            self._conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_provenance_edges_src "
+                "ON provenance_edges(src_id, dst_id)"
+            )
+            self._conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_provenance_edges_dst "
+                "ON provenance_edges(dst_id, src_id)"
             )
 
     def _apply_column_migrations(self) -> None:
@@ -976,6 +1033,239 @@ class StateDB:
         return rec
 
     # ------------------------------------------------------------------
+    # Phase 3: Provenance Graph Nodes & Edges (P3-01)
+    # ------------------------------------------------------------------
+
+    def upsert_provenance_node(
+        self,
+        node_id: str,
+        bundle_id: str,
+        node_kind: str,
+        label: str = "",
+        payload: Mapping[str, Any] | None = None,
+        created_at: float | None = None,
+    ) -> dict[str, Any]:
+        ts = float(created_at if created_at is not None else time.time())
+        payload_text = json.dumps(dict(payload or {}), ensure_ascii=False, sort_keys=True)
+        with self._lock, self._conn:
+            self._conn.execute(
+                """
+                INSERT INTO provenance_nodes (
+                    node_id, bundle_id, node_kind, label, payload_json, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(node_id) DO UPDATE SET
+                    bundle_id = excluded.bundle_id,
+                    node_kind = excluded.node_kind,
+                    label = excluded.label,
+                    payload_json = excluded.payload_json
+                """,
+                (node_id, bundle_id, node_kind, label, payload_text, ts),
+            )
+            row = self._conn.execute(
+                "SELECT * FROM provenance_nodes WHERE node_id = ?", (node_id,)
+            ).fetchone()
+        if row is None:
+            raise RuntimeError(f"Failed to persist provenance node {node_id!r}")
+        return self._row_to_provenance_node(row)
+
+    def get_provenance_node(self, node_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM provenance_nodes WHERE node_id = ?", (node_id,)
+            ).fetchone()
+        return self._row_to_provenance_node(row) if row is not None else None
+
+    def upsert_provenance_edge(
+        self,
+        edge_id: str,
+        bundle_id: str,
+        src_id: str,
+        dst_id: str,
+        relation: str,
+        metadata: Mapping[str, Any] | None = None,
+        created_at: float | None = None,
+    ) -> dict[str, Any]:
+        ts = float(created_at if created_at is not None else time.time())
+        meta_text = json.dumps(dict(metadata or {}), ensure_ascii=False, sort_keys=True)
+        with self._lock, self._conn:
+            self._conn.execute(
+                """
+                INSERT INTO provenance_edges (
+                    edge_id, bundle_id, src_id, dst_id, relation, metadata_json, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(edge_id) DO UPDATE SET
+                    bundle_id = excluded.bundle_id,
+                    src_id = excluded.src_id,
+                    dst_id = excluded.dst_id,
+                    relation = excluded.relation,
+                    metadata_json = excluded.metadata_json
+                """,
+                (edge_id, bundle_id, src_id, dst_id, relation, meta_text, ts),
+            )
+            row = self._conn.execute(
+                "SELECT * FROM provenance_edges WHERE edge_id = ?", (edge_id,)
+            ).fetchone()
+        if row is None:
+            raise RuntimeError(f"Failed to persist provenance edge {edge_id!r}")
+        return self._row_to_provenance_edge(row)
+
+    def get_provenance_edge(self, edge_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM provenance_edges WHERE edge_id = ?", (edge_id,)
+            ).fetchone()
+        return self._row_to_provenance_edge(row) if row is not None else None
+
+    def upsert_provenance_batch(
+        self,
+        nodes: Sequence[Mapping[str, Any]],
+        edges: Sequence[Mapping[str, Any]],
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """Atomically upsert a batch of provenance nodes and edges in one transaction."""
+        now = time.time()
+        saved_nodes: list[dict[str, Any]] = []
+        saved_edges: list[dict[str, Any]] = []
+        with self._lock, self._conn:
+            for spec in nodes:
+                node_id = str(spec["node_id"])
+                bundle_id = str(spec["bundle_id"])
+                node_kind = str(spec["node_kind"])
+                label = str(spec.get("label", ""))
+                payload_text = json.dumps(
+                    dict(spec.get("payload") or {}), ensure_ascii=False, sort_keys=True
+                )
+                ts = float(spec["created_at"]) if spec.get("created_at") is not None else now
+                self._conn.execute(
+                    """
+                    INSERT INTO provenance_nodes (
+                        node_id, bundle_id, node_kind, label, payload_json, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(node_id) DO UPDATE SET
+                        bundle_id = excluded.bundle_id,
+                        node_kind = excluded.node_kind,
+                        label = excluded.label,
+                        payload_json = excluded.payload_json
+                    """,
+                    (node_id, bundle_id, node_kind, label, payload_text, ts),
+                )
+                row = self._conn.execute(
+                    "SELECT * FROM provenance_nodes WHERE node_id = ?", (node_id,)
+                ).fetchone()
+                if row is not None:
+                    saved_nodes.append(self._row_to_provenance_node(row))
+
+            for spec in edges:
+                edge_id = str(spec["edge_id"])
+                bundle_id = str(spec["bundle_id"])
+                src_id = str(spec["src_id"])
+                dst_id = str(spec["dst_id"])
+                relation = str(spec["relation"])
+                meta_text = json.dumps(
+                    dict(spec.get("metadata") or {}), ensure_ascii=False, sort_keys=True
+                )
+                ts = float(spec["created_at"]) if spec.get("created_at") is not None else now
+                self._conn.execute(
+                    """
+                    INSERT INTO provenance_edges (
+                        edge_id, bundle_id, src_id, dst_id, relation, metadata_json, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(edge_id) DO UPDATE SET
+                        bundle_id = excluded.bundle_id,
+                        src_id = excluded.src_id,
+                        dst_id = excluded.dst_id,
+                        relation = excluded.relation,
+                        metadata_json = excluded.metadata_json
+                    """,
+                    (edge_id, bundle_id, src_id, dst_id, relation, meta_text, ts),
+                )
+                row = self._conn.execute(
+                    "SELECT * FROM provenance_edges WHERE edge_id = ?", (edge_id,)
+                ).fetchone()
+                if row is not None:
+                    saved_edges.append(self._row_to_provenance_edge(row))
+        return saved_nodes, saved_edges
+
+    def list_provenance_nodes(
+        self,
+        bundle_id: str,
+        node_kind: str | None = None,
+        *,
+        limit: int | None = None,
+    ) -> list[dict[str, Any]]:
+        with self._lock:
+            if node_kind is not None:
+                if limit is not None:
+                    rows = self._conn.execute(
+                        """
+                        SELECT * FROM provenance_nodes
+                        WHERE bundle_id = ? AND node_kind = ?
+                        ORDER BY node_kind ASC, node_id ASC
+                        LIMIT ?
+                        """,
+                        (bundle_id, node_kind, max(1, int(limit))),
+                    ).fetchall()
+                else:
+                    rows = self._conn.execute(
+                        """
+                        SELECT * FROM provenance_nodes
+                        WHERE bundle_id = ? AND node_kind = ?
+                        ORDER BY node_kind ASC, node_id ASC
+                        """,
+                        (bundle_id, node_kind),
+                    ).fetchall()
+            elif limit is not None:
+                rows = self._conn.execute(
+                    """
+                    SELECT * FROM provenance_nodes
+                    WHERE bundle_id = ?
+                    ORDER BY node_kind ASC, node_id ASC
+                    LIMIT ?
+                    """,
+                    (bundle_id, max(1, int(limit))),
+                ).fetchall()
+            else:
+                rows = self._conn.execute(
+                    """
+                    SELECT * FROM provenance_nodes
+                    WHERE bundle_id = ?
+                    ORDER BY node_kind ASC, node_id ASC
+                    """,
+                    (bundle_id,),
+                ).fetchall()
+        return [self._row_to_provenance_node(r) for r in rows]
+
+    def list_provenance_edges(
+        self,
+        bundle_id: str,
+        src_id: str | None = None,
+        dst_id: str | None = None,
+        relation: str | None = None,
+        *,
+        limit: int | None = None,
+    ) -> list[dict[str, Any]]:
+        clauses: list[str] = ["bundle_id = ?"]
+        params: list[Any] = [bundle_id]
+        if src_id is not None:
+            clauses.append("src_id = ?")
+            params.append(src_id)
+        if dst_id is not None:
+            clauses.append("dst_id = ?")
+            params.append(dst_id)
+        if relation is not None:
+            clauses.append("relation = ?")
+            params.append(relation)
+        where = " AND ".join(clauses)
+        order = "ORDER BY src_id ASC, relation ASC, dst_id ASC, edge_id ASC"
+        if limit is not None:
+            params.append(max(1, int(limit)))
+            query = f"SELECT * FROM provenance_edges WHERE {where} {order} LIMIT ?"
+        else:
+            query = f"SELECT * FROM provenance_edges WHERE {where} {order}"
+        with self._lock:
+            rows = self._conn.execute(query, params).fetchall()
+        return [self._row_to_provenance_edge(r) for r in rows]
+
+    # ------------------------------------------------------------------
     # Row deserializers
     # ------------------------------------------------------------------
 
@@ -1055,6 +1345,29 @@ class StateDB:
             "payload": _json_loads_safe(row["payload_json"], {}),
             "fetched_at": float(row["fetched_at"]),
             "ttl_s": float(row["ttl_s"]),
+        }
+
+    @staticmethod
+    def _row_to_provenance_node(row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "node_id": str(row["node_id"]),
+            "bundle_id": str(row["bundle_id"]),
+            "node_kind": str(row["node_kind"]),
+            "label": str(row["label"]),
+            "payload": _json_loads_safe(row["payload_json"], {}),
+            "created_at": float(row["created_at"]),
+        }
+
+    @staticmethod
+    def _row_to_provenance_edge(row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "edge_id": str(row["edge_id"]),
+            "bundle_id": str(row["bundle_id"]),
+            "src_id": str(row["src_id"]),
+            "dst_id": str(row["dst_id"]),
+            "relation": str(row["relation"]),
+            "metadata": _json_loads_safe(row["metadata_json"], {}),
+            "created_at": float(row["created_at"]),
         }
 
 

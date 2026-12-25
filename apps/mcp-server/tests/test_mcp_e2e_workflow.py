@@ -472,18 +472,18 @@ async def test_directory_ingest_extra_verifiers_and_timeout_handling(tmp_path: P
         assert curves.structured_content["status"] == "ok"
         assert curves.structured_content["payload"]["cas_uri"].startswith("manusift://cas/")
 
-        # bio_reagents, pdf_security, doc_stats, and planned Phase 2 verifier refusal
+        # bio_reagents, pdf_security, doc_stats, and unknown verifier refusal
         for adapter_name in ("bio_reagents", "pdf_security", "doc_stats"):
             vres = await server.call_tool(
                 "verify_run", {"adapter": adapter_name, "bundle_id": bundle_id}
             )
             assert vres.structured_content["status"] == "ok"
 
-        planned = await server.call_tool(
-            "verify_run", {"adapter": "wetlab_protocol_lint", "bundle_id": bundle_id}
+        unknown = await server.call_tool(
+            "verify_run", {"adapter": "nonexistent_verifier_xyz", "bundle_id": bundle_id}
         )
-        assert planned.structured_content["status"] == "failed_deterministic"
-        assert planned.is_error is True
+        assert unknown.structured_content["status"] == "failed_deterministic"
+        assert unknown.is_error is True
 
         # dry_run & timeout classification
         dry = await server.call_tool(

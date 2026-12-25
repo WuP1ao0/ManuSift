@@ -23,6 +23,7 @@ from manusift_primitives.path_utils import coerce_concrete_path
 from manusift_runtime.failure_classifier import FailureClassifier, RetryCircuitBreaker
 from manusift_runtime.ir_store import IrStore
 from manusift_runtime.log_compactor import LogCompactor
+from manusift_runtime.provenance_graph import ProvenanceGraph
 from manusift_runtime.state_db import StateDB
 from manusift_runtime.worker_manager import WorkerManager
 
@@ -74,6 +75,7 @@ class ManuSiftContext:
         self.workspace_dir.mkdir(parents=True, exist_ok=True)
         self.cas: CasStore = CasStore(self.workspace_dir)
         self.state_db: StateDB = StateDB(self.workspace_dir / "ir.sqlite")
+        self.graph: ProvenanceGraph = ProvenanceGraph(self.state_db)
         self.ir_store: IrStore = IrStore(cas=self.cas, state_db=self.state_db)
         self.worker_manager: WorkerManager = WorkerManager(
             cas=self.cas,

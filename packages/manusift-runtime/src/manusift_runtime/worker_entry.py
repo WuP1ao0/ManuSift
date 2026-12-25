@@ -345,6 +345,7 @@ _CORE_COMMAND_MAP: dict[str, str] = {
     "verify-formal-proof": "verify_formal_proof",
     "vector-curves": "extract_vector_curves",
     "bio-reagents": "check_bio_reagents",
+    "lint-wetlab": "lint_wetlab_protocol",
     "pdf-security": "scan_pdf_security",
 }
 

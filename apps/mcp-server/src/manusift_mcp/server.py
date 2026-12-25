@@ -1,6 +1,7 @@
-"""Layer 3 thin MCP server shell exposing 15 composable tools & 6 ``manusift://`` resource templates.
+"""Layer 3 thin MCP server shell exposing 15 composable tools & 7 ``manusift://`` resource templates.
 
-Supports ``--transport stdio`` (default) and ``--transport streamable-http``.
+Supports ``--transport stdio`` (default), ``--transport streamable-http``, and the
+air-gapped offline replay CLI subcommand ``manusift-mcp replay --offline --crate <dir>``.
 Strictly forbids any writes to ``stdout`` (all logging routed to ``sys.stderr``)
 and lazily imports the MCP transport framework inside ``create_mcp_server()`` so
 ``import manusift_mcp`` stays fast and free of optional HTTP dependencies.
@@ -81,7 +82,7 @@ def create_mcp_server(
     *,
     context: ManuSiftContext | None = None,
 ) -> Any:
-    """Create and wire the ManuSift v0.4 MCP server with all 15 tools and 6 resource templates."""
+    """Create and wire the ManuSift v0.4 MCP server with all 15 tools and 7 resource templates."""
     from . import __version__
 
     try:
@@ -277,7 +278,7 @@ def create_mcp_server(
     # 7. run_execute
     @server.tool(
         name="run_execute",
-        description="Run managed or --network=none sandbox command with CAS log compaction, 14-class diagnosis & budget extrapolation.",
+        description="Run managed, --network=none sandbox, or budget-gated remote HPC/GPU command with CAS log compaction & diagnosis.",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=False,
@@ -304,6 +305,7 @@ def create_mcp_server(
         smoke_units: float | None = None,
         full_units: float | None = None,
         max_wall_s: float | None = None,
+        hpc_spec: dict[str, Any] | None = None,
     ) -> Any:
         text, resp = await handle_run_execute(
             ctx,
@@ -325,6 +327,7 @@ def create_mcp_server(
             smoke_units=smoke_units,
             full_units=full_units,
             max_wall_s=max_wall_s,
+            hpc_spec=hpc_spec,
         )
         return to_mcp_call_tool_result(text, resp)
 
@@ -377,7 +380,7 @@ def create_mcp_server(
     # 10. verify_run
     @server.tool(
         name="verify_run",
-        description="Run deterministic verifiers (stat_recompute, table_numeric_diff, xlsx_eval, equation_symbolic_dim, formal_proof_check, curve_visual_diff, etc.).",
+        description="Run deterministic verifiers (stat_recompute, table_numeric_diff, xlsx_eval, equation_symbolic_dim, formal_proof_check, curve_visual_diff, wetlab_protocol_lint).",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=True,
@@ -407,7 +410,7 @@ def create_mcp_server(
     # 11. ledger_report
     @server.tool(
         name="ledger_report",
-        description="Compute L0-L5 reproducibility tier, L_max ceiling, BlockerCertificates, ACM badges, and immutable CAS receipt.",
+        description="Compute L0-L5 reproducibility tier, BlockerCertificates, ACM badges, provenance claim lineage/impact, and CAS receipt.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -418,8 +421,18 @@ def create_mcp_server(
     async def ledger_report(
         bundle_id: str,
         format: str = "summary",
+        claim_id: str | None = None,
+        impact_node_id: str | None = None,
+        include_graph: bool = False,
     ) -> Any:
-        text, resp = await handle_ledger_report(ctx, bundle_id=bundle_id, format=format)
+        text, resp = await handle_ledger_report(
+            ctx,
+            bundle_id=bundle_id,
+            format=format,
+            claim_id=claim_id,
+            impact_node_id=impact_node_id,
+            include_graph=include_graph,
+        )
         return to_mcp_call_tool_result(text, resp)
 
     # 12. adapter_catalog
@@ -580,10 +593,66 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _build_replay_arg_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="manusift-mcp replay",
+        description="Air-gapped cryptographic verification of RO-Crate 1.1 & IEEE 2791 BCO replay crates.",
+    )
+    parser.add_argument(
+        "--offline",
+        action="store_true",
+        required=True,
+        help="Enforce strictly air-gapped offline replay verification (required).",
+    )
+    parser.add_argument(
+        "--crate",
+        required=True,
+        help="Path to exported RO-Crate 1.1 replay directory.",
+    )
+    parser.add_argument(
+        "--output",
+        default=None,
+        help="Optional output path for deterministic verification JSON (defaults to stdout).",
+    )
+    parser.add_argument(
+        "--no-verify-bco",
+        action="store_true",
+        default=False,
+        help="Skip optional IEEE 2791 BCO (bco.json) validation.",
+    )
+    parser.add_argument(
+        "--strict-extra",
+        action="store_true",
+        default=False,
+        help="Fail verification if unexpected unindexed files exist inside the crate.",
+    )
+    return parser
+
+
+def _run_replay_cli(replay_argv: list[str]) -> int:
+    parser = _build_replay_arg_parser()
+    args = parser.parse_args(replay_argv)
+
+    from manusift_runtime.cli import emit_cli_json
+    from manusift_sandbox import verify_offline_replay_crate
+
+    result = verify_offline_replay_crate(
+        args.crate,
+        verify_bco=not args.no_verify_bco,
+        strict_extra_files=bool(args.strict_extra),
+    )
+    emit_cli_json(result, output_path=args.output)
+    return 0 if result.get("status") == "verified_intact" else 2
+
+
 def main(argv: list[str] | None = None) -> int:
-    """CLI entrypoint for ``manusift-mcp``."""
+    """CLI entrypoint for ``manusift-mcp`` (server or ``replay --offline`` subcommand)."""
+    eff_argv = list(sys.argv[1:] if argv is None else argv)
+    if eff_argv and eff_argv[0] == "replay":
+        return _run_replay_cli(eff_argv[1:])
+
     parser = _build_arg_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(eff_argv)
     configure_stderr_logging(args.log_level)
 
     server = create_mcp_server(workspace_dir=args.workspace)

@@ -138,12 +138,13 @@ async def test_live_mcp_stdio_jsonrpc_handshake_tools_and_clean_framing(tmp_path
         for tool_entry in tools:
             assert tool_entry.get("annotations") is not None
 
-        # 4. resources/templates/list — exact 6 canonical manusift:// templates
+        # 4. resources/templates/list — exact 7 canonical manusift:// templates
         await _send({"jsonrpc": "2.0", "id": 3, "method": "resources/templates/list", "params": {}})
         tmpl_res = await _recv(3)
         template_uris = {t["uriTemplate"] for t in tmpl_res["resourceTemplates"]}
-        assert len(template_uris) == 6
+        assert len(template_uris) == 7
         assert template_uris == set(RESOURCE_TEMPLATE_URIS)
+        assert "manusift://graph/{graph_id}/claims" in template_uris
 
         # 5. tools/call: adapter_catalog
         await _send(

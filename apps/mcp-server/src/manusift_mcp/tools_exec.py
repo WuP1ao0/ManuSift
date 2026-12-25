@@ -25,6 +25,7 @@ from manusift_sandbox.runner import (
 )
 from manusift_sandbox.time_travel import plan_time_travel_env
 
+from ._hpc_exec import handle_hpc_run_execute
 from .context import ManuSiftContext, _kill_proc_tree, _terminate_proc_tree
 from .envelope import ManuSiftMcpResponse, build_dual_channel_result
 
@@ -498,6 +499,17 @@ async def _execute_subprocess_lifecycle(
         if cancelled
         else ("timed_out" if timed_out else ("succeeded" if exit_code == 0 else "failed"))
     )
+    _record_local_run_provenance(
+        ctx,
+        bundle_id=bundle_id,
+        run_id=run_id,
+        job_id=job_id,
+        backend="local_managed_subprocess",
+        profile=profile,
+        exit_code=exit_code,
+        env_digest=env_digest,
+        decision_log_id=decision_log_id,
+    )
     ctx.state_db.update_job(
         job_id,
         status=final_job_status,
@@ -539,6 +551,60 @@ async def _execute_subprocess_lifecycle(
     }
 
 
+def _record_local_run_provenance(
+    ctx: ManuSiftContext,
+    *,
+    bundle_id: str | None,
+    run_id: str,
+    job_id: str,
+    backend: str,
+    profile: str,
+    exit_code: int,
+    env_digest: str | None,
+    decision_log_id: str | None,
+) -> None:
+    if not bundle_id or bundle_id == "unbound":
+        return
+    ctx.graph.record_node(
+        bundle_id,
+        run_id,
+        "execution_run",
+        label=f"{profile}:{run_id}",
+        payload={
+            "run_id": run_id,
+            "job_id": job_id,
+            "backend": backend,
+            "profile": profile,
+            "exit_code": exit_code,
+            "env_digest": env_digest,
+        },
+    )
+    eff_env = env_digest
+    if not eff_env:
+        builds = ctx.state_db.list_env_builds(bundle_id=bundle_id, limit=1)
+        if builds:
+            eff_env = str(builds[0]["env_digest"])
+    if eff_env:
+        if ctx.state_db.get_provenance_node(eff_env) is None:
+            ctx.graph.record_node(
+                bundle_id,
+                eff_env,
+                "env_build",
+                label=eff_env,
+                payload={"env_digest": eff_env},
+            )
+        ctx.graph.link(bundle_id, run_id, eff_env, "EXECUTED_ON", metadata={"backend": backend})
+    if decision_log_id:
+        ctx.graph.record_node(
+            bundle_id,
+            decision_log_id,
+            "decision_override",
+            label=decision_log_id,
+            payload={"decision_log_id": decision_log_id},
+        )
+        ctx.graph.link(bundle_id, run_id, decision_log_id, "OVERRIDDEN_BY")
+
+
 def _compact_budget_report(raw: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "within_budget": bool(raw.get("within_budget", True)),
@@ -574,8 +640,9 @@ async def handle_run_execute(
     smoke_units: float | None = None,
     full_units: float | None = None,
     max_wall_s: float | None = None,
+    hpc_spec: Mapping[str, Any] | None = None,
 ) -> tuple[str, ManuSiftMcpResponse]:
-    """Tool #7: Managed execution or --network=none sandbox runner with compute budget extrapolation."""
+    """Tool #7: Managed, --network=none sandbox, or budget-gated remote HPC/GPU runner."""
     t0 = time.perf_counter()
     argv = [str(part) for part in command if str(part)]
     if not argv:
@@ -592,7 +659,13 @@ async def handle_run_execute(
         )
 
     eff_sandbox_mode = str(sandbox_mode or "trusted_local").strip().lower()
-    if eff_sandbox_mode not in ("trusted_local", "sandbox_only", "dry_run_sandbox"):
+    if eff_sandbox_mode not in (
+        "trusted_local",
+        "sandbox_only",
+        "dry_run_sandbox",
+        "hpc_slurm",
+        "hpc_ssh_gpu",
+    ):
         wall_ms = int((time.perf_counter() - t0) * 1000)
         return build_dual_channel_result(
             tool="run_execute",
@@ -602,7 +675,8 @@ async def handle_run_execute(
                 "error": {
                     "code": "UNSUPPORTED_INPUT",
                     "message": (
-                        "sandbox_mode must be 'trusted_local', 'sandbox_only', or 'dry_run_sandbox'"
+                        "sandbox_mode must be 'trusted_local', 'sandbox_only', "
+                        "'dry_run_sandbox', 'hpc_slurm', or 'hpc_ssh_gpu'"
                     ),
                 }
             },
@@ -630,6 +704,27 @@ async def handle_run_execute(
     eff_overrides = dict(param_overrides or {})
     decisions = [decision_log_id] if decision_log_id else []
     eff_bundle_opt = bundle_id if bundle_id != "unbound" else None
+
+    if eff_sandbox_mode in ("hpc_slurm", "hpc_ssh_gpu"):
+        return await handle_hpc_run_execute(
+            ctx,
+            sandbox_mode=eff_sandbox_mode,
+            argv=argv,
+            run_id=run_id,
+            job_id=job_id,
+            bundle_id=bundle_id,
+            eff_bundle_opt=eff_bundle_opt,
+            spec_id=spec_id,
+            profile=profile,
+            decision_log_id=decision_log_id,
+            decisions=decisions,
+            timeout_s=timeout_s,
+            env_digest=env_digest,
+            image_ref=image_ref,
+            dry_run=dry_run,
+            hpc_spec=hpc_spec,
+            t0=t0,
+        )
 
     if eff_sandbox_mode in ("dry_run_sandbox", "sandbox_only"):
         probe = probe_sandbox_backends()
@@ -828,6 +923,7 @@ async def handle_run_execute(
                 "job_id": job_id,
                 "spec_id": spec_id,
                 "profile": profile,
+                "env_digest": env_digest,
                 "wall_ms": int(sb_res.get("wall_ms", wall_ms)),
                 "log_handles": {"combined": comp.raw_sha256},
                 "raw_bytes": comp.raw_bytes,
@@ -838,6 +934,17 @@ async def handle_run_execute(
                 "escalations": sb_escalations,
             },
             log_handle=comp.cas_uri,
+        )
+        _record_local_run_provenance(
+            ctx,
+            bundle_id=eff_bundle_opt,
+            run_id=run_id,
+            job_id=job_id,
+            backend=str(sb_receipt["backend"]),
+            profile=profile,
+            exit_code=eff_exit,
+            env_digest=env_digest,
+            decision_log_id=decision_log_id,
         )
         ctx.state_db.update_job(
             job_id,

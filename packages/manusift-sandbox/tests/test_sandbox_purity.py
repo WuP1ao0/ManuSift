@@ -80,6 +80,8 @@ def test_fresh_subprocess_import_loads_zero_forbidden_modules() -> None:
         "import manusift_sandbox.time_travel\n"
         "import manusift_sandbox.runner\n"
         "import manusift_sandbox.exporter\n"
+        "import manusift_sandbox.hpc\n"
+        "import manusift_sandbox.replay\n"
         "added = set(sys.modules) - before\n"
         f"forbidden = {sorted(FORBIDDEN_SANDBOX_IMPORTS)!r}\n"
         "added_tops = {m.split('.', 1)[0] for m in added}\n"
@@ -101,7 +103,7 @@ def test_fresh_subprocess_import_loads_zero_forbidden_modules() -> None:
 
 def test_static_ast_compliance_ms001_to_ms010() -> None:
     py_files = sorted(SANDBOX_SRC.rglob("*.py"))
-    assert len(py_files) == 6
+    assert len(py_files) == 8
 
     for py_file in py_files:
         rel = py_file.relative_to(SANDBOX_SRC).as_posix()

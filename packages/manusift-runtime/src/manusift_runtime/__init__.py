@@ -27,6 +27,11 @@ from .log_compactor import (
     compact_log,
     read_log_slice,
 )
+from .provenance_graph import (
+    PROVENANCE_NODE_KINDS,
+    PROVENANCE_RELATIONS,
+    ProvenanceGraph,
+)
 from .state_db import StateDB, escape_fts5_query
 from .worker_manager import WorkerEvent, WorkerManager, WorkerResult
 
@@ -34,6 +39,8 @@ __version__ = "0.4.0"
 
 __all__ = [
     "FAILURE_CLASS_TO_ERROR_CODE",
+    "PROVENANCE_NODE_KINDS",
+    "PROVENANCE_RELATIONS",
     "CircuitBreakerDecision",
     "FailureClass",
     "FailureClassifier",
@@ -41,6 +48,7 @@ __all__ = [
     "IrStore",
     "LogCompactionResult",
     "LogCompactor",
+    "ProvenanceGraph",
     "RetryCircuitBreaker",
     "StateDB",
     "TracebackFrame",

@@ -1,12 +1,13 @@
 """MCP ``manusift://`` Resource Template handlers (zero-reparse CAS & IR reads).
 
-Exposes six deterministic resource templates:
+Exposes seven deterministic resource templates:
 - ``manusift://cas/{sha256}``
 - ``manusift://bundle/{bundle_id}/outline``
 - ``manusift://bundle/{bundle_id}/table/{table_id}``
 - ``manusift://run/{run_id}/logs/{stream}``
 - ``manusift://ledger/{ledger_id}/report``
 - ``manusift://ledger/{ledger_id}/rocrate``
+- ``manusift://graph/{graph_id}/claims``
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ RESOURCE_TEMPLATE_URIS: tuple[str, ...] = (
     "manusift://run/{run_id}/logs/{stream}",
     "manusift://ledger/{ledger_id}/report",
     "manusift://ledger/{ledger_id}/rocrate",
+    "manusift://graph/{graph_id}/claims",
 )
 
 
@@ -144,8 +146,18 @@ def read_ledger_rocrate_resource(ctx: ManuSiftContext, ledger_id: str) -> str:
     return json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True)
 
 
+def read_graph_claims_resource(ctx: ManuSiftContext, graph_id: str) -> str:
+    """Export canonical SQLite provenance graph snapshot JSON for ``graph_id`` (or ``bundle_id``)."""
+    resolved_id = graph_id
+    mapped = ctx.cache_get_json("graph_bundle", graph_id)
+    if mapped is not None and isinstance(mapped.get("bundle_id"), str) and mapped["bundle_id"]:
+        resolved_id = mapped["bundle_id"]
+    snapshot = ctx.graph.export_graph_snapshot(resolved_id)
+    return json.dumps(snapshot, ensure_ascii=False, indent=2, sort_keys=True)
+
+
 def register_resources(server: Any, ctx: ManuSiftContext) -> None:
-    """Register all six canonical ``manusift://`` resource templates on ``server``."""
+    """Register all seven canonical ``manusift://`` resource templates on ``server``."""
 
     @server.resource(
         "manusift://cas/{sha256}",
@@ -206,12 +218,23 @@ def register_resources(server: Any, ctx: ManuSiftContext) -> None:
     def _res_rocrate(ledger_id: str) -> str:
         return read_ledger_rocrate_resource(ctx, ledger_id)
 
+    @server.resource(
+        "manusift://graph/{graph_id}/claims",
+        name="provenance_graph_claims",
+        title="Provenance Graph Claims Snapshot",
+        description="Read deterministic SQLite provenance graph snapshot for a bundle or claim graph.",
+        mime_type="application/json",
+    )
+    def _res_graph_claims(graph_id: str) -> str:
+        return read_graph_claims_resource(ctx, graph_id)
+
 
 __all__ = [
     "RESOURCE_TEMPLATE_URIS",
     "read_bundle_outline_resource",
     "read_bundle_table_resource",
     "read_cas_resource",
+    "read_graph_claims_resource",
     "read_ledger_report_resource",
     "read_ledger_rocrate_resource",
     "read_run_logs_resource",

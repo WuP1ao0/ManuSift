@@ -1,0 +1,239 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.12"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python ${{ matrix.python-version }}
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version: ${{ matrix.python-version }}
+
+      - name: Sync workspace dependencies
+        run: uv sync --all-packages --extra dev
+
+      - name: Ruff lint
+        run: uv run --no-sync ruff check .
+
+      - name: Ruff format check
+        run: uv run --no-sync ruff format --check .
+
+      - name: Architecture guardrail linter (MS001-MS010)
+        run: uv run --no-sync python scripts/lint/check_architecture.py
+
+      - name: Docs and ADR sync verification
+        run: uv run --no-sync python scripts/lint/check_docs_sync.py
+
+      - name: Fresh-subprocess import isolation (manusift_primitives)
+        shell: bash
+        run: |
+          uv run --no-sync python - <<'PY'
+          import sys
+
+          before = set(sys.modules)
+          import manusift_primitives  # noqa: F401
+
+          stdlib = (
+              set(sys.stdlib_module_names)
+              | set(sys.builtin_module_names)
+              | {"__future__", "__main__", "builtins"}
+          )
+          added = set(sys.modules) - before
+          non_stdlib = sorted(
+              {
+                  mod.split(".")[0]
+                  for mod in added
+                  if mod.split(".")[0] not in stdlib
+                  and mod.split(".")[0] != "manusift_primitives"
+              }
+          )
+          explicitly_forbidden = sorted(
+              m
+              for m in (
+                  "pydantic",
+                  "cv2",
+                  "numpy",
+                  "scipy",
+                  "skimage",
+                  "PIL",
+                  "pymupdf",
+                  "fitz",
+                  "openpyxl",
+                  "pdfplumber",
+                  "pikepdf",
+                  "torch",
+                  "easyocr",
+                  "imagehash",
+                  "fastapi",
+                  "uvicorn",
+                  "mcp",
+                  "manusift_core",
+                  "manusift_runtime",
+                  "manusift_mcp",
+              )
+              if m in sys.modules or any(k.startswith(f"{m}.") for k in sys.modules)
+          )
+          assert not non_stdlib, f"manusift_primitives loaded non-stdlib modules: {non_stdlib}"
+          assert not explicitly_forbidden, (
+              f"manusift_primitives loaded forbidden modules: {explicitly_forbidden}"
+          )
+          print(f"OK: manusift_primitives stdlib-only isolation verified ({len(added)} modules added)")
+          PY
+
+      - name: Fresh-subprocess import isolation (manusift_core)
+        shell: bash
+        run: |
+          uv run --no-sync python - <<'PY'
+          import sys
+
+          import manusift_core  # noqa: F401
+          import manusift_core.api  # noqa: F401
+
+          forbidden = (
+              "cv2",
+              "scipy",
+              "skimage",
+              "pymupdf",
+              "fitz",
+              "openpyxl",
+              "pdfplumber",
+              "pikepdf",
+              "torch",
+              "easyocr",
+              "numpy",
+              "PIL",
+              "imagehash",
+              "mcp",
+              "fastapi",
+              "uvicorn",
+              "manusift_runtime",
+              "manusift_mcp",
+          )
+          loaded = sorted(
+              m
+              for m in forbidden
+              if m in sys.modules or any(k.startswith(f"{m}.") for k in sys.modules)
+          )
+          assert not loaded, f"manusift_core eagerly loaded forbidden modules: {loaded}"
+          print("OK: manusift_core lazy-import isolation verified (zero heavy/framework eager imports)")
+          PY
+
+      - name: Fresh-subprocess import isolation (manusift_runtime)
+        shell: bash
+        run: |
+          uv run --no-sync python - <<'PY'
+          import sys
+
+          import manusift_runtime  # noqa: F401
+
+          forbidden = (
+              "manusift_core",
+              "cv2",
+              "scipy",
+              "skimage",
+              "pymupdf",
+              "fitz",
+              "openpyxl",
+              "pdfplumber",
+              "pikepdf",
+              "torch",
+              "easyocr",
+              "numpy",
+              "PIL",
+              "imagehash",
+              "fastapi",
+              "uvicorn",
+              "pickle",
+              "cPickle",
+              "_pickle",
+          )
+          loaded = sorted(
+              m
+              for m in forbidden
+              if m in sys.modules or any(k.startswith(f"{m}.") for k in sys.modules)
+          )
+          assert not loaded, f"manusift_runtime eagerly loaded forbidden modules: {loaded}"
+          print("OK: manusift_runtime isolation verified (zero manusift_core / heavy / pickle imports)")
+          PY
+
+      - name: Fresh-subprocess import isolation and cold-boot check (manusift_mcp)
+        shell: bash
+        run: |
+          uv run --no-sync python - <<'PY'
+          import sys
+          import time
+
+          t0 = time.perf_counter()
+          import manusift_mcp  # noqa: F401
+          boot_ms = (time.perf_counter() - t0) * 1000.0
+
+          forbidden = (
+              "manusift_core",
+              "cv2",
+              "scipy",
+              "skimage",
+              "pymupdf",
+              "fitz",
+              "openpyxl",
+              "pdfplumber",
+              "pikepdf",
+              "torch",
+              "easyocr",
+              "numpy",
+              "PIL",
+              "imagehash",
+              "fastapi",
+              "uvicorn",
+              "pickle",
+              "cPickle",
+              "_pickle",
+          )
+          loaded = sorted(
+              m
+              for m in forbidden
+              if m in sys.modules or any(k.startswith(f"{m}.") for k in sys.modules)
+          )
+          assert not loaded, f"manusift_mcp eagerly loaded forbidden modules: {loaded}"
+          print(
+              f"OK: manusift_mcp isolation verified; cold-boot import = {boot_ms:.1f} ms "
+              "(local target < 250 ms, CI ceiling < 1000 ms)"
+          )
+          if boot_ms >= 250.0:
+              print(
+                  f"::warning::manusift_mcp cold-boot import took {boot_ms:.1f} ms "
+                  "(exceeds 250 ms local target)"
+              )
+          assert boot_ms < 1000.0, (
+              f"manusift_mcp cold-boot import exceeded CI ceiling: {boot_ms:.1f} ms >= 1000 ms"
+          )
+          PY
+
+      - name: Run pytest suite
+        run: uv run --no-sync pytest -v

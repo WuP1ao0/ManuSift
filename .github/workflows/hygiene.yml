@@ -1,0 +1,98 @@
+name: Hygiene
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lock-and-docs:
+    name: Lockfile, Docs Sync, and ADR Hygiene
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Verify uv.lock is up to date
+        run: uv lock --check
+
+      - name: Verify docs and ADR index sync
+        run: uv run --no-project python scripts/lint/check_docs_sync.py
+
+      - name: Verify ADR filename convention (docs/adr/NNNN-slug.md)
+        shell: bash
+        run: |
+          uv run --no-project python - <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          adr_dir = Path("docs/adr")
+          if not adr_dir.is_dir():
+              print("ERROR: docs/adr directory is missing", file=sys.stderr)
+              sys.exit(1)
+
+          pattern = re.compile(r"^\d{4}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
+          invalid: list[str] = []
+          checked = 0
+          for entry in sorted(adr_dir.iterdir()):
+              if not entry.is_file() or entry.suffix != ".md" or entry.name == "README.md":
+                  continue
+              checked += 1
+              if not pattern.match(entry.name):
+                  invalid.append(entry.as_posix())
+
+          if invalid:
+              print("ERROR: ADR files violating docs/adr/NNNN-slug.md convention:", file=sys.stderr)
+              for path_str in invalid:
+                  print(f"  - {path_str}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"OK: verified {checked} ADR filename(s) against docs/adr/NNNN-slug.md")
+          PY
+
+  security-audit:
+    name: Dependency Vulnerability Audit
+    runs-on: ubuntu-latest
+    # Only audit on push to main — PRs are gated by CI, and pip-audit queries
+    # OSV which is rate-limited across frequent PR pushes (see commit 69cba7e).
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Sync workspace dependencies
+        run: uv sync --all-packages --extra dev
+
+      - name: Export third-party requirements and run pip-audit
+        # Editable workspace packages are not published on PyPI; exclude them
+        # before auditing third-party pins (historical pattern from commit 69cba7e).
+        shell: bash
+        run: |
+          req_file="${RUNNER_TEMP:-/tmp}/manusift-deps.txt"
+          uv pip freeze --exclude-editable > "$req_file"
+          uvx pip-audit -r "$req_file" --strict

@@ -7,180 +7,218 @@
 </picture>
 
 <p>
-  <strong>Local-first academic-integrity forensic workbench for scientific manuscripts.</strong><br />
-  59 deterministic offline detectors · 3-level live .py action traces · bilingual zh/en Tauri desktop &amp; web UI
+  <strong>Deterministic Paper-Reproduction MCP Server.</strong><br />
+  Zero-decision mechanical offload for AI coding harnesses · Parse-once SQLite WAL + FTS5 + CAS IR · 12 MVP v1 tools (15-tool ceiling)
 </p>
 
 <p>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-0f766e?style=flat-square" /></a>
-  <a href="https://github.com/WuP1ao0/ManuSift/releases/tag/v0.3.1"><img alt="Release: v0.3.1" src="https://img.shields.io/badge/Release-v0.3.1-17557a?style=flat-square" /></a>
-  <img alt="Tauri v2" src="https://img.shields.io/badge/Tauri-v2-24C8DB?style=flat-square&logo=tauri&logoColor=white" />
-  <img alt="React 19" src="https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white" />
+  <img alt="Version: v0.4.0-dev" src="https://img.shields.io/badge/Version-v0.4.0--dev-17557a?style=flat-square" />
   <img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white" />
-  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white" />
-  <img alt="Tailwind CSS v4" src="https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" />
-  <img alt="Platform: Windows | Web" src="https://img.shields.io/badge/Platform-Windows%20%7C%20Web-475569?style=flat-square" />
+  <img alt="MCP Protocol" src="https://img.shields.io/badge/MCP-stdio%20%7C%20Streamable%20HTTP-0f766e?style=flat-square" />
+  <img alt="Zero Hidden LLM" src="https://img.shields.io/badge/Zero_Hidden_LLM-Enforced_by_CI-b45309?style=flat-square" />
+  <img alt="Platform: Windows | Linux | macOS" src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-475569?style=flat-square" />
 </p>
 
-[Highlights](#workbench-highlights) · [Architecture](#architecture) · [Layout](#repository-layout) · [Install](#install-dependencies) · [Run](#run-the-desktop-workbench) · [LLM Config](#configure-optional-llm-synthesis) · [Verification](#run-verification-checks)
+[Why ManuSift v0.4](#why-manusift-v04) · [Architecture](#4-layer-architecture) · [MCP Tools](#mcp-tool-surface-12-mvp-v1--3-planned) · [Quickstart](#quickstart-mcp-client-configuration) · [Verification](#verification--guardrails) · [Docs](#documentation-index)
 
 </div>
 
 ---
 
-ManuSift (`v0.3.1`) is a local-first desktop and web workbench built on a two-runtime architecture that screens academic manuscripts for figure, table, statistical, citation, biomedical reagent, and PDF structural anomalies. You supply a PDF manuscript and optional companion files in XLSX, XLS, CSV, or PDF format. The screening pipeline runs deterministically on your machine with no external API keys, calibrates and clusters findings into prioritized issues, and stores visual and tabular evidence in a local content-addressed store.
+**ManuSift v0.4** is a local-first, **deterministic Model Context Protocol (MCP) server** built to serve external AI Agent Harnesses (**Claude Code**, **Codex CLI**, **Cursor**, **OpenHands**, **Antigravity**) during scientific paper reproduction across all disciplines.
 
-Screening outputs flag signals for human expert review. They are not automated proof of research misconduct.
+Treat ManuSift like **`rustc` + `cargo` + `pytest` + `jq` + `statcheck` combined** — never like another nested LLM agent. External frontier models keep 100% of scientific judgment, algorithmic reasoning, and code synthesis; ManuSift deterministically absorbs the high-entropy mechanical plumbing (lossless ingest, structured claim/table anchoring, static repo/notebook auditing, isolated execution telemetry, CAS log compaction, numerical/statistical diffing, and 14-class failure attribution) with **zero hidden LLM calls** and **fail-closed escalation (`never_guessed: true`)**.
 
-## Workbench highlights
+---
 
-The frontend renders a pure-white Codex-style 3-zone hairline layout with desktop and browser runtime isolation, live Python detector traces, and bilingual localization:
+## Why ManuSift v0.4
 
-- **3-Level Collapsible `.py` Screening Action Tree (`ActionTraceTree.tsx`)**: Renders a borderless 3-level action trace organizing all 59 detector specs across 6 domain categories with category icons, streams live `detector_started` pre-events into a `requestAnimationFrame`-batched 4-row running tail, auto-collapses after run completion with focus rescue, and supports clickable finding jumps alongside clean and skipped execution details.
-- **Chronological Interleaved Agent Timeline (`InvestigationStream.tsx`, `WorkbenchComposer.tsx`)**: Supports drag-and-drop immediate offline screening (toggleable ON/OFF in Settings and persisted in `localStorage` under `manusift.settings.v2`), zero-reparse targeted detector probes, and live SSE agent streaming. Offline deterministic mode emits Tool Call Traces with zero synthetic reasoning blocks; optional `use_llm` mode renders live model reasoning and tool traces interleaved chronologically and persisted in SQLite `jobs.db`.
-- **Bilingual `中文 | English` Switcher**: Settings popover language toggle persisted in `localStorage` across both Tauri desktop and standalone browser sessions.
-- **Dual-Runtime TitleBar Isolation (`TitleBar.tsx`)**: On desktop (`decorations: false` in `apps/desktop/src-tauri/tauri.conf.json`), renders a single-row 38px fused custom titlebar with a native drag region, double-click maximize/restore, Settings and Sidecar popovers, and custom minimize, maximize, and close buttons. In standalone browser/Web mode (`pnpm run dev`), it automatically omits desktop window buttons and drag regions while preserving full workbench interactivity.
-- **Collapsible Left Case Rail (`LeftCaseRail.tsx`)**: Provides a new screening action, persisted case history, and severity/kind-filtered triage issues with risk-score meters.
-- **Docked-Open Resizable Right Evidence Drawer**: Houses four unified forensic inspectors: `ImageForensicsCanvas` (Side-by-Side Sync, Spacebar Blink-Diff, and Pixel `|A-B|` Diff), `PdfPageViewer` (100/150/220 DPI on-demand rendering and SVG bounding-box overlays), `TableEvidenceViewer` (50-row paginated slices and column-relation highlighting), and `StatAndTextInspector`.
+Empirical evaluations across **PaperBench**, **CORE-Bench**, **ScienceAgentBench**, **The Complexity Trap**, **AEA Data Editor**, **Samuel & Mietchen (2024)**, and **Trisovic et al. (2022)** show that **50%–85% of paper-reproduction failures and 60%–85% of agent token waste stem from pure mechanical friction**, not reasoning deficits:
 
-## Architecture
+- **Observation & Retry-Loop Tax:** Raw build/install logs, PDF dumps, and stack traces make up **~84%** of coding-agent turn tokens (JetBrains `arXiv:2508.21433`); failed runs on CORE-Bench cost **4.8x** more than successful runs (`$2.59` vs. `$0.54`) because harnesses repeat identical dependency/path errors.
+- **Zero Hidden LLM Invariant:** JetBrains empirically demonstrated that nesting a secondary LLM to summarize observations elongates trajectories by **+13%–15%** and adds up to **7.2%** non-cacheable overhead while masking crisp failure signals. ManuSift enforces **zero generative LLM calls** in CI (`MS006`).
+- **The Mechanical Hygiene Cliff:** Pre-configured environments nearly triple CORE-Bench accuracy (`21.5% -> 57.8%`, `+36.3 pp`). In the wild, **41.65%** of PubMed Central notebook failures are `ModuleNotFoundError`/`ImportError`, **74%** of Dataverse R scripts fail on first run, and **58%–60%** of ScienceAgentBench failures are silent semantic errors (code exits `0` while computing wrong metrics).
+- **Ceiling-Bounded 100% Coverage (`L0`–`L5`):** Literal end-to-end re-execution of every published paper is impossible due to 5 hard walls (closed data/APIs, IRB/NDA privacy gates, exascale compute, physical wet-lab craft, commercial EDA/PDK licenses). ManuSift deterministically reaches every paper's objective epistemic ceiling $L_{\max}(P)$ across six coverage tiers (**L0** Epistemic Audit -> **L1** Internal Math/Stat/Reagent Verification -> **L2** Artifact Provenance & Hermetic Build -> **L3** Proxy/Downscaled Run -> **L4** Full Computational/Formal Reproduction -> **L5** Enclave/Cloud-Lab/RO-Crate Handoff) and emits a machine-verifiable **`BlockerCertificate`** for every irreducible wall.
 
-ManuSift splits the workbench into two runtimes that communicate over localhost HTTP and Server-Sent Events.
+---
 
-### Desktop host
+## 4-Layer Architecture
 
-The desktop host in `apps/desktop` pairs a Tauri v2 Rust shell with a React 19, TypeScript 5.7, Vite 6, and Tailwind CSS v4 interface built on 15 owned `shadcn/ui` (`new-york-v4`, unified `radix-ui`) hairline primitives in `apps/desktop/src/components/ui/` and `react-resizable-panels` v4. At startup, `apps/desktop/src-tauri/src/sidecar.rs` spawns the Python control plane on an ephemeral loopback port and generates a per-session bearer token. On Windows, the desktop host attaches the Python process tree to a Win32 Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`. When you close the window, Windows terminates all descendant worker processes.
+ManuSift v0.4 enforces a **strict 4-layer acyclic package DAG** verified by AST and fresh-subprocess CI checks ([`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`ADR-0002`](docs/adr/0002-layered-package-dag-and-zero-heavy-control-plane.md)):
 
-### Python control plane and isolated workers
+```mermaid
+flowchart TB
+    Harness["External Agent Harnesses (Claude Code / Codex / Cursor / OpenHands / Antigravity)"]
 
-The control plane in `apps/backend` runs a FastAPI application named `manusift-server`. It owns SQLite job state in `jobs.db`, artifact storage in `cas/`, and 9 read-only forensic tools for triage and evidence inspection (`get_document_overview`, `list_issues`, `inspect_issue`, `list_findings`, `query_table_slice`, `run_targeted_detector`, `render_page_image`, pure-stdlib `verify_stat_recompute`, and `search_document_text`). The control plane forbids imports of `manusift_core`, `cv2`, `scipy`, `skimage`, `pymupdf`, `openpyxl`, `pdfplumber`, `pikepdf`, `torch`, and `easyocr`. It dispatches screening jobs, targeted detector probes, table slices, and PDF page renders to isolated Python worker subprocesses that execute `packages/manusift-core`.
+    subgraph L3["Layer 3: apps/mcp-server (manusift_mcp)"]
+        MCP["Thin MCP Shell: stdio + Streamable HTTP | <250ms boot | <45MB RSS | ZERO heavy imports"]
+    end
 
-## Repository layout
+    subgraph L2["Layer 2: packages/manusift-runtime (manusift_runtime)"]
+        RT["Control Plane: Loopback TCP IPC (127.0.0.1:0) | SQLite WAL + FTS5 + JSON CAS | 14-Class Failure Classifier"]
+        WE["Isolated Child Subprocess: worker_entry.py (ONLY bridge allowed to import manusift_core)"]
+    end
 
-The repository has five top-level directories that hold runtime code, generated contracts, and developer scripts.
+    subgraph L1["Layer 1: packages/manusift-core (manusift_core)"]
+        CORE["Heavy Deterministic Engine: Ingest, Claim/Table Extraction, Repo Audit, Verifiers, packs/bio/"]
+        PLUG["Optional External Plugins via entry_points(manusift_core.detectors)"]
+    end
 
-| Path | Role |
-| --- | --- |
-| `packages/manusift-core` | Stateless deterministic forensic library with no FastAPI, UI, or LLM dependencies. It registers 59 built-in detector specifications and runs 51 canonical pipeline detectors split into 33 fast-tier detectors and 18 heavy vision and network detectors, covering image and panel forensics, PDF structural checks (hidden prompt injection, white-box occlusion, clipped XObjects, vector curve duplication), Excel XML formula forensics, biomedical reagent screening (ICLAC misidentified cell lines and nucleotide sequences), and clinical statistical checks (Carlisle Table 1, GRIM, DEBIT, GRIMMER, statcheck). |
-| `apps/backend` | The `manusift-server` control plane, SQLite job store, content-addressed artifact store, isolated worker supervisor, and 9 read-only forensic tools (including full-text search via `search_document_text` and pure-stdlib `t`/`F`/`chi2`/`r`/`z`/GRIM recomputation via `verify_stat_recompute`). |
-| `apps/desktop` | Tauri v2 desktop host in `src-tauri/` (Win32 Job Object 0-orphan sidecar supervisor) and React 19, Tailwind CSS v4, `shadcn/ui` hairline workbench frontend in `src/` with live `.py` action traces, bilingual `zh/en` localization, and 4 forensic inspectors. |
-| `contracts` | Single-source OpenAPI 3.1 schema at `openapi.json` with 33 schemas across 18 routes, generated Rust structs at `generated/rust/contracts.rs`, and generated TypeScript definitions at `generated/ts/api.d.ts`. |
-| `scripts` | Contract generator `codegen_contracts.py`, Windows desktop launcher `launch_desktop.ps1`, and legacy comparison script `parity_gate.py`. |
+    subgraph L0["Layer 0: packages/manusift-primitives (manusift_primitives)"]
+        PRIM["Pure Python 3.12 Stdlib ONLY (0 third-party deps): path_utils, table_coords, stats_math, cas, coverage"]
+    end
 
-Run this command from the repository root to verify the detector and forensic tool counts (expected output: `59 51 33 18 9`):
-
-```powershell
-uv run --no-sync python -c "from manusift_core.engine import FAST_TIER_DETECTORS, HEAVY_VISION_DETECTORS, BUILTIN_PIPELINE_DETECTORS, list_registered_detectors; from manusift_server.agent_primitives import AGENT_TOOL_SPECS; print(len(list_registered_detectors()), len(BUILTIN_PIPELINE_DETECTORS), len(FAST_TIER_DETECTORS), len(HEAVY_VISION_DETECTORS), len(AGENT_TOOL_SPECS))"
+    Harness <-->|"JSON-RPC stdio / Streamable HTTP"| MCP
+    MCP --> RT
+    MCP --> PRIM
+    RT --> PRIM
+    RT -->|"127.0.0.1:0 TCP IPC"| WE
+    WE --> CORE
+    CORE --> PRIM
+    PLUG -.->|"entry_points(manusift_core.detectors)"| CORE
 ```
 
-## Prerequisites
+### Core Engineering Invariants
+- **Thin, Fast MCP Control Plane:** `apps/mcp-server` and `packages/manusift-runtime` (excluding child `worker_entry.py`) forbid all heavy scientific/PDF/CV imports (`cv2`, `scipy`, `skimage`, `pymupdf`, `fitz`, `openpyxl`, `pdfplumber`, `pikepdf`, `torch`, `easyocr`, `numpy`, `PIL`, `imagehash`) for **`<250ms` cold boot** and **`<45MB` RSS**.
+- **Stdout-Immune Out-of-Band Worker IPC:** Child workers stream progress over ephemeral loopback TCP (`127.0.0.1:0`) and write results atomically, ensuring stray native C/Python logs can **never** corrupt MCP `stdio` JSON-RPC framing (`MS005`).
+- **Safe Canonical IR (No `pickle`):** Retires legacy `parsed_doc.pkl` (`MS004`) in favor of schema-versioned **SQLite WAL + FTS5 + JSON CAS** (`parse_calls = 0` on every subsequent query).
+- **Dual-Channel Token Hygiene & Fail-Closed Escalation:** Every tool returns `<= 400 tokens` in `content`, `<= 4 KB` Pydantic-validated JSON in `structuredContent`, `manusift://` `ResourceLink`s for all bulk data, and `never_guessed: true` structured escalations on ambiguity.
 
-Install these tools before you set up the workspace:
+---
 
-- Python 3.12 and `uv`. Package manifests require Python 3.11 or newer, and the workspace lockfile and lint configuration target Python 3.12.
-- Node.js 22 and `pnpm`.
-- Rust toolchain with `rustc` and `cargo` for Rust edition 2021.
-- Platform build tools for Tauri v2. On Windows, install Microsoft Edge WebView2 and the Visual Studio C++ Build Tools.
+## MCP Tool Surface (12 MVP v1 + 3 Planned = 15-Tool Ceiling)
 
-## Install dependencies
+All domain diversity lives behind pluggable adapters discovered on demand via `adapter_catalog` (~2.6k total schema tokens across all 15 tools). Full wire schemas and `manusift://` Resource Templates are specified in [`docs/MCP_CONTRACT.md`](docs/MCP_CONTRACT.md).
 
-Run these two steps from the repository root to create the Python virtual environment and install desktop packages.
+### MVP v1 Spine (12 Composable Tools — Phase 1)
 
-1. Sync all Python workspace members with development and network extras:
+| # | Tool | Phase | Mode | Deterministic Offload |
+| :-: | :--- | :--- | :--- | :--- |
+| 1 | `paper_ingest` | Ingest | Sync / Async | Source-first ingest (PDF + companion XLSX/CSV/PDF; Phase 2 adds arXiv `.tar.gz` LaTeX & PMC JATS XML) into SHA-256 CAS + SQLite WAL + FTS5 with mandatory `pdf_hidden_prompt_injection` preflight. |
+| 2 | `bundle_inspect` | Ingest | Sync `<20ms` | Zero-reparse (`parse_calls=0`) outline, metadata, table/figure/equation inventories, extracted artifact/DAS links, and coverage/truncation honesty flags. |
+| 3 | `bundle_query` | Ingest | Sync / Worker | Zero-reparse FTS5/regex search, paginated table slices, equation AST lookup, page/panel crop PNGs, and vector/raster curve series (`ResourceLink` when >50 rows or binary). |
+| 4 | `claims_extract` | IR | Sync / Worker | Deterministically extract & anchor `ClaimAndTargetGraph` (target table cells w/ half-ULP precision, equations, figure series, stat triples, `SourceAnchor` coordinates). |
+| 5 | `artifacts_resolve` | Resolve | Sync / Async | Resolve repos, datasets, weights, DOIs, SWHIDs, and DAS links across registries; classify licenses, sizes, liveness, and NDA/restricted gates (`BlockerCertificate`). |
+| 6 | `env_plan` | Audit / Env | Sync `<500ms` | MVP v1 static `repo_audit` (AST import union, hardcoded path/`setwd()` scanner, `.ipynb` execution-order/hidden-state check, CLI/config index, paper-vs-code `SpecVsCodeDiff`) + host hardware/CUDA probe; Phase 2 adds time-travel lockfile planning. |
+| 7 | `run_execute` | Exec | Async Task | Managed isolated execution with stdout-immune loopback TCP IPC, NaN/OOM/stall watchdogs, CAS log compaction, filesystem artifact diff, step-hash cache; Phase 2 adds `--network=none` Podman+gVisor / WSL2 / Lima / Slurm sandboxing. |
+| 8 | `job_inspect` | Ops | Sync / Poll | Poll job progress, CPU/RAM/VRAM telemetry, **14-class deterministic error diagnosis & retry-loop circuit breaker**, and cursor-paginated log tails. |
+| 9 | `job_cancel` | Ops | Sync | Cleanly terminate running process trees (Win32 Job Object `KILL_ON_JOB_CLOSE` / cgroup kill), capture partial receipts, and release locks/GPU. |
+| 10 | `verify_run` | Verify | Sync / Async | Dispatch pluggable verifiers: MVP v1 `table_numeric_diff` (key-aligned half-ULP/tolerance diff), pure-stdlib `stat_recompute` (`t`/`F`/`chi2`/`z`/`r`/OR/HR/CI/GRIM/GRIMMER/DEBIT/SPRITE/Carlisle), `xlsx_eval`, `bio_reagents`, `pdf_security`; Phase 2 `equation_symbolic_dim`, `formal_proof_check`, `curve_visual_diff`; Phase 3 `wetlab_protocol_lint`. |
+| 11 | `ledger_report` | Report | Sync `<50ms` | Deterministically compute L0–L5 level, `BlockerCertificate` for unreachable levels, ACM v1.1 badges, gap attribution (`author_artifact` \| `environment` \| `policy_gate` \| `compute_budget`), and immutable receipt. |
+| 12 | `adapter_catalog` | Meta | Sync `<5ms` | Progressive discovery of registered domain adapters (`resolver`, `env_builder`, `runner`, `verifier`, `forensic_detector`) and on-demand schema inspection without tool-bloat. |
 
-```powershell
-uv sync --all-packages --extra dev --extra network
-```
+### Planned Phase 2/3 Expansion (+3 Tools -> Exact 15-Tool Hard Ceiling)
 
-Pass `--all-packages` because the `dev` and `network` extras live in `packages/manusift-core/pyproject.toml` and `apps/backend/pyproject.toml` rather than the root `pyproject.toml`.
+| # | Tool | Target Phase | Deterministic Offload |
+| :-: | :--- | :---: | :--- |
+| 13 | `artifacts_fetch` | Phase 2 | Budget-capped download, SHA-256 verification, and zip-slip/bomb-safe unpack into CAS under allowlisted egress. |
+| 14 | `env_build` | Phase 2 | Immutable isolated environment builder (`uv --exclude-newer`, Posit P3M, `pixi`/`conda-lock`, `renv`, `elan`/`lake`, Guix/Nix, OCI/Apptainer) emitting `env_digest`. |
+| 15 | `cas_export` | Phase 2 / 3 | Strict path-jailed export of lockfiles, OCI/Apptainer recipes, or offline air-gapped RO-Crate 1.1 / IEEE 2791 BCO replay bundles. |
 
-2. Install the desktop frontend dependencies:
+---
 
-```powershell
-cd apps/desktop
-pnpm install
-```
+## Quickstart & MCP Client Configuration
 
-## Run the desktop workbench
+### 1. Install Workspace Dependencies
 
-Choose one of the commands below to launch ManuSift locally.
-
-From `apps/desktop`, start Tauri in development mode:
-
-```powershell
-pnpm run tauri:dev
-```
-
-This command runs `apps/desktop/scripts/run-tauri.mjs`, which adds `~/.cargo/bin` to `PATH` and starts or reuses Vite on `http://127.0.0.1:1420`. Tauri then opens the workbench window and launches the Python control plane sidecar.
-
-On Windows PowerShell from the repository root, you can start development mode with the launcher script:
-
-```powershell
-.\scripts\launch_desktop.ps1
-```
-
-To build and launch the standalone Windows release executable at `apps\desktop\src-tauri\target\release\manusift-desktop.exe`, pass `-Mode release`:
+Requires **Python 3.12+** and **`uv`**:
 
 ```powershell
-.\scripts\launch_desktop.ps1 -Mode release
+uv sync --all-packages --extra dev
 ```
 
-You can also develop the React frontend in a browser without Tauri. First, start the control plane from the repository root:
+### 2. Run Over `stdio` (Default — Local Harnesses)
+
+#### Claude Code (`.mcp.json`)
+
+```json
+{
+  "mcpServers": {
+    "manusift": {
+      "command": "uv",
+      "args": ["run", "--directory", "/path/to/ManuSift", "--no-sync", "manusift-mcp"],
+      "env": {
+        "MANUSIFT_WORKSPACE": "/path/to/ManuSift/.manusift_repro"
+      }
+    }
+  }
+}
+```
+
+#### Cursor (`.cursor/mcp.json`)
+
+```json
+{
+  "mcpServers": {
+    "manusift": {
+      "command": "uv",
+      "args": ["run", "--directory", "/path/to/ManuSift", "--no-sync", "manusift-mcp", "--transport", "stdio"],
+      "env": {
+        "MANUSIFT_WORKSPACE": "/path/to/ManuSift/.manusift_repro"
+      }
+    }
+  }
+}
+```
+
+#### Codex CLI (`~/.codex/config.toml`)
+
+```toml
+[mcp_servers.manusift]
+command = "uv"
+args = ["run", "--directory", "/path/to/ManuSift", "--no-sync", "manusift-mcp"]
+
+[mcp_servers.manusift.env]
+MANUSIFT_WORKSPACE = "/path/to/ManuSift/.manusift_repro"
+```
+
+### 3. Run Over Streamable HTTP (Shared Workstation / Remote GPU)
 
 ```powershell
-uv run --no-sync manusift-server --host 127.0.0.1 --port 18765
+uv run --no-sync manusift-mcp --transport streamable-http --host 127.0.0.1 --port 18765
 ```
 
-Next, run `pnpm run dev` inside `apps/desktop`. Browser mode automatically hides Tauri desktop window controls and drag regions while preserving full workbench interactivity. When pointing `pnpm run dev` at a custom standalone `manusift-server` port or bearer token, set `VITE_API_BASE` (default `http://127.0.0.1:18765`) and `VITE_AUTH_TOKEN` (default empty string) before starting Vite.
+---
 
-## Configure optional LLM synthesis
+## Verification & Guardrails
 
-By default, agent triage runs deterministically offline from calibrated screening signals and requires no API key. If you want LLM narrative synthesis when a query enables `use_llm`, set these environment variables before you start ManuSift:
-
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `MANUSIFT_LLM_API_KEY` | Unset | API key for an OpenAI-compatible chat completions endpoint. The control plane falls back to `OPENAI_API_KEY` when this variable is unset. |
-| `MANUSIFT_LLM_BASE_URL` | `https://api.openai.com/v1` | Base URL for the chat completions endpoint. |
-| `MANUSIFT_LLM_MODEL` | `gpt-4o-mini` | Model identifier sent to the chat completions endpoint. |
-
-The desktop host and control plane also accept these optional runtime environment variables:
-
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `MANUSIFT_PYTHON` | `.venv` Python executable | Explicit Python executable path that the desktop host launches. |
-| `MANUSIFT_V2_WORKSPACE` | `.manusift_cas` in the repository root | Directory that stores `cas/` artifacts and `jobs.db`. |
-| `MANUSIFT_CONTROL_PORT` | `18765` | Loopback port for standalone `manusift-server` runs. |
-| `MANUSIFT_AUTH_TOKEN` | Unset in standalone mode | Bearer token checked on API requests. The desktop host generates a random token per session. |
-| `MANUSIFT_MAX_WORKERS` | `2` | Maximum number of concurrent isolated worker processes. |
-
-## Run verification checks
-
-Run these checks after you change Python, Rust, TypeScript, or FastAPI schema code.
-
-1. Run the Python test suite from the repository root with `.venv` active:
+ManuSift enforces **10 automated AST architecture rules (`MS001`–`MS010`)**, documentation sync, fresh-subprocess zero-heavy-import checks, and cross-platform (`ubuntu-latest` + `windows-latest`) `pytest` runs:
 
 ```powershell
-pytest -v
+# Ruff lint & format check
+uv run --no-sync ruff check .
+uv run --no-sync ruff format --check .
+
+# Architecture & Boundary AST Linter (MS001-MS010)
+uv run --no-sync python scripts/lint/check_architecture.py
+
+# Documentation & workspace sync check
+uv run --no-sync python scripts/lint/check_docs_sync.py
+
+# Lockfile check & full test suite
+uv lock --check
+uv run --no-sync pytest -v
 ```
 
-Without an active virtual environment, run `uv run --no-sync pytest -v`. The suite contains 33 tests across four files: `packages/manusift-core/tests/test_core_kernel.py` (2 tests generating synthetic PDF and Excel fixtures and enforcing AST boundary purity), `packages/manusift-core/tests/test_phase5_forensics.py` (24 tests covering Phase 5 forensic detectors and agent primitives), `packages/manusift-core/tests/test_phase7_action_stream.py` (2 tests verifying 59 canonical detector specs, `.py` module/category mapping, and `on_step_start` pre-event ordering), and `apps/backend/tests/test_control_plane.py` (5 control-plane integration tests covering offline deterministic triage, fault recovery, action-stream SSE events, and local mocked-LLM SSE persistence; expects local sample PDFs under the gitignored `spikes/` and `legacy/` folders).
+---
 
-2. Run the 3 Rust sidecar lifecycle tests from `apps/desktop/src-tauri`:
+## Documentation Index
 
-```powershell
-cargo test
-```
+| Document | Purpose |
+| :--- | :--- |
+| [`AGENTS.md`](AGENTS.md) | Root AI agent handbook, pre-flight reading order, 10 laws, and verification commands. |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Setup, branching, conventional commits, ADR policy, CI matrix, and security reporting. |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 4-layer acyclic DAG, v0.3.2 -> v0.4 workspace migration map, Canonical IR, and worker IPC. |
+| [`docs/MCP_CONTRACT.md`](docs/MCP_CONTRACT.md) | 12 MVP v1 (+3 planned) tool specs, `manusift://` URIs, Fail-Closed Escalation schema, 14 failure classes. |
+| [`docs/AGENT_GUIDELINES.md`](docs/AGENT_GUIDELINES.md) | Code placement rules, 7-Gate Filter, MS001–MS010 Bad-vs-Good examples, tool/verifier SOPs. |
+| [`docs/GUARDRAILS_AND_CI.md`](docs/GUARDRAILS_AND_CI.md) | Complete `MS001`–`MS010` rulebook mapped 1:1 to real historical postmortems & CI gates. |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) | Ceiling-Bounded 100% Coverage (`L0`–`L5`), 6 domain toolchains, ROI `M01`–`M15`, Phase 0–3 milestones. |
+| [`docs/PROGRESS.md`](docs/PROGRESS.md) | Living implementation tracker and verification log for `feat/repro-mcp-v0.4`. |
+| [`docs/adr/README.md`](docs/adr/README.md) | Architectural Decision Records (`ADR-0001` through `ADR-0004`). |
 
-3. Typecheck and build the desktop frontend from `apps/desktop`:
+---
 
-```powershell
-pnpm run check && pnpm run build
-```
+## License
 
-4. Regenerate the OpenAPI schema (33 schemas across 18 routes), Rust structs, and TypeScript definitions from the repository root whenever FastAPI models or routes change:
-
-```powershell
-python scripts/codegen_contracts.py --sync-desktop
-```
-
-Without an active virtual environment, run `uv run --no-sync python scripts/codegen_contracts.py --sync-desktop`.
+Released under the [MIT License](LICENSE).

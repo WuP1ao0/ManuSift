@@ -9,11 +9,11 @@
   "consecutive_no_gain": 0,
   "plateau_limit": 4,
   "holdout_every_k": 3,
-  "baseline_dev_score": 98.87,
-  "best_dev_score": 98.87,
-  "baseline_holdout_score": 99.72,
-  "best_holdout_score": 99.72,
-  "top_failure_cluster": "ingest_table_recall_gap",
+  "baseline_dev_score": 88.51,
+  "best_dev_score": 88.51,
+  "baseline_holdout_score": 83.5,
+  "best_holdout_score": 83.5,
+  "top_failure_cluster": "verify_corpus_equation_parse_gap",
   "last_cycle_id": "cycle_000",
-  "last_updated_utc": "2026-12-25T18:22:35Z"
+  "last_updated_utc": "2026-12-25T18:32:51Z"
 }

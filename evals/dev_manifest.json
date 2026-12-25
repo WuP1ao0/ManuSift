@@ -1,7 +1,7 @@
 {
   "manifest_version": "1.0.0",
   "split": "dev",
-  "description": "Public OA development benchmark corpus (4 arXiv LaTeX, 2 PMC JATS XML, 2 pinned GitHub repos).",
+  "description": "Public OA development benchmark corpus (4 arXiv LaTeX, 1 arXiv PDF, 2 PMC JATS XML, 2 pinned GitHub repos).",
   "artifacts": [
     {
       "id": "arxiv_1706_03762",
@@ -17,6 +17,23 @@
         "min_tables": 7,
         "min_equations": 11,
         "expected_cells": ["28.4", "41.8", "27.3"],
+        "expected_urls_contain": ["github.com/tensorflow/tensor2tensor"]
+      }
+    },
+    {
+      "id": "arxiv_1706_03762_pdf",
+      "kind": "arxiv_pdf",
+      "discipline": "cs_ml",
+      "title": "Attention Is All You Need (PDF)",
+      "arxiv_id": "1706.03762",
+      "url": "https://export.arxiv.org/pdf/1706.03762.pdf",
+      "filename": "1706.03762.pdf",
+      "size_bytes": 2215244,
+      "sha256": "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697",
+      "ground_truth": {
+        "min_tables": 4,
+        "min_equations": 0,
+        "expected_cells": ["28.4", "41.8", "27.3", "92.7"],
         "expected_urls_contain": ["github.com/tensorflow/tensor2tensor"]
       }
     },
@@ -119,7 +136,8 @@
       "ground_truth": {
         "expected_imports": ["torch", "numpy", "tiktoken", "tqdm"],
         "expected_files": ["train.py", "sample.py"],
-        "expect_uv_solve": false
+        "expected_risk_flags": ["missing_dependency_manifest", "no_lockfile", "undeclared_imports"],
+        "expect_uv_solve": true
       }
     },
     {
@@ -136,6 +154,7 @@
       "ground_truth": {
         "expected_imports": ["torch"],
         "expected_files": ["setup.py", "demo.ipynb"],
+        "expected_risk_flags": ["no_lockfile", "notebook_state_hazard", "undeclared_imports"],
         "expect_uv_solve": true
       }
     }

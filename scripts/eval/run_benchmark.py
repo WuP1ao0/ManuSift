@@ -1,29 +1,39 @@
 """Deterministic real-paper benchmark & paired A/B harness scorer for ManuSift v0.4.
 
-Measures 4 objective sub-scores (0.0-100.0) over pinned public OA Dev or Holdout splits:
-- ``ingest_score`` (25%): real arXiv LaTeX & PMC JATS XML ingest + target extraction recall
-- ``repo_and_env_score`` (25%): real pinned GitHub repo audit + time-travel env solve
-- ``verify_score`` (20%): real table diff, stat recompute, SymPy/Pint, Lean 4, RO-Crate replay
-- ``efficiency_score`` (30%): paired A/B bare-vs-MCP stdio wire tokens, cache hit, cold boot, schema
+Measures 4 non-saturating objective sub-scores (0.0-100.0) over pinned public OA splits:
+- ``ingest_score`` (25%): real arXiv LaTeX, arXiv PDF, and PMC JATS XML ingest + table
+  hygiene (raw LaTeX leakage + numeric TargetTableCell parse yield) + target recall
+- ``repo_and_env_score`` (25%): real pinned GitHub repo static audit (imports, risk flags,
+  notebook hazards) + real synthesized-requirement time-travel ``uv pip compile`` solve
+- ``verify_score`` (20%): 5 core verifiers (table diff, stat recompute, SymPy/Pint,
+  Lean 4, RO-Crate tamper) + real corpus equation SymPy parse yield (up to 20 equations)
+- ``efficiency_score`` (30%): continuous non-saturating paired A/B bare-vs-MCP stdio wire
+  token compression (toward 95%), schema compactness (<=2000 tok full marks), cold-boot
+  speed (<=15 ms full marks), cache hit (``parse_calls == 0``), cached RPC latency
+  (<=50 ms full marks), and clean stdio JSON-RPC framing
 
 Hard CI gates (unless ``--skip-ci-gates``), ``tool_count <= 15``, and ``cold_boot_ms < 250``
 gate ``gates_ok``; any failure forces ``composite_score = 0.0``.
-Holdout splits ALWAYS default to ``--summary-only`` redacting per-artifact details.
+Holdout splits ALWAYS enforce ``--summary-only`` redacting all per-artifact details.
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
 import asyncio
 import contextlib
 import json
 import math
+import re
 import shutil
+import statistics
 import subprocess
 import sys
 import tarfile
 import tempfile
 import time
+import tomllib
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -42,9 +52,51 @@ WEIGHTS: dict[str, float] = {
 }
 
 COLD_BOOT_HARD_CAP_MS = 250.0
-COLD_BOOT_FULL_MARKS_MS = 50.0
-SCHEMA_TOKEN_HARD_CAP = 3500
+COLD_BOOT_FULL_MARKS_MS = 15.0
+CACHED_RPC_FULL_MARKS_MS = 50.0
+CACHED_RPC_ZERO_MARKS_MS = 500.0
+SCHEMA_TOKEN_FULL_MARKS = 2000
+SCHEMA_TOKEN_TAPER_CAP = 3500
+SCHEMA_TOKEN_HARD_CAP = 4500
+TOKEN_REDUCTION_TARGET_PCT = 95.0
 TOOL_COUNT_CEILING = 15
+CORPUS_EQUATION_SAMPLE_CAP = 20
+
+LATEX_TABLE_LEAK_RE = re.compile(
+    r"\\(?:textbf|multirow|multicolumn|cmidrule|cline|textit|emph|color|scalebox|resizebox|"
+    r"toprule|midrule|bottomrule|hline|documentclass|usepackage|begin|end|mathrm|mathbf|mathit|text)\b"
+    r"|\\\\|\$|\\\s*$"
+)
+NUMERIC_CELL_RE = re.compile(
+    r"^\s*[\$\(\[\+\-~]?\s*\d+(?:[.,]\d+)?"
+    r"(?:\s*(?:%|±|\\pm|\+-)\s*(?:\d+(?:[.,]\d+)?|\.\d+))?\s*[\)\]\$%]?\s*$"
+)
+
+IMPORT_TO_PYPI: dict[str, str] = {
+    "sklearn": "scikit-learn",
+    "cv2": "opencv-python-headless",
+    "pil": "Pillow",
+    "PIL": "Pillow",
+    "yaml": "PyYAML",
+    "bs4": "beautifulsoup4",
+    "bio": "biopython",
+    "Bio": "biopython",
+    "dotenv": "python-dotenv",
+    "dateutil": "python-dateutil",
+    "fitz": "pymupdf",
+    "attr": "attrs",
+    "jwt": "PyJWT",
+    "git": "GitPython",
+    "serial": "pyserial",
+    "docx": "python-docx",
+    "pptx": "python-pptx",
+}
+_BUILD_ONLY_IMPORTS: frozenset[str] = frozenset(
+    {"setuptools", "distutils", "pip", "wheel", "pkg_resources"}
+)
+_PY_STDLIB: frozenset[str] = (
+    frozenset(sys.stdlib_module_names) | frozenset(sys.builtin_module_names) | {"__future__"}
+)
 
 
 def _default_repo_root() -> Path:
@@ -61,8 +113,7 @@ def _clamp100(val: float) -> float:
 
 
 def _norm_num_str(val: str) -> str:
-    s = str(val).strip().replace(",", "").replace("%", "")
-    return s
+    return str(val).strip().replace(",", "").replace("%", "")
 
 
 def _collect_all_table_strings(doc_dict: dict[str, Any], targets: dict[str, Any]) -> set[str]:
@@ -84,10 +135,81 @@ def _collect_all_table_strings(doc_dict: dict[str, Any], targets: dict[str, Any]
     return found
 
 
+def compute_clean_table_rate(
+    doc_dict: dict[str, Any],
+    targets: dict[str, Any],
+) -> dict[str, Any]:
+    """Measure extracted table hygiene (zero raw LaTeX leakage + numeric cell parse yield)."""
+    parsed_coords: set[tuple[str, int, int]] = set()
+    for tc in targets.get("target_cells") or ():
+        if tc.get("numeric_value") is not None:
+            parsed_coords.add(
+                (
+                    str(tc.get("table_id") or ""),
+                    int(tc.get("row_idx", -1)),
+                    int(tc.get("col_idx", -1)),
+                )
+            )
+
+    total_nonempty = 0
+    dirty_cells = 0
+    numeric_like_total = 0
+    numeric_like_parsed = 0
+    dirty_samples: list[str] = []
+    unparsed_numeric_samples: list[str] = []
+
+    for tbl in doc_dict.get("tables") or ():
+        tid = str(tbl.get("table_id") or "")
+        for h in tbl.get("headers") or ():
+            s = str(h or "").strip()
+            if not s:
+                continue
+            total_nonempty += 1
+            if LATEX_TABLE_LEAK_RE.search(s):
+                dirty_cells += 1
+                if len(dirty_samples) < 3:
+                    dirty_samples.append(s[:80])
+        for r_idx, row in enumerate(tbl.get("rows") or ()):
+            for c_idx, cell in enumerate(row):
+                s = str(cell or "").strip()
+                if not s:
+                    continue
+                total_nonempty += 1
+                if LATEX_TABLE_LEAK_RE.search(s):
+                    dirty_cells += 1
+                    if len(dirty_samples) < 3:
+                        dirty_samples.append(s[:80])
+                if NUMERIC_CELL_RE.match(s):
+                    numeric_like_total += 1
+                    if (tid, r_idx, c_idx) in parsed_coords:
+                        numeric_like_parsed += 1
+                    elif len(unparsed_numeric_samples) < 3:
+                        unparsed_numeric_samples.append(s[:40])
+
+    markup_clean_rate = 1.0 - (dirty_cells / float(total_nonempty)) if total_nonempty > 0 else 1.0
+    numeric_parse_rate = (
+        numeric_like_parsed / float(numeric_like_total) if numeric_like_total > 0 else 1.0
+    )
+    clean_table_rate = 0.60 * markup_clean_rate + 0.40 * numeric_parse_rate
+    return {
+        "clean_table_rate": round(clean_table_rate, 4),
+        "markup_clean_rate": round(markup_clean_rate, 4),
+        "numeric_parse_rate": round(numeric_parse_rate, 4),
+        "total_nonempty": total_nonempty,
+        "dirty_cells": dirty_cells,
+        "numeric_like_total": numeric_like_total,
+        "numeric_like_parsed": numeric_like_parsed,
+        "dirty_samples": dirty_samples,
+        "unparsed_numeric_samples": unparsed_numeric_samples,
+    }
+
+
 def _read_bare_artifact_bytes(path: Path, kind: str, max_bytes: int = 2_000_000) -> int:
     """Measure raw UTF-8 text size an agent without MCP would need to read."""
     if kind == "pmc_jats":
         return path.stat().st_size
+    if kind == "arxiv_pdf":
+        return min(path.stat().st_size, max_bytes)
     total = 0
     try:
         with tarfile.open(path, "r:*") as tf:
@@ -109,10 +231,10 @@ def _evaluate_ingest(
     cache_dir: Path,
     failures: list[dict[str, Any]],
 ) -> tuple[float, list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
-    """Run real ``ingest_bundle`` + ``extract_targets`` on arXiv & PMC papers."""
+    """Run real ``ingest_bundle`` + ``extract_targets`` on arXiv LaTeX, arXiv PDF & PMC JATS."""
     from manusift_core.api import extract_targets, ingest_bundle
 
-    paper_arts = [a for a in artifacts if a["kind"] in ("arxiv_latex", "pmc_jats")]
+    paper_arts = [a for a in artifacts if a["kind"] in ("arxiv_latex", "arxiv_pdf", "pmc_jats")]
     if not paper_arts:
         return 0.0, [], [], []
 
@@ -120,6 +242,7 @@ def _evaluate_ingest(
     details: list[dict[str, Any]] = []
     sample_tables: list[dict[str, Any]] = []
     sample_equations: list[dict[str, Any]] = []
+    per_paper_pts = 25.0 / float(len(paper_arts))
 
     for art in paper_arts:
         art_id = str(art["id"])
@@ -129,6 +252,8 @@ def _evaluate_ingest(
         try:
             if kind == "arxiv_latex":
                 ing = ingest_bundle(latex_path=str(path), check_prompt_injection=False)
+            elif kind == "arxiv_pdf":
+                ing = ingest_bundle(pdf_path=str(path), check_prompt_injection=True)
             else:
                 ing = ingest_bundle(jats_path=str(path), check_prompt_injection=False)
             doc_dict = ing["doc"]
@@ -141,20 +266,25 @@ def _evaluate_ingest(
                 if len(tbl.get("rows") or ()) >= 2 and len(tbl.get("headers") or ()) >= 2:
                     sample_tables.append(tbl)
             for eq in targets.get("equations") or ():
-                if eq.get("latex") or eq.get("raw_text"):
-                    sample_equations.append(eq)
+                if eq.get("clean_latex") or eq.get("raw_latex") or eq.get("latex"):
+                    sample_equations.append({"paper_id": art_id, **eq})
 
             min_tables = int(gt.get("min_tables", 0))
             table_recall = 1.0 if min_tables == 0 else min(1.0, actual_tables / float(min_tables))
             if table_recall < 1.0:
+                cluster_name = (
+                    "ingest_pdf_table_recall_gap"
+                    if kind == "arxiv_pdf"
+                    else "ingest_table_recall_gap"
+                )
                 failures.append(
                     {
-                        "cluster": "ingest_table_recall_gap",
+                        "cluster": cluster_name,
                         "paper_id": art_id,
                         "root_cause": (
                             f"{kind} extracted {actual_tables} tables < expected min {min_tables}"
                         ),
-                        "weight": (1.0 - table_recall) * (0.25 * 25.0 / len(paper_arts)),
+                        "weight": (1.0 - table_recall) * 0.20 * per_paper_pts,
                     }
                 )
 
@@ -168,7 +298,7 @@ def _evaluate_ingest(
                         "root_cause": (
                             f"{kind} extracted {actual_eqs} equations < expected min {min_eqs}"
                         ),
-                        "weight": (1.0 - eq_recall) * (0.20 * 25.0 / len(paper_arts)),
+                        "weight": (1.0 - eq_recall) * 0.15 * per_paper_pts,
                     }
                 )
 
@@ -184,7 +314,7 @@ def _evaluate_ingest(
                             "cluster": "ingest_cell_recall_gap",
                             "paper_id": art_id,
                             "root_cause": f"missed expected table cells: {missed}",
-                            "weight": (1.0 - cell_recall) * (0.30 * 25.0 / len(paper_arts)),
+                            "weight": (1.0 - cell_recall) * 0.25 * per_paper_pts,
                         }
                     )
             else:
@@ -205,18 +335,49 @@ def _evaluate_ingest(
                             "cluster": "ingest_artifact_link_gap",
                             "paper_id": art_id,
                             "root_cause": f"missed expected artifact URLs: {missed_u}",
-                            "weight": (1.0 - url_recall) * (0.10 * 25.0 / len(paper_arts)),
+                            "weight": (1.0 - url_recall) * 0.10 * per_paper_pts,
                         }
                     )
             else:
                 url_recall = 1.0
 
+            hygiene = compute_clean_table_rate(doc_dict, targets)
+            clean_table_rate = float(hygiene["clean_table_rate"])
+            markup_clean_rate = float(hygiene["markup_clean_rate"])
+            numeric_parse_rate = float(hygiene["numeric_parse_rate"])
+            if int(hygiene["dirty_cells"]) > 0:
+                failures.append(
+                    {
+                        "cluster": "ingest_latex_table_leakage",
+                        "paper_id": art_id,
+                        "root_cause": (
+                            f"{hygiene['dirty_cells']}/{hygiene['total_nonempty']} table cells "
+                            f"leaked raw LaTeX/TeX markup (samples={hygiene['dirty_samples'][:2]})"
+                        ),
+                        "weight": (1.0 - markup_clean_rate) * 0.60 * 0.20 * per_paper_pts,
+                    }
+                )
+            if numeric_parse_rate < 1.0:
+                failures.append(
+                    {
+                        "cluster": "ingest_numeric_cell_parse_gap",
+                        "paper_id": art_id,
+                        "root_cause": (
+                            f"TargetTableCell parsed {hygiene['numeric_like_parsed']}/"
+                            f"{hygiene['numeric_like_total']} numeric cells "
+                            f"(missed={hygiene['unparsed_numeric_samples'][:3]})"
+                        ),
+                        "weight": (1.0 - numeric_parse_rate) * 0.40 * 0.20 * per_paper_pts,
+                    }
+                )
+
             art_score = 100.0 * (
-                0.15 * 1.0  # zero crash
-                + 0.25 * table_recall
-                + 0.30 * cell_recall
-                + 0.20 * eq_recall
+                0.10 * 1.0  # zero crash
+                + 0.20 * table_recall
+                + 0.25 * cell_recall
+                + 0.15 * eq_recall
                 + 0.10 * url_recall
+                + 0.20 * clean_table_rate
             )
             scores.append(art_score)
             details.append(
@@ -231,6 +392,9 @@ def _evaluate_ingest(
                     "cell_recall": round(cell_recall, 3),
                     "eq_recall": round(eq_recall, 3),
                     "url_recall": round(url_recall, 3),
+                    "clean_table_rate": round(clean_table_rate, 3),
+                    "markup_clean_rate": round(markup_clean_rate, 3),
+                    "numeric_parse_rate": round(numeric_parse_rate, 3),
                 }
             )
         except Exception as exc:  # noqa: BLE001
@@ -240,7 +404,7 @@ def _evaluate_ingest(
                     "cluster": "ingest_crash",
                     "paper_id": art_id,
                     "root_cause": f"{type(exc).__name__}: {exc}",
-                    "weight": 25.0 / len(paper_arts),
+                    "weight": per_paper_pts,
                 }
             )
             details.append(
@@ -285,12 +449,95 @@ def _collect_audit_imports(audit: dict[str, Any]) -> set[str]:
     return names
 
 
+def _extract_setup_py_install_requires(setup_py: Path) -> list[str]:
+    """Statically parse ``install_requires=[...]`` literals from ``setup.py`` via AST."""
+    try:
+        tree = ast.parse(setup_py.read_text(encoding="utf-8", errors="replace"))
+    except (OSError, SyntaxError):
+        return []
+    reqs: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            for kw in node.keywords:
+                if kw.arg == "install_requires":
+                    try:
+                        val = ast.literal_eval(kw.value)
+                    except (ValueError, SyntaxError):
+                        val = None
+                    if isinstance(val, (list, tuple)):
+                        for item in val:
+                            s = str(item).strip()
+                            if s:
+                                reqs.append(s)
+    return reqs
+
+
+def synthesize_repo_requirements(repo_dir: Path, audit: dict[str, Any]) -> tuple[str, str]:
+    """Synthesize real requirements strictly from repo manifests or AST-detected imports."""
+    # 1. requirements.txt if present and non-empty
+    req_file = repo_dir / "requirements.txt"
+    if req_file.is_file():
+        lines = [
+            ln.split("#", 1)[0].strip()
+            for ln in req_file.read_text(encoding="utf-8", errors="replace").splitlines()
+        ]
+        cleaned = [ln for ln in lines if ln and not ln.startswith(("-", "--"))]
+        if cleaned:
+            return "\n".join(cleaned) + "\n", "requirements.txt"
+
+    # 2. pyproject.toml dependencies if present and non-empty
+    pyproject = repo_dir / "pyproject.toml"
+    if pyproject.is_file():
+        try:
+            data = tomllib.loads(pyproject.read_text(encoding="utf-8", errors="replace"))
+        except (OSError, tomllib.TOMLDecodeError, ValueError):
+            data = {}
+        deps: list[str] = []
+        for dep in (data.get("project") or {}).get("dependencies") or ():
+            s = str(dep).strip()
+            if s:
+                deps.append(s)
+        if not deps:
+            poetry_deps = ((data.get("tool") or {}).get("poetry") or {}).get("dependencies") or {}
+            if isinstance(poetry_deps, dict):
+                for pkg in sorted(poetry_deps):
+                    if str(pkg).lower() != "python":
+                        deps.append(str(pkg))
+        if deps:
+            return "\n".join(deps) + "\n", "pyproject.toml"
+
+    # 3. setup.py install_requires if present and non-empty
+    setup_py = repo_dir / "setup.py"
+    if setup_py.is_file():
+        setup_reqs = _extract_setup_py_install_requires(setup_py)
+        if setup_reqs:
+            return "\n".join(setup_reqs) + "\n", "setup.py"
+
+    # 4. Fallback: audit_repository detected third-party Python imports mapped to real PyPI names
+    detected_raw = sorted(
+        set(audit.get("declared_python_deps") or ())
+        | set(audit.get("undeclared_python_imports") or ())
+    )
+    mapped: list[str] = []
+    seen: set[str] = set()
+    for mod in detected_raw:
+        root = str(mod).split(".")[0].strip()
+        if not root or root in _PY_STDLIB or root.lower() in _BUILD_ONLY_IMPORTS:
+            continue
+        pypi_name = IMPORT_TO_PYPI.get(root) or IMPORT_TO_PYPI.get(root.lower()) or root
+        key = pypi_name.lower()
+        if key not in seen:
+            seen.add(key)
+            mapped.append(pypi_name)
+    return ("\n".join(mapped) + "\n" if mapped else ""), "audit_ast_imports"
+
+
 def _evaluate_repo_and_env(
     artifacts: list[dict[str, Any]],
     cache_dir: Path,
     failures: list[dict[str, Any]],
 ) -> tuple[float, list[dict[str, Any]], Path | None]:
-    """Audit real pinned GitHub repos and test time-travel ``uv pip compile``."""
+    """Audit real pinned GitHub repos and run real synthesized-req time-travel ``uv`` solves."""
     from manusift_core.api import audit_repository
     from manusift_primitives.cas import CasStore
     from manusift_sandbox import build_time_travel_env, plan_time_travel_env, safe_unpack_archive
@@ -302,6 +549,7 @@ def _evaluate_repo_and_env(
     scores: list[float] = []
     details: list[dict[str, Any]] = []
     first_repo_archive: Path | None = None
+    per_repo_pts = 25.0 / float(len(repo_arts))
 
     with tempfile.TemporaryDirectory(prefix="ms_eval_repo_") as tmp_s:
         tmp_root = Path(tmp_s)
@@ -331,10 +579,9 @@ def _evaluate_repo_and_env(
                                 "cluster": "repo_audit_import_gap",
                                 "paper_id": art_id,
                                 "root_cause": (
-                                    f"audit_repository missed expected imports {missed_imp} "
-                                    f"(found keys={sorted(audit.keys())[:8]})"
+                                    f"audit_repository missed expected imports {missed_imp}"
                                 ),
-                                "weight": (1.0 - import_recall) * (0.30 * 25.0 / len(repo_arts)),
+                                "weight": (1.0 - import_recall) * 0.25 * per_repo_pts,
                             }
                         )
                 else:
@@ -347,31 +594,73 @@ def _evaluate_repo_and_env(
                 else:
                     file_recall = 1.0
 
+                # Static risk-flag & notebook-audit signal accuracy
+                signal_checks: list[bool] = []
+                found_flags = {str(f) for f in (audit.get("risk_flags") or ())}
+                expected_flags = [str(f) for f in gt.get("expected_risk_flags") or ()]
+                missed_flags: list[str] = []
+                for flg in expected_flags:
+                    hit = flg in found_flags
+                    signal_checks.append(hit)
+                    if not hit:
+                        missed_flags.append(flg)
+                has_ipynb = any(p.suffix.lower() == ".ipynb" for p in sorted(repo_dir.rglob("*")))
+                if has_ipynb:
+                    nb_audited = len(audit.get("notebook_audit") or ()) > 0
+                    signal_checks.append(nb_audited)
+                    if not nb_audited:
+                        missed_flags.append("notebook_audit_missing")
+                signal_recall = (
+                    sum(1 for ok in signal_checks if ok) / float(len(signal_checks))
+                    if signal_checks
+                    else 1.0
+                )
+                if signal_recall < 1.0:
+                    failures.append(
+                        {
+                            "cluster": "repo_audit_signal_gap",
+                            "paper_id": art_id,
+                            "root_cause": f"audit_repository missed expected signals: {missed_flags}",
+                            "weight": (1.0 - signal_recall) * 0.20 * per_repo_pts,
+                        }
+                    )
+
                 commit_date = str(art.get("commit_date") or "2024-01-01")
                 plan = plan_time_travel_env(
                     repo_dir,
                     repo_commit_date=commit_date,
                     detected_languages=["python"],
                 )
-                req_text = "numpy\n"
-                build_res = build_time_travel_env(
-                    plan,
-                    cas,
-                    backend="uv",
-                    execute_solver=True,
-                    requirements_text=req_text,
-                    timeout_s=30,
-                )
-                solver_status = str(
-                    build_res.get("solver_status") or build_res.get("status") or ""
-                ).lower()
-                solver_ok = bool(
-                    build_res.get("ok")
-                    and (
-                        build_res.get("solver_executed")
-                        or solver_status in ("solved", "ok", "succeeded", "built")
+                req_text, req_source = synthesize_repo_requirements(repo_dir, audit)
+                if not req_text.strip():
+                    solver_ok = False
+                    solver_status = "empty_requirements"
+                    solver_executed = False
+                    anchor_date = (plan.get("time_travel_policy") or {}).get("anchor_date")
+                else:
+                    build_res = build_time_travel_env(
+                        plan,
+                        cas,
+                        backend="uv",
+                        execute_solver=True,
+                        requirements_text=req_text,
+                        timeout_s=45,
                     )
-                )
+                    solver_status = str(
+                        build_res.get("solver_status") or build_res.get("status") or ""
+                    ).lower()
+                    solver_executed = bool(build_res.get("solver_executed"))
+                    solver_ok = bool(
+                        build_res.get("ok")
+                        and (
+                            solver_executed
+                            or solver_status in ("solved", "ok", "succeeded", "built")
+                        )
+                    )
+                    anchor_date = build_res.get("anchor_date") or (
+                        plan.get("time_travel_policy") or {}
+                    ).get("anchor_date")
+
                 if not solver_ok:
                     failures.append(
                         {
@@ -379,16 +668,18 @@ def _evaluate_repo_and_env(
                             "paper_id": art_id,
                             "root_cause": (
                                 f"uv time-travel solve status={solver_status or 'unknown'} "
-                                f"for anchor={plan.get('anchor_date')}"
+                                f"for anchor={anchor_date} req_source={req_source} "
+                                f"pkgs={req_text.splitlines()[:6]}"
                             ),
-                            "weight": 0.25 * 25.0 / len(repo_arts),
+                            "weight": 0.25 * per_repo_pts,
                         }
                     )
 
                 art_score = 100.0 * (
-                    0.25 * 1.0  # audit zero crash
-                    + 0.30 * import_recall
-                    + 0.20 * file_recall
+                    0.15 * 1.0  # audit zero crash
+                    + 0.25 * import_recall
+                    + 0.15 * file_recall
+                    + 0.20 * signal_recall
                     + 0.25 * (1.0 if solver_ok else 0.0)
                 )
                 scores.append(art_score)
@@ -399,11 +690,13 @@ def _evaluate_repo_and_env(
                         "score": round(art_score, 2),
                         "import_recall": round(import_recall, 3),
                         "file_recall": round(file_recall, 3),
+                        "signal_recall": round(signal_recall, 3),
+                        "req_source": req_source,
+                        "req_count": len([ln for ln in req_text.splitlines() if ln.strip()]),
                         "solver_ok": solver_ok,
                         "solver_status": solver_status,
-                        "solver_executed": bool(build_res.get("solver_executed")),
-                        "anchor_date": build_res.get("anchor_date")
-                        or (plan.get("time_travel_policy") or {}).get("anchor_date"),
+                        "solver_executed": solver_executed,
+                        "anchor_date": anchor_date,
                     }
                 )
             except Exception as exc:  # noqa: BLE001
@@ -413,7 +706,7 @@ def _evaluate_repo_and_env(
                         "cluster": "repo_env_crash",
                         "paper_id": art_id,
                         "root_cause": f"{type(exc).__name__}: {exc}",
-                        "weight": 25.0 / len(repo_arts),
+                        "weight": per_repo_pts,
                     }
                 )
                 details.append({"id": art_id, "ok": False, "score": 0.0, "error": str(exc)})
@@ -427,7 +720,7 @@ def _evaluate_verify(
     sample_equations: list[dict[str, Any]],
     failures: list[dict[str, Any]],
 ) -> tuple[float, dict[str, Any]]:
-    """Run real table diff, stat recompute, SymPy+Pint, Lean 4, and RO-Crate tamper checks."""
+    """Run 5 core verifiers + real corpus equation SymPy parse yield (up to 20 equations)."""
     from manusift_core.api import (
         diff_paper_vs_reproduced_table,
         verify_equations,
@@ -437,7 +730,8 @@ def _evaluate_verify(
     from manusift_primitives.stats_math import t_sf_two_tailed
     from manusift_sandbox import export_cas_bundle, verify_offline_replay_crate
 
-    checks: dict[str, bool] = {}
+    checks: dict[str, Any] = {}
+    core_weight_pts = 0.12 * 20.0  # 2.4 composite pts per core check (5 * 12% = 60% of verify)
 
     # 1. Table diff (exact match + perturbed negative detection) on a real extracted table
     table_diff_ok = False
@@ -455,7 +749,6 @@ def _evaluate_verify(
                 and float(exact.get("pass_rate", 0.0)) >= 0.999
             )
 
-            # Perturb the first numeric cell we find
             pert_rows = [list(r) for r in rows]
             perturbed = False
             for r in pert_rows:
@@ -487,7 +780,7 @@ def _evaluate_verify(
                 "cluster": "verify_table_diff_failure",
                 "paper_id": "verify_suite",
                 "root_cause": f"{type(exc).__name__}: {exc}",
-                "weight": 4.0,
+                "weight": core_weight_pts,
             }
         )
     checks["table_numeric_diff"] = table_diff_ok
@@ -497,7 +790,7 @@ def _evaluate_verify(
                 "cluster": "verify_table_diff_failure",
                 "paper_id": "verify_suite",
                 "root_cause": "table_numeric_diff failed exact-match or perturbed detection on real table",
-                "weight": 4.0,
+                "weight": core_weight_pts,
             }
         )
 
@@ -515,25 +808,15 @@ def _evaluate_verify(
                 "cluster": "verify_stat_recompute_failure",
                 "paper_id": "verify_suite",
                 "root_cause": "t_sf_two_tailed(2.0, 20.0) outside expected bounds",
-                "weight": 4.0,
+                "weight": core_weight_pts,
             }
         )
 
     # 3. Symbolic/dimensional equation verification (SymPy + Pint)
     eq_ok = False
     try:
-        eq_inputs = [
-            {
-                "id": "eq_eval_newton",
-                "lhs": "F",
-                "rhs": "m * a",
-                "latex": str(sample_equations[0].get("latex") or "F = m * a")
-                if sample_equations
-                else "F = m * a",
-            }
-        ]
         eq_res = verify_equations(
-            eq_inputs,
+            [{"id": "eq_eval_newton", "lhs": "F", "rhs": "m * a"}],
             checks=[{"kind": "dimensional", "lhs": "F", "rhs": "m * a"}],
             symbol_units={"F": "N", "m": "kg", "a": "m / s**2"},
         )
@@ -549,7 +832,7 @@ def _evaluate_verify(
                 "cluster": "verify_equation_sympy_pint_failure",
                 "paper_id": "verify_suite",
                 "root_cause": f"{type(exc).__name__}: {exc}",
-                "weight": 4.0,
+                "weight": core_weight_pts,
             }
         )
     checks["equation_symbolic_dim"] = eq_ok
@@ -559,7 +842,7 @@ def _evaluate_verify(
                 "cluster": "verify_equation_sympy_pint_failure",
                 "paper_id": "verify_suite",
                 "root_cause": "verify_equations dimensional check failed or returned error",
-                "weight": 4.0,
+                "weight": core_weight_pts,
             }
         )
 
@@ -595,7 +878,7 @@ def _evaluate_verify(
                 "cluster": "verify_formal_proof_failure",
                 "paper_id": "verify_suite",
                 "root_cause": f"{type(exc).__name__}: {exc}",
-                "weight": 4.0,
+                "weight": core_weight_pts,
             }
         )
     checks["formal_proof_check"] = formal_ok
@@ -605,7 +888,7 @@ def _evaluate_verify(
                 "cluster": "verify_formal_proof_failure",
                 "paper_id": "verify_suite",
                 "root_cause": "verify_formal_proof did not distinguish clean Lean 4 vs sorry",
-                "weight": 4.0,
+                "weight": core_weight_pts,
             }
         )
 
@@ -632,7 +915,6 @@ def _evaluate_verify(
             intact = verify_offline_replay_crate(crate_dir, verify_bco=False)
             intact_pass = bool(intact.get("ok") or intact.get("valid"))
 
-            # Tamper with the exported metadata file (or first data file)
             target_file = next(
                 (p for p in sorted(crate_dir.rglob("*")) if p.is_file() and p.name != "bco.json"),
                 None,
@@ -650,7 +932,7 @@ def _evaluate_verify(
                 "cluster": "verify_offline_replay_failure",
                 "paper_id": "verify_suite",
                 "root_cause": f"{type(exc).__name__}: {exc}",
-                "weight": 4.0,
+                "weight": core_weight_pts,
             }
         )
     checks["offline_replay_crate"] = replay_ok
@@ -660,13 +942,179 @@ def _evaluate_verify(
                 "cluster": "verify_offline_replay_failure",
                 "paper_id": "verify_suite",
                 "root_cause": "RO-Crate export or offline tamper detection failed",
-                "weight": 4.0,
+                "weight": core_weight_pts,
             }
         )
 
-    passed = sum(1 for v in checks.values() if v)
-    score = _clamp100(100.0 * passed / float(len(checks)))
+    # 6. Real Corpus Equation SymPy Parse Yield (40% of verify_score = 8.0 composite pts)
+    eq_with_equals = [
+        eq
+        for eq in sample_equations
+        if "=" in str(eq.get("clean_latex") or eq.get("raw_latex") or eq.get("latex") or "")
+    ]
+    eq_batch = (eq_with_equals if eq_with_equals else sample_equations)[:CORPUS_EQUATION_SAMPLE_CAP]
+    corpus_eq_parsed = 0
+    corpus_eq_total = len(eq_batch)
+    unparseable_statuses = {
+        "unverifiable_parse_error",
+        "unverifiable_missing_equation",
+        "unverifiable_missing_dep",
+    }
+    sample_eq_errors: list[str] = []
+    failing_paper_ids: list[str] = []
+    if eq_batch:
+        try:
+            corpus_res = verify_equations(eq_batch)
+            for src_eq, res_item in zip(eq_batch, corpus_res.get("results") or (), strict=False):
+                st = str(res_item.get("status") or "")
+                if st and st not in unparseable_statuses:
+                    corpus_eq_parsed += 1
+                else:
+                    pid = str(src_eq.get("paper_id") or "corpus")
+                    if pid not in failing_paper_ids:
+                        failing_paper_ids.append(pid)
+                    eq_chk = (res_item.get("checks") or {}).get("equivalence") or {}
+                    err_txt = str(eq_chk.get("error") or st)[:100]
+                    if err_txt and len(sample_eq_errors) < 3 and err_txt not in sample_eq_errors:
+                        sample_eq_errors.append(err_txt)
+        except Exception as exc:  # noqa: BLE001
+            sample_eq_errors.append(f"{type(exc).__name__}: {exc}")
+
+    corpus_eq_yield = corpus_eq_parsed / float(corpus_eq_total) if corpus_eq_total > 0 else 0.0
+    checks["corpus_equation_parse_yield"] = {
+        "parsed": corpus_eq_parsed,
+        "total": corpus_eq_total,
+        "rate": round(corpus_eq_yield, 4),
+    }
+    if corpus_eq_yield < 1.0:
+        failures.append(
+            {
+                "cluster": "verify_corpus_equation_parse_gap",
+                "paper_id": ",".join(sorted(failing_paper_ids)[:3]) or "verify_suite",
+                "root_cause": (
+                    f"verify_equations parsed {corpus_eq_parsed}/{corpus_eq_total} "
+                    f"({corpus_eq_yield * 100:.1f}%) real corpus equations "
+                    f"(sample_errors={sample_eq_errors[:2]})"
+                ),
+                "weight": (1.0 - corpus_eq_yield) * 0.40 * 20.0,
+            }
+        )
+
+    core_passed = sum(
+        1
+        for k in (
+            "table_numeric_diff",
+            "stat_recompute",
+            "equation_symbolic_dim",
+            "formal_proof_check",
+            "offline_replay_crate",
+        )
+        if checks[k]
+    )
+    score = _clamp100(100.0 * (0.60 * (core_passed / 5.0) + 0.40 * corpus_eq_yield))
     return score, checks
+
+
+def compute_efficiency_score(
+    *,
+    token_reduction_pct: float,
+    schema_tokens: int,
+    cold_boot_ms: float,
+    cache_hit_rate: float,
+    cached_rpc_ms: float,
+    stdio_clean_framing: bool,
+    tool_count: int,
+) -> tuple[float, dict[str, float]]:
+    """Continuous non-saturating efficiency scorer (0.0-100.0)."""
+    tok_score = (
+        max(0.0, min(1.0, float(token_reduction_pct) / TOKEN_REDUCTION_TARGET_PCT))
+        if token_reduction_pct > 0
+        else 0.0
+    )
+
+    if schema_tokens <= SCHEMA_TOKEN_FULL_MARKS:
+        schema_score = 1.0
+    elif schema_tokens <= SCHEMA_TOKEN_TAPER_CAP:
+        schema_score = 1.0 - 0.5 * (
+            (schema_tokens - SCHEMA_TOKEN_FULL_MARKS)
+            / float(SCHEMA_TOKEN_TAPER_CAP - SCHEMA_TOKEN_FULL_MARKS)
+        )
+    elif schema_tokens < SCHEMA_TOKEN_HARD_CAP:
+        schema_score = 0.5 * (
+            1.0
+            - (schema_tokens - SCHEMA_TOKEN_TAPER_CAP)
+            / float(SCHEMA_TOKEN_HARD_CAP - SCHEMA_TOKEN_TAPER_CAP)
+        )
+    else:
+        schema_score = 0.0
+
+    if cold_boot_ms <= COLD_BOOT_FULL_MARKS_MS:
+        boot_score = 1.0
+    elif cold_boot_ms >= COLD_BOOT_HARD_CAP_MS:
+        boot_score = 0.0
+    else:
+        boot_score = 1.0 - (cold_boot_ms - COLD_BOOT_FULL_MARKS_MS) / (
+            COLD_BOOT_HARD_CAP_MS - COLD_BOOT_FULL_MARKS_MS
+        )
+
+    if cached_rpc_ms <= CACHED_RPC_FULL_MARKS_MS:
+        rpc_latency_score = 1.0
+    elif cached_rpc_ms >= CACHED_RPC_ZERO_MARKS_MS:
+        rpc_latency_score = 0.0
+    else:
+        rpc_latency_score = 1.0 - (cached_rpc_ms - CACHED_RPC_FULL_MARKS_MS) / (
+            CACHED_RPC_ZERO_MARKS_MS - CACHED_RPC_FULL_MARKS_MS
+        )
+
+    cache_score = max(0.0, min(1.0, float(cache_hit_rate)))
+    framing_score = 1.0 if stdio_clean_framing else 0.0
+    ceil_score = 1.0 if tool_count <= TOOL_COUNT_CEILING else 0.0
+
+    score = _clamp100(
+        100.0
+        * (
+            0.35 * tok_score
+            + 0.15 * schema_score
+            + 0.15 * boot_score
+            + 0.15 * cache_score
+            + 0.10 * rpc_latency_score
+            + 0.06 * framing_score
+            + 0.04 * ceil_score
+        )
+    )
+    breakdown = {
+        "token_reduction_component": round(100.0 * tok_score, 2),
+        "schema_compactness_component": round(100.0 * schema_score, 2),
+        "cold_boot_component": round(100.0 * boot_score, 2),
+        "cache_hit_component": round(100.0 * cache_score, 2),
+        "cached_rpc_latency_component": round(100.0 * rpc_latency_score, 2),
+        "framing_component": round(100.0 * framing_score, 2),
+        "ceiling_component": round(100.0 * ceil_score, 2),
+    }
+    return score, breakdown
+
+
+def _measure_cold_boot_ms(repo_root: Path, trials: int = 3) -> float:
+    """Measure median fresh-subprocess cold-boot import time of L3 ``manusift_mcp``."""
+    samples: list[float] = []
+    for _ in range(trials):
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import time; t0=time.perf_counter(); import manusift_mcp; print((time.perf_counter()-t0)*1000.0)",
+            ],
+            cwd=str(repo_root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+        try:
+            samples.append(float(proc.stdout.strip().splitlines()[-1]))
+        except (ValueError, IndexError):
+            samples.append(999.0)
+    return round(float(statistics.median(samples)), 2)
 
 
 async def _measure_mcp_efficiency_async(
@@ -674,6 +1122,7 @@ async def _measure_mcp_efficiency_async(
     paper_art: dict[str, Any],
     paper_path: Path,
     repo_archive: Path | None,
+    failures: list[dict[str, Any]],
 ) -> dict[str, Any]:
     """Spawn real ``manusift-mcp --transport stdio`` and run paired A/B workflow."""
     from manusift_sandbox import safe_unpack_archive
@@ -711,23 +1160,7 @@ async def _measure_mcp_efficiency_async(
                 str(workspace),
             ]
 
-        # Measure fresh cold-boot import latency of L3 manusift_mcp separately
-        boot_proc = subprocess.run(
-            [
-                sys.executable,
-                "-c",
-                "import time; t0=time.perf_counter(); import manusift_mcp; print((time.perf_counter()-t0)*1000.0)",
-            ],
-            cwd=str(repo_root),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            check=False,
-        )
-        try:
-            cold_boot_ms = round(float(boot_proc.stdout.strip().splitlines()[-1]), 2)
-        except (ValueError, IndexError):
-            cold_boot_ms = 999.0
+        cold_boot_ms = _measure_cold_boot_ms(repo_root, trials=3)
 
         proc = await asyncio.create_subprocess_exec(
             *cmd,
@@ -745,9 +1178,15 @@ async def _measure_mcp_efficiency_async(
         tool_count = 0
         cache_hits = 0
         cache_trials = 0
+        cached_rpc_latencies_ms: list[float] = []
         req_id = 0
 
-        async def _rpc(method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+        async def _rpc(
+            method: str,
+            params: dict[str, Any] | None = None,
+            *,
+            record_cached_latency: bool = False,
+        ) -> dict[str, Any]:
             nonlocal req_id, mcp_wire_bytes, stdio_clean_framing
             req_id += 1
             msg: dict[str, Any] = {"jsonrpc": "2.0", "id": req_id, "method": method}
@@ -758,9 +1197,13 @@ async def _measure_mcp_efficiency_async(
             )
             if proc.stdin is None or proc.stdout is None:
                 raise RuntimeError("MCP stdio pipes closed unexpectedly")
+            t0 = time.perf_counter()
             proc.stdin.write(wire)
             await proc.stdin.drain()
             raw_line = await asyncio.wait_for(proc.stdout.readline(), timeout=45.0)
+            elapsed_ms = (time.perf_counter() - t0) * 1000.0
+            if record_cached_latency:
+                cached_rpc_latencies_ms.append(elapsed_ms)
             if not raw_line:
                 stdio_clean_framing = False
                 raise RuntimeError(f"EOF waiting for RPC response to {method}")
@@ -783,7 +1226,6 @@ async def _measure_mcp_efficiency_async(
                     "clientInfo": {"name": "manusift-eval-harness", "version": "1.0.0"},
                 },
             )
-            # Send initialized notification
             proc.stdin.write(
                 (
                     json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n"
@@ -821,6 +1263,7 @@ async def _measure_mcp_efficiency_async(
                         "check_prompt_injection": False,
                     },
                 },
+                record_cached_latency=True,
             )
             cache_trials += 1
             sc2 = (r2.get("result") or {}).get("structuredContent") or {}
@@ -839,6 +1282,7 @@ async def _measure_mcp_efficiency_async(
                 await _rpc(
                     "tools/call",
                     {"name": "bundle_inspect", "arguments": {"bundle_id": bundle_id}},
+                    record_cached_latency=True,
                 )
                 await _rpc(
                     "tools/call",
@@ -851,10 +1295,12 @@ async def _measure_mcp_efficiency_async(
                             "limit": 5,
                         },
                     },
+                    record_cached_latency=True,
                 )
                 await _rpc(
                     "tools/call",
                     {"name": "ledger_report", "arguments": {"bundle_id": bundle_id}},
+                    record_cached_latency=True,
                 )
 
             if repo_dir is not None:
@@ -894,34 +1340,76 @@ async def _measure_mcp_efficiency_async(
             else 0.0
         )
         cache_rate = cache_hits / float(cache_trials) if cache_trials > 0 else 0.0
-
-        # Score efficiency (0..100)
-        tok_score = (
-            max(0.0, min(1.0, token_reduction_pct / 75.0)) if token_reduction_pct > 0 else 0.0
+        cached_rpc_ms = (
+            round(float(statistics.median(cached_rpc_latencies_ms)), 2)
+            if cached_rpc_latencies_ms
+            else 999.0
         )
-        if cold_boot_ms <= COLD_BOOT_FULL_MARKS_MS:
-            boot_score = 1.0
-        elif cold_boot_ms >= COLD_BOOT_HARD_CAP_MS:
-            boot_score = 0.0
-        else:
-            boot_score = 1.0 - (cold_boot_ms - COLD_BOOT_FULL_MARKS_MS) / (
-                COLD_BOOT_HARD_CAP_MS - COLD_BOOT_FULL_MARKS_MS
-            )
-        schema_score = 1.0 if schema_tokens < SCHEMA_TOKEN_HARD_CAP else 0.0
-        framing_score = 1.0 if stdio_clean_framing else 0.0
-        ceil_score = 1.0 if tool_count <= TOOL_COUNT_CEILING else 0.0
 
-        eff_score = _clamp100(
-            100.0
-            * (
-                0.35 * tok_score
-                + 0.25 * cache_rate
-                + 0.15 * boot_score
-                + 0.10 * schema_score
-                + 0.10 * framing_score
-                + 0.05 * ceil_score
-            )
+        eff_score, breakdown = compute_efficiency_score(
+            token_reduction_pct=token_reduction_pct,
+            schema_tokens=schema_tokens,
+            cold_boot_ms=cold_boot_ms,
+            cache_hit_rate=cache_rate,
+            cached_rpc_ms=cached_rpc_ms,
+            stdio_clean_framing=stdio_clean_framing,
+            tool_count=tool_count,
         )
+
+        # Emit concrete recoverable efficiency headroom clusters
+        tok_gap = (1.0 - breakdown["token_reduction_component"] / 100.0) * 0.35 * 30.0
+        if tok_gap >= 0.25:
+            failures.append(
+                {
+                    "cluster": "efficiency_token_compression_headroom",
+                    "paper_id": str(paper_art["id"]),
+                    "root_cause": (
+                        f"MCP wire token reduction {token_reduction_pct:.2f}% < "
+                        f"{TOKEN_REDUCTION_TARGET_PCT:.0f}% target "
+                        f"(mcp={mcp_wire_tokens} vs bare={bare_wire_tokens} tokens)"
+                    ),
+                    "weight": tok_gap,
+                }
+            )
+        schema_gap = (1.0 - breakdown["schema_compactness_component"] / 100.0) * 0.15 * 30.0
+        if schema_gap >= 0.25:
+            failures.append(
+                {
+                    "cluster": "efficiency_schema_bloat",
+                    "paper_id": "mcp_server",
+                    "root_cause": (
+                        f"MCP tool schema is {schema_tokens} tokens "
+                        f"(> {SCHEMA_TOKEN_FULL_MARKS} full-marks target)"
+                    ),
+                    "weight": schema_gap,
+                }
+            )
+        boot_gap = (1.0 - breakdown["cold_boot_component"] / 100.0) * 0.15 * 30.0
+        if boot_gap >= 0.25:
+            failures.append(
+                {
+                    "cluster": "efficiency_cold_boot_latency",
+                    "paper_id": "mcp_server",
+                    "root_cause": (
+                        f"L3 cold boot {cold_boot_ms:.2f} ms > {COLD_BOOT_FULL_MARKS_MS:.0f} ms target"
+                    ),
+                    "weight": boot_gap,
+                }
+            )
+        rpc_gap = (1.0 - breakdown["cached_rpc_latency_component"] / 100.0) * 0.10 * 30.0
+        if rpc_gap >= 0.25:
+            failures.append(
+                {
+                    "cluster": "efficiency_cached_rpc_latency",
+                    "paper_id": "mcp_server",
+                    "root_cause": (
+                        f"Median cached RPC latency {cached_rpc_ms:.2f} ms > "
+                        f"{CACHED_RPC_FULL_MARKS_MS:.0f} ms target"
+                    ),
+                    "weight": rpc_gap,
+                }
+            )
+
         return {
             "efficiency_score": eff_score,
             "bare_wire_tokens": bare_wire_tokens,
@@ -929,9 +1417,11 @@ async def _measure_mcp_efficiency_async(
             "token_reduction_pct": token_reduction_pct,
             "cache_hit_parse_calls_zero_rate": round(cache_rate, 3),
             "cold_boot_ms": cold_boot_ms,
+            "cached_rpc_ms": cached_rpc_ms,
             "schema_tokens": schema_tokens,
             "tool_count": tool_count,
             "stdio_clean_framing": stdio_clean_framing,
+            "component_scores": breakdown,
         }
 
 
@@ -1019,6 +1509,7 @@ def sanitize_holdout_report(report: dict[str, Any]) -> dict[str, Any]:
             "token_reduction_pct": eff.get("token_reduction_pct"),
             "cache_hit_parse_calls_zero_rate": eff.get("cache_hit_parse_calls_zero_rate"),
             "cold_boot_ms": eff.get("cold_boot_ms"),
+            "cached_rpc_ms": eff.get("cached_rpc_ms"),
             "schema_tokens": eff.get("schema_tokens"),
             "tool_count": eff.get("tool_count"),
             "stdio_clean_framing": eff.get("stdio_clean_framing"),
@@ -1054,12 +1545,12 @@ def run_benchmark(
     )
     verify_score, verify_checks = _evaluate_verify(sample_tables, sample_equations, failures)
 
-    paper_arts = [a for a in artifacts if a["kind"] in ("arxiv_latex", "pmc_jats")]
+    paper_arts = [a for a in artifacts if a["kind"] in ("arxiv_latex", "pmc_jats", "arxiv_pdf")]
     primary_paper = paper_arts[0]
     primary_paper_path = cache_dir / str(primary_paper["filename"])
     eff_metrics = asyncio.run(
         _measure_mcp_efficiency_async(
-            repo_root, primary_paper, primary_paper_path, first_repo_archive
+            repo_root, primary_paper, primary_paper_path, first_repo_archive, failures
         )
     )
     efficiency_score = float(eff_metrics["efficiency_score"])

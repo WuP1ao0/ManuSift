@@ -4,13 +4,14 @@ Designed to be used directly as an Orca Automation ``--precheck`` command:
 - ``--check`` (default): exits 0 if the loop is allowed to run, exit 1 otherwise,
   emitting a concise JSON object on stdout with ``ready`` and ``reason``.
 - ``--acquire-lock``: atomically writes ``experiments/.loop.lock`` (recovering stale
-  locks older than ``--stale-after-s``, default 2400s).
+  locks older than ``--stale-after-s``, default 2400s, or whose recorded PID is dead).
 - ``--release-lock``: removes ``experiments/.loop.lock``.
 """
 
 from __future__ import annotations
 
 import argparse
+import ctypes
 import json
 import os
 import shutil
@@ -34,6 +35,10 @@ IGNORED_DIRTY_EXACT: frozenset[str] = frozenset(
     }
 )
 
+_WIN_PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+_WIN_STILL_ACTIVE = 259
+_WIN_ERROR_ACCESS_DENIED = 5
+
 
 def _default_repo_root() -> Path:
     return Path(__file__).resolve().parents[2]
@@ -55,6 +60,58 @@ def _is_ignored_status_path(rel_path: str) -> bool:
     if norm in IGNORED_DIRTY_EXACT:
         return True
     return any(norm.startswith(prefix) for prefix in IGNORED_DIRTY_PREFIXES)
+
+
+def is_pid_alive(pid: int) -> bool:
+    """Safely check whether a process PID is alive on both Windows and POSIX (pure stdlib)."""
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
+        return False
+
+    if os.name == "nt":
+        try:
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            handle = kernel32.OpenProcess(
+                _WIN_PROCESS_QUERY_LIMITED_INFORMATION,
+                False,
+                int(pid),
+            )
+            if not handle:
+                err = ctypes.get_last_error()
+                return err == _WIN_ERROR_ACCESS_DENIED
+            try:
+                exit_code = ctypes.c_ulong(0)
+                ok = kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code))
+                if not ok:
+                    return True
+                return int(exit_code.value) == _WIN_STILL_ACTIVE
+            finally:
+                kernel32.CloseHandle(handle)
+        except Exception:  # noqa: BLE001
+            return False
+
+    # POSIX path: signal 0 probes existence without terminating the target process
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+    # Treat Linux zombie processes ('Z') as dead so crashed children never block recovery
+    proc_stat = Path(f"/proc/{pid}/stat")
+    if proc_stat.is_file():
+        try:
+            stat_text = proc_stat.read_text(encoding="utf-8", errors="replace")
+            rparen = stat_text.rfind(")")
+            if rparen != -1:
+                fields = stat_text[rparen + 2 :].split()
+                if fields and fields[0] == "Z":
+                    return False
+        except OSError:
+            pass
+    return True
 
 
 def check_git_clean(repo_root: Path) -> tuple[bool, list[str]]:
@@ -84,10 +141,24 @@ def check_git_clean(repo_root: Path) -> tuple[bool, list[str]]:
     return (len(offending) == 0), sorted(offending)
 
 
-def inspect_lock(lock_path: Path, stale_after_s: int, now: float | None = None) -> dict[str, Any]:
-    """Inspect lock file status without mutating disk."""
+def inspect_lock(
+    lock_path: Path,
+    stale_after_s: int,
+    now: float | None = None,
+    *,
+    check_pid: bool = True,
+) -> dict[str, Any]:
+    """Inspect lock file status without mutating disk (age + cross-OS PID liveness)."""
     if not lock_path.is_file():
-        return {"present": False, "active": False, "stale": False, "age_s": None, "data": None}
+        return {
+            "present": False,
+            "active": False,
+            "stale": False,
+            "stale_reason": None,
+            "pid_alive": None,
+            "age_s": None,
+            "data": None,
+        }
     current = time.time() if now is None else now
     try:
         data = _read_json_file(lock_path)
@@ -96,16 +167,35 @@ def inspect_lock(lock_path: Path, stale_after_s: int, now: float | None = None) 
             "present": True,
             "active": False,
             "stale": True,
+            "stale_reason": "corrupt_lock",
+            "pid_alive": False,
             "age_s": None,
             "data": None,
         }
     acquired_at = float(data.get("acquired_at_epoch", 0.0))
     age_s = max(0.0, current - acquired_at) if acquired_at > 0 else float(stale_after_s + 1)
-    stale = age_s >= float(stale_after_s)
+    expired = age_s >= float(stale_after_s)
+
+    raw_pid = data.get("pid")
+    pid_alive: bool | None = None
+    dead_pid = False
+    if check_pid and isinstance(raw_pid, int) and not isinstance(raw_pid, bool):
+        pid_alive = is_pid_alive(raw_pid)
+        dead_pid = not pid_alive
+
+    stale = expired or dead_pid
+    stale_reason: str | None = None
+    if expired:
+        stale_reason = "expired"
+    elif dead_pid:
+        stale_reason = "dead_pid"
+
     return {
         "present": True,
         "active": not stale,
         "stale": stale,
+        "stale_reason": stale_reason,
+        "pid_alive": pid_alive,
         "age_s": round(age_s, 1),
         "data": data,
     }
@@ -164,6 +254,7 @@ def evaluate_gate(
             "reason": "lock_active",
             "lock_age_s": lock_info["age_s"],
             "lock_owner": (lock_info["data"] or {}).get("owner"),
+            "lock_pid": (lock_info["data"] or {}).get("pid"),
         }
 
     if not skip_git_check:
@@ -183,6 +274,7 @@ def evaluate_gate(
         "consecutive_no_gain": consecutive_no_gain,
         "plateau_limit": plateau_limit,
         "stale_lock_detected": bool(lock_info["stale"]),
+        "stale_lock_reason": lock_info["stale_reason"],
     }
 
 
@@ -192,8 +284,9 @@ def acquire_lock(
     owner: str,
     stale_after_s: int = DEFAULT_STALE_AFTER_S,
     now: float | None = None,
+    pid: int | None = None,
 ) -> dict[str, Any]:
-    """Acquire ``.loop.lock`` atomically, reclaiming stale locks when expired."""
+    """Acquire ``.loop.lock`` atomically, reclaiming expired or dead-PID stale locks."""
     current = time.time() if now is None else now
     lock_info = inspect_lock(lock_path, stale_after_s=stale_after_s, now=current)
     if lock_info["active"]:
@@ -202,6 +295,7 @@ def acquire_lock(
             "reason": "lock_active",
             "lock_age_s": lock_info["age_s"],
             "lock_owner": (lock_info["data"] or {}).get("owner"),
+            "lock_pid": (lock_info["data"] or {}).get("pid"),
         }
     reclaimed = bool(lock_info["stale"])
     if reclaimed and lock_path.is_file():
@@ -209,10 +303,11 @@ def acquire_lock(
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "owner": owner,
-        "pid": os.getpid(),
+        "pid": os.getpid() if pid is None else int(pid),
         "acquired_at_epoch": current,
         "stale_after_s": stale_after_s,
         "reclaimed_stale": reclaimed,
+        "reclaimed_reason": lock_info["stale_reason"],
     }
     try:
         fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
@@ -220,7 +315,12 @@ def acquire_lock(
         return {"acquired": False, "reason": "lock_race_lost"}
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
         fh.write(json.dumps(payload, indent=2, sort_keys=True) + "\n")
-    return {"acquired": True, "reclaimed_stale": reclaimed, "lock_path": str(lock_path)}
+    return {
+        "acquired": True,
+        "reclaimed_stale": reclaimed,
+        "reclaimed_reason": lock_info["stale_reason"],
+        "lock_path": str(lock_path),
+    }
 
 
 def release_lock(lock_path: Path) -> dict[str, Any]:

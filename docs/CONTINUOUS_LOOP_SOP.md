@@ -31,13 +31,13 @@ Exit `0` (`{"ready": true, "reason": "ok", ...}`) allows the tick to proceed. Ex
 
 ## 3. Exact 7-Step Optimization Cycle
 
-1. **Acquire Lock:** Run `python scripts/eval/check_loop_gate.py --acquire-lock --owner <run_id>`. Locks older than `stale_after_s` (default `2400` seconds) are automatically reclaimed after a crash.
+1. **Acquire Lock:** Run `python scripts/eval/check_loop_gate.py --acquire-lock --owner <run_id>`. Locks older than `stale_after_s` (default `2400` seconds) or owned by a dead PID (cross-platform Windows + POSIX liveness check) are automatically reclaimed after a crash.
 2. **Run Dev Benchmark:** Execute `uv run --no-sync python scripts/eval/run_benchmark.py --split dev --json`. Verify `gates_ok == true` and capture exact `composite_score` and ranked `top_failure_clusters[]`.
 3. **Select #1 Failure Cluster:** Pick the single highest recoverable-point cluster from `top_failure_clusters[]` on Dev. Never peek at sealed Holdout per-paper details.
 4. **Targeted Research:** Inspect the exact implicated module/parser/schema and run targeted upstream/documentation checks when needed (zero speculative rewrites).
 5. **Parallel Prototypes & Keep-or-Revert Ratchet:** Launch 2–3 parallel `opencode/muse-ember-1.1-free` prototypes in isolated child worktrees (`--worktree new-child --base-branch feat/repro-mcp-v0.4`). Score each on `--split dev`. Keep only a strict gain (`new_dev_score > best_dev_score` and `gates_ok == true`); otherwise revert and increment `consecutive_no_gain`.
 6. **Helium Polish + Neon Accept:** Have `gemini-helium` land the clean production change (tests + docs sync + Ruff + `MS001`–`MS010`). Every `holdout_every_k` (default `3`) accepted cycles, run `uv run --no-sync python scripts/eval/run_benchmark.py --split holdout --summary-only --json` to detect overfitting. Have `gemini-4-neon` independently verify and approve.
-7. **Publish, Auto-Merge & Release Lock:** Update `experiments/loop_state.json` and append one JSON line to `experiments/ledger.jsonl`. Push branch, open PR, wait for all CI gates green, auto-merge to `feat/repro-mcp-v0.4`, and **always** run `python scripts/eval/check_loop_gate.py --release-lock` in a `finally` path.
+7. **Publish, Auto-PR, Auto-Merge & Release Lock:** Update `experiments/loop_state.json` and append one JSON line to `experiments/ledger.jsonl`. Push branch, open PR automatically, wait for dual-OS CI (`ubuntu-latest` + `windows-latest`) gates green, auto-merge to `feat/repro-mcp-v0.4`, and **always** run `python scripts/eval/check_loop_gate.py --release-lock` in a `finally` path.
 
 ---
 

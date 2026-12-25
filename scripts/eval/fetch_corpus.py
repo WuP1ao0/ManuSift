@@ -54,7 +54,7 @@ def _manifest_and_cache(repo_root: Path, split: str) -> tuple[Path, Path]:
 
 
 def _rate_limit_sleep(last_req_by_host: dict[str, float], kind: str) -> None:
-    if kind == "arxiv_latex":
+    if kind in ("arxiv_latex", "arxiv_pdf"):
         key, min_interval = "arxiv", ARXIV_MIN_INTERVAL_S
     elif kind == "pmc_jats":
         key, min_interval = "pmc", PMC_MIN_INTERVAL_S

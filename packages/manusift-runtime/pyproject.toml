@@ -1,0 +1,34 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "manusift-runtime"
+version = "0.4.0"
+description = "Layer 2 zero-heavy-import control plane, WAL/FTS5/JSON CAS IR store, stdout-immune worker pool, CAS log compactor, and 14-class failure classifier for ManuSift v0.4."
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "manusift-primitives",
+    "pydantic>=2.9",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.6",
+    "psutil>=6.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/manusift_runtime"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100

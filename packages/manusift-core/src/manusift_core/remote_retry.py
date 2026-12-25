@@ -1,29 +1,24 @@
-"""Minimal stdlib retry & HTTP error classification for optional network detectors.
+"""Pure-stdlib retry and HTTP error classification helpers for optional network clients."""
 
-Replaces legacy `manusift.retry` + `tenacity` so `manusift-core` stays lightweight and zero-bloat.
-"""
 from __future__ import annotations
 
 import functools
 import time
-from typing import Any, Callable, TypeVar
-
-try:
-    import httpx as _httpx
-
-    _RETRYABLE_TRANSPORT_ERRORS: tuple[type[BaseException], ...] = (
-        TimeoutError,
-        ConnectionError,
-        OSError,
-        _httpx.TransportError,
-    )
-except ImportError:  # pragma: no cover
-    _RETRYABLE_TRANSPORT_ERRORS = (TimeoutError, ConnectionError, OSError)
+from collections.abc import Callable
+from typing import Any, TypeVar
 
 T = TypeVar("T")
 
+_STDLIB_TRANSPORT_ERRORS: tuple[type[BaseException], ...] = (
+    TimeoutError,
+    ConnectionError,
+    OSError,
+)
+
 
 class RemoteServiceError(Exception):
+    """Base error raised by remote registry/HTTP clients."""
+
     retryable: bool = False
 
 
@@ -44,6 +39,7 @@ class BadRequest(RemoteServiceError):
 
 
 def classify_status(status: int) -> type[RemoteServiceError]:
+    """Map an HTTP status code to a retryable or fatal :class:`RemoteServiceError`."""
     if 500 <= status < 600:
         return ServerError_
     if status == 429:
@@ -55,6 +51,16 @@ def classify_status(status: int) -> type[RemoteServiceError]:
     return RemoteServiceError
 
 
+def _is_retryable_transport_error(exc: BaseException) -> bool:
+    if isinstance(exc, _STDLIB_TRANSPORT_ERRORS):
+        return True
+    # Avoid eager httpx import while still treating httpx.TransportError as retryable.
+    for cls in type(exc).__mro__:
+        if cls.__module__.startswith("httpx") and cls.__name__ == "TransportError":
+            return True
+    return False
+
+
 def remote_call(
     breaker_name: str,
     *,
@@ -63,22 +69,26 @@ def remote_call(
     max_wait: float = 4.0,
 ) -> Callable[[Callable[..., T]], Callable[..., T]]:
     """Lightweight exponential backoff decorator for optional external API checks."""
+    _ = breaker_name
 
     def decorator(fn: Callable[..., T]) -> Callable[..., T]:
         @functools.wraps(fn)
         def wrapper(*args: Any, **kwargs: Any) -> T:
             last_exc: BaseException | None = None
-            for attempt in range(1, max(1, max_attempts) + 1):
+            attempts = max(1, int(max_attempts))
+            for attempt in range(1, attempts + 1):
                 try:
                     return fn(*args, **kwargs)
                 except RemoteServiceError as exc:
                     last_exc = exc
-                    if not exc.retryable or attempt >= max_attempts:
+                    if not exc.retryable or attempt >= attempts:
                         raise
                     time.sleep(min(max_wait, multiplier * (2 ** (attempt - 1))))
-                except _RETRYABLE_TRANSPORT_ERRORS as exc:
+                except BaseException as exc:
+                    if not _is_retryable_transport_error(exc):
+                        raise
                     last_exc = exc
-                    if attempt >= max_attempts:
+                    if attempt >= attempts:
                         raise
                     time.sleep(min(max_wait, multiplier * (2 ** (attempt - 1))))
             assert last_exc is not None
@@ -87,3 +97,14 @@ def remote_call(
         return wrapper
 
     return decorator
+
+
+__all__ = [
+    "AuthError",
+    "BadRequest",
+    "RateLimited",
+    "RemoteServiceError",
+    "ServerError_",
+    "classify_status",
+    "remote_call",
+]

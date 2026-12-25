@@ -3,6 +3,7 @@
 Extracted cleanly from legacy `manusift.tools.safe_read_b` so `ingest.xlsx`
 has zero dependency on legacy agent tools.
 """
+
 from __future__ import annotations
 
 import re
@@ -84,10 +85,10 @@ def detect_xlsx_figs(ws: Any) -> list[dict[str, int | str]]:
     for h in unique:
         by_row.setdefault(h[1], []).append(h)
         by_col.setdefault(h[2], []).append(h)
-    for rk in by_row:
-        by_row[rk].sort(key=lambda x: x[2])
-    for ck in by_col:
-        by_col[ck].sort(key=lambda x: x[1])
+    for row_entries in by_row.values():
+        row_entries.sort(key=lambda x: x[2])
+    for col_entries in by_col.values():
+        col_entries.sort(key=lambda x: x[1])
 
     bboxes: list[dict[str, int | str]] = []
     for name, hdr_row, hdr_col in unique:
@@ -121,13 +122,15 @@ def detect_xlsx_figs(ws: Any) -> list[dict[str, int | str]]:
         if bottom_excl is None:
             bottom_excl = max_row
 
-        bboxes.append({
-            "name": name,
-            "top": hdr_row,
-            "left": hdr_col,
-            "right": right_excl - 1,
-            "bottom": bottom_excl - 1,
-            "header_row": hdr_row,
-            "header_col": hdr_col,
-        })
+        bboxes.append(
+            {
+                "name": name,
+                "top": hdr_row,
+                "left": hdr_col,
+                "right": right_excl - 1,
+                "bottom": bottom_excl - 1,
+                "header_row": hdr_row,
+                "header_col": hdr_col,
+            }
+        )
     return bboxes

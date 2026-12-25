@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Architecture & Design Docs
+    url: https://github.com/WuP1ao0/ManuSift/blob/main/docs/ARCHITECTURE.md
+    about: Review the 4-layer architecture, MCP contract, and guardrails before opening an issue.
+  - name: Architecture Decision Records (ADRs)
+    url: https://github.com/WuP1ao0/ManuSift/blob/main/docs/adr/README.md
+    about: Check existing ADRs for settled design decisions and constraints.
+  - name: Contributing & 7-Gate Guide
+    url: https://github.com/WuP1ao0/ManuSift/blob/main/CONTRIBUTING.md
+    about: Read local setup, verification commands, and the 7-Gate Zero-Decision Filter.

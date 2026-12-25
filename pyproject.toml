@@ -1,27 +1,50 @@
 [project]
 name = "manusift-workspace"
-version = "0.3.2"
-description = "Local-first academic-integrity forensic workbench: Tauri v2 desktop & web UI, lightweight FastAPI control plane, and isolated 59-detector Python kernel."
+version = "0.4.0"
+description = "Deterministic paper-reproduction MCP server that offloads zero-decision parsing, auditing, log compaction, and verification from external agent harnesses."
 requires-python = ">=3.11"
 dependencies = []
 
 [tool.uv.workspace]
 members = [
+    "packages/manusift-primitives",
     "packages/manusift-core",
-    "apps/backend",
+    "packages/manusift-runtime",
+    "packages/manusift-sandbox",
+    "apps/mcp-server",
 ]
 
 [tool.uv.sources]
+manusift-primitives = { workspace = true }
 manusift-core = { workspace = true }
+manusift-runtime = { workspace = true }
+manusift-sandbox = { workspace = true }
 
 [tool.pytest.ini_options]
 addopts = "-q"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = [
+    "packages/manusift-primitives/tests",
     "packages/manusift-core/tests",
-    "apps/backend/tests",
+    "packages/manusift-runtime/tests",
+    "packages/manusift-sandbox/tests",
+    "apps/mcp-server/tests",
+    "tests/lint",
 ]
 
 [tool.ruff]
 target-version = "py312"
 line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "PT", "SIM", "C4", "RUF"]
+ignore = [
+    "E501",    # Line length enforced by ruff format
+    "RUF001",  # Intentional scientific Unicode symbols (en-dash, minus, Greek, +/-)
+    "RUF100",  # Allow noqa directives for optional rule groups (e.g., BLE001)
+    "S603",    # Subprocess invocations use explicit argument lists (shell=False)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**/*.py" = ["S101", "PT011", "PT018", "RUF043"]
+"packages/manusift-core/src/**/*.py" = ["S101", "S314", "S324", "B905", "PT018"]

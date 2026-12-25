@@ -1,0 +1,92 @@
+{
+  "manifest_version": "1.0.0",
+  "split": "holdout",
+  "description": "Sealed public OA holdout corpus (3 arXiv LaTeX, 1 PMC JATS XML, 1 pinned GitHub repo). Completely disjoint from dev.",
+  "artifacts": [
+    {
+      "id": "arxiv_2305_18290",
+      "kind": "arxiv_latex",
+      "discipline": "cs_ml",
+      "title": "Direct Preference Optimization: Your Language Model is Secretly a Reward Model",
+      "arxiv_id": "2305.18290",
+      "url": "https://export.arxiv.org/e-print/2305.18290",
+      "filename": "2305.18290.tar.gz",
+      "size_bytes": 1023207,
+      "sha256": "750054a6d13d9f79559d6defbfa68432e2a8c8959f0b7e7e37c622c1740653cc",
+      "ground_truth": {
+        "min_tables": 11,
+        "min_equations": 36,
+        "expected_cells": [],
+        "expected_urls_contain": ["github.com/CarperAI/trlx"]
+      }
+    },
+    {
+      "id": "arxiv_1810_04805",
+      "kind": "arxiv_latex",
+      "discipline": "cs_ml",
+      "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+      "arxiv_id": "1810.04805",
+      "url": "https://export.arxiv.org/e-print/1810.04805",
+      "filename": "1810.04805.tar.gz",
+      "size_bytes": 316748,
+      "sha256": "3b272da93640a021bf6f207a731e67ebe38c5963c691534311a5d6a2f2847158",
+      "ground_truth": {
+        "min_tables": 8,
+        "min_equations": 1,
+        "expected_cells": ["89.3", "93.2"],
+        "expected_urls_contain": ["github.com/google-research/bert"]
+      }
+    },
+    {
+      "id": "arxiv_1907_11692",
+      "kind": "arxiv_latex",
+      "discipline": "cs_ml",
+      "title": "RoBERTa: A Robustly Optimized BERT Pretraining Approach",
+      "arxiv_id": "1907.11692",
+      "url": "https://export.arxiv.org/e-print/1907.11692",
+      "filename": "1907.11692.tar.gz",
+      "size_bytes": 45873,
+      "sha256": "19276655e3f87038c8557c0c86b033e40bb5615db92faaf9d28b7d6f652406a6",
+      "ground_truth": {
+        "min_tables": 11,
+        "min_equations": 0,
+        "expected_cells": ["88.2", "90.6"],
+        "expected_urls_contain": ["github.com/pytorch/fairseq"]
+      }
+    },
+    {
+      "id": "pmc_pmc12269581",
+      "kind": "pmc_jats",
+      "discipline": "biomed_stats",
+      "pmcid": "PMC12269581",
+      "title": "Use of Patient-Specific Information for Randomization in Clinical Research: A Randomized Trial",
+      "url": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pmc&id=PMC12269581&retmode=xml",
+      "filename": "PMC12269581.nxml",
+      "size_bytes": 81095,
+      "sha256": "af2910b8d18df6d4e054fba47f64ca7519a37b5911682fe710a1df36c36053ee",
+      "ground_truth": {
+        "min_tables": 4,
+        "min_equations": 0,
+        "expected_cells": ["1.000"],
+        "expected_urls_contain": []
+      }
+    },
+    {
+      "id": "gh_karpathy_mingpt",
+      "kind": "github_repo",
+      "discipline": "cs_ml",
+      "repo": "karpathy/minGPT",
+      "commit_sha": "37baab71b9abea1b76ab957409a1cc2fbfba8a26",
+      "commit_date": "2023-01-08",
+      "url": "https://codeload.github.com/karpathy/minGPT/tar.gz/37baab71b9abea1b76ab957409a1cc2fbfba8a26",
+      "filename": "karpathy__minGPT__37baab71b9ab.tar.gz",
+      "size_bytes": 142365,
+      "sha256": "3c5d27062e46b2d86ea2d655b14e205ea940ad462e4c30ed954525b1215eff4a",
+      "ground_truth": {
+        "expected_imports": ["torch", "numpy", "transformers"],
+        "expected_files": ["setup.py", "demo.ipynb"],
+        "expect_uv_solve": true
+      }
+    }
+  ]
+}

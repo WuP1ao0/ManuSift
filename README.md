@@ -8,7 +8,7 @@
 
 <p>
   <strong>Deterministic Paper-Reproduction MCP Server.</strong><br />
-  Zero-decision mechanical offload for AI coding harnesses · Parse-once SQLite WAL + FTS5 + CAS IR · 15/15 active tools (15-tool ceiling) · 6 <code>manusift://</code> Resource Templates
+  Zero-decision mechanical offload for AI coding harnesses · Parse-once SQLite WAL + FTS5 + CAS IR · 15/15 active tools (15-tool ceiling) · 7 <code>manusift://</code> Resource Templates · Offline Replay CLI
 </p>
 
 <p>
@@ -52,17 +52,17 @@ flowchart TB
     Harness["External Agent Harnesses (Claude Code / Codex / Cursor / OpenHands / Antigravity)"]
 
     subgraph L3["Layer 3: apps/mcp-server (manusift_mcp)"]
-        MCP["Thin MCP Shell: stdio + Streamable HTTP | 15/15 Tools & 6 manusift:// Templates | <250ms boot | <45MB RSS | ZERO heavy imports"]
+        MCP["Thin MCP Shell: stdio + Streamable HTTP + replay --offline CLI | 15/15 Tools & 7 manusift:// Templates | <250ms boot | <45MB RSS | ZERO heavy imports"]
     end
 
     subgraph L2["Layer 2: Control Plane & Sandbox (ZERO heavy imports)"]
-        RT["L2a manusift-runtime: Loopback TCP IPC (127.0.0.1:0) | SQLite WAL + FTS5 + JSON CAS | 14-Class Failure Classifier"]
+        RT["L2a manusift-runtime: Loopback TCP IPC (127.0.0.1:0) | SQLite WAL + FTS5 + ProvenanceGraph | 14-Class Failure Classifier"]
         WE["L2a Isolated Child Subprocess: worker_entry.py (ONLY bridge allowed to import manusift_core)"]
-        SB["L2b manusift-sandbox: 18-Registry Resolver | Hardened CAS Fetch | 7-Ecosystem Time-Travel | --network=none Runner | RO-Crate/BCO Export"]
+        SB["L2b manusift-sandbox: 18-Registry Resolver | CAS Fetch | Time-Travel | --network=none & HPC Runners | RO-Crate/BCO Export & Offline Replay"]
     end
 
     subgraph L1["Layer 1: packages/manusift-core (manusift_core)"]
-        CORE["Heavy Deterministic Engine: PDF/LaTeX/JATS/Sci-Data Ingest, Extraction, Repo Audit, Verifiers (SymPy/Pint/Formal/Curve/Stat), packs/bio/"]
+        CORE["Heavy Deterministic Engine: PDF/LaTeX/JATS/Sci-Data Ingest, Extraction, Repo Audit, Verifiers (SymPy/Pint/Formal/Curve/Stat/Wet-Lab), packs/bio/"]
         PLUG["Optional External Plugins via entry_points(manusift_core.detectors)"]
     end
 
@@ -92,7 +92,7 @@ flowchart TB
 
 ## MCP Tool Surface (15/15 Active — 15-Tool Ceiling)
 
-All domain diversity lives behind pluggable adapters discovered on demand via `adapter_catalog` (exact **15-tool hard ceiling**, `<4.5k` schema tokens across all 15 tools). Full wire schemas and all **6 active `manusift://` Resource Templates** are specified in [`docs/MCP_CONTRACT.md`](docs/MCP_CONTRACT.md).
+All domain diversity lives behind pluggable adapters discovered on demand via `adapter_catalog` (exact **15-tool hard ceiling**, `<4.5k` schema tokens across all 15 tools). Full wire schemas, all **7 active `manusift://` Resource Templates**, and the air-gapped `manusift-mcp replay --offline` CLI are specified in [`docs/MCP_CONTRACT.md`](docs/MCP_CONTRACT.md).
 
 ### Phase 1 Spine (Tools #1–#12 — Active)
 
@@ -104,12 +104,12 @@ All domain diversity lives behind pluggable adapters discovered on demand via `a
 | 4 | `claims_extract` | IR | Sync / Worker | Deterministically extract & anchor `ClaimAndTargetGraph` (target table cells w/ half-ULP precision, equations, figure series, stat triples, `SourceAnchor` coordinates). |
 | 5 | `artifacts_resolve` | Resolve | Sync / Async | 18-registry polite-pool & FAIR Signposting resolver (GitHub/GitLab/HF/Zenodo/Dataverse/OSF/Dryad/Figshare/DOI/SWHID/GEO/PDB/ICPSR/RRID); classifies licenses, liveness, and blocks NDA/restricted gates (`E_POLICY_NDA_REQUIRED` `BlockerCertificate`). |
 | 6 | `env_plan` | Audit / Env | Sync `<500ms` | Static `repo_audit` (AST import union, hardcoded path/`setwd()` scanner, `.ipynb` execution-order/hidden-state check, CLI/config index, paper-vs-code `SpecVsCodeDiff`), host hardware/CUDA & sandbox probe, 7-ecosystem publication-date time-travel policy, and auto-smoke planner. |
-| 7 | `run_execute` | Exec | Async Task | Managed or cross-OS `--network=none` sandbox execution (Podman+gVisor / WSL2 / Lima / Apptainer; native Windows forbidden for untrusted code) with stdout-immune loopback TCP IPC, auto-smoke budget extrapolator, CAS log compaction, and retry circuit breaker. |
+| 7 | `run_execute` | Exec | Async Task | Managed, cross-OS `--network=none` sandbox (Podman+gVisor / WSL2 / Lima / Apptainer; native Windows forbidden), or budget-gated remote HPC/GPU (`hpc_slurm` Slurm+Apptainer `.sif` & `hpc_ssh_gpu` with `E_POLICY_BUDGET_EXCEEDED` escalation) execution with stdout-immune loopback TCP IPC, auto-smoke budget extrapolator, CAS log compaction, and retry circuit breaker. |
 | 8 | `job_inspect` | Ops | Sync / Poll | Poll job progress, CPU/RAM/VRAM telemetry, **14-class deterministic error diagnosis & retry-loop circuit breaker**, and cursor-paginated log tails. |
 | 9 | `job_cancel` | Ops | Sync | Cleanly terminate running process trees (Win32 Job Object `KILL_ON_JOB_CLOSE` / POSIX PGID kill), capture partial receipts, and release locks/GPU. |
-| 10 | `verify_run` | Verify | Sync / Async | Dispatch pluggable verifiers: `table_numeric_diff` (key-aligned half-ULP/tolerance diff), pure-stdlib `stat_recompute` (`t`/`F`/`chi2`/`z`/`r`/OR/HR/CI/GRIM/GRIMMER/DEBIT/SPRITE), `doc_stats`, `xlsx_eval`, `bio_reagents`, `pdf_security`, `log_diagnose`, `equation_symbolic_dim` (SymPy+Pint), `formal_proof_check` (Lean 4/Coq/Isabelle), and `curve_visual_diff` (DTW/RMSE/Fréchet/SSIM/pHash); Phase 3 adds `wetlab_protocol_lint`. |
-| 11 | `ledger_report` | Report | Sync `<50ms` | Deterministically compute L0–L5 level, `BlockerCertificate` for unreachable levels, ACM v1.1 badges, gap attribution (`author_artifact` \| `environment` \| `policy_gate` \| `compute_budget`), and immutable receipt. |
-| 12 | `adapter_catalog` | Meta | Sync `<5ms` | Progressive discovery of registered domain adapters (`resolver`, `env_builder`, `runner`, `verifier`, `exporter`, `forensic_detector`) and on-demand schema inspection without tool-bloat. |
+| 10 | `verify_run` | Verify | Sync / Async | Dispatch pluggable verifiers: `table_numeric_diff` (key-aligned half-ULP/tolerance diff), pure-stdlib `stat_recompute` (`t`/`F`/`chi2`/`z`/`r`/OR/HR/CI/GRIM/GRIMMER/DEBIT/SPRITE), `doc_stats`, `xlsx_eval`, `bio_reagents`, `pdf_security`, `log_diagnose`, `equation_symbolic_dim` (SymPy+Pint), `formal_proof_check` (Lean 4/Coq/Isabelle), `curve_visual_diff` (DTW/RMSE/Fréchet/SSIM/pHash), and `wetlab_protocol_lint` (`wetlab_static_lint_only`: Autoprotocol/LabOP/Protocols.io/prose, Pint stoichiometry, instrument bounds, RRID/ICLAC, ARRIVE/MDAR/CONSORT). |
+| 11 | `ledger_report` | Report | Sync `<50ms` | Deterministically compute L0–L5 level, `BlockerCertificate` for unreachable levels, ACM v1.1 badges, gap attribution (`author_artifact` \| `environment` \| `policy_gate` \| `compute_budget`), SQLite `ProvenanceGraph` claim lineage (`claim_id`) & artifact impact (`impact_node_id`), and immutable receipt (`manusift://graph/{graph_id}/claims`). |
+| 12 | `adapter_catalog` | Meta | Sync `<5ms` | Progressive discovery of registered domain adapters (`resolver`, `env_builder`, `runner`, `verifier`, `exporter`, `forensic_detector` — incl. active `wetlab_protocol_lint`, `hpc_slurm_apptainer`, `hpc_ssh_gpu`, `provenance_graph`, `offline_replay`) and on-demand schema inspection without tool-bloat. |
 
 ### Phase 2 Expansion (Tools #13–#15 — Active, Exact 15-Tool Hard Ceiling)
 
@@ -182,6 +182,14 @@ MANUSIFT_WORKSPACE = "/path/to/ManuSift/.manusift_repro"
 uv run --no-sync manusift-mcp --transport streamable-http --host 127.0.0.1 --port 18765
 ```
 
+### 4. Air-Gapped Offline RO-Crate / BCO Replay Verification (L5 CLI)
+
+Cryptographically verify an exported RO-Crate 1.1 & IEEE 2791 BCO bundle 100% offline (exits `0` iff `status == "verified_intact"`, else `2`):
+
+```powershell
+uv run --no-sync manusift-mcp replay --offline --crate ./exports/study_crate [--output replay_report.json] [--no-verify-bco] [--strict-extra]
+```
+
 ---
 
 ## Verification & Guardrails
@@ -213,7 +221,7 @@ uv run --no-sync pytest -v
 | [`AGENTS.md`](AGENTS.md) | Root AI agent handbook, pre-flight reading order, 10 laws, and verification commands. |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Setup, branching, conventional commits, ADR policy, CI matrix, and security reporting. |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 4-layer acyclic DAG across 5 workspace members (`L0`/`L1`/`L2a`/`L2b`/`L3`), Canonical IR, sandbox runner, and worker IPC. |
-| [`docs/MCP_CONTRACT.md`](docs/MCP_CONTRACT.md) | 15/15 active composable tool specs (15-tool ceiling), 6 `manusift://` Resource Templates, Fail-Closed Escalation schema, 14 failure classes. |
+| [`docs/MCP_CONTRACT.md`](docs/MCP_CONTRACT.md) | 15/15 active composable tool specs (15-tool ceiling), 7 `manusift://` Resource Templates, offline replay CLI, Fail-Closed Escalation schema, 14 failure classes. |
 | [`docs/AGENT_GUIDELINES.md`](docs/AGENT_GUIDELINES.md) | Code placement rules, 7-Gate Filter, MS001–MS010 Bad-vs-Good examples, tool/verifier SOPs. |
 | [`docs/GUARDRAILS_AND_CI.md`](docs/GUARDRAILS_AND_CI.md) | Complete `MS001`–`MS010` rulebook mapped 1:1 to real historical postmortems & CI gates. |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Ceiling-Bounded 100% Coverage (`L0`–`L5`), 6 domain toolchains, ROI `M01`–`M15`, Phase 0–3 milestones. |

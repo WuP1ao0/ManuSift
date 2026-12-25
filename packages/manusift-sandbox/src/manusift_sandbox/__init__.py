@@ -1,0 +1,102 @@
+"""ManuSift Layer 2b: Scholarly Resolvers, Hardened CAS Fetcher, Time-Travel Envs, Sandbox Runner & RO-Crate Exporter."""
+
+from __future__ import annotations
+
+from .exporter import (
+    BCO_SPEC_VERSION,
+    RO_CRATE_CONTEXT,
+    RO_CRATE_SPEC_URI,
+    SUPPORTED_EXPORT_FORMATS,
+    PathJailError,
+    build_bco_skeleton,
+    build_ro_crate_manifest,
+    export_cas_bundle,
+    resolve_jailed_export_path,
+)
+from .fetcher import (
+    DEFAULT_ALLOWED_DOMAINS,
+    ArchiveBombError,
+    ChecksumMismatchError,
+    FetchBudgetError,
+    FetchSecurityError,
+    SandboxSecurityError,
+    fetch_artifact_to_cas,
+    safe_unpack_archive,
+    scan_pickle_bytes,
+    validate_fetch_url,
+)
+from .registries import (
+    FAIR_SIGNPOSTING_RELS,
+    REGISTRY_SPECS,
+    TokenBucketGovernor,
+    classify_artifact_ref,
+    parse_fair_signposting_links,
+    resolve_registry_artifact,
+)
+from .runner import (
+    OCI_BACKENDS,
+    PROBED_BINARIES,
+    SANDBOX_PROFILES,
+    SUPPORTED_BACKENDS,
+    SandboxPolicyError,
+    build_sandbox_argv,
+    execute_in_sandbox,
+    extrapolate_compute_budget,
+    plan_smoke_test,
+    probe_sandbox_backends,
+)
+from .time_travel import (
+    BIOCONDUCTOR_RELEASES,
+    DETERMINISM_ENV_VARS,
+    build_time_travel_env,
+    compute_anchor_date,
+    map_date_to_bioconductor_release,
+    plan_time_travel_env,
+)
+
+__version__ = "0.4.0"
+
+__all__ = [
+    "BCO_SPEC_VERSION",
+    "BIOCONDUCTOR_RELEASES",
+    "DEFAULT_ALLOWED_DOMAINS",
+    "DETERMINISM_ENV_VARS",
+    "FAIR_SIGNPOSTING_RELS",
+    "OCI_BACKENDS",
+    "PROBED_BINARIES",
+    "REGISTRY_SPECS",
+    "RO_CRATE_CONTEXT",
+    "RO_CRATE_SPEC_URI",
+    "SANDBOX_PROFILES",
+    "SUPPORTED_BACKENDS",
+    "SUPPORTED_EXPORT_FORMATS",
+    "ArchiveBombError",
+    "ChecksumMismatchError",
+    "FetchBudgetError",
+    "FetchSecurityError",
+    "PathJailError",
+    "SandboxPolicyError",
+    "SandboxSecurityError",
+    "TokenBucketGovernor",
+    "__version__",
+    "build_bco_skeleton",
+    "build_ro_crate_manifest",
+    "build_sandbox_argv",
+    "build_time_travel_env",
+    "classify_artifact_ref",
+    "compute_anchor_date",
+    "execute_in_sandbox",
+    "export_cas_bundle",
+    "extrapolate_compute_budget",
+    "fetch_artifact_to_cas",
+    "map_date_to_bioconductor_release",
+    "parse_fair_signposting_links",
+    "plan_smoke_test",
+    "plan_time_travel_env",
+    "probe_sandbox_backends",
+    "resolve_jailed_export_path",
+    "resolve_registry_artifact",
+    "safe_unpack_archive",
+    "scan_pickle_bytes",
+    "validate_fetch_url",
+]

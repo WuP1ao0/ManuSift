@@ -1,4 +1,4 @@
-"""Layer 3 control-plane purity, zero-heavy-import, and cold-boot tests."""
+"""Layer 3 control-plane purity, zero-heavy-import, and cold-boot (<250ms) tests."""
 
 from __future__ import annotations
 
@@ -29,6 +29,9 @@ FORBIDDEN_COLD_BOOT_MODULES: frozenset[str] = frozenset(
         "numpy",
         "PIL",
         "imagehash",
+        "sympy",
+        "pint",
+        "lxml",
         "fastapi",
         "uvicorn",
         "pickle",
@@ -54,7 +57,7 @@ def test_pyproject_metadata_and_dependencies() -> None:
     assert proj["name"] == "manusift-mcp"
     assert proj["version"] == "0.4.0"
     deps = set(proj["dependencies"])
-    for req in ("manusift-primitives", "manusift-runtime"):
+    for req in ("manusift-primitives", "manusift-runtime", "manusift-sandbox"):
         assert req in deps
     assert any(d.startswith("mcp") for d in deps)
     assert any(d.startswith("pydantic") for d in deps)
@@ -87,7 +90,7 @@ def test_fresh_subprocess_import_purity_and_cold_boot() -> None:
     data = json.loads(proc.stdout.strip())
     assert data["version"] == "0.4.0"
     assert data["worker_entry_loaded"] is False
-    assert data["boot_ms"] < 1000.0, f"Cold-boot exceeded 1000ms ceiling: {data['boot_ms']}ms"
+    assert data["boot_ms"] < 250.0, f"Cold-boot exceeded 250ms budget: {data['boot_ms']}ms"
 
     loaded_roots = set(data["loaded_roots"])
     leaked = sorted(loaded_roots & FORBIDDEN_COLD_BOOT_MODULES)
@@ -124,7 +127,7 @@ def test_fresh_subprocess_server_creation_never_imports_core_or_heavy_libs(tmp_p
 
 def test_static_ast_guards_across_mcp_src() -> None:
     py_files = sorted(SRC_DIR.rglob("*.py"))
-    assert len(py_files) >= 9
+    assert len(py_files) >= 10
 
     for py_file in py_files:
         rel = py_file.relative_to(SRC_DIR).as_posix()

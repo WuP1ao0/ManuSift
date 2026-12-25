@@ -19,7 +19,7 @@ from typing import Any
 import pytest
 from manusift_mcp import __version__
 from manusift_mcp.resources import RESOURCE_TEMPLATE_URIS
-from manusift_mcp.server import MVP_V1_TOOL_NAMES
+from manusift_mcp.server import ALL_TOOL_NAMES
 from manusift_primitives.path_utils import existing_file_path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -128,21 +128,21 @@ async def test_live_mcp_stdio_jsonrpc_handshake_tools_and_clean_framing(tmp_path
         # 2. notifications/initialized
         await _send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
-        # 3. tools/list — exact 12 MVP v1 tools (<= 15 hard ceiling)
+        # 3. tools/list — exact 15 tools (hard ceiling)
         await _send({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}})
         tools_res = await _recv(2)
         tools = tools_res["tools"]
         tool_names = [t["name"] for t in tools]
-        assert len(tool_names) == 12
-        assert len(tool_names) <= 15
-        assert set(tool_names) == set(MVP_V1_TOOL_NAMES)
+        assert len(tool_names) == 15
+        assert set(tool_names) == set(ALL_TOOL_NAMES)
         for tool_entry in tools:
             assert tool_entry.get("annotations") is not None
 
-        # 4. resources/templates/list — exact 5 canonical manusift:// templates
+        # 4. resources/templates/list — exact 6 canonical manusift:// templates
         await _send({"jsonrpc": "2.0", "id": 3, "method": "resources/templates/list", "params": {}})
         tmpl_res = await _recv(3)
         template_uris = {t["uriTemplate"] for t in tmpl_res["resourceTemplates"]}
+        assert len(template_uris) == 6
         assert template_uris == set(RESOURCE_TEMPLATE_URIS)
 
         # 5. tools/call: adapter_catalog

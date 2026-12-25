@@ -1,4 +1,4 @@
-"""Layer 3 thin MCP server shell exposing 12 MVP v1 tools & 5 ``manusift://`` resource templates.
+"""Layer 3 thin MCP server shell exposing 15 composable tools & 6 ``manusift://`` resource templates.
 
 Supports ``--transport stdio`` (default) and ``--transport streamable-http``.
 Strictly forbids any writes to ``stdout`` (all logging routed to ``sys.stderr``)
@@ -30,6 +30,11 @@ from .tools_ingest import (
     handle_claims_extract,
     handle_paper_ingest,
 )
+from .tools_sandbox import (
+    handle_artifacts_fetch,
+    handle_cas_export,
+    handle_env_build,
+)
 from .tools_verify import (
     handle_adapter_catalog,
     handle_ledger_report,
@@ -51,6 +56,14 @@ MVP_V1_TOOL_NAMES: tuple[str, ...] = (
     "adapter_catalog",
 )
 
+PHASE2_TOOL_NAMES: tuple[str, ...] = (
+    "artifacts_fetch",
+    "env_build",
+    "cas_export",
+)
+
+ALL_TOOL_NAMES: tuple[str, ...] = MVP_V1_TOOL_NAMES + PHASE2_TOOL_NAMES
+
 
 def configure_stderr_logging(level_name: str = "WARNING") -> None:
     """Route all ManuSift MCP logging strictly to ``sys.stderr`` (MS005 stdio safety)."""
@@ -68,7 +81,7 @@ def create_mcp_server(
     *,
     context: ManuSiftContext | None = None,
 ) -> Any:
-    """Create and wire the ManuSift v0.4 MCP server with all 12 MVP v1 tools and resources."""
+    """Create and wire the ManuSift v0.4 MCP server with all 15 tools and 6 resource templates."""
     from . import __version__
 
     try:
@@ -95,7 +108,7 @@ def create_mcp_server(
     # 1. paper_ingest
     @server.tool(
         name="paper_ingest",
-        description="Ingest a local PDF, LaTeX file, or paper folder into zero-pickle CAS IR with prompt-injection preflight.",
+        description="Ingest PDF, LaTeX, JATS XML, or paper folder into zero-pickle CAS IR with prompt-injection preflight.",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=True,
@@ -104,11 +117,12 @@ def create_mcp_server(
         ),
     )
     async def paper_ingest(
-        path: str,
+        path: str | None = None,
         companion_paths: list[str] | None = None,
         figure_mode: str = "reproduction",
         check_prompt_injection: bool = True,
         force_reparse: bool = False,
+        jats_path: str | None = None,
     ) -> Any:
         text, resp = await handle_paper_ingest(
             ctx,
@@ -117,6 +131,7 @@ def create_mcp_server(
             figure_mode=figure_mode,
             check_prompt_injection=check_prompt_injection,
             force_reparse=force_reparse,
+            jats_path=jats_path,
         )
         return to_mcp_call_tool_result(text, resp)
 
@@ -138,7 +153,7 @@ def create_mcp_server(
     # 3. bundle_query
     @server.tool(
         name="bundle_query",
-        description="Query cached bundle via fts, regex, table_slice, equation_ast, page_render, panel_crop, or curve_series.",
+        description="Query cached bundle via fts, regex, table_slice, equation_ast, page_render, panel_crop, curve_series, or sci_data.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -157,6 +172,8 @@ def create_mcp_server(
         offset: int = 0,
         limit: int = 50,
         col_filter: list[str] | None = None,
+        file_path: str | None = None,
+        key: str | None = None,
     ) -> Any:
         text, resp = await handle_bundle_query(
             ctx,
@@ -170,6 +187,8 @@ def create_mcp_server(
             offset=offset,
             limit=limit,
             col_filter=col_filter,
+            file_path=file_path,
+            key=key,
         )
         return to_mcp_call_tool_result(text, resp)
 
@@ -200,7 +219,7 @@ def create_mcp_server(
     # 5. artifacts_resolve
     @server.tool(
         name="artifacts_resolve",
-        description="Classify scholarly code/data links, flag restricted/request-only DAS blockers, optional HEAD liveness check.",
+        description="Classify scholarly links across 18 registries, block NDA/ICPSR gates, and optionally run cached polite-pool lookup.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -226,7 +245,7 @@ def create_mcp_server(
     # 6. env_plan
     @server.tool(
         name="env_plan",
-        description="Static repo_audit (undeclared imports, hardcoded paths, notebooks, SpecVsCodeDiff) and host capability probe.",
+        description="Static repo_audit, time-travel policy, cross-OS sandbox probe, and smoke-test planner.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -239,6 +258,9 @@ def create_mcp_server(
         bundle_id: str | None = None,
         paper_params: dict[str, Any] | None = None,
         include_workspace_scan: bool = True,
+        include_time_travel: bool = True,
+        pub_date: str | None = None,
+        repo_commit_date: str | None = None,
     ) -> Any:
         text, resp = await handle_env_plan(
             ctx,
@@ -246,13 +268,16 @@ def create_mcp_server(
             bundle_id=bundle_id,
             paper_params=paper_params,
             include_workspace_scan=include_workspace_scan,
+            include_time_travel=include_time_travel,
+            pub_date=pub_date,
+            repo_commit_date=repo_commit_date,
         )
         return to_mcp_call_tool_result(text, resp)
 
     # 7. run_execute
     @server.tool(
         name="run_execute",
-        description="Run a bounded command with CAS log compaction, 14-class failure diagnosis, and retry circuit breaker.",
+        description="Run managed or --network=none sandbox command with CAS log compaction, 14-class diagnosis & budget extrapolation.",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=False,
@@ -273,6 +298,12 @@ def create_mcp_server(
         code_hash: str | None = None,
         dry_run: bool = False,
         background: bool = False,
+        sandbox_mode: str = "trusted_local",
+        sandbox_backend: str | None = None,
+        image_ref: str | None = None,
+        smoke_units: float | None = None,
+        full_units: float | None = None,
+        max_wall_s: float | None = None,
     ) -> Any:
         text, resp = await handle_run_execute(
             ctx,
@@ -288,6 +319,12 @@ def create_mcp_server(
             code_hash=code_hash,
             dry_run=dry_run,
             background=background,
+            sandbox_mode=sandbox_mode,
+            sandbox_backend=sandbox_backend,
+            image_ref=image_ref,
+            smoke_units=smoke_units,
+            full_units=full_units,
+            max_wall_s=max_wall_s,
         )
         return to_mcp_call_tool_result(text, resp)
 
@@ -340,7 +377,7 @@ def create_mcp_server(
     # 10. verify_run
     @server.tool(
         name="verify_run",
-        description="Run deterministic verifiers (stat_recompute, log_diagnose, table_numeric_diff, xlsx_eval, bio_reagents, pdf_security, doc_stats).",
+        description="Run deterministic verifiers (stat_recompute, table_numeric_diff, xlsx_eval, equation_symbolic_dim, formal_proof_check, curve_visual_diff, etc.).",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=True,
@@ -403,6 +440,106 @@ def create_mcp_server(
         text, resp = await handle_adapter_catalog(ctx, kind=kind, adapter_id=adapter_id)
         return to_mcp_call_tool_result(text, resp)
 
+    # 13. artifacts_fetch
+    @server.tool(
+        name="artifacts_fetch",
+        description="Fetch allowlisted scholarly artifact to CAS with SSRF, NDA/ICPSR, SHA-256, zip-bomb & pickle opcode guards.",
+        annotations=ToolAnnotations(
+            readOnlyHint=False,
+            idempotentHint=True,
+            openWorldHint=True,
+            destructiveHint=False,
+        ),
+    )
+    async def artifacts_fetch(
+        url_or_ref: str,
+        expected_sha256: str | None = None,
+        max_bytes_budget: int = 524_288_000,
+        allowed_domains: list[str] | None = None,
+        unpack: bool = False,
+        allow_network: bool = True,
+        bundle_id: str | None = None,
+    ) -> Any:
+        text, resp = await handle_artifacts_fetch(
+            ctx,
+            url_or_ref=url_or_ref,
+            expected_sha256=expected_sha256,
+            max_bytes_budget=max_bytes_budget,
+            allowed_domains=allowed_domains,
+            unpack=unpack,
+            allow_network=allow_network,
+            bundle_id=bundle_id,
+        )
+        return to_mcp_call_tool_result(text, resp)
+
+    # 14. env_build
+    @server.tool(
+        name="env_build",
+        description="Build date-anchored time-travel lockfile, OCI Dockerfile, Apptainer .def & SBOM persisted in CAS.",
+        annotations=ToolAnnotations(
+            readOnlyHint=False,
+            idempotentHint=True,
+            openWorldHint=True,
+            destructiveHint=False,
+        ),
+    )
+    async def env_build(
+        bundle_id: str | None = None,
+        repo_path: str | None = None,
+        pub_date: str | None = None,
+        repo_commit_date: str | None = None,
+        backend: str = "uv",
+        detected_languages: list[str] | None = None,
+        lockfiles: list[str] | None = None,
+        cuda_required: bool = False,
+        execute_solver: bool = False,
+        timeout_s: int = 120,
+    ) -> Any:
+        text, resp = await handle_env_build(
+            ctx,
+            bundle_id=bundle_id,
+            repo_path=repo_path,
+            pub_date=pub_date,
+            repo_commit_date=repo_commit_date,
+            backend=backend,
+            detected_languages=detected_languages,
+            lockfiles=lockfiles,
+            cuda_required=cuda_required,
+            execute_solver=execute_solver,
+            timeout_s=timeout_s,
+        )
+        return to_mcp_call_tool_result(text, resp)
+
+    # 15. cas_export
+    @server.tool(
+        name="cas_export",
+        description="Path-jailed export of CAS artifacts, lockfiles, container recipes, RO-Crate 1.1 crates, or IEEE 2791 BCO.",
+        annotations=ToolAnnotations(
+            readOnlyHint=False,
+            idempotentHint=True,
+            openWorldHint=False,
+            destructiveHint=False,
+        ),
+    )
+    async def cas_export(
+        dest_rel_path: str,
+        export_format: str = "artifact",
+        sha256: str | None = None,
+        bundle_id: str | None = None,
+        env_digest: str | None = None,
+        export_root: str | None = None,
+    ) -> Any:
+        text, resp = await handle_cas_export(
+            ctx,
+            dest_rel_path=dest_rel_path,
+            export_format=export_format,
+            sha256=sha256,
+            bundle_id=bundle_id,
+            env_digest=env_digest,
+            export_root=export_root,
+        )
+        return to_mcp_call_tool_result(text, resp)
+
     register_resources(server, ctx)
     return server
 
@@ -462,7 +599,9 @@ if __name__ == "__main__":
 
 
 __all__ = [
+    "ALL_TOOL_NAMES",
     "MVP_V1_TOOL_NAMES",
+    "PHASE2_TOOL_NAMES",
     "configure_stderr_logging",
     "create_mcp_server",
     "main",

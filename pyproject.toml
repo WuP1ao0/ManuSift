@@ -10,6 +10,7 @@ members = [
     "packages/manusift-primitives",
     "packages/manusift-core",
     "packages/manusift-runtime",
+    "packages/manusift-sandbox",
     "apps/mcp-server",
 ]
 
@@ -17,6 +18,7 @@ members = [
 manusift-primitives = { workspace = true }
 manusift-core = { workspace = true }
 manusift-runtime = { workspace = true }
+manusift-sandbox = { workspace = true }
 
 [tool.pytest.ini_options]
 addopts = "-q"
@@ -25,6 +27,7 @@ testpaths = [
     "packages/manusift-primitives/tests",
     "packages/manusift-core/tests",
     "packages/manusift-runtime/tests",
+    "packages/manusift-sandbox/tests",
     "apps/mcp-server/tests",
     "tests/lint",
 ]

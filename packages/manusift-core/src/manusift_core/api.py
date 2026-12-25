@@ -2,10 +2,10 @@
 
 STRICT LAZY-IMPORT INVARIANT (MS002):
 Importing ``manusift_core.api`` MUST NOT import any heavy scientific, PDF, CV,
-or spreadsheet library (``cv2``, ``scipy``, ``skimage``, ``pymupdf``, ``fitz``,
-``openpyxl``, ``pdfplumber``, ``pikepdf``, ``torch``, ``easyocr``, ``numpy``,
-``PIL``, ``imagehash``). All heavy modules are imported lazily inside each
-function body.
+XML, symbolic, or spreadsheet library (``cv2``, ``scipy``, ``skimage``, ``pymupdf``,
+``fitz``, ``openpyxl``, ``pdfplumber``, ``pikepdf``, ``torch``, ``easyocr``,
+``numpy``, ``PIL``, ``imagehash``, ``sympy``, ``pint``, ``lxml``). All heavy
+modules are imported lazily inside each function body.
 """
 
 from __future__ import annotations
@@ -38,48 +38,73 @@ def _make_trace_id(primary_path: str, companion_paths: list[str] | None) -> str:
     return f"bndl_{h.hexdigest()[:16]}"
 
 
+def _attach_companion_tables(doc: ParsedDoc, companion_paths: list[str] | None) -> ParsedDoc:
+    if not companion_paths:
+        return doc
+    from .ingest.xlsx import parse_data_file
+
+    extra_tables = list(doc.tables)
+    for cp_raw in sorted(companion_paths):
+        cp = existing_file_path(cp_raw)
+        if cp is not None:
+            extra_tables.extend(parse_data_file(cp))
+    return ParsedDoc(
+        trace_id=doc.trace_id,
+        source_path=doc.source_path,
+        text_blocks=doc.text_blocks,
+        images=doc.images,
+        metadata=dict(doc.metadata),
+        tables=extra_tables,
+    )
+
+
 def ingest_bundle(
     pdf_path: str | None = None,
     companion_paths: list[str] | None = None,
     latex_path: str | None = None,
     figure_mode: str = "reproduction",
     check_prompt_injection: bool = True,
+    jats_path: str | None = None,
 ) -> dict[str, Any]:
-    """Ingest a manuscript bundle (PDF and/or LaTeX + optional companions) into Canonical IR."""
-    if not pdf_path and not latex_path:
-        raise ValueError("ingest_bundle requires at least one of pdf_path or latex_path")
+    """Ingest a manuscript bundle (source-first: LaTeX > JATS XML > PDF) into Canonical IR."""
+    eff_pdf_path = pdf_path
+    eff_jats_path = jats_path
+
+    # Cleanly auto-detect JATS .xml / .nxml when supplied via pdf_path
+    if (
+        eff_jats_path is None
+        and eff_pdf_path is not None
+        and Path(eff_pdf_path).suffix.lower() in (".xml", ".nxml")
+    ):
+        eff_jats_path = eff_pdf_path
+        eff_pdf_path = None
+
+    if not eff_pdf_path and not latex_path and not eff_jats_path:
+        raise ValueError(
+            "ingest_bundle requires at least one of latex_path, jats_path, or pdf_path"
+        )
 
     mode: FigureMode = "fast" if figure_mode == "fast" else "reproduction"
-    primary_str = str(latex_path or pdf_path)
+    primary_str = str(latex_path or eff_jats_path or eff_pdf_path)
     trace_id = _make_trace_id(primary_str, companion_paths)
 
     doc: ParsedDoc
     if latex_path is not None:
         from .ingest.latex import parse_latex
 
-        doc = parse_latex(latex_path, trace_id=trace_id)
-        if companion_paths:
-            from .ingest.xlsx import parse_data_file
+        doc = _attach_companion_tables(parse_latex(latex_path, trace_id=trace_id), companion_paths)
+    elif eff_jats_path is not None:
+        from .ingest.jats import parse_jats_xml
 
-            extra_tables = list(doc.tables)
-            for cp_raw in sorted(companion_paths):
-                cp = existing_file_path(cp_raw)
-                if cp is not None:
-                    extra_tables.extend(parse_data_file(cp))
-            doc = ParsedDoc(
-                trace_id=doc.trace_id,
-                source_path=doc.source_path,
-                text_blocks=doc.text_blocks,
-                images=doc.images,
-                metadata=dict(doc.metadata),
-                tables=extra_tables,
-            )
+        doc = _attach_companion_tables(
+            parse_jats_xml(eff_jats_path, trace_id=trace_id), companion_paths
+        )
     else:
-        assert pdf_path is not None
+        assert eff_pdf_path is not None
         from .ingest.pdf import parse_pdf
 
         doc = parse_pdf(
-            pdf_path,
+            eff_pdf_path,
             trace_id=trace_id,
             figure_mode=mode,
             companion_paths=companion_paths,
@@ -91,13 +116,13 @@ def ingest_bundle(
     artifact_links: list[dict[str, Any]] = links_report["links"]
 
     prompt_injection: dict[str, Any]
-    if pdf_path is not None and check_prompt_injection:
+    if eff_pdf_path is not None and check_prompt_injection:
         from .verify.pdf_security import scan_pdf_prompt_injection
 
-        prompt_injection = scan_pdf_prompt_injection(pdf_path)
+        prompt_injection = scan_pdf_prompt_injection(eff_pdf_path)
     else:
         prompt_injection = {
-            "pdf_path": str(pdf_path or ""),
+            "pdf_path": str(eff_pdf_path or ""),
             "flagged": False,
             "risk_level": "none",
             "pages_scanned": 0,
@@ -151,7 +176,7 @@ def ingest_bundle(
         checked_modalities.append("tables")
     if doc.images:
         checked_modalities.append("images")
-    if pdf_path is not None and check_prompt_injection:
+    if eff_pdf_path is not None and check_prompt_injection:
         checked_modalities.append("pdf_security_preflight")
 
     companion_tabular_attached = any(
@@ -391,17 +416,107 @@ def scan_pdf_security(pdf_path: str) -> dict[str, Any]:
     return scan_pdf_prompt_injection(pdf_path)
 
 
+def ingest_jats(
+    jats_path: str,
+    companion_paths: list[str] | None = None,
+) -> dict[str, Any]:
+    """Ingest a PMC / bioRxiv / eLife JATS XML manuscript bundle into Canonical IR."""
+    return ingest_bundle(
+        jats_path=jats_path,
+        companion_paths=companion_paths,
+        check_prompt_injection=False,
+    )
+
+
+def read_scientific_data(
+    file_path: str,
+    max_rows: int = 200,
+    max_cols: int = 64,
+    key: str | None = None,
+) -> dict[str, Any]:
+    """Inspect scientific data files (.csv.gz, .tsv.gz, .jsonl.gz, .npy, .npz, .mat, .parquet, .h5)."""
+    from .ingest.sci_data import read_scientific_data as _read_scientific_data
+
+    return _read_scientific_data(file_path, max_rows=max_rows, max_cols=max_cols, key=key)
+
+
+def verify_equations(
+    equations: list[dict[str, Any]],
+    checks: list[dict[str, Any]] | None = None,
+    symbol_units: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Verify symbolic equivalence, gradients, and dimensional homogeneity of equations."""
+    from .verify.equation_verifier import verify_equations as _verify_equations
+
+    return _verify_equations(equations, checks=checks, symbol_units=symbol_units)
+
+
+def verify_formal_proof(
+    project_path: str,
+    prover: str = "auto",
+    target_theorems: list[str] | None = None,
+    run_kernel: bool = False,
+    timeout_s: int = 120,
+) -> dict[str, Any]:
+    """Statically audit and optionally kernel-verify Lean 4, Coq, or Isabelle proofs."""
+    from .verify.formal_proof_verifier import verify_formal_proof as _verify_formal_proof
+
+    return _verify_formal_proof(
+        project_path,
+        prover=prover,
+        target_theorems=target_theorems,
+        run_kernel=run_kernel,
+        timeout_s=timeout_s,
+    )
+
+
+def diff_curves_or_figures(
+    mode: str = "series",
+    target_points: list[list[float]] | None = None,
+    reproduced_points: list[list[float]] | None = None,
+    target_img_path: str | None = None,
+    reproduced_img_path: str | None = None,
+    pdf_path: str | None = None,
+    page_0idx: int = 0,
+    rmse_max: float = 0.05,
+    dtw_max: float = 0.1,
+    r2_min: float = 0.95,
+    ssim_min: float = 0.85,
+) -> dict[str, Any]:
+    """Compare curve series, figure images (SSIM/pHash/heatmap), or calibrated PDF vector curves."""
+    from .verify.curve_diff import diff_curves_or_figures as _diff_curves_or_figures
+
+    return _diff_curves_or_figures(
+        mode=mode,
+        target_points=target_points,
+        reproduced_points=reproduced_points,
+        target_img_path=target_img_path,
+        reproduced_img_path=reproduced_img_path,
+        pdf_path=pdf_path,
+        page_0idx=page_0idx,
+        rmse_max=rmse_max,
+        dtw_max=dtw_max,
+        r2_min=r2_min,
+        ssim_min=ssim_min,
+    )
+
+
 __all__ = [
     "audit_repository",
     "check_bio_reagents",
+    "diff_curves_or_figures",
     "diff_paper_vs_reproduced_table",
     "extract_targets",
     "extract_vector_curves",
     "ingest_bundle",
+    "ingest_jats",
+    "read_scientific_data",
     "render_page_png",
     "scan_pdf_security",
     "scan_workspace",
     "segment_page_panels",
     "verify_document_statistics",
+    "verify_equations",
+    "verify_formal_proof",
     "verify_spreadsheet",
 ]

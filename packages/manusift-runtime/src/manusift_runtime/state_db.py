@@ -3,8 +3,9 @@
 Pure Python stdlib ``sqlite3`` (zero heavy imports, zero ``pickle``). Provides:
 - WAL-mode durability and forward-compatible ``PRAGMA table_info`` migrations;
 - Startup crash recovery marking orphaned ``queued``/``running`` jobs ``failed``;
-- Six canonical tables: ``bundles``, ``text_fts`` (FTS5), ``jobs``, ``runs``,
-  ``ledger_checks``, and deterministic idempotent ``op_cache``.
+- Eight canonical tables: ``bundles``, ``text_fts`` (FTS5), ``jobs``, ``runs``,
+  ``ledger_checks``, deterministic idempotent ``op_cache``, Phase 2 ``env_builds``,
+  and TTL-aware ``registry_cache``.
 """
 
 from __future__ import annotations
@@ -67,6 +68,21 @@ _SCHEMA_MIGRATIONS: dict[str, tuple[tuple[str, str], ...]] = {
         ("tool_name", "TEXT NOT NULL DEFAULT ''"),
         ("result_json", "TEXT NOT NULL DEFAULT '{}'"),
         ("created_at", "REAL NOT NULL DEFAULT 0"),
+    ),
+    "env_builds": (
+        ("bundle_id", "TEXT"),
+        ("backend", "TEXT NOT NULL DEFAULT ''"),
+        ("status", "TEXT NOT NULL DEFAULT ''"),
+        ("anchor_date", "TEXT"),
+        ("spec_json", "TEXT NOT NULL DEFAULT '{}'"),
+        ("uris_json", "TEXT NOT NULL DEFAULT '{}'"),
+        ("created_at", "REAL NOT NULL DEFAULT 0"),
+    ),
+    "registry_cache": (
+        ("etag", "TEXT"),
+        ("payload_json", "TEXT NOT NULL DEFAULT '{}'"),
+        ("fetched_at", "REAL NOT NULL DEFAULT 0"),
+        ("ttl_s", "REAL NOT NULL DEFAULT 0"),
     ),
 }
 
@@ -223,6 +239,33 @@ class StateDB:
                 )
                 """
             )
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS env_builds (
+                    env_digest TEXT PRIMARY KEY,
+                    bundle_id TEXT,
+                    backend TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    anchor_date TEXT,
+                    spec_json TEXT NOT NULL DEFAULT '{}',
+                    uris_json TEXT NOT NULL DEFAULT '{}',
+                    created_at REAL NOT NULL
+                )
+                """
+            )
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS registry_cache (
+                    provider TEXT NOT NULL,
+                    identifier TEXT NOT NULL,
+                    etag TEXT,
+                    payload_json TEXT NOT NULL,
+                    fetched_at REAL NOT NULL,
+                    ttl_s REAL NOT NULL,
+                    PRIMARY KEY (provider, identifier)
+                )
+                """
+            )
 
             self._apply_column_migrations()
 
@@ -239,6 +282,14 @@ class StateDB:
             )
             self._conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_op_cache_tool ON op_cache(tool_name, created_at DESC)"
+            )
+            self._conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_env_builds_bundle "
+                "ON env_builds(bundle_id, created_at DESC)"
+            )
+            self._conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_registry_cache_fetched "
+                "ON registry_cache(provider, fetched_at DESC)"
             )
 
     def _apply_column_migrations(self) -> None:
@@ -783,6 +834,148 @@ class StateDB:
             return bool(cur.rowcount)
 
     # ------------------------------------------------------------------
+    # Phase 2: Time-Travel Environment Builds
+    # ------------------------------------------------------------------
+
+    def save_env_build(
+        self,
+        env_digest: str,
+        bundle_id: str | None = None,
+        backend: str = "",
+        status: str = "planned",
+        anchor_date: str | None = None,
+        spec: Mapping[str, Any] | None = None,
+        uris: Mapping[str, Any] | Sequence[Any] | None = None,
+        created_at: float | None = None,
+    ) -> dict[str, Any]:
+        ts = float(created_at if created_at is not None else time.time())
+        spec_obj: Any = dict(spec) if isinstance(spec, Mapping) else ({} if spec is None else spec)
+        if isinstance(uris, Mapping):
+            uris_obj: Any = dict(uris)
+        elif isinstance(uris, Sequence) and not isinstance(uris, (str, bytes)):
+            uris_obj = list(uris)
+        else:
+            uris_obj = {} if uris is None else uris
+        spec_text = json.dumps(spec_obj, ensure_ascii=False, sort_keys=True)
+        uris_text = json.dumps(uris_obj, ensure_ascii=False, sort_keys=True)
+        with self._lock, self._conn:
+            self._conn.execute(
+                """
+                INSERT INTO env_builds (
+                    env_digest, bundle_id, backend, status, anchor_date,
+                    spec_json, uris_json, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(env_digest) DO UPDATE SET
+                    bundle_id = excluded.bundle_id,
+                    backend = excluded.backend,
+                    status = excluded.status,
+                    anchor_date = excluded.anchor_date,
+                    spec_json = excluded.spec_json,
+                    uris_json = excluded.uris_json
+                """,
+                (
+                    env_digest,
+                    bundle_id,
+                    backend,
+                    status,
+                    anchor_date,
+                    spec_text,
+                    uris_text,
+                    ts,
+                ),
+            )
+        rec = self.get_env_build(env_digest)
+        assert rec is not None
+        return rec
+
+    def get_env_build(self, env_digest: str) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM env_builds WHERE env_digest = ?", (env_digest,)
+            ).fetchone()
+        return self._row_to_env_build(row) if row is not None else None
+
+    def list_env_builds(
+        self,
+        bundle_id: str | None = None,
+        *,
+        limit: int = 50,
+    ) -> list[dict[str, Any]]:
+        capped = max(1, min(int(limit), 500))
+        with self._lock:
+            if bundle_id is not None:
+                rows = self._conn.execute(
+                    """
+                    SELECT * FROM env_builds
+                    WHERE bundle_id = ?
+                    ORDER BY created_at DESC, env_digest ASC
+                    LIMIT ?
+                    """,
+                    (bundle_id, capped),
+                ).fetchall()
+            else:
+                rows = self._conn.execute(
+                    """
+                    SELECT * FROM env_builds
+                    ORDER BY created_at DESC, env_digest ASC
+                    LIMIT ?
+                    """,
+                    (capped,),
+                ).fetchall()
+        return [self._row_to_env_build(r) for r in rows]
+
+    # ------------------------------------------------------------------
+    # Phase 2: Polite-Pool Registry Metadata Cache (ETag + TTL)
+    # ------------------------------------------------------------------
+
+    def put_registry_cache(
+        self,
+        provider: str,
+        identifier: str,
+        payload: Any,
+        etag: str | None = None,
+        ttl_s: float = 86400.0,
+        fetched_at: float | None = None,
+    ) -> dict[str, Any]:
+        ts = float(fetched_at if fetched_at is not None else time.time())
+        ttl = float(ttl_s)
+        payload_text = json.dumps(payload, ensure_ascii=False, sort_keys=True)
+        with self._lock, self._conn:
+            self._conn.execute(
+                """
+                INSERT OR REPLACE INTO registry_cache (
+                    provider, identifier, etag, payload_json, fetched_at, ttl_s
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (provider, identifier, etag, payload_text, ts, ttl),
+            )
+            row = self._conn.execute(
+                "SELECT * FROM registry_cache WHERE provider = ? AND identifier = ?",
+                (provider, identifier),
+            ).fetchone()
+        assert row is not None
+        return self._row_to_registry_cache(row)
+
+    def get_registry_cache(
+        self,
+        provider: str,
+        identifier: str,
+        now_ts: float | None = None,
+    ) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM registry_cache WHERE provider = ? AND identifier = ?",
+                (provider, identifier),
+            ).fetchone()
+        if row is None:
+            return None
+        rec = self._row_to_registry_cache(row)
+        now = float(now_ts if now_ts is not None else time.time())
+        if rec["ttl_s"] <= 0 or (now - rec["fetched_at"]) >= rec["ttl_s"]:
+            return None
+        return rec
+
+    # ------------------------------------------------------------------
     # Row deserializers
     # ------------------------------------------------------------------
 
@@ -838,6 +1031,30 @@ class StateDB:
             "status": str(row["status"]),
             "payload": _json_loads_safe(row["payload_json"], {}),
             "created_at": float(row["created_at"]),
+        }
+
+    @staticmethod
+    def _row_to_env_build(row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "env_digest": str(row["env_digest"]),
+            "bundle_id": row["bundle_id"],
+            "backend": str(row["backend"]),
+            "status": str(row["status"]),
+            "anchor_date": row["anchor_date"],
+            "spec": _json_loads_safe(row["spec_json"], {}),
+            "uris": _json_loads_safe(row["uris_json"], {}),
+            "created_at": float(row["created_at"]),
+        }
+
+    @staticmethod
+    def _row_to_registry_cache(row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "provider": str(row["provider"]),
+            "identifier": str(row["identifier"]),
+            "etag": row["etag"],
+            "payload": _json_loads_safe(row["payload_json"], {}),
+            "fetched_at": float(row["fetched_at"]),
+            "ttl_s": float(row["ttl_s"]),
         }
 
 

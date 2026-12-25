@@ -280,14 +280,69 @@ def _cmd_segment_panels(
     }
 
 
+def _cmd_diff_curves(
+    params: dict[str, Any],
+    cas: CasStore,
+    ch: _EventChannel,
+    job_id: str,
+) -> dict[str, Any]:
+    api = _load_core_api()
+    ch.emit(
+        event_type="stage_progress",
+        job_id=job_id,
+        stage="diff-curves",
+        progress_pct=30,
+        message="comparing curves or figure visuals",
+    )
+    raw = api.diff_curves_or_figures(**params)
+
+    raw_dict: dict[str, Any] | None = None
+    if isinstance(raw, Mapping):
+        raw_dict = dict(raw)
+    elif hasattr(raw, "model_dump") and callable(raw.model_dump):
+        dumped = raw.model_dump()
+        if isinstance(dumped, Mapping):
+            raw_dict = dict(dumped)
+    elif hasattr(raw, "to_dict") and callable(raw.to_dict):
+        dumped = raw.to_dict()
+        if isinstance(dumped, Mapping):
+            raw_dict = dict(dumped)
+    elif dataclasses.is_dataclass(raw) and not isinstance(raw, type):
+        raw_dict = dataclasses.asdict(raw)
+
+    if raw_dict is None:
+        if isinstance(raw, (bytes, bytearray)) and len(raw) > 0:
+            return _store_png_in_cas(cas, bytes(raw), title="curve visual diff overlay")
+        converted = _to_jsonable(raw, cas=cas)
+        return converted if isinstance(converted, dict) else {"value": converted}
+
+    overlay_bytes = raw_dict.pop("overlay_png_bytes", None)
+    out: dict[str, Any] = {str(k): _to_jsonable(v, cas=cas) for k, v in raw_dict.items()}
+    if isinstance(overlay_bytes, (bytes, bytearray)) and len(overlay_bytes) > 0:
+        cas_info = _store_png_in_cas(
+            cas,
+            bytes(overlay_bytes),
+            title=str(out.get("overlay_title") or "curve visual diff overlay"),
+        )
+        out["overlay_uri"] = cas_info["uri"]
+        out["overlay_sha256"] = cas_info["sha256"]
+        out["overlay_byte_size"] = cas_info["byte_size"]
+        out["overlay_handle"] = cas_info["handle"]
+    return out
+
+
 _CORE_COMMAND_MAP: dict[str, str] = {
     "ingest": "ingest_bundle",
+    "ingest-jats": "ingest_jats",
+    "read-sci-data": "read_scientific_data",
     "scan-workspace": "scan_workspace",
     "repo-audit": "audit_repository",
     "extract-targets": "extract_targets",
     "diff-tables": "diff_paper_vs_reproduced_table",
     "verify-spreadsheet": "verify_spreadsheet",
     "verify-doc-stats": "verify_document_statistics",
+    "verify-equations": "verify_equations",
+    "verify-formal-proof": "verify_formal_proof",
     "vector-curves": "extract_vector_curves",
     "bio-reagents": "check_bio_reagents",
     "pdf-security": "scan_pdf_security",
@@ -310,6 +365,8 @@ def dispatch_command(
         return _cmd_render_page(params, cas, ch, job_id)
     if cmd == "segment-panels":
         return _cmd_segment_panels(params, cas, ch, job_id)
+    if cmd == "diff-curves":
+        return _cmd_diff_curves(params, cas, ch, job_id)
 
     func_name = _CORE_COMMAND_MAP.get(cmd)
     if func_name is None:

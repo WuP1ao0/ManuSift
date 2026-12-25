@@ -15,6 +15,15 @@ from typing import Any
 
 from manusift_primitives.path_utils import existing_dir_path
 from manusift_runtime.log_compactor import read_log_slice
+from manusift_sandbox.runner import (
+    SandboxPolicyError,
+    build_sandbox_argv,
+    execute_in_sandbox,
+    extrapolate_compute_budget,
+    plan_smoke_test,
+    probe_sandbox_backends,
+)
+from manusift_sandbox.time_travel import plan_time_travel_env
 
 from .context import ManuSiftContext, _kill_proc_tree, _terminate_proc_tree
 from .envelope import ManuSiftMcpResponse, build_dual_channel_result
@@ -62,6 +71,17 @@ def _deterministic_subprocess_env(
     return env
 
 
+def _entrypoint_to_cmd(entrypoint: str) -> list[str]:
+    low = entrypoint.lower()
+    if low.endswith(".py"):
+        return ["python3", entrypoint]
+    if low.endswith((".r", ".rmd")):
+        return ["Rscript", entrypoint]
+    if low.endswith(".jl"):
+        return ["julia", entrypoint]
+    return [entrypoint]
+
+
 async def handle_env_plan(
     ctx: ManuSiftContext,
     *,
@@ -69,8 +89,11 @@ async def handle_env_plan(
     bundle_id: str | None = None,
     paper_params: Mapping[str, Any] | None = None,
     include_workspace_scan: bool = True,
+    include_time_travel: bool = True,
+    pub_date: str | None = None,
+    repo_commit_date: str | None = None,
 ) -> tuple[str, ManuSiftMcpResponse]:
-    """Tool #6: Static repo_audit + host probe + paper-vs-code SpecVsCodeDiff & escalations."""
+    """Tool #6: Static repo_audit + host/sandbox probe + time-travel policy + smoke planner."""
     t0 = time.perf_counter()
     resolved_repo = existing_dir_path(repo_path)
     if resolved_repo is None:
@@ -87,6 +110,7 @@ async def handle_env_plan(
         )
 
     host_caps = _probe_host_capabilities()
+    sandbox_probe = probe_sandbox_backends()
     audit_res = await ctx.worker_manager.repo_audit(
         {
             "repo_path": str(resolved_repo),
@@ -123,10 +147,65 @@ async def handle_env_plan(
                 "warnings": list(s.get("warnings") or ()),
             }
 
+    eff_pub_date = pub_date
+    if eff_pub_date is None and bundle_id is not None:
+        manifest = ctx.ir_store.load_manifest(bundle_id)
+        if manifest is not None:
+            raw_pd = manifest.get("pub_date") or (manifest.get("metadata") or {}).get("pub_date")
+            if isinstance(raw_pd, str) and raw_pd.strip():
+                eff_pub_date = raw_pd.strip()
+
+    tt_full: dict[str, Any] | None = None
+    tt_compact: dict[str, Any] | None = None
+    if include_time_travel:
+        tt_full = plan_time_travel_env(
+            resolved_repo,
+            pub_date=eff_pub_date,
+            repo_commit_date=repo_commit_date,
+            detected_languages=list(audit.get("languages") or ()),
+            lockfiles=list(audit.get("dependency_files") or ()),
+            cuda_required=bool(audit.get("gpu_required")),
+        )
+        pol = dict(tt_full.get("time_travel_policy") or {})
+        tt_compact = {
+            "spec_id": tt_full["spec_id"],
+            "anchor_date": pol.get("anchor_date"),
+            "anchor_source": pol.get("anchor_source"),
+            "exclude_newer": pol.get("exclude_newer"),
+            "active_ecosystems": list(tt_full.get("active_ecosystems") or ()),
+        }
+
+    entrypoints = list(audit.get("entrypoints") or ())
+    smoke_plan: dict[str, Any] | None = None
+    if entrypoints:
+        raw_flags = audit.get("cli_flags")
+        cli_flags: list[str] | None = None
+        if isinstance(raw_flags, list):
+            cli_flags = [str(f) for f in raw_flags if isinstance(f, str)]
+        elif isinstance(raw_flags, Mapping):
+            cli_flags = sorted(str(k) for k in raw_flags)
+        smoke_plan = plan_smoke_test(
+            _entrypoint_to_cmd(str(entrypoints[0])),
+            cli_flags=cli_flags,
+        )
+
+    sandbox_compact = {
+        "host_os": sandbox_probe["host_os"],
+        "host_arch": sandbox_probe["host_arch"],
+        "available_backends": list(sandbox_probe["available_backends"]),
+        "recommended_backend": sandbox_probe["recommended_backend"],
+        "arch_drift_warning": sandbox_probe["arch_drift_warning"],
+        "windows_native_forbidden": sandbox_probe["windows_native_forbidden"],
+        "hpc_slurm_available": sandbox_probe["hpc_slurm_available"],
+    }
+
     full_plan = {
         "bundle_id": bundle_id,
         "repo_path": str(resolved_repo),
         "host_capabilities": host_caps,
+        "sandbox_backends": sandbox_probe,
+        "time_travel_plan": tt_full,
+        "smoke_plan": smoke_plan,
         "repo_audit": audit,
         "workspace_scan": ws_summary,
     }
@@ -158,7 +237,7 @@ async def handle_env_plan(
         "repo_path": str(resolved_repo),
         "commit_sha": audit.get("commit_sha"),
         "languages": list(audit.get("languages") or ()),
-        "entrypoints": list(audit.get("entrypoints") or ())[:10],
+        "entrypoints": entrypoints[:10],
         "dependency_files": list(audit.get("dependency_files") or ())[:10],
         "has_lockfile": bool(audit.get("has_lockfile")),
         "has_container_spec": bool(audit.get("has_container_spec")),
@@ -172,6 +251,9 @@ async def handle_env_plan(
             "conflicting_params": len(spec_diff.get("conflicting_params") or ()),
             "unspecified_in_code": len(spec_diff.get("unspecified_in_code") or ()),
         },
+        "time_travel_policy": tt_compact,
+        "sandbox_backends": sandbox_compact,
+        "smoke_plan": smoke_plan,
         "host_capabilities": host_caps,
         "workspace_scan": ws_summary,
         "plan_uri": plan_handle["uri"],
@@ -190,7 +272,7 @@ async def handle_env_plan(
         payload=payload,
         cas=ctx.cas,
         bundle_id=bundle_id,
-        adapter_versions={"python_repo_audit": "0.4.0"},
+        adapter_versions={"python_repo_audit": "0.4.0", "time_travel_uv_pixi": "0.4.0"},
         handles=[plan_handle],
         escalations=raw_escalations,
         wall_ms=wall_ms,
@@ -457,6 +539,20 @@ async def _execute_subprocess_lifecycle(
     }
 
 
+def _compact_budget_report(raw: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        "within_budget": bool(raw.get("within_budget", True)),
+        "scale_factor": raw.get("scale_factor"),
+        "smoke_wall_s": raw.get("smoke_wall_s"),
+        "projected_wall_s": raw.get("projected_wall_s"),
+        "max_wall_s": raw.get("max_wall_s"),
+        "wall_exceeded": bool(raw.get("wall_exceeded", False)),
+        "vram_exceeded": bool(raw.get("vram_exceeded", False)),
+        "error_code": raw.get("error_code"),
+        "blocker_certificate": raw.get("blocker_certificate"),
+    }
+
+
 async def handle_run_execute(
     ctx: ManuSiftContext,
     *,
@@ -472,8 +568,14 @@ async def handle_run_execute(
     code_hash: str | None = None,
     dry_run: bool = False,
     background: bool = False,
+    sandbox_mode: str = "trusted_local",
+    sandbox_backend: str | None = None,
+    image_ref: str | None = None,
+    smoke_units: float | None = None,
+    full_units: float | None = None,
+    max_wall_s: float | None = None,
 ) -> tuple[str, ManuSiftMcpResponse]:
-    """Tool #7: Managed async subprocess execution with CAS log compaction & circuit breaker."""
+    """Tool #7: Managed execution or --network=none sandbox runner with compute budget extrapolation."""
     t0 = time.perf_counter()
     argv = [str(part) for part in command if str(part)]
     if not argv:
@@ -486,6 +588,25 @@ async def handle_run_execute(
                 "error": {"code": "UNSUPPORTED_INPUT", "message": "command must be non-empty"}
             },
             bundle_id=bundle_id,
+            wall_ms=wall_ms,
+        )
+
+    eff_sandbox_mode = str(sandbox_mode or "trusted_local").strip().lower()
+    if eff_sandbox_mode not in ("trusted_local", "sandbox_only", "dry_run_sandbox"):
+        wall_ms = int((time.perf_counter() - t0) * 1000)
+        return build_dual_channel_result(
+            tool="run_execute",
+            status="failed_deterministic",
+            summary_text=f"Unsupported sandbox_mode {sandbox_mode!r}.",
+            payload={
+                "error": {
+                    "code": "UNSUPPORTED_INPUT",
+                    "message": (
+                        "sandbox_mode must be 'trusted_local', 'sandbox_only', or 'dry_run_sandbox'"
+                    ),
+                }
+            },
+            bundle_id=bundle_id if bundle_id != "unbound" else None,
             wall_ms=wall_ms,
         )
 
@@ -508,11 +629,273 @@ async def handle_run_execute(
     job_id = f"job_{uuid.uuid4().hex[:12]}"
     eff_overrides = dict(param_overrides or {})
     decisions = [decision_log_id] if decision_log_id else []
+    eff_bundle_opt = bundle_id if bundle_id != "unbound" else None
+
+    if eff_sandbox_mode in ("dry_run_sandbox", "sandbox_only"):
+        probe = probe_sandbox_backends()
+        eff_backend = (
+            sandbox_backend
+            or probe.get("recommended_backend")
+            or ("native_windows" if sys.platform == "win32" else "podman")
+        )
+        eff_image = image_ref or f"manusift/repro:{env_digest or 'latest'}"
+        eff_workdir = "/workspace"
+        mounts_ro = [(resolved_cwd, "/workspace")] if resolved_cwd else None
+        use_gpu = profile == "heavy_gpu_offload"
+
+        if eff_sandbox_mode == "dry_run_sandbox":
+            try:
+                sb_argv = build_sandbox_argv(
+                    argv,
+                    backend=str(eff_backend),
+                    image_ref=eff_image,
+                    workdir=eff_workdir,
+                    mounts_ro=mounts_ro,
+                    profile=profile,
+                    gpu=use_gpu,
+                )
+            except SandboxPolicyError as exc:
+                wall_ms = int((time.perf_counter() - t0) * 1000)
+                return build_dual_channel_result(
+                    tool="run_execute",
+                    status="blocked_external",
+                    summary_text=f"Sandbox dry-run blocked ({exc.error_code}): {exc}",
+                    payload={
+                        "run_id": run_id,
+                        "sandbox_mode": eff_sandbox_mode,
+                        "error_code": exc.error_code,
+                        "message": str(exc),
+                        "remediation": exc.remediation,
+                        "blocker_certificate": (
+                            exc.blocker_certificate.to_dict() if exc.blocker_certificate else None
+                        ),
+                    },
+                    cas=ctx.cas,
+                    bundle_id=eff_bundle_opt,
+                    adapter_versions={"airgapped_container_runner": "0.4.0"},
+                    decision_log_ids=decisions,
+                    wall_ms=wall_ms,
+                    run_id=run_id,
+                )
+            except ValueError as exc:
+                wall_ms = int((time.perf_counter() - t0) * 1000)
+                return build_dual_channel_result(
+                    tool="run_execute",
+                    status="failed_deterministic",
+                    summary_text=f"Sandbox dry-run configuration invalid: {exc}",
+                    payload={"error": {"code": "UNSUPPORTED_INPUT", "message": str(exc)}},
+                    bundle_id=eff_bundle_opt,
+                    wall_ms=wall_ms,
+                    run_id=run_id,
+                )
+            wall_ms = int((time.perf_counter() - t0) * 1000)
+            return build_dual_channel_result(
+                tool="run_execute",
+                status="ok",
+                summary_text=f"Air-gapped sandbox dry-run planned for {run_id} (backend={eff_backend}, --network=none).",
+                payload={
+                    "dry_run": True,
+                    "sandbox_mode": eff_sandbox_mode,
+                    "run_id": run_id,
+                    "job_id": job_id,
+                    "command": argv,
+                    "sandbox_argv": sb_argv,
+                    "profile": profile,
+                    "decision_log_id": decision_log_id,
+                    "sandbox_receipt": {
+                        "backend": str(eff_backend),
+                        "network_mode": "none",
+                        "profile": profile,
+                        "image_ref": eff_image,
+                    },
+                },
+                cas=ctx.cas,
+                bundle_id=eff_bundle_opt,
+                adapter_versions={"airgapped_container_runner": "0.4.0"},
+                decision_log_ids=decisions,
+                wall_ms=wall_ms,
+                run_id=run_id,
+            )
+
+        # sandbox_mode == "sandbox_only": strict --network=none execution, NEVER native Windows!
+        ctx.state_db.create_job(
+            job_id=job_id,
+            kind="run_execute",
+            status="running",
+            stage="sandbox_exec",
+            ref_id=run_id,
+            telemetry={
+                "run_id": run_id,
+                "bundle_id": bundle_id,
+                "profile": profile,
+                "sandbox_backend": str(eff_backend),
+            },
+        )
+        sb_res = await asyncio.to_thread(
+            execute_in_sandbox,
+            argv,
+            backend=str(eff_backend),
+            image_ref=eff_image,
+            workdir=eff_workdir,
+            mounts_ro=mounts_ro,
+            profile=profile,
+            gpu=use_gpu,
+            timeout_s=max(1, int(timeout_s)),
+        )
+        wall_ms = int((time.perf_counter() - t0) * 1000)
+        if sb_res.get("status") == "blocked":
+            err_code = str(sb_res.get("error_code") or "E_SANDBOX_BACKEND_UNAVAILABLE")
+            ctx.state_db.update_job(
+                job_id,
+                status="failed",
+                stage="blocked_sandbox",
+                ref_id=run_id,
+                error={"code": err_code, "message": str(sb_res.get("message") or err_code)},
+                finished=True,
+            )
+            return build_dual_channel_result(
+                tool="run_execute",
+                status="blocked_external",
+                summary_text=f"Sandbox execution blocked ({err_code}) for backend={eff_backend}.",
+                payload={
+                    "run_id": run_id,
+                    "job_id": job_id,
+                    "sandbox_mode": eff_sandbox_mode,
+                    "backend": str(eff_backend),
+                    "network_mode": "none",
+                    "error_code": err_code,
+                    "missing_binaries": sb_res.get("missing_binaries"),
+                    "blocker_certificate": sb_res.get("blocker_certificate"),
+                    "remediation": sb_res.get("remediation"),
+                },
+                cas=ctx.cas,
+                bundle_id=eff_bundle_opt,
+                adapter_versions={"airgapped_container_runner": "0.4.0"},
+                decision_log_ids=decisions,
+                wall_ms=wall_ms,
+                run_id=run_id,
+            )
+
+        sb_exit = sb_res.get("exit_code")
+        eff_exit = int(sb_exit) if sb_exit is not None else 124
+        sb_stdout = str(sb_res.get("stdout") or "")
+        sb_stderr = str(sb_res.get("stderr") or "")
+        sb_combined = "\n".join(p for p in (sb_stdout.rstrip(), sb_stderr.rstrip()) if p)
+        comp = ctx.log_compactor.compact(
+            sb_combined.encode("utf-8"), stream_name="combined", exit_code=eff_exit
+        )
+        diag_dict: dict[str, Any] | None = None
+        if eff_exit != 0:
+            diag = ctx.failure_classifier.classify(
+                sb_stderr, stdout_text=sb_stdout, exit_code=eff_exit, repo_root=resolved_cwd
+            )
+            diag_dict = {
+                "failure_class": diag.failure_class.value,
+                "error_code": diag.error_code.value,
+                "error_signature": diag.error_signature,
+                "summary": diag.summary,
+                "root_cause_line": diag.root_cause_line,
+                "retryable": diag.retryable,
+            }
+        sb_receipt = {
+            "backend": str(sb_res.get("backend") or eff_backend),
+            "network_mode": "none",
+            "profile": profile,
+            "image_ref": eff_image,
+            "determinism_env": dict(sb_res.get("determinism_env") or {}),
+        }
+        sb_escalations: list[dict[str, Any]] = []
+        budget_compact: dict[str, Any] | None = None
+        if smoke_units is not None and full_units is not None:
+            raw_budget = extrapolate_compute_budget(
+                smoke_wall_s=max(float(sb_res.get("wall_ms", wall_ms)) / 1000.0, 1e-3),
+                smoke_units=float(smoke_units),
+                full_units=float(full_units),
+                max_wall_s=float(max_wall_s if max_wall_s is not None else 2700.0),
+            )
+            budget_compact = _compact_budget_report(raw_budget)
+            if not raw_budget["within_budget"] and raw_budget.get("escalation"):
+                sb_escalations.append(dict(raw_budget["escalation"]))
+
+        ctx.state_db.record_run(
+            run_id=run_id,
+            bundle_id=bundle_id,
+            command=argv,
+            exit_code=eff_exit,
+            error_class=diag_dict["failure_class"] if diag_dict else None,
+            error_signature=diag_dict["error_signature"] if diag_dict else None,
+            telemetry={
+                "job_id": job_id,
+                "spec_id": spec_id,
+                "profile": profile,
+                "wall_ms": int(sb_res.get("wall_ms", wall_ms)),
+                "log_handles": {"combined": comp.raw_sha256},
+                "raw_bytes": comp.raw_bytes,
+                "decision_log_id": decision_log_id,
+                "sandbox_receipt": sb_receipt,
+                "compute_budget": budget_compact,
+                "diagnosis": diag_dict,
+                "escalations": sb_escalations,
+            },
+            log_handle=comp.cas_uri,
+        )
+        ctx.state_db.update_job(
+            job_id,
+            status="succeeded" if eff_exit == 0 else "failed",
+            progress_pct=100,
+            stage="done" if eff_exit == 0 else "failed",
+            ref_id=run_id,
+            telemetry={"run_id": run_id, "exit_code": eff_exit, "wall_ms": wall_ms},
+            error=diag_dict,
+            finished=True,
+        )
+        return build_dual_channel_result(
+            tool="run_execute",
+            status="ok",
+            summary_text=(
+                f"Air-gapped sandbox run {run_id} ({sb_receipt['backend']}, --network=none) "
+                f"exited {eff_exit} in {sb_res.get('wall_ms', wall_ms)}ms."
+            ),
+            payload={
+                "run_id": run_id,
+                "job_id": job_id,
+                "sandbox_mode": eff_sandbox_mode,
+                "job_status": "succeeded" if eff_exit == 0 else "failed",
+                "exit_code": eff_exit,
+                "wall_ms": int(sb_res.get("wall_ms", wall_ms)),
+                "compacted_log": comp.compacted_text,
+                "raw_bytes": comp.raw_bytes,
+                "compacted_bytes": comp.compacted_bytes,
+                "error_diagnosis": diag_dict,
+                "compute_budget": budget_compact,
+                "decision_log_id": decision_log_id,
+                "sandbox_receipt": sb_receipt,
+            },
+            cas=ctx.cas,
+            bundle_id=eff_bundle_opt,
+            adapter_versions={"airgapped_container_runner": "0.4.0"},
+            decision_log_ids=decisions,
+            handles=[
+                {
+                    "uri": comp.cas_uri,
+                    "kind": "log_full",
+                    "sha256": comp.raw_sha256,
+                    "bytes": comp.raw_bytes,
+                    "summary": f"Full sandbox combined log for {run_id}",
+                    "media_type": "text/plain",
+                }
+            ],
+            escalations=sb_escalations,
+            wall_ms=wall_ms,
+            raw_bytes_suppressed=comp.raw_bytes_suppressed,
+            run_id=run_id,
+        )
 
     if dry_run:
         wall_ms = int((time.perf_counter() - t0) * 1000)
         payload = {
             "dry_run": True,
+            "sandbox_mode": eff_sandbox_mode,
             "run_id": run_id,
             "job_id": job_id,
             "command": argv,
@@ -532,7 +915,7 @@ async def handle_run_execute(
             summary_text=f"Dry-run planned for {run_id}: {' '.join(argv[:4])}.",
             payload=payload,
             cas=ctx.cas,
-            bundle_id=bundle_id if bundle_id != "unbound" else None,
+            bundle_id=eff_bundle_opt,
             adapter_versions={"local_managed_subprocess": "0.4.0"},
             decision_log_ids=decisions,
             wall_ms=wall_ms,
@@ -580,7 +963,7 @@ async def handle_run_execute(
                 "decision_log_id": decision_log_id,
             },
             cas=ctx.cas,
-            bundle_id=bundle_id if bundle_id != "unbound" else None,
+            bundle_id=eff_bundle_opt,
             adapter_versions={"local_managed_subprocess": "0.4.0"},
             decision_log_ids=decisions,
             wall_ms=wall_ms,
@@ -588,6 +971,19 @@ async def handle_run_execute(
         )
 
     outcome = await coro
+    escalations = list(outcome["escalations"])
+    budget_compact = None
+    if smoke_units is not None and full_units is not None:
+        raw_budget = extrapolate_compute_budget(
+            smoke_wall_s=max(float(outcome["wall_ms"]) / 1000.0, 1e-3),
+            smoke_units=float(smoke_units),
+            full_units=float(full_units),
+            max_wall_s=float(max_wall_s if max_wall_s is not None else 2700.0),
+        )
+        budget_compact = _compact_budget_report(raw_budget)
+        if not raw_budget["within_budget"] and raw_budget.get("escalation"):
+            escalations.append(dict(raw_budget["escalation"]))
+
     handles = [
         {
             "uri": outcome["combined_cas_uri"],
@@ -610,6 +1006,7 @@ async def handle_run_execute(
     payload = {
         "run_id": run_id,
         "job_id": job_id,
+        "sandbox_mode": eff_sandbox_mode,
         "job_status": outcome["job_status"],
         "exit_code": outcome["exit_code"],
         "wall_ms": outcome["wall_ms"],
@@ -622,6 +1019,7 @@ async def handle_run_execute(
         "metrics_extracted": outcome["metrics_extracted"],
         "error_diagnosis": outcome["error_diagnosis"],
         "circuit_breaker": outcome["circuit_breaker"],
+        "compute_budget": budget_compact,
         "decision_log_id": decision_log_id,
         "sandbox_receipt": outcome["sandbox_receipt"],
     }
@@ -636,6 +1034,8 @@ async def handle_run_execute(
     cb = outcome["circuit_breaker"]
     if isinstance(cb, Mapping) and cb.get("tripped"):
         summary += f" CIRCUIT BREAKER TRIPPED (repeat_count={cb.get('repeat_count')})."
+    if budget_compact is not None and not budget_compact["within_budget"]:
+        summary += f" COMPUTE_BUDGET_EXCEEDED (projected={budget_compact['projected_wall_s']}s)."
 
     return build_dual_channel_result(
         tool="run_execute",
@@ -643,11 +1043,11 @@ async def handle_run_execute(
         summary_text=summary,
         payload=payload,
         cas=ctx.cas,
-        bundle_id=bundle_id if bundle_id != "unbound" else None,
+        bundle_id=eff_bundle_opt,
         adapter_versions={"local_managed_subprocess": "0.4.0", "failure_classifier": "0.4.0"},
         decision_log_ids=decisions,
         handles=handles,
-        escalations=outcome["escalations"],
+        escalations=escalations,
         wall_ms=int((time.perf_counter() - t0) * 1000),
         cache_hit=False,
         raw_bytes_suppressed=outcome["raw_bytes_suppressed"],

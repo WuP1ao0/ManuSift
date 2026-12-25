@@ -168,3 +168,95 @@ def test_worker_entry_render_page_and_segment_panels_offload_pngs_to_cas(
         "repo-audit", {"repo_path": "/repo"}, cas, ch, "job_audit"
     )
     assert audited == {"repo_path": "/repo", "entrypoints": ["train.py"]}
+
+
+def test_worker_entry_phase2_commands_and_diff_curves_cas_overlay(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    from manusift_runtime import worker_entry
+
+    cas = CasStore(tmp_path / "cas")
+    ch = worker_entry._EventChannel(0)
+    overlay_png = b"\x89PNG\r\n\x1a\ncurve-diff-overlay-bytes"
+
+    fake_api = SimpleNamespace(
+        ingest_jats=lambda **kw: {
+            "parser_tier": "pmc_jats_xml",
+            "xml_path": kw["xml_path"],
+            "tables": [{"table_id": "t1"}],
+        },
+        read_scientific_data=lambda **kw: {
+            "format": "parquet",
+            "path": kw["path"],
+            "row_count": 100,
+        },
+        verify_equations=lambda **kw: {
+            "adapter": "equation_symbolic_dim",
+            "passed": True,
+            "equations_checked": len(kw["equations"]),
+        },
+        verify_formal_proof=lambda **kw: {
+            "adapter": "formal_proof_check",
+            "tool": kw["prover"],
+            "sorry_count": 0,
+            "verified": True,
+        },
+        diff_curves_or_figures=lambda **kw: {
+            "status": "reproduced_within_tol",
+            "dtw": 0.012,
+            "rmse": 0.004,
+            "ssim": 0.991,
+            "overlay_png_bytes": overlay_png if kw.get("with_overlay", True) else None,
+        },
+    )
+    monkeypatch.setattr(worker_entry, "_load_core_api", lambda: fake_api)
+
+    jats_res = worker_entry.dispatch_command(
+        "ingest-jats", {"xml_path": "/paper/pmc.nxml"}, cas, ch, "job_jats"
+    )
+    assert jats_res["parser_tier"] == "pmc_jats_xml"
+    assert jats_res["xml_path"] == "/paper/pmc.nxml"
+
+    sci_res = worker_entry.dispatch_command(
+        "read-sci-data", {"path": "/data/results.parquet"}, cas, ch, "job_sci"
+    )
+    assert sci_res == {"format": "parquet", "path": "/data/results.parquet", "row_count": 100}
+
+    eq_res = worker_entry.dispatch_command(
+        "verify-equations", {"equations": ["F = m * a"]}, cas, ch, "job_eq"
+    )
+    assert eq_res == {
+        "adapter": "equation_symbolic_dim",
+        "passed": True,
+        "equations_checked": 1,
+    }
+
+    proof_res = worker_entry.dispatch_command(
+        "verify-formal-proof", {"prover": "lean4", "project_dir": "/proof"}, cas, ch, "job_proof"
+    )
+    assert proof_res["verified"] is True
+    assert proof_res["sorry_count"] == 0
+
+    # diff-curves with overlay_png_bytes stores PNG in CAS and strips raw bytes
+    curve_res = worker_entry.dispatch_command(
+        "diff-curves", {"with_overlay": True}, cas, ch, "job_curves"
+    )
+    assert "overlay_png_bytes" not in curve_res
+    assert curve_res["status"] == "reproduced_within_tol"
+    assert curve_res["rmse"] == 0.004
+    assert curve_res["overlay_uri"].startswith("manusift://cas/")
+    assert curve_res["overlay_byte_size"] == len(overlay_png)
+    assert curve_res["overlay_handle"]["uri"] == curve_res["overlay_uri"]
+    assert curve_res["overlay_handle"]["media_type"] == "image/png"
+    assert cas.get_bytes(curve_res["overlay_sha256"]) == overlay_png
+
+    # diff-curves without overlay bytes strips None cleanly without writing empty CAS blob
+    curve_no_overlay = worker_entry.dispatch_command(
+        "diff-curves", {"with_overlay": False}, cas, ch, "job_curves_plain"
+    )
+    assert "overlay_png_bytes" not in curve_no_overlay
+    assert "overlay_uri" not in curve_no_overlay
+    assert curve_no_overlay["ssim"] == 0.991

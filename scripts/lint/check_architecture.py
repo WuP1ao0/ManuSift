@@ -32,6 +32,7 @@ WORKSPACE_PACKAGES: frozenset[str] = frozenset(
         "manusift_primitives",
         "manusift_core",
         "manusift_runtime",
+        "manusift_sandbox",
         "manusift_mcp",
     }
 )
@@ -51,6 +52,9 @@ HEAVY_CORE_INIT_MODULES: frozenset[str] = frozenset(
         "numpy",
         "PIL",
         "imagehash",
+        "sympy",
+        "pint",
+        "lxml",
     }
 )
 
@@ -244,6 +248,8 @@ def _layer_package_for_rel(rel_posix: str) -> str | None:
         return "manusift_core"
     if rel_posix.startswith("packages/manusift-runtime/src/"):
         return "manusift_runtime"
+    if rel_posix.startswith("packages/manusift-sandbox/src/"):
+        return "manusift_sandbox"
     if rel_posix.startswith("apps/mcp-server/src/"):
         return "manusift_mcp"
     return None
@@ -749,29 +755,23 @@ def _check_ms002(
                     f"`manusift_primitives` must remain 100% pure stdlib; forbidden import `{root}`",
                 )
 
-    elif layer == "manusift_runtime" and rel_posix != WORKER_ENTRY_REL_POSIX:
+    elif (layer == "manusift_runtime" and rel_posix != WORKER_ENTRY_REL_POSIX) or layer in (
+        "manusift_sandbox",
+        "manusift_mcp",
+    ):
         for line, target, _node, is_rel in imports:
             if is_rel:
                 continue
             root = target.split(".")[0]
             if root == "manusift_core" or root in HEAVY_FORBIDDEN_MODULES:
-                _emit(
-                    line,
-                    root,
-                    f"`manusift_runtime` (outside worker_entry.py) must not import `{root}`",
+                suffix = (
+                    " (outside worker_entry.py)"
+                    if layer == "manusift_runtime"
+                    else " (breaks cold-boot isolation)"
+                    if layer == "manusift_mcp"
+                    else ""
                 )
-
-    elif layer == "manusift_mcp":
-        for line, target, _node, is_rel in imports:
-            if is_rel:
-                continue
-            root = target.split(".")[0]
-            if root == "manusift_core" or root in HEAVY_FORBIDDEN_MODULES:
-                _emit(
-                    line,
-                    root,
-                    f"`manusift_mcp` must not import `{root}` (breaks cold-boot isolation)",
-                )
+                _emit(line, root, f"`{layer}`{suffix} must not import `{root}`")
 
     elif rel_posix == CORE_INIT_REL_POSIX:
         for line, target, node, is_rel in imports:
@@ -809,8 +809,12 @@ def _check_ms003(
             allowed_ws = frozenset({"manusift_runtime", "manusift_primitives", "manusift_core"})
         else:
             allowed_ws = frozenset({"manusift_runtime", "manusift_primitives"})
+    elif layer == "manusift_sandbox":
+        allowed_ws = frozenset({"manusift_sandbox", "manusift_primitives"})
     elif layer == "manusift_mcp":
-        allowed_ws = frozenset({"manusift_mcp", "manusift_primitives", "manusift_runtime"})
+        allowed_ws = frozenset(
+            {"manusift_mcp", "manusift_primitives", "manusift_runtime", "manusift_sandbox"}
+        )
     else:
         return []
 
@@ -833,7 +837,7 @@ def _check_ms003(
                         message=f"layer DAG violation: `{layer}` must not import `{root}`",
                     )
                 )
-        elif layer == "manusift_core" and root in CORE_FORBIDDEN_FRAMEWORKS:
+        elif layer in ("manusift_core", "manusift_sandbox") and root in CORE_FORBIDDEN_FRAMEWORKS:
             key = (line, root)
             if key not in seen_keys:
                 seen_keys.add(key)
@@ -843,7 +847,7 @@ def _check_ms003(
                         line=line,
                         rule="MS003",
                         message=(
-                            f"layer DAG violation: `manusift_core` must remain transport-agnostic "
+                            f"layer DAG violation: `{layer}` must remain transport-agnostic "
                             f"and not import `{root}`"
                         ),
                     )
@@ -964,7 +968,7 @@ def _check_ms005(
     sym: _ModuleSymbols,
     comments_by_line: dict[int, list[str]],
 ) -> list[Violation]:
-    if layer not in ("manusift_mcp", "manusift_runtime"):
+    if layer not in ("manusift_mcp", "manusift_runtime", "manusift_sandbox"):
         return []
 
     escape_allowed = layer == "manusift_runtime" and file_name in ("cli.py", "__main__.py")

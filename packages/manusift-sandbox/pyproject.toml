@@ -1,0 +1,34 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "manusift-sandbox"
+version = "0.4.0"
+description = "Layer 2b zero-heavy-import scholarly registry resolver, hardened CAS fetcher, time-travel environment planner/builder, air-gapped cross-OS sandbox runner, and path-jailed RO-Crate 1.1 / BCO exporter for ManuSift v0.4."
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "manusift-primitives",
+    "pydantic>=2.9",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.6",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/manusift_sandbox"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100

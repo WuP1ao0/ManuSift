@@ -1,4 +1,4 @@
-"""Layer 3 MCP surface, 12-tool contract, ToolAnnotations, schema budget & resources tests."""
+"""Layer 3 MCP surface, exact 15-tool contract, ToolAnnotations, schema budget & 6 resources tests."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from manusift_mcp import ManuSiftContext, create_mcp_server
 from manusift_mcp.resources import RESOURCE_TEMPLATE_URIS
-from manusift_mcp.server import MVP_V1_TOOL_NAMES
+from manusift_mcp.server import ALL_TOOL_NAMES, MVP_V1_TOOL_NAMES, PHASE2_TOOL_NAMES
 
 EXPECTED_ANNOTATIONS: dict[str, dict[str, bool]] = {
     "paper_ingest": {
@@ -83,20 +83,39 @@ EXPECTED_ANNOTATIONS: dict[str, dict[str, bool]] = {
         "openWorldHint": False,
         "destructiveHint": False,
     },
+    "artifacts_fetch": {
+        "readOnlyHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+        "destructiveHint": False,
+    },
+    "env_build": {
+        "readOnlyHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+        "destructiveHint": False,
+    },
+    "cas_export": {
+        "readOnlyHint": False,
+        "idempotentHint": True,
+        "openWorldHint": False,
+        "destructiveHint": False,
+    },
 }
 
 
 @pytest.mark.asyncio
-async def test_exact_12_mvp_tools_annotations_and_schema_budget(tmp_path: Path) -> None:
+async def test_exact_15_tools_annotations_and_schema_budget(tmp_path: Path) -> None:
     ctx = ManuSiftContext(tmp_path)
     try:
         server = create_mcp_server(context=ctx)
         tools = await server.list_tools()
 
         tool_names = [t.name for t in tools]
-        assert len(tool_names) == 12
-        assert len(tool_names) <= 15
-        assert set(tool_names) == set(MVP_V1_TOOL_NAMES)
+        assert len(tool_names) == 15
+        assert len(MVP_V1_TOOL_NAMES) == 12
+        assert len(PHASE2_TOOL_NAMES) == 3
+        assert set(tool_names) == set(ALL_TOOL_NAMES)
         assert set(tool_names) == set(EXPECTED_ANNOTATIONS)
 
         dumped_schemas: list[dict[str, object]] = []
@@ -115,8 +134,8 @@ async def test_exact_12_mvp_tools_annotations_and_schema_budget(tmp_path: Path) 
 
         raw_schema_json = json.dumps(dumped_schemas, ensure_ascii=False)
         approx_tokens = len(raw_schema_json) / 4.0
-        assert approx_tokens < 4000.0, (
-            f"Tool schema token estimate exceeded 4000-token cap: {approx_tokens:.1f} tokens"
+        assert approx_tokens < 4500.0, (
+            f"Tool schema token estimate exceeded 4500-token cap: {approx_tokens:.1f} tokens"
         )
     finally:
         await ctx.close()
@@ -129,8 +148,9 @@ async def test_resource_templates_registered(tmp_path: Path) -> None:
         server = create_mcp_server(context=ctx)
         templates = await server.list_resource_templates()
         uris = {t.uri_template for t in templates}
-        assert set(RESOURCE_TEMPLATE_URIS).issubset(uris)
-        assert len(templates) == 5
+        assert set(RESOURCE_TEMPLATE_URIS) == uris
+        assert len(templates) == 6
+        assert "manusift://ledger/{ledger_id}/rocrate" in uris
     finally:
         await ctx.close()
 
@@ -158,15 +178,26 @@ async def test_adapter_catalog_progressive_discovery(tmp_path: Path) -> None:
             assert required_v1 in adapters
             assert adapters[required_v1]["status"] == "available"
             assert "param_schema" not in adapters[required_v1]
-        for phase2_stub in ("equation_symbolic_dim", "formal_proof_check", "curve_visual_diff"):
-            assert phase2_stub in adapters
-            assert adapters[phase2_stub]["status"] == "planned_phase2"
+        for phase2_active in ("equation_symbolic_dim", "formal_proof_check", "curve_visual_diff"):
+            assert phase2_active in adapters
+            assert adapters[phase2_active]["status"] == "active"
+            assert "param_schema" not in adapters[phase2_active]
 
-        detail_res = await server.call_tool("adapter_catalog", {"adapter_id": "table_numeric_diff"})
-        detail_sc = detail_res.structured_content
-        assert detail_sc["status"] == "ok"
-        assert detail_sc["payload"]["mode"] == "detail"
-        assert "param_schema" in detail_sc["payload"]["adapter"]
+        for active_detail_id in (
+            "table_numeric_diff",
+            "equation_symbolic_dim",
+            "formal_proof_check",
+            "curve_visual_diff",
+            "time_travel_uv_pixi",
+            "airgapped_container_runner",
+            "cas_rocrate_exporter",
+        ):
+            detail_res = await server.call_tool("adapter_catalog", {"adapter_id": active_detail_id})
+            detail_sc = detail_res.structured_content
+            assert detail_sc["status"] == "ok"
+            assert detail_sc["payload"]["mode"] == "detail"
+            assert "param_schema" in detail_sc["payload"]["adapter"]
+            assert detail_sc["payload"]["adapter"]["param_schema"].get("properties")
     finally:
         await ctx.close()
 

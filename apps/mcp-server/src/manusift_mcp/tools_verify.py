@@ -15,7 +15,7 @@ from manusift_primitives.coverage import (
     evaluate_coverage,
     min_tier,
 )
-from manusift_primitives.path_utils import existing_file_path
+from manusift_primitives.path_utils import existing_dir_path, existing_file_path
 from manusift_primitives.stats_math import recompute_stat
 
 from .adapters import get_adapter_spec, list_adapters
@@ -31,6 +31,9 @@ _AVAILABLE_VERIFIERS: frozenset[str] = frozenset(
         "bio_reagents",
         "pdf_security",
         "doc_stats",
+        "equation_symbolic_dim",
+        "formal_proof_check",
+        "curve_visual_diff",
     }
 )
 
@@ -467,6 +470,183 @@ async def handle_verify_run(
             "summary": full_result.get("summary") or {},
         }
 
+    # 8. Phase 2 worker-delegated equation_symbolic_dim (SymPy + Pint)
+    elif eff_adapter == "equation_symbolic_dim":
+        equations = p.get("equations")
+        if equations is None and bundle_id is not None:
+            doc = ctx.ir_store.load_bundle(bundle_id)
+            if doc is not None:
+                equations = list((doc.get("metadata") or {}).get("equations") or ())
+        if not isinstance(equations, list) or not equations:
+            wall_ms = int((time.perf_counter() - t0) * 1000)
+            return build_dual_channel_result(
+                tool="verify_run",
+                status="failed_deterministic",
+                summary_text="equation_symbolic_dim requires non-empty params.equations (or bundle with equations).",
+                payload={
+                    "error": {
+                        "code": "UNSUPPORTED_INPUT",
+                        "message": "params.equations list is required",
+                    }
+                },
+                bundle_id=bundle_id,
+                wall_ms=wall_ms,
+            )
+        wres = await ctx.worker_manager.run_command(
+            "verify-equations",
+            {
+                "equations": equations,
+                "checks": p.get("checks"),
+                "symbol_units": p.get("symbol_units"),
+            },
+            timeout_s=120.0,
+        )
+        if not wres.ok:
+            wall_ms = int((time.perf_counter() - t0) * 1000)
+            return build_dual_channel_result(
+                tool="verify_run",
+                status="failed_deterministic",
+                summary_text=f"equation_symbolic_dim failed: {wres.error}",
+                payload={"error": {"code": "WORKER_CRASHED", "message": wres.error}},
+                bundle_id=bundle_id,
+                wall_ms=wall_ms,
+            )
+        full_result = dict(wres.result)
+        verdict_status = str(full_result.get("status") or "completed")
+        compact_payload = {
+            "check_id": check_id,
+            "adapter": "equation_symbolic_dim",
+            "verdict": verdict_status,
+            "backend": full_result.get("backend"),
+            "backends": full_result.get("backends") or {},
+            "optional_dependencies": full_result.get("optional_dependencies") or {},
+            "summary": full_result.get("summary") or {},
+            "results_preview": list(full_result.get("results") or ())[:6],
+        }
+
+    # 9. Phase 2 worker-delegated formal_proof_check (Lean 4 / Coq / Isabelle)
+    elif eff_adapter == "formal_proof_check":
+        raw_proj = p.get("project_path")
+        resolved_proj = (
+            existing_dir_path(str(raw_proj)) or existing_file_path(str(raw_proj))
+            if raw_proj
+            else None
+        )
+        if resolved_proj is None:
+            wall_ms = int((time.perf_counter() - t0) * 1000)
+            return build_dual_channel_result(
+                tool="verify_run",
+                status="failed_deterministic",
+                summary_text=f"formal_proof_check requires a valid project_path (got {raw_proj!r}).",
+                payload={
+                    "error": {
+                        "code": "INVALID_PATH" if raw_proj else "UNSUPPORTED_INPUT",
+                        "message": "Valid params.project_path is required",
+                    }
+                },
+                bundle_id=bundle_id,
+                wall_ms=wall_ms,
+            )
+        proof_timeout = int(p.get("timeout_s", 120))
+        wres = await ctx.worker_manager.run_command(
+            "verify-formal-proof",
+            {
+                "project_path": str(resolved_proj.resolve()),
+                "prover": str(p.get("prover", "auto")),
+                "target_theorems": p.get("target_theorems"),
+                "run_kernel": bool(p.get("run_kernel", False)),
+                "timeout_s": proof_timeout,
+            },
+            timeout_s=max(120.0, float(proof_timeout) + 30.0),
+        )
+        if not wres.ok:
+            wall_ms = int((time.perf_counter() - t0) * 1000)
+            return build_dual_channel_result(
+                tool="verify_run",
+                status="failed_deterministic",
+                summary_text=f"formal_proof_check failed: {wres.error}",
+                payload={"error": {"code": "WORKER_CRASHED", "message": wres.error}},
+                bundle_id=bundle_id,
+                wall_ms=wall_ms,
+            )
+        full_result = dict(wres.result)
+        verdict_status = str(full_result.get("status") or "completed")
+        compact_payload = {
+            "check_id": check_id,
+            "adapter": "formal_proof_check",
+            "verdict": verdict_status,
+            "prover": full_result.get("prover"),
+            "error_code": full_result.get("error_code"),
+            "files_scanned": int(full_result.get("files_scanned", 0)),
+            "incomplete_proofs": list(full_result.get("incomplete_proofs") or ())[:8],
+            "non_standard_axioms": list(full_result.get("non_standard_axioms") or ())[:8],
+            "matched_theorems": list(full_result.get("matched_theorems") or ())[:15],
+            "missing_theorems": list(full_result.get("missing_theorems") or ())[:15],
+            "kernel": full_result.get("kernel") or {},
+            "blockers": list(full_result.get("blockers") or ())[:4],
+        }
+
+    # 10. Phase 2 worker-delegated curve_visual_diff (series DTW/RMSE, image SSIM/heatmap, pdf_vector)
+    elif eff_adapter == "curve_visual_diff":
+        diff_mode = str(p.get("mode", "series")).strip().lower()
+        pdf_path = p.get("pdf_path")
+        if diff_mode in ("pdf_vector", "calibrate_pdf") and not pdf_path and bundle_id is not None:
+            manifest = ctx.ir_store.load_manifest(bundle_id)
+            if manifest is not None:
+                pdf_path = (manifest.get("metadata") or {}).get("primary_path")
+        worker_params = {
+            "mode": diff_mode,
+            "target_points": p.get("target_points"),
+            "reproduced_points": p.get("reproduced_points"),
+            "target_img_path": p.get("target_img_path"),
+            "reproduced_img_path": p.get("reproduced_img_path"),
+            "pdf_path": pdf_path,
+            "page_0idx": int(p.get("page_0idx", 0)),
+            "rmse_max": float(p.get("rmse_max", 0.05)),
+            "dtw_max": float(p.get("dtw_max", 0.1)),
+            "r2_min": float(p.get("r2_min", 0.95)),
+            "ssim_min": float(p.get("ssim_min", 0.85)),
+        }
+        wres = await ctx.worker_manager.run_command("diff-curves", worker_params, timeout_s=120.0)
+        if not wres.ok:
+            wall_ms = int((time.perf_counter() - t0) * 1000)
+            return build_dual_channel_result(
+                tool="verify_run",
+                status="failed_deterministic",
+                summary_text=f"curve_visual_diff failed: {wres.error}",
+                payload={"error": {"code": "WORKER_CRASHED", "message": wres.error}},
+                bundle_id=bundle_id,
+                wall_ms=wall_ms,
+            )
+        full_result = dict(wres.result)
+        verdict_status = str(full_result.get("status") or "completed")
+        overlay_uri = full_result.get("overlay_uri")
+        if isinstance(overlay_uri, str) and overlay_uri.startswith("manusift://"):
+            ov_bytes = int(full_result.get("overlay_byte_size", 0))
+            suppressed += ov_bytes
+            handles.append(
+                {
+                    "uri": overlay_uri,
+                    "kind": "image_crop",
+                    "sha256": str(full_result.get("overlay_sha256") or ""),
+                    "bytes": ov_bytes,
+                    "summary": "Curve/figure residual heatmap overlay PNG",
+                    "media_type": "image/png",
+                }
+            )
+        compact_payload = {
+            "check_id": check_id,
+            "adapter": "curve_visual_diff",
+            "mode": full_result.get("mode", diff_mode),
+            "verdict": verdict_status,
+            "metrics": full_result.get("metrics") or {},
+            "tolerances": full_result.get("tolerances") or {},
+            "dimensions": full_result.get("dimensions"),
+            "calibration": full_result.get("calibration"),
+            "overlay_uri": overlay_uri,
+            "overlay_sha256": full_result.get("overlay_sha256"),
+        }
+
     receipt_handle = ctx.store_json_artifact(
         {
             "check_id": check_id,
@@ -583,7 +763,13 @@ async def handle_ledger_report(
         if chk_payload.get("decision_log_id"):
             decision_ids.add(str(chk_payload["decision_log_id"]))
 
-        if st in ("reproduced_exact", "reproduced_within_tol", "completed"):
+        if st in (
+            "reproduced_exact",
+            "reproduced_within_tol",
+            "completed",
+            "static_audit_clean",
+            "directionally_consistent",
+        ):
             check_counts["passed"] += 1
         elif st == "escalated":
             check_counts["escalated"] += 1
@@ -598,9 +784,15 @@ async def handle_ledger_report(
             "xlsx_eval",
             "bio_reagents",
             "pdf_security",
+            "equation_symbolic_dim",
+            "formal_proof_check",
         ):
             has_l1_check = True
-        if chk["verifier"] == "table_numeric_diff" and st in (
+        if chk["verifier"] in (
+            "table_numeric_diff",
+            "curve_visual_diff",
+            "formal_proof_check",
+        ) and st in (
             "reproduced_exact",
             "reproduced_within_tol",
         ):

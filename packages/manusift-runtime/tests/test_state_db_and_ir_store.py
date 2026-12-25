@@ -219,3 +219,125 @@ def test_ir_store_schema_version_mismatch_and_corrupt_json_return_none(tmp_path:
         # Non-dict JSON also returns None
         store_v1.doc_path("bndl_ver01").write_text(json.dumps([1, 2, 3]), encoding="utf-8")
         assert store_v1.load_bundle("bndl_ver01") is None
+
+
+def test_state_db_env_builds_crud_and_filtering(tmp_path: Path) -> None:
+    with StateDB(tmp_path / "ir.sqlite") as db:
+        assert db.get_env_build("env_missing") is None
+        assert db.list_env_builds() == []
+
+        saved1 = db.save_env_build(
+            env_digest="env_aaa111",
+            bundle_id="bndl_alpha",
+            backend="uv",
+            status="planned",
+            anchor_date="2024-06-15",
+            spec={"python": "3.11", "exclude_newer": "2024-06-15"},
+            uris={"lockfile": "manusift://cas/" + "1" * 64},
+            created_at=1000.0,
+        )
+        assert saved1["env_digest"] == "env_aaa111"
+        assert saved1["bundle_id"] == "bndl_alpha"
+        assert saved1["backend"] == "uv"
+        assert saved1["status"] == "planned"
+        assert saved1["anchor_date"] == "2024-06-15"
+        assert saved1["spec"] == {"python": "3.11", "exclude_newer": "2024-06-15"}
+        assert saved1["uris"] == {"lockfile": "manusift://cas/" + "1" * 64}
+        assert saved1["created_at"] == 1000.0
+
+        # Upsert updates status/uris while preserving original created_at
+        updated1 = db.save_env_build(
+            env_digest="env_aaa111",
+            bundle_id="bndl_alpha",
+            backend="uv",
+            status="built",
+            anchor_date="2024-06-15",
+            spec={"python": "3.11", "exclude_newer": "2024-06-15"},
+            uris={
+                "lockfile": "manusift://cas/" + "1" * 64,
+                "build_log": "manusift://cas/" + "2" * 64,
+            },
+            created_at=2000.0,
+        )
+        assert updated1["status"] == "built"
+        assert updated1["created_at"] == 1000.0
+        assert "build_log" in updated1["uris"]
+
+        db.save_env_build(
+            env_digest="env_bbb222",
+            bundle_id="bndl_beta",
+            backend="pixi",
+            status="built",
+            anchor_date="2025-01-10",
+            spec={"channels": ["conda-forge"]},
+            uris=["manusift://cas/" + "3" * 64],
+            created_at=1500.0,
+        )
+
+        fetched = db.get_env_build("env_aaa111")
+        assert fetched is not None and fetched["status"] == "built"
+
+        all_builds = db.list_env_builds()
+        assert [b["env_digest"] for b in all_builds] == ["env_bbb222", "env_aaa111"]
+
+        alpha_only = db.list_env_builds("bndl_alpha")
+        assert len(alpha_only) == 1
+        assert alpha_only[0]["env_digest"] == "env_aaa111"
+
+        beta_only = db.list_env_builds(bundle_id="bndl_beta")
+        assert len(beta_only) == 1
+        assert beta_only[0]["backend"] == "pixi"
+        assert beta_only[0]["uris"] == ["manusift://cas/" + "3" * 64]
+
+
+def test_state_db_registry_cache_ttl_hit_expiry_and_overwrite(tmp_path: Path) -> None:
+    with StateDB(tmp_path / "ir.sqlite") as db:
+        assert db.get_registry_cache("zenodo", "123456") is None
+
+        stored = db.put_registry_cache(
+            provider="zenodo",
+            identifier="123456",
+            payload={"doi": "10.5281/zenodo.123456", "files": ["data.tar.gz"]},
+            etag='"v1-etag"',
+            ttl_s=60.0,
+            fetched_at=1000.0,
+        )
+        assert stored["provider"] == "zenodo"
+        assert stored["identifier"] == "123456"
+        assert stored["etag"] == '"v1-etag"'
+        assert stored["ttl_s"] == 60.0
+        assert stored["fetched_at"] == 1000.0
+
+        # Fresh hit strictly inside TTL window
+        hit = db.get_registry_cache("zenodo", "123456", now_ts=1059.5)
+        assert hit is not None
+        assert hit["etag"] == '"v1-etag"'
+        assert hit["payload"]["files"] == ["data.tar.gz"]
+
+        # Exact boundary and past TTL both expire cleanly
+        assert db.get_registry_cache("zenodo", "123456", now_ts=1060.0) is None
+        assert db.get_registry_cache("zenodo", "123456", now_ts=1200.0) is None
+
+        # Zero / negative TTL never hits
+        db.put_registry_cache(
+            "crossref",
+            "10.1000/zero",
+            {"title": "Transient"},
+            ttl_s=0.0,
+            fetched_at=1000.0,
+        )
+        assert db.get_registry_cache("crossref", "10.1000/zero", now_ts=1000.0) is None
+
+        # Refresh overwrites payload/etag/fetched_at/ttl_s and becomes fresh again
+        db.put_registry_cache(
+            "zenodo",
+            "123456",
+            {"doi": "10.5281/zenodo.123456", "files": ["data_v2.tar.gz"]},
+            etag='"v2-etag"',
+            ttl_s=300.0,
+            fetched_at=1200.0,
+        )
+        refreshed = db.get_registry_cache("zenodo", "123456", now_ts=1400.0)
+        assert refreshed is not None
+        assert refreshed["etag"] == '"v2-etag"'
+        assert refreshed["payload"]["files"] == ["data_v2.tar.gz"]

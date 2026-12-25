@@ -1,17 +1,13 @@
-"""MCP Tools #1-#5: Source-first ingest, zero-reparse inspection/query, claims & artifact resolution."""
+"""MCP Tools #1-#4: Source-first ingest, zero-reparse inspection/query & claim extraction."""
 
 from __future__ import annotations
 
-import ipaddress
-import re
 import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
 from manusift_primitives.cas import compute_bundle_hash
-from manusift_primitives.coverage import BlockerCertificate, ReproducibilityTier
 from manusift_primitives.escalation import EscalationCode
 from manusift_primitives.path_utils import existing_dir_path, existing_file_path
 
@@ -20,95 +16,21 @@ from .envelope import (
     ManuSiftMcpResponse,
     build_dual_channel_result,
 )
+from .tools_sandbox import handle_artifacts_resolve
 
-_RESTRICTED_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    (
-        "request_only",
-        re.compile(
-            r"\b(?:available (?:upon|on) (?:reasonable )?request|contact (?:the )?corresponding author)\b",
-            re.IGNORECASE,
-        ),
-    ),
-    (
-        "dua_nda_restricted",
-        re.compile(
-            r"\b(?:icpsr|dbgap|mimic|physionet|restricted[- ]access|data use agreement|\bdua\b|\bnda\b|controlled[- ]access)\b",
-            re.IGNORECASE,
-        ),
-    ),
+_SCI_DATA_SUFFIXES: tuple[str, ...] = (
+    ".csv.gz",
+    ".tsv.gz",
+    ".jsonl.gz",
+    ".ndjson.gz",
+    ".npy",
+    ".npz",
+    ".mat",
+    ".parquet",
+    ".pq",
+    ".h5",
+    ".hdf5",
 )
-
-
-def _classify_artifact_ref(raw: str) -> tuple[str, str]:
-    cleaned = raw.strip()
-    low = cleaned.lower()
-    if low.startswith("swh:1:"):
-        return "code_archive", "SoftwareHeritage"
-    if low.startswith("rrid:"):
-        return "reagent_rrid", "RRID"
-    if low.startswith("arxiv:") or "arxiv.org" in low:
-        return "preprint", "arXiv"
-    if re.match(r"^(?:gse|gsm|gpl)\d+$", low):
-        return "bio_accession", "GEO"
-    if re.match(r"^(?:prjna|prjeb|prjdb|srp|srr|erp|drp|err|drr)\d+$", low):
-        return "bio_accession", "SRA/BioProject"
-    if re.match(r"^pxd\d+$", low):
-        return "bio_accession", "ProteomeXchange"
-    if low.startswith("pdb:") or "rcsb.org" in low:
-        return "bio_accession", "PDB"
-    if re.match(r"^nct\d+", low):
-        return "trial_registry", "ClinicalTrials.gov"
-    if "github.com" in low:
-        return "code_repo", "GitHub"
-    if "gitlab.com" in low or "gitlab." in low:
-        return "code_repo", "GitLab"
-    if "bitbucket.org" in low:
-        return "code_repo", "Bitbucket"
-    if "codeocean.com" in low:
-        return "code_repo", "CodeOcean"
-    if "huggingface.co" in low:
-        return "model_or_data_repo", "HuggingFace"
-    if "zenodo.org" in low or "10.5281/zenodo" in low:
-        return "data_repo", "Zenodo"
-    if "dataverse" in low:
-        return "data_repo", "Dataverse"
-    if "osf.io" in low or "10.17605/osf.io" in low:
-        return "data_repo", "OSF"
-    if "datadryad.org" in low or "10.5061/dryad" in low:
-        return "data_repo", "Dryad"
-    if "figshare.com" in low or "10.6084/m9.figshare" in low:
-        return "data_repo", "Figshare"
-    if "icpsr.umich.edu" in low:
-        return "restricted_data_repo", "ICPSR"
-    if "physionet.org" in low:
-        return "restricted_data_repo", "PhysioNet"
-    if "softwareheritage.org" in low:
-        return "code_archive", "SoftwareHeritage"
-    if "doi.org/" in low or re.match(r"^10\.\d{4,9}/", cleaned):
-        return "doi", "DOI"
-    if low.startswith(("http://", "https://")):
-        return "url", "URL"
-    return "identifier", "Identifier"
-
-
-def _is_safe_public_http_url(url: str) -> bool:
-    """Block SSRF targets (loopback, RFC1918, link-local, non-http/https)."""
-    try:
-        parsed = urlparse(url)
-    except ValueError:
-        return False
-    if parsed.scheme not in ("http", "https"):
-        return False
-    host = (parsed.hostname or "").strip().lower()
-    if not host or host in ("localhost", "localhost.localdomain") or host.endswith(".local"):
-        return False
-    try:
-        ip = ipaddress.ip_address(host)
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
-            return False
-    except ValueError:
-        pass
-    return True
 
 
 def _infer_title(doc_dict: Mapping[str, Any], primary_path: Path) -> str:
@@ -143,20 +65,57 @@ def _collect_truncation_flags(
 async def handle_paper_ingest(
     ctx: ManuSiftContext,
     *,
-    path: str,
+    path: str | None = None,
     companion_paths: Sequence[str] | None = None,
     figure_mode: str = "reproduction",
     check_prompt_injection: bool = True,
     force_reparse: bool = False,
+    jats_path: str | None = None,
 ) -> tuple[str, ManuSiftMcpResponse]:
-    """Tool #1: Source-first ingest with zero-pickle IR caching and prompt-injection preflight."""
+    """Tool #1: Source-first ingest (LaTeX/JATS XML/PDF) with zero-pickle IR caching."""
     t0 = time.perf_counter()
     eff_mode = "fast" if figure_mode == "fast" else "reproduction"
     escalations: list[dict[str, Any]] = []
 
-    file_p = existing_file_path(path)
-    dir_p = existing_dir_path(path) if file_p is None else None
-    if file_p is None and dir_p is None:
+    raw_path = path.strip() if isinstance(path, str) and path.strip() else None
+    raw_jats = jats_path.strip() if isinstance(jats_path, str) and jats_path.strip() else None
+
+    if raw_path is None and raw_jats is None:
+        wall_ms = int((time.perf_counter() - t0) * 1000)
+        return build_dual_channel_result(
+            tool="paper_ingest",
+            status="failed_deterministic",
+            summary_text="paper_ingest requires either path or jats_path.",
+            payload={
+                "error": {
+                    "code": "INVALID_PATH",
+                    "message": "Provide at least one of path or jats_path",
+                }
+            },
+            wall_ms=wall_ms,
+        )
+
+    resolved_jats: Path | None = None
+    if raw_jats is not None:
+        resolved_jats = existing_file_path(raw_jats)
+        if resolved_jats is None:
+            wall_ms = int((time.perf_counter() - t0) * 1000)
+            return build_dual_channel_result(
+                tool="paper_ingest",
+                status="failed_deterministic",
+                summary_text=f"JATS XML file does not exist or is invalid: {jats_path!r}.",
+                payload={
+                    "error": {
+                        "code": "INVALID_PATH",
+                        "message": f"Invalid jats_path: {jats_path!r}",
+                    }
+                },
+                wall_ms=wall_ms,
+            )
+
+    file_p = existing_file_path(raw_path) if raw_path is not None else None
+    dir_p = existing_dir_path(raw_path) if (raw_path is not None and file_p is None) else None
+    if raw_path is not None and file_p is None and dir_p is None:
         wall_ms = int((time.perf_counter() - t0) * 1000)
         return build_dual_channel_result(
             tool="paper_ingest",
@@ -175,7 +134,10 @@ async def handle_paper_ingest(
     primary_file: Path | None = None
     parser_tier = "pdf_pymupdf"
 
-    if dir_p is not None:
+    if raw_path is None and resolved_jats is not None:
+        primary_file = resolved_jats
+        parser_tier = "jats_xml_lossless"
+    elif dir_p is not None:
         scan_res = await ctx.worker_manager.run_command(
             "scan-workspace",
             {"folder_path": str(dir_p.resolve())},
@@ -199,6 +161,9 @@ async def handle_paper_ingest(
         elif latex_srcs and isinstance(latex_srcs[0], Mapping) and latex_srcs[0].get("abs_path"):
             primary_file = existing_file_path(str(latex_srcs[0]["abs_path"]))
             parser_tier = "latex_source"
+        elif resolved_jats is not None:
+            primary_file = resolved_jats
+            parser_tier = "jats_xml_lossless"
 
         for comp in scan_data.get("companion_tables") or ():
             if isinstance(comp, Mapping) and comp.get("abs_path"):
@@ -236,15 +201,19 @@ async def handle_paper_ingest(
             )
     else:
         primary_file = file_p
-        if primary_file is not None and primary_file.suffix.lower() == ".tex":
-            parser_tier = "latex_source"
+        if primary_file is not None:
+            sfx = primary_file.suffix.lower()
+            if sfx == ".tex":
+                parser_tier = "latex_source"
+            elif sfx in (".xml", ".nxml"):
+                parser_tier = "jats_xml_lossless"
 
     if primary_file is None:
         wall_ms = int((time.perf_counter() - t0) * 1000)
         return build_dual_channel_result(
             tool="paper_ingest",
             status="failed_deterministic",
-            summary_text=f"No manuscript PDF or LaTeX source found at {path!r}.",
+            summary_text=f"No manuscript PDF, JATS XML, or LaTeX source found at {path!r}.",
             payload={
                 "error": {
                     "code": "INGEST_PARSE_FAILED",
@@ -264,6 +233,7 @@ async def handle_paper_ingest(
         "paper_ingest",
         {
             "bundle_id": bundle_id,
+            "parser_tier": parser_tier,
             "figure_mode": eff_mode,
             "check_prompt_injection": bool(check_prompt_injection),
         },
@@ -302,17 +272,28 @@ async def handle_paper_ingest(
                 parse_calls=0,
             )
 
-    worker_params: dict[str, Any] = {
-        "companion_paths": resolved_companions or None,
-        "figure_mode": eff_mode,
-        "check_prompt_injection": bool(check_prompt_injection),
-    }
-    if parser_tier == "latex_source":
-        worker_params["latex_path"] = str(resolved_primary)
+    if parser_tier == "jats_xml_lossless":
+        ingest_res = await ctx.worker_manager.run_command(
+            "ingest-jats",
+            {
+                "jats_path": str(resolved_primary),
+                "companion_paths": resolved_companions or None,
+            },
+            timeout_s=300.0,
+        )
     else:
-        worker_params["pdf_path"] = str(resolved_primary)
-
-    ingest_res = await ctx.worker_manager.ingest(worker_params, timeout_s=300.0)
+        worker_params: dict[str, Any] = {
+            "companion_paths": resolved_companions or None,
+            "figure_mode": eff_mode,
+            "check_prompt_injection": bool(check_prompt_injection),
+        }
+        if parser_tier == "latex_source":
+            worker_params["latex_path"] = str(resolved_primary)
+        else:
+            worker_params["pdf_path"] = str(resolved_primary)
+        if resolved_jats is not None:
+            worker_params["jats_path"] = str(resolved_jats.resolve())
+        ingest_res = await ctx.worker_manager.ingest(worker_params, timeout_s=300.0)
     if not ingest_res.ok:
         wall_ms = int((time.perf_counter() - t0) * 1000)
         return build_dual_channel_result(
@@ -336,9 +317,11 @@ async def handle_paper_ingest(
     coverage = dict(raw_out.get("coverage") or {})
     trunc_flags = _collect_truncation_flags(doc_dict, coverage)
     title = _infer_title(doc_dict, resolved_primary)
+    doc_meta_raw = dict(doc_dict.get("metadata") or {})
+    pub_date_val = str(doc_meta_raw.get("pub_date") or "").strip() or None
 
     merged_meta = {
-        **dict(doc_dict.get("metadata") or {}),
+        **doc_meta_raw,
         "primary_path": str(resolved_primary),
         "companion_paths": resolved_companions,
         "parser_tier": parser_tier,
@@ -352,6 +335,7 @@ async def handle_paper_ingest(
         "bundle_id": bundle_id,
         "doc_hash": doc_hash,
         "title": title,
+        "pub_date": pub_date_val,
         "primary_path": str(resolved_primary),
         "companion_paths": resolved_companions,
         "artifact_links": artifact_links,
@@ -372,6 +356,8 @@ async def handle_paper_ingest(
         "bundle_id": bundle_id,
         "doc_hash": doc_hash,
         "title": title,
+        "pub_date": pub_date_val,
+        "doi": str(doc_meta_raw.get("doi") or "") or None,
         "parser_tier": parser_tier,
         "figure_mode": eff_mode,
         "structure_counts": {
@@ -537,10 +523,109 @@ async def handle_bundle_query(
     offset: int = 0,
     limit: int = 50,
     col_filter: list[str] | None = None,
+    file_path: str | None = None,
+    key: str | None = None,
 ) -> tuple[str, ManuSiftMcpResponse]:
-    """Tool #3: Zero-reparse FTS/regex/table/equation queries + worker render/panel/curve CAS handles."""
+    """Tool #3: Zero-reparse FTS/regex/table/equation queries + worker render/panel/curve/sci_data."""
     t0 = time.perf_counter()
+    eff_mode = mode.strip().lower()
+    capped_limit = max(1, min(int(limit), 50))
+    safe_offset = max(0, int(offset))
     manifest = ctx.ir_store.load_manifest(bundle_id)
+
+    if eff_mode == "sci_data":
+        eff_file = file_path
+        if not eff_file and manifest is not None:
+            for cp in (manifest.get("metadata") or {}).get("companion_paths") or ():
+                if str(cp).lower().endswith(_SCI_DATA_SUFFIXES):
+                    eff_file = str(cp)
+                    break
+        data_file = existing_file_path(eff_file) if eff_file else None
+        if data_file is None:
+            wall_ms = int((time.perf_counter() - t0) * 1000)
+            return build_dual_channel_result(
+                tool="bundle_query",
+                status="failed_deterministic",
+                summary_text=f"mode='sci_data' requires a valid file_path (got {eff_file!r}).",
+                payload={
+                    "error": {"code": "INVALID_PATH", "message": f"Missing file: {eff_file!r}"}
+                },
+                bundle_id=bundle_id if manifest is not None else None,
+                wall_ms=wall_ms,
+            )
+        wres = await ctx.worker_manager.run_command(
+            "read-sci-data",
+            {
+                "file_path": str(data_file.resolve()),
+                "max_rows": max(1, min(int(limit), 200)),
+                "max_cols": 64,
+                "key": key,
+            },
+            timeout_s=60.0,
+        )
+        if not wres.ok:
+            wall_ms = int((time.perf_counter() - t0) * 1000)
+            return build_dual_channel_result(
+                tool="bundle_query",
+                status="failed_deterministic",
+                summary_text=f"sci_data read failed: {wres.error}",
+                payload={"error": {"code": "WORKER_CRASHED", "message": wres.error}},
+                bundle_id=bundle_id if manifest is not None else None,
+                wall_ms=wall_ms,
+            )
+        sci_data = dict(wres.result)
+        if sci_data.get("status") == "error":
+            wall_ms = int((time.perf_counter() - t0) * 1000)
+            return build_dual_channel_result(
+                tool="bundle_query",
+                status="failed_deterministic",
+                summary_text=f"sci_data rejected ({sci_data.get('error_code')}): {sci_data.get('message')}",
+                payload={"mode": "sci_data", **sci_data},
+                bundle_id=bundle_id if manifest is not None else None,
+                adapter_versions={"sci_data_reader": "0.4.0"},
+                wall_ms=wall_ms,
+            )
+        sci_handle = ctx.store_json_artifact(
+            sci_data,
+            kind="data_profile",
+            summary=f"Scientific data profile for {data_file.name}",
+        )
+        preview_rows = list(sci_data.get("preview_rows") or ())[:20]
+        payload = {
+            "mode": "sci_data",
+            "status": sci_data.get("status", "ok"),
+            "format": sci_data.get("format"),
+            "file_name": data_file.name,
+            "selected_key": sci_data.get("selected_key"),
+            "allow_pickle": sci_data.get("allow_pickle"),
+            "schema": sci_data.get("schema") or {},
+            "preview_rows": preview_rows,
+            "summary_stats": sci_data.get("summary_stats") or {},
+            "truncated": bool(sci_data.get("truncated", False)),
+            "truncation_reasons": list(sci_data.get("truncation_reasons") or ()),
+            "truncation_events": list(sci_data.get("truncation_events") or ()),
+            "missing_dependency": sci_data.get("missing_dependency"),
+            "cas_uri": sci_handle["uri"],
+        }
+        wall_ms = int((time.perf_counter() - t0) * 1000)
+        return build_dual_channel_result(
+            tool="bundle_query",
+            status="ok",
+            summary_text=(
+                f"Inspected {data_file.name} ({sci_data.get('format')}): "
+                f"{len(preview_rows)} preview row(s), truncated={payload['truncated']}."
+            ),
+            payload=payload,
+            cas=ctx.cas,
+            bundle_id=bundle_id if manifest is not None else None,
+            adapter_versions={"sci_data_reader": "0.4.0"},
+            handles=[sci_handle],
+            wall_ms=wall_ms,
+            cache_hit=False,
+            raw_bytes_suppressed=sci_handle["bytes"],
+            parse_calls=0,
+        )
+
     if manifest is None:
         wall_ms = int((time.perf_counter() - t0) * 1000)
         return build_dual_channel_result(
@@ -552,10 +637,6 @@ async def handle_bundle_query(
             },
             wall_ms=wall_ms,
         )
-
-    eff_mode = mode.strip().lower()
-    capped_limit = max(1, min(int(limit), 50))
-    safe_offset = max(0, int(offset))
 
     if eff_mode in ("fts", "regex"):
         if not query or not query.strip():
@@ -916,7 +997,10 @@ async def handle_bundle_query(
         payload={
             "error": {
                 "code": "UNSUPPORTED_INPUT",
-                "message": f"Supported modes: fts, regex, table_slice, equation_ast, page_render, panel_crop, curve_series (got {mode!r})",
+                "message": (
+                    "Supported modes: fts, regex, table_slice, equation_ast, page_render, "
+                    f"panel_crop, curve_series, sci_data (got {mode!r})"
+                ),
             }
         },
         bundle_id=bundle_id,
@@ -1070,266 +1154,6 @@ async def handle_claims_extract(
         wall_ms=wall_ms,
         cache_hit=False,
         raw_bytes_suppressed=graph_handle["bytes"],
-        parse_calls=0,
-    )
-
-
-async def handle_artifacts_resolve(
-    ctx: ManuSiftContext,
-    *,
-    bundle_id: str | None = None,
-    urls_or_ids: Sequence[str] | None = None,
-    verify_links: bool = False,
-    timeout_s: float = 5.0,
-) -> tuple[str, ManuSiftMcpResponse]:
-    """Tool #5: Classify scholarly code/data links, flag DAS blockers, optional polite HEAD check."""
-    t0 = time.perf_counter()
-    raw_items: list[dict[str, Any]] = []
-    availability: dict[str, Any] = {}
-
-    if bundle_id is not None:
-        manifest = ctx.ir_store.load_manifest(bundle_id)
-        if manifest is None:
-            wall_ms = int((time.perf_counter() - t0) * 1000)
-            return build_dual_channel_result(
-                tool="artifacts_resolve",
-                status="failed_deterministic",
-                summary_text=f"Bundle not found: {bundle_id}.",
-                payload={
-                    "error": {"code": "BUNDLE_NOT_FOUND", "message": f"Unknown bundle {bundle_id}"}
-                },
-                wall_ms=wall_ms,
-            )
-        for lk in manifest.get("artifact_links") or ():
-            if isinstance(lk, Mapping) and lk.get("url_or_path"):
-                raw_items.append(dict(lk))
-        availability = dict((manifest.get("metadata") or {}).get("data_availability") or {})
-
-    for raw_ref in urls_or_ids or ():
-        text = str(raw_ref).strip()
-        if not text:
-            continue
-        kind, label = _classify_artifact_ref(text)
-        raw_items.append({"kind": kind, "label": label, "url_or_path": text, "resolved": False})
-
-    resolved: list[dict[str, Any]] = []
-    restricted_gates: list[dict[str, Any]] = []
-    seen_norm: set[str] = set()
-
-    for item in raw_items:
-        target = str(item.get("url_or_path") or "").strip()
-        if not target:
-            continue
-        norm = target.lower()
-        if norm in seen_norm:
-            continue
-        seen_norm.add(norm)
-
-        kind, label = _classify_artifact_ref(target)
-        eff_kind = str(item.get("kind") or kind)
-        eff_label = str(item.get("label") or label)
-
-        gate_kind: str | None = None
-        for g_name, pat in _RESTRICTED_PATTERNS:
-            if pat.search(target):
-                gate_kind = g_name
-                break
-        if eff_kind == "restricted_data_repo":
-            gate_kind = "dua_nda_restricted"
-
-        if gate_kind is not None:
-            restricted_gates.append(
-                {
-                    "gate": gate_kind,
-                    "source": target,
-                    "label": eff_label,
-                    "owner": "policy_gate"
-                    if gate_kind == "dua_nda_restricted"
-                    else "author_artifact",
-                }
-            )
-            continue
-
-        resolved.append(
-            {
-                "kind": eff_kind,
-                "registry": eff_label,
-                "url_or_id": target,
-                "liveness": "not_checked",
-            }
-        )
-
-    if verify_links and resolved:
-        import httpx
-
-        headers = {"User-Agent": "ManuSift/0.4.0 (+https://github.com/manusift)"}
-        async with httpx.AsyncClient(
-            follow_redirects=True,
-            timeout=max(1.0, min(float(timeout_s), 20.0)),
-            headers=headers,
-        ) as client:
-            for entry in resolved[:15]:
-                url = str(entry["url_or_id"])
-                if not url.lower().startswith(("http://", "https://")):
-                    continue
-                if not _is_safe_public_http_url(url):
-                    entry["liveness"] = "blocked_ssrf_policy"
-                    continue
-                try:
-                    resp = await client.head(url)
-                    entry["http_status"] = resp.status_code
-                    entry["liveness"] = (
-                        "reachable" if resp.status_code < 400 else f"http_{resp.status_code}"
-                    )
-                except httpx.HTTPError as exc:
-                    entry["liveness"] = f"error:{type(exc).__name__}"
-
-    if availability.get("available_upon_request"):
-        restricted_gates.append(
-            {
-                "gate": "request_only",
-                "source": "data_availability_statement",
-                "label": "Available upon request",
-                "owner": "author_artifact",
-            }
-        )
-    if availability.get("raw_data_unavailable"):
-        restricted_gates.append(
-            {
-                "gate": "raw_data_unavailable",
-                "source": "data_availability_statement",
-                "label": "Raw data unavailable",
-                "owner": "author_artifact",
-            }
-        )
-    if availability.get("restricted_access"):
-        restricted_gates.append(
-            {
-                "gate": "dua_nda_restricted",
-                "source": "data_availability_statement",
-                "label": "Restricted / DUA / NDA access",
-                "owner": "policy_gate",
-            }
-        )
-
-    blockers: list[dict[str, Any]] = []
-    escalations: list[dict[str, Any]] = []
-    if restricted_gates or availability.get("fast_fail_data_blocked"):
-        first_gate = (
-            restricted_gates[0]
-            if restricted_gates
-            else {"gate": "request_only", "owner": "author_artifact"}
-        )
-        cert = BlockerCertificate(
-            blocker_code="EXTERNAL_DATA_BLOCKED",
-            owner=str(first_gate.get("owner") or "author_artifact"),
-            ceiling_tier=ReproducibilityTier.L1_INTERNAL_CONSISTENCY,
-            detail=(
-                f"Detected {len(restricted_gates)} restricted or request-only data gate(s): "
-                f"{first_gate.get('gate')}."
-            ),
-            remediation="Provision local dataset paths explicitly or record an L1 static verification ceiling.",
-            evidence_refs=tuple(str(g.get("source")) for g in restricted_gates[:4]),
-        )
-        blockers.append(cert.to_dict())
-        if availability.get("fast_fail_data_blocked") or not any(
-            r["kind"] in ("data_repo", "model_or_data_repo", "bio_accession") for r in resolved
-        ):
-            escalations.append(
-                {
-                    "code": EscalationCode.EXTERNAL_DATA_BLOCKED.value,
-                    "severity": "blocking",
-                    "blocking": True,
-                    "question": "Data is restricted or available only upon request with no public mirror. Provide a local dataset path or cap verification at L1?",
-                    "candidates": [
-                        {
-                            "candidate_id": "provide_local_data",
-                            "value": {"action": "supply_local_companion"},
-                            "rationale": "Supply author-provided local dataset path to paper_ingest/run_execute.",
-                            "provenance_refs": ["data_availability_statement"],
-                        },
-                        {
-                            "candidate_id": "cap_at_l1",
-                            "value": {"ceiling_tier": "L1_INTERNAL_CONSISTENCY"},
-                            "rationale": "Record BlockerCertificate and proceed with L1 internal consistency checks.",
-                            "provenance_refs": ["data_availability_statement"],
-                        },
-                    ],
-                    "evidence": [
-                        {
-                            "ref": "data_availability_statement",
-                            "excerpt": str(
-                                availability.get("das_excerpt") or first_gate.get("label")
-                            )[:240],
-                        }
-                    ],
-                    "impact_scope": "L2-L4 execution & ledger reproducibility ceiling",
-                    "next_override_param": {
-                        "tool": "paper_ingest",
-                        "arg_patch": {"companion_paths": ["<local_dataset_path>"]},
-                    },
-                }
-            )
-
-    full_manifest = {
-        "bundle_id": bundle_id,
-        "resolved": resolved,
-        "restricted_gates": restricted_gates,
-        "blockers": blockers,
-        "data_availability": availability,
-        "verify_links": bool(verify_links),
-    }
-    manifest_handle = ctx.store_json_artifact(
-        full_manifest,
-        kind="receipt",
-        summary=f"Resolved artifact manifest ({len(resolved)} links, {len(restricted_gates)} gates)",
-    )
-    manifest_id = f"mnft_{manifest_handle['sha256'][:12]}"
-    if bundle_id is not None:
-        ctx.cache_set_json(
-            "artifacts_resolve",
-            bundle_id,
-            {
-                "manifest_id": manifest_id,
-                "resolved_count": len(resolved),
-                "restricted_gates": restricted_gates,
-                "blockers": blockers,
-                "has_code_repo": any(r["kind"] in ("code_repo", "code_archive") for r in resolved),
-                "has_data_repo": any(
-                    r["kind"] in ("data_repo", "model_or_data_repo", "bio_accession")
-                    for r in resolved
-                ),
-            },
-        )
-
-    payload = {
-        "manifest_id": manifest_id,
-        "bundle_id": bundle_id,
-        "resolved_count": len(resolved),
-        "resolved": resolved[:15],
-        "restricted_gates": restricted_gates[:8],
-        "blocker_certificates": blockers,
-        "manifest_uri": manifest_handle["uri"],
-    }
-    status = "blocked_external" if (escalations and not resolved) else "ok"
-    wall_ms = int((time.perf_counter() - t0) * 1000)
-    summary = (
-        f"Resolved {len(resolved)} artifact link(s) ({len(restricted_gates)} restricted gate(s), "
-        f"{len(blockers)} blocker certificate(s))."
-    )
-    return build_dual_channel_result(
-        tool="artifacts_resolve",
-        status=status,
-        summary_text=summary,
-        payload=payload,
-        cas=ctx.cas,
-        bundle_id=bundle_id,
-        adapter_versions={"doi_links": "0.4.0"},
-        handles=[manifest_handle],
-        escalations=escalations,
-        wall_ms=wall_ms,
-        cache_hit=False,
-        raw_bytes_suppressed=manifest_handle["bytes"],
         parse_calls=0,
     )
 

@@ -263,6 +263,46 @@ def test_ms001_allows_clean_code_reasoned_escape_and_path_utils(tmp_path: Path) 
             "packages/manusift-core/src/manusift_core/__init__.py",
             "import importlib\n_m = importlib.import_module('pymupdf')\n",
         ),
+        (
+            "packages/manusift-core/src/manusift_core/__init__.py",
+            "import sympy\n_ = sympy\n",
+        ),
+        (
+            "packages/manusift-core/src/manusift_core/__init__.py",
+            "import pint\n_ = pint\n",
+        ),
+        (
+            "packages/manusift-core/src/manusift_core/__init__.py",
+            "from lxml import etree\n_ = etree\n",
+        ),
+        (
+            "packages/manusift-sandbox/src/manusift_sandbox/bad_core.py",
+            "import manusift_core\n",
+        ),
+        (
+            "packages/manusift-sandbox/src/manusift_sandbox/bad_cv2.py",
+            "import cv2\n",
+        ),
+        (
+            "packages/manusift-sandbox/src/manusift_sandbox/bad_sympy.py",
+            "import sympy\n",
+        ),
+        (
+            "packages/manusift-sandbox/src/manusift_sandbox/bad_pint.py",
+            "import pint\n",
+        ),
+        (
+            "packages/manusift-sandbox/src/manusift_sandbox/bad_lxml.py",
+            "import lxml\n",
+        ),
+        (
+            "packages/manusift-runtime/src/manusift_runtime/bad_sympy.py",
+            "import sympy\n",
+        ),
+        (
+            "apps/mcp-server/src/manusift_mcp/bad_lxml.py",
+            "from lxml import etree\n_ = etree\n",
+        ),
     ],
 )
 def test_ms002_detects_heavy_and_non_stdlib_imports(
@@ -304,8 +344,13 @@ def test_ms002_allows_clean_layer_imports_and_lazy_core_init(tmp_path: Path) -> 
     )
     _write_module(
         tmp_path,
+        "packages/manusift-sandbox/src/manusift_sandbox/builder.py",
+        "import httpx\nimport pydantic\nimport manusift_primitives\n",
+    )
+    _write_module(
+        tmp_path,
         "apps/mcp-server/src/manusift_mcp/server.py",
-        "import mcp\nimport manusift_primitives\nimport manusift_runtime\n",
+        "import mcp\nimport manusift_primitives\nimport manusift_runtime\nimport manusift_sandbox\n",
     )
     assert _rules_for(tmp_path) == []
 
@@ -323,6 +368,10 @@ def test_ms002_allows_clean_layer_imports_and_lazy_core_init(tmp_path: Path) -> 
         (
             "packages/manusift-core/src/manusift_core/bad_rt.py",
             "import manusift_runtime\n",
+        ),
+        (
+            "packages/manusift-core/src/manusift_core/bad_sandbox.py",
+            "import manusift_sandbox\n",
         ),
         (
             "packages/manusift-core/src/manusift_core/bad_mcp_pkg.py",
@@ -345,8 +394,36 @@ def test_ms002_allows_clean_layer_imports_and_lazy_core_init(tmp_path: Path) -> 
             "import manusift_core\n",
         ),
         (
+            "packages/manusift-runtime/src/manusift_runtime/bad_sandbox.py",
+            "import manusift_sandbox\n",
+        ),
+        (
             "packages/manusift-runtime/src/manusift_runtime/worker_entry.py",
             "import manusift_mcp\n",
+        ),
+        (
+            "packages/manusift-sandbox/src/manusift_sandbox/bad_core.py",
+            "import manusift_core\n",
+        ),
+        (
+            "packages/manusift-sandbox/src/manusift_sandbox/bad_rt.py",
+            "import manusift_runtime\n",
+        ),
+        (
+            "packages/manusift-sandbox/src/manusift_sandbox/bad_mcp_pkg.py",
+            "import manusift_mcp\n",
+        ),
+        (
+            "packages/manusift-sandbox/src/manusift_sandbox/bad_mcp_sdk.py",
+            "import mcp\n",
+        ),
+        (
+            "packages/manusift-sandbox/src/manusift_sandbox/bad_fastapi.py",
+            "import fastapi\n",
+        ),
+        (
+            "packages/manusift-sandbox/src/manusift_sandbox/bad_uvicorn.py",
+            "import uvicorn\n",
         ),
         (
             "apps/mcp-server/src/manusift_mcp/bad_core.py",
@@ -383,8 +460,13 @@ def test_ms003_allows_valid_dag_edges(tmp_path: Path) -> None:
     )
     _write_module(
         tmp_path,
+        "packages/manusift-sandbox/src/manusift_sandbox/runner.py",
+        "import httpx\nimport pydantic\nimport manusift_primitives\nfrom manusift_sandbox import helper\n",
+    )
+    _write_module(
+        tmp_path,
         "apps/mcp-server/src/manusift_mcp/server.py",
-        "import manusift_primitives\nimport manusift_runtime\n",
+        "import manusift_primitives\nimport manusift_runtime\nimport manusift_sandbox\n",
     )
     assert _rules_for(tmp_path) == []
 
@@ -415,6 +497,16 @@ def test_ms004_detects_unsafe_deserialization(tmp_path: Path, case_id: str, snip
     _write_module(tmp_path, "packages/manusift-core/src/manusift_core/deser.py", snippet)
     rules = _rules_for(tmp_path)
     assert any(rule == "MS004" for rule, _ in rules), f"{case_id} missed MS004: {rules}"
+
+
+def test_ms004_detects_pickle_in_sandbox(tmp_path: Path) -> None:
+    _write_module(
+        tmp_path,
+        "packages/manusift-sandbox/src/manusift_sandbox/bad_pickle.py",
+        "import pickle\n",
+    )
+    rules = _rules_for(tmp_path)
+    assert any(rule == "MS004" for rule, _ in rules), f"sandbox pickle missed MS004: {rules}"
 
 
 def test_ms004_allows_safe_yaml_and_json(tmp_path: Path) -> None:
@@ -479,6 +571,22 @@ def test_ms004_allows_safe_yaml_and_json(tmp_path: Path) -> None:
         (
             "packages/manusift-runtime/src/manusift_runtime/cli.py",
             "print('missing escape hatch in cli')\n",
+        ),
+        (
+            "packages/manusift-sandbox/src/manusift_sandbox/runner.py",
+            "print('sandbox stdout corrupts mcp stdio')\n",
+        ),
+        (
+            "packages/manusift-sandbox/src/manusift_sandbox/runner.py",
+            "import sys\nsys.stdout.write('bad')\n",
+        ),
+        (
+            "packages/manusift-sandbox/src/manusift_sandbox/runner.py",
+            "import sys\nsys.stdout.writelines(['bad'])\n",
+        ),
+        (
+            "packages/manusift-sandbox/src/manusift_sandbox/cli.py",
+            "print('no allow-stdout escape in sandbox')  # manusift: allow-stdout\n",
         ),
     ],
 )

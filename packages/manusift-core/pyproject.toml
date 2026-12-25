@@ -18,9 +18,16 @@ dependencies = [
     "numpy>=1.26",
     "opencv-python-headless>=4.8",
     "scipy>=1.11",
+    "lxml>=5.0",
+    "sympy>=1.13",
+    "pint>=0.24",
 ]
 
 [project.optional-dependencies]
+sci = [
+    "pyarrow>=17.0",
+    "h5py>=3.11",
+]
 network = [
     "httpx>=0.27",
 ]

@@ -220,8 +220,8 @@ async def test_full_mcp_end_to_end_reproduction_workflow(tmp_path: Path) -> None
         art_sc = art.structured_content
         assert art_sc["status"] == "ok"
         registries = {r["registry"] for r in art_sc["payload"]["resolved"]}
-        assert "GitHub" in registries
-        assert "Zenodo" in registries
+        assert "github" in registries
+        assert "zenodo" in registries
 
         blocked_art = await server.call_tool(
             "artifacts_resolve",
@@ -480,7 +480,7 @@ async def test_directory_ingest_extra_verifiers_and_timeout_handling(tmp_path: P
             assert vres.structured_content["status"] == "ok"
 
         planned = await server.call_tool(
-            "verify_run", {"adapter": "formal_proof_check", "bundle_id": bundle_id}
+            "verify_run", {"adapter": "wetlab_protocol_lint", "bundle_id": bundle_id}
         )
         assert planned.structured_content["status"] == "failed_deterministic"
         assert planned.is_error is True

@@ -1,11 +1,12 @@
 """MCP ``manusift://`` Resource Template handlers (zero-reparse CAS & IR reads).
 
-Exposes five deterministic resource templates:
+Exposes six deterministic resource templates:
 - ``manusift://cas/{sha256}``
 - ``manusift://bundle/{bundle_id}/outline``
 - ``manusift://bundle/{bundle_id}/table/{table_id}``
 - ``manusift://run/{run_id}/logs/{stream}``
 - ``manusift://ledger/{ledger_id}/report``
+- ``manusift://ledger/{ledger_id}/rocrate``
 """
 
 from __future__ import annotations
@@ -14,8 +15,10 @@ import json
 from typing import Any
 
 from manusift_runtime.log_compactor import read_log_slice
+from manusift_sandbox.exporter import build_ro_crate_manifest
 
 from .context import ManuSiftContext
+from .tools_sandbox import load_export_metadata
 
 _PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 _PDF_MAGIC = b"%PDF-"
@@ -27,6 +30,7 @@ RESOURCE_TEMPLATE_URIS: tuple[str, ...] = (
     "manusift://bundle/{bundle_id}/table/{table_id}",
     "manusift://run/{run_id}/logs/{stream}",
     "manusift://ledger/{ledger_id}/report",
+    "manusift://ledger/{ledger_id}/rocrate",
 )
 
 
@@ -123,8 +127,25 @@ def read_ledger_report_resource(ctx: ManuSiftContext, ledger_id: str) -> str:
     return json.dumps(cached, ensure_ascii=False, indent=2, sort_keys=True)
 
 
+def read_ledger_rocrate_resource(ctx: ManuSiftContext, ledger_id: str) -> str:
+    """Build live RO-Crate 1.1 JSON-LD manifest from StateDB + CAS for ``ledger_id``/``bundle_id``."""
+    bundle_meta, ledger, env_spec, artifact_entries = load_export_metadata(
+        ctx,
+        ledger_id=ledger_id,
+    )
+    if not bundle_meta and not ledger:
+        raise KeyError(f"Ledger or bundle not found for RO-Crate export: {ledger_id}")
+    manifest = build_ro_crate_manifest(
+        bundle_meta,
+        ledger,
+        artifact_entries,
+        env_spec=env_spec,
+    )
+    return json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True)
+
+
 def register_resources(server: Any, ctx: ManuSiftContext) -> None:
-    """Register all five canonical ``manusift://`` resource templates on ``server``."""
+    """Register all six canonical ``manusift://`` resource templates on ``server``."""
 
     @server.resource(
         "manusift://cas/{sha256}",
@@ -175,6 +196,16 @@ def register_resources(server: Any, ctx: ManuSiftContext) -> None:
     def _res_ledger(ledger_id: str) -> str:
         return read_ledger_report_resource(ctx, ledger_id)
 
+    @server.resource(
+        "manusift://ledger/{ledger_id}/rocrate",
+        name="ledger_rocrate_manifest",
+        title="RO-Crate 1.1 JSON-LD Manifest",
+        description="Read live RO-Crate 1.1 JSON-LD provenance manifest for a ledger or bundle.",
+        mime_type="application/ld+json",
+    )
+    def _res_rocrate(ledger_id: str) -> str:
+        return read_ledger_rocrate_resource(ctx, ledger_id)
+
 
 __all__ = [
     "RESOURCE_TEMPLATE_URIS",
@@ -182,6 +213,7 @@ __all__ = [
     "read_bundle_table_resource",
     "read_cas_resource",
     "read_ledger_report_resource",
+    "read_ledger_rocrate_resource",
     "read_run_logs_resource",
     "register_resources",
 ]

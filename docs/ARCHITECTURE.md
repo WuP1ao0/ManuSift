@@ -11,30 +11,31 @@ ManuSift v0.4 repositions `D:\ManuSift` from an academic-integrity desktop workb
 
 Four non-negotiable engineering invariants govern the entire system:
 
-1. **Zero Heavy Imports in the Control Plane (`MS002`, `MS003`):** Both `apps/mcp-server` (Layer 3) and the control-plane surface of `packages/manusift-runtime` (Layer 2) forbid heavy PDF, CV, scientific, and ML imports (`cv2`, `scipy`, `skimage`, `pymupdf`, `fitz`, `openpyxl`, `pdfplumber`, `pikepdf`, `torch`, `easyocr`, `numpy`, `PIL`, `imagehash`). This preserves **`<250ms` cold boot**, **`<45MB` RSS**, and crash/OOM isolation for host agent sessions.
+1. **Zero Heavy Imports in the Control Plane (`MS002`, `MS003`):** `apps/mcp-server` (Layer 3), the control-plane surface of `packages/manusift-runtime` (Layer 2a), and `packages/manusift-sandbox` (Layer 2b) forbid heavy PDF, CV, scientific, symbolic, XML, and ML imports (`cv2`, `scipy`, `skimage`, `pymupdf`, `fitz`, `openpyxl`, `pdfplumber`, `pikepdf`, `torch`, `easyocr`, `numpy`, `PIL`, `imagehash`, `sympy`, `pint`, `lxml`). This preserves **`<250ms` cold boot**, **`<45MB` RSS**, and crash/OOM isolation for host agent sessions.
 2. **Stdout-Immune Out-of-Band Worker IPC (`MS005`):** In MCP `stdio` mode, `stdout` is reserved exclusively for JSON-RPC frames. Heavy `manusift_core` execution happens strictly inside isolated child subprocesses spawned via `worker_entry.py`, streaming progress over an ephemeral loopback TCP socket (`127.0.0.1:0`) and persisting outputs via atomic temp-file + `os.replace`.
 3. **Parse-Once Safe Canonical IR (`MS004`):** Legacy `parsed_doc.pkl` is retired. Every ingested manuscript, claim graph, execution telemetry stream, and verification record is stored in a schema-versioned **SQLite WAL + FTS5 + JSON CAS** store so all downstream queries execute at `parse_calls = 0` without arbitrary-code-execution risk.
 4. **Zero Hidden LLMs & Fail-Closed Escalation (`MS006`):** ManuSift never calls any generative LLM internally. Whenever deterministic parsing or execution hits genuine ambiguity, it halts guessing and emits a typed Escalation payload (`never_guessed: true`) back to the outer harness.
 
 ---
 
-## 2. Strict 4-Layer Acyclic Package DAG
+## 2. Strict 4-Layer Acyclic Package DAG (5 Workspace Members)
 
 ```mermaid
 flowchart TB
     Harness["External Agent Harnesses (Claude Code / Codex / Cursor / OpenHands / Antigravity)"]
 
     subgraph L3["Layer 3: apps/mcp-server (manusift_mcp)"]
-        MCP["Thin MCP Shell: stdio + Streamable HTTP | 12 MVP v1 Tools (15-Tool Ceiling) | manusift:// Resources"]
+        MCP["Thin MCP Shell: stdio + Streamable HTTP | 15/15 Active Tools (15-Tool Ceiling) | 6 manusift:// Templates"]
     end
 
-    subgraph L2["Layer 2: packages/manusift-runtime (manusift_runtime)"]
-        CP["Control Plane: Worker Supervisor | SQLite WAL + FTS5 + JSON CAS | Log Compactor | 14-Class Failure Classifier"]
-        WE["Isolated Subprocess Bridge: worker_entry.py (ONLY file permitted to import manusift_core)"]
+    subgraph L2["Layer 2: Control Plane & Sandbox (ZERO heavy imports)"]
+        CP["L2a manusift-runtime: Worker Supervisor | SQLite WAL + FTS5 + JSON CAS | Log Compactor | 14-Class Failure Classifier"]
+        WE["L2a Isolated Subprocess Bridge: worker_entry.py (ONLY file permitted to import manusift_core)"]
+        SB["L2b manusift-sandbox: 18-Registry Resolver | Hardened CAS Fetcher | 7-Ecosystem Time-Travel | --network=none Runner | RO-Crate/BCO Exporter"]
     end
 
     subgraph L1["Layer 1: packages/manusift-core (manusift_core)"]
-        CORE["Heavy Deterministic Engine: Ingest, Claim/Table Extraction, Repo Audit, Verifiers, packs/bio/"]
+        CORE["Heavy Deterministic Engine: PDF/LaTeX/JATS/Sci-Data Ingest, Extraction, Repo Audit, Verifiers (SymPy/Pint/Formal/Curve/Stat), packs/bio/"]
         INT["Optional External Plugins via entry_points(manusift_core.detectors)"]
     end
 
@@ -44,8 +45,10 @@ flowchart TB
 
     Harness <-->|"MCP JSON-RPC (stdio / Streamable HTTP)"| MCP
     MCP --> CP
+    MCP --> SB
     MCP --> PRIM
     CP --> PRIM
+    SB --> PRIM
     CP -->|"Loopback TCP IPC (127.0.0.1:0) + Win32 Job / cgroups"| WE
     WE --> CORE
     CORE --> PRIM
@@ -56,10 +59,11 @@ flowchart TB
 
 | Layer | Directory & Import Name | Allowed Workspace Dependencies | Allowed Third-Party Dependencies | Forbidden Imports (AST-Enforced) | Core Responsibilities |
 | :---: | :--- | :--- | :--- | :--- | :--- |
-| **Layer 0** | `packages/manusift-primitives` (`manusift_primitives`) | **None (`{}`)** | **None (Pure Python 3.12 stdlib ONLY)** | Any third-party or workspace package | Single-source foundation: `path_utils.py` (`existing_file_path`, `existing_dir_path`), `table_coords.py` (`resolve_a1_to_table_coord`, A1 mapping), `stats_math.py` (`_reg_gamma_q`, `_reg_inc_beta`, statcheck, GRIM, GRIMMER, DEBIT, OR/HR/RR CI), `cas.py` (SHA-256 content-addressed store & traversal guard), `coverage.py` (honest abstention & coverage state primitives). |
-| **Layer 1** | `packages/manusift-core` (`manusift_core`) | `manusift_primitives` | Scientific, PDF, CV, spreadsheet, and AST libraries (`pymupdf`, `pdfplumber`, `pikepdf`, `openpyxl`, `numpy`, `cv2`, `scipy`, etc.) | `mcp`, `fastapi`, `uvicorn`, `manusift_runtime`, `manusift_mcp`, all LLM SDKs (`MS006`). `manusift_core/__init__.py` MUST NOT eagerly import heavy libs (`MS002`). | Heavy deterministic ingest (`pdf`, `pdf_tables`, `xlsx`, Phase 2 `latex`/`jats`), extraction (`figure_panels`, `vector_curves`, `artifact_links`, `structured_claims`), static repo/notebook auditing (`repo_audit`), deterministic verifiers (`table_numeric_diff`, `stat_recompute`, `xlsx_eval`, `pdf_security`), domain packs (`packs/bio/`), and `entry_points("manusift_core.detectors")` plugin hosting. |
-| **Layer 2** | `packages/manusift-runtime` (`manusift_runtime`) | `manusift_primitives` *(EXCEPTION: **ONLY** `worker_entry.py` inside isolated child subprocesses may import `manusift_core`)* | Control plane: `pydantic` + Python 3.12 stdlib ONLY | All heavy libs (`cv2`, `scipy`, `skimage`, `pymupdf`, `fitz`, `openpyxl`, `pdfplumber`, `pikepdf`, `torch`, `easyocr`, `numpy`, `PIL`, `imagehash`), `fastapi`, `uvicorn`, `mcp`, all LLM SDKs. | Isolated worker pool supervisor, loopback TCP IPC (`127.0.0.1:0`), WAL SQLite + FTS5 + JSON CAS IR persistence, CAS log compactor (`<=4KB` response budgeting), 14-class deterministic failure classifier & retry-loop circuit breaker (`repeat_count >= 2`), Win32 Job Object (`KILL_ON_JOB_CLOSE`) / Linux cgroups v2 process-tree cleanup. |
-| **Layer 3** | `apps/mcp-server` (`manusift_mcp` / `manusift-mcp`) | `manusift_primitives`, `manusift_runtime` | `mcp`, `pydantic`, `httpx` + Python 3.12 stdlib ONLY | `manusift_core` (NEVER imported directly), all heavy libs (`MS002`), `fastapi`, `uvicorn`, all LLM SDKs (`MS006`), `print`/`sys.stdout.write` (`MS005`). | Thin MCP protocol shell (`stdio` default + optional `Streamable HTTP`), `<250ms` cold boot, `<45MB` RSS, 12 MVP v1 composable tools (15-tool hard ceiling), `manusift://` Resource Templates, dual-channel `content` + `structuredContent` + `ResourceLink` formatting, Fail-Closed Escalation envelope serialization. |
+| **Layer 0** | `packages/manusift-primitives` (`manusift_primitives`) | **None (`{}`)** | **None (Pure Python 3.12 stdlib ONLY)** | Any third-party or workspace package | Single-source foundation: `path_utils.py` (`existing_file_path`, `existing_dir_path`), `table_coords.py` (`resolve_a1_to_table_coord`, A1 mapping), `stats_math.py` (`_reg_gamma_q`, `_reg_inc_beta`, statcheck, GRIM, GRIMMER, DEBIT, OR/HR/RR CI), `cas.py` (SHA-256 content-addressed store & traversal guard), `coverage.py` (honest abstention & coverage state primitives), `escalation.py`, `schemas.py`. |
+| **Layer 1** | `packages/manusift-core` (`manusift_core`) | `manusift_primitives` | Scientific, PDF, CV, symbolic, XML, and spreadsheet libraries (`pymupdf`, `pdfplumber`, `pikepdf`, `openpyxl`, `numpy`, `cv2`, `scipy`, `lxml`, `sympy`, `pint`; optional `pyarrow`, `h5py`) | `mcp`, `fastapi`, `uvicorn`, `manusift_runtime`, `manusift_sandbox`, `manusift_mcp`, all LLM SDKs (`MS006`). `manusift_core/__init__.py` MUST NOT eagerly import heavy libs (`MS002`, incl. `sympy`, `pint`, `lxml`). | Heavy deterministic ingest (`pdf`, `pdf_tables`, `xlsx`, arXiv `.tar.gz`/`.tex` `latex`, PMC/bioRxiv/eLife `jats` XML, bounded `sci_data`), extraction (`figure_panels`, `vector_curves`, `artifact_links`, `chart_targets`), static repo/notebook auditing (`repo_auditor`, `workspace_scanner`), deterministic verifiers (`table_numeric_diff`, `stat_recompute`, `xlsx_eval`, `pdf_security`, `equation_symbolic_dim`, `formal_proof_check`, `curve_visual_diff`), domain packs (`packs/bio/`), and `entry_points("manusift_core.detectors")` plugin hosting. |
+| **Layer 2a** | `packages/manusift-runtime` (`manusift_runtime`) | `manusift_primitives` *(EXCEPTION: **ONLY** `worker_entry.py` inside isolated child subprocesses may import `manusift_core`)* | Control plane: `pydantic` + Python 3.12 stdlib ONLY | `manusift_sandbox`, `manusift_mcp`, `mcp`, all heavy libs (`cv2`, `scipy`, `skimage`, `pymupdf`, `fitz`, `openpyxl`, `pdfplumber`, `pikepdf`, `torch`, `easyocr`, `numpy`, `PIL`, `imagehash`, `sympy`, `pint`, `lxml`), `fastapi`, `uvicorn`, unsafe deserializers (`MS004`), all LLM SDKs (`MS006`), stdout writes (`MS005`). | Isolated worker pool supervisor, loopback TCP IPC (`127.0.0.1:0`), WAL SQLite + FTS5 + JSON CAS IR persistence (incl. `env_builds` & `registry_cache`), CAS log compactor (`<=4KB` response budgeting), 14-class deterministic failure classifier & retry-loop circuit breaker (`repeat_count >= 2`), Win32 Job Object (`KILL_ON_JOB_CLOSE`) / POSIX process-group cleanup. |
+| **Layer 2b** | `packages/manusift-sandbox` (`manusift_sandbox`) | `manusift_primitives` | `pydantic`, `httpx` + Python 3.12 stdlib ONLY | `manusift_core`, `manusift_runtime`, `manusift_mcp`, `mcp`, `fastapi`, `uvicorn`, all heavy libs (`MS002`, incl. `sympy`, `pint`, `lxml`), unsafe deserializers (`MS004`), all LLM SDKs (`MS006`), `print`/`sys.stdout.write` (`MS005`). | 18-registry polite-pool scholarly resolver & FAIR Signposting (`registries.py`), SSRF/allowlist/zip-bomb/pure-bytes-picklescan CAS fetcher (`fetcher.py`), 7-ecosystem publication-date time-travel env planner/builder & OCI/Apptainer/SBOM generator (`time_travel.py`), cross-OS `--network=none` sandbox runner + auto-smoke budget extrapolator (`runner.py`), and path-jailed RO-Crate 1.1 / IEEE 2791 BCO exporter (`exporter.py`). |
+| **Layer 3** | `apps/mcp-server` (`manusift_mcp` / `manusift-mcp`) | `manusift_primitives`, `manusift_runtime`, `manusift_sandbox` | `mcp`, `pydantic`, `httpx` + Python 3.12 stdlib ONLY | `manusift_core` (NEVER imported directly), all heavy libs (`MS002`, incl. `sympy`, `pint`, `lxml`), `fastapi`, `uvicorn`, all LLM SDKs (`MS006`), `print`/`sys.stdout.write` (`MS005`). | Thin MCP protocol shell (`stdio` default + optional `Streamable HTTP`), `<250ms` cold boot, `<45MB` RSS, **15/15 active composable tools** (exact 15-tool hard ceiling), **6 active `manusift://` Resource Templates**, dual-channel `content` + `structuredContent` + `ResourceLink` formatting, Fail-Closed Escalation envelope serialization. |
 
 ---
 
@@ -70,10 +74,10 @@ ManuSift v0.4 evolves directly from the proven systems-engineering foundations o
 | Path | v0.3.2 Role | v0.4 Disposition | Migration Status & Notes |
 | :--- | :--- | :--- | :--- |
 | `packages/manusift-primitives` | *(Did not exist; duplicated across core & backend)* | **Layer 0 (Active — Core Foundation)** | **Delivered.** Pure-stdlib single source of truth (`MS009`) for `path_utils`, `table_coords`, `stats_math`, `cas`, `coverage`, `escalation`, and `schemas`. |
-| `packages/manusift-core` | 59-detector forensic kernel (`51,431 LOC`, 79 files) | **Layer 1 (Active — Refactored Core Engine)** | **Delivered.** Lazy `__init__.py` & `api.py` (zero eager heavy imports), `ingest/` (`figure_mode="reproduction"` + `latex.py`), `extract/`, static `audit/` (`repo_auditor`, `workspace_scanner`), `verify/` (`table_diff`, `stat_verifier`, `xlsx_eval`, `pdf_security`), and `packs/bio/`. Legacy 36 forensic-only detectors were directly retired; `entry_points("manusift_core.detectors")` metadata discovery is preserved for optional future domain plugins. |
-| `packages/manusift-runtime` | *(Lived inside legacy `apps/backend/src/manusift_server`)* | **Layer 2 (Active — Runtime & Persistent IR)** | **Delivered.** SQLite WAL + FTS5 + JSON CAS IR (`ir_store`, `state_db`, zero `pickle`), stdout-immune loopback TCP (`127.0.0.1:0`) worker pool (`worker_manager`, `worker_entry`) with Win32 Job Object / POSIX process-group cleanup, CAS `log_compactor` (`<=4KB`), 14-class `failure_classifier`, and `RetryCircuitBreaker`. |
-| `apps/mcp-server` | *(Did not exist)* | **Layer 3 (Active — Primary v0.4 Entrypoint)** | **Delivered.** Native `mcp` SDK server (`manusift-mcp`) exposing all 12 MVP v1 tools (15-tool ceiling) and 5 canonical `manusift://` Resource Templates over `stdio` and Streamable HTTP (`<250ms` cold boot, zero heavy imports). |
-| `packages/manusift-sandbox` | *(Did not exist)* | **Phase 2 Execution & Time-Travel Package (Planned)** | Houses date-anchored lockfile builders (`uv --exclude-newer`, Posit P3M, `pixi`, `renv`, `elan`/`lake`, Guix/Nix) and `--network=none` sandbox backends (Linux Podman+gVisor, Windows WSL2, macOS Lima, Slurm+Apptainer). |
+| `packages/manusift-core` | 59-detector forensic kernel (`51,431 LOC`, 79 files) | **Layer 1 (Active — Refactored Core Engine)** | **Delivered (Phase 1 & 2).** Lazy `__init__.py` & `api.py` (zero eager heavy imports incl. `sympy`/`pint`/`lxml`), `ingest/` (`figure_mode="reproduction"`, arXiv `.tar.gz`/`.tex` `latex.py`, PMC/bioRxiv/eLife `jats.py`, bounded `sci_data.py`), `extract/`, static `audit/` (`repo_auditor`, `workspace_scanner`), `verify/` (`table_diff`, `stat_verifier`, `xlsx_eval`, `pdf_security`, `equation_verifier`, `formal_proof_verifier`, `curve_diff`), and `packs/bio/`. Legacy 36 forensic-only detectors were directly retired; `entry_points("manusift_core.detectors")` metadata discovery is preserved for optional future domain plugins. |
+| `packages/manusift-runtime` | *(Lived inside legacy `apps/backend/src/manusift_server`)* | **Layer 2a (Active — Runtime & Persistent IR)** | **Delivered (Phase 1 & 2).** SQLite WAL + FTS5 + JSON CAS IR (`ir_store`, `state_db` incl. `env_builds` & `registry_cache`, zero `pickle`), stdout-immune loopback TCP (`127.0.0.1:0`) worker pool (`worker_manager`, `worker_entry`) with Win32 Job Object / POSIX process-group cleanup, CAS `log_compactor` (`<=4KB`), 14-class `failure_classifier`, and `RetryCircuitBreaker`. |
+| `packages/manusift-sandbox` | *(Did not exist)* | **Layer 2b (Active — Sandbox, Time-Travel & Export)** | **Delivered (Phase 2).** Zero-heavy-import Layer 2b package housing the 18-registry polite-pool resolver & FAIR Signposting (`registries.py`), SSRF/allowlist/zip-bomb/pure-bytes-picklescan CAS fetcher (`fetcher.py`), 7-ecosystem date-anchored time-travel env planner/builder & OCI/Apptainer/SBOM generator (`time_travel.py`), cross-OS `--network=none` sandbox runner + auto-smoke budget extrapolator (`runner.py`), and path-jailed RO-Crate 1.1 / IEEE 2791 BCO exporter (`exporter.py`). |
+| `apps/mcp-server` | *(Did not exist)* | **Layer 3 (Active — Primary v0.4 Entrypoint)** | **Delivered (Phase 1 & 2).** Native `mcp` SDK server (`manusift-mcp`) exposing all **15/15 active tools** (exact 15-tool hard ceiling) and **6 active `manusift://` Resource Templates** over `stdio` and Streamable HTTP (`<250ms` cold boot, zero heavy imports, zero `manusift_core` imports). |
 | `apps/backend` | FastAPI control plane (`5,848 LOC`, 12 files, 22 HTTP routes, internal LLM loop) | **Retired & Deleted (v0.4.0)** | Directly deleted in v0.4.0 after migrating reusable primitives and runtime infrastructure (`cas`, `path_utils`, `stats_math`, `state_db`, `worker_manager`, `worker_entry`, `workspace_scanner`) into Layers 0–3. Legacy FastAPI routes and internal LLM/VLM loops (`MS006`) are permanently removed. |
 | `apps/desktop`, `contracts/`, `benchmarks/` | Tauri v2 + React 19 desktop forensic workbench (`~30,358 LOC`), OpenAPI Rust/TS codegen, forensic benchmarks | **Retired & Deleted (v0.4.0)** | Directly deleted in v0.4.0 to eliminate Rust/TS OpenAPI codegen drag and keep the workspace strictly focused on the deterministic MCP server. The proven Win32 Job Object (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) zero-orphan sidecar pattern from `sidecar.rs` was salvaged into `packages/manusift-runtime`. |
 
@@ -155,27 +159,27 @@ Key reliability guarantees:
 
 ---
 
-## 6. Two-Phase Network Isolation & Cross-OS Execution (Phase 2)
+## 6. Two-Phase Network Isolation & Cross-OS Execution (Phase 2 — Delivered)
 
-Running untrusted third-party research code safely requires strict separation of network-enabled setup from air-gapped execution:
+Running untrusted third-party research code safely requires strict separation of network-enabled setup from air-gapped execution, implemented in Layer 2b (`packages/manusift-sandbox`):
 
-1. **Phase A — Acquisition & Build (`artifacts_fetch`, `env_build`):** Network egress is routed through a domain-allowlisted proxy blocking RFC1918, link-local (`169.254.169.254`), and loopback SSRF targets. Archives pass zip-slip, symlink, max-file (`10,000`), decompression-ratio (`100:1`), and byte-budget guards; PyTorch `.pt`/`.pkl` artifacts undergo static `picklescan` inspection before sandbox mount.
-2. **Phase B — Air-Gapped Execution (`run_execute`):** Enforces **`--network=none`** by default with read-only CAS inputs, non-root UID, `--cap-drop=ALL`, `no-new-privileges`, seccomp-bpf filtering, hard CPU/RAM/VRAM/disk/wall/idle quotas, and deterministic environment flags (`PYTHONHASHSEED=0`, `CUBLAS_WORKSPACE_CONFIG=:4096:8`, `TZ=UTC`, `LC_ALL=C`).
+1. **Phase A — Acquisition & Build (`artifacts_fetch`, `env_build`):** Network egress validates HTTPS against a domain allowlist and blocks RFC1918, link-local (`169.254.169.254`), and loopback SSRF IP targets. Archives pass zip-slip, symlink, max-file (`10,000`), decompression-ratio (`100:1`), and byte-budget guards; PyTorch `.pt`/`.pkl` artifacts undergo **pure-bytes Python pickle protocol 0..5 opcode scanning** (`scan_pickle_bytes`, zero `import pickle`) before sandbox mount.
+2. **Phase B — Air-Gapped Execution (`run_execute`):** Enforces **`--network=none`** in `sandbox_only`/`dry_run_sandbox` modes with read-only CAS inputs, non-root UID, `--cap-drop=ALL`, `no-new-privileges`, hard CPU/RAM/VRAM/disk/wall quotas, automatic smoke-test budget extrapolation (`COMPUTE_BUDGET_EXCEEDED`), and deterministic environment flags (`PYTHONHASHSEED=0`, `CUBLAS_WORKSPACE_CONFIG=:4096:8`, `TZ=UTC`, `LC_ALL=C`). Native Windows execution of untrusted paper code is hard-blocked (`E_SANDBOX_WINDOWS_NATIVE_FORBIDDEN`).
 
 | Host OS | Control Plane & Core Ingest/Verify Workers | Untrusted Research Code Sandbox (`run_execute`) |
 | :--- | :--- | :--- |
-| **Linux** | Native Python 3.12 + cgroups v2 | Rootless Podman or Docker + **gVisor (`runsc`)** (or `bwrap`) + `--network=none` + NVIDIA Container Toolkit |
-| **Windows** | Native Python 3.12 + **Win32 Job Object (`KILL_ON_JOB_CLOSE`)** | **NEVER runs natively on Windows** — routed into **WSL2 Linux VM** with Rootless Podman/Docker + CUDA-on-WSL2 |
+| **Linux** | Native Python 3.12 + POSIX PGID / cgroups | Rootless Podman or Docker + **gVisor (`runsc`)** (or `bwrap`) + `--network=none` + NVIDIA Container Toolkit |
+| **Windows** | Native Python 3.12 + **Win32 Job Object (`KILL_ON_JOB_CLOSE`)** | **NEVER runs natively on Windows (`E_SANDBOX_WINDOWS_NATIVE_FORBIDDEN`)** — routed into **WSL2 Linux VM** with Rootless Podman/Docker + CUDA-on-WSL2 |
 | **macOS** | Native Python 3.12 | **Lima / Colima** lightweight Linux VM running OCI containers (stamps `arch_drift_warning` in `SandboxReceipt` when emulating `x86_64` or CPU-only) |
-| **HPC Cluster** | Local or remote Streamable HTTP control plane | **Slurm + Apptainer `.sif`** (`--containall --no-home --net --network=none --nv`) via SSH runner backend |
+| **HPC Cluster** | Local or remote Streamable HTTP control plane | **Apptainer `.sif`** (`--containall --no-home --net --network=none --nv`; Phase 3 adds remote **Slurm** SSH submission) |
 
 ---
 
 ## 7. Composable MCP Tool Surface Summary
 
-Layer 3 (`apps/mcp-server`) exposes **12 MVP v1 composable tools** in Phase 1 and scales to a hard **15-tool ceiling** (~2.6k total schema tokens) in Phase 2/3, with domain-specific adapters discovered lazily via `adapter_catalog`:
+Layer 3 (`apps/mcp-server`) exposes all **15/15 active composable tools** (exact **15-tool hard ceiling**, `<4.5k` schema tokens) and **6 active `manusift://` Resource Templates**, with domain-specific adapters discovered lazily via `adapter_catalog`:
 
-- **MVP v1 (12 Tools):** `paper_ingest`, `bundle_inspect`, `bundle_query`, `claims_extract`, `artifacts_resolve`, `env_plan`, `run_execute`, `job_inspect`, `job_cancel`, `verify_run`, `ledger_report`, `adapter_catalog`.
-- **Planned Phase 2/3 (+3 Tools -> 15-Tool Ceiling):** `artifacts_fetch`, `env_build`, `cas_export`.
+- **Phase 1 Spine (Tools #1–#12 — Active):** `paper_ingest`, `bundle_inspect`, `bundle_query`, `claims_extract`, `artifacts_resolve`, `env_plan`, `run_execute`, `job_inspect`, `job_cancel`, `verify_run`, `ledger_report`, `adapter_catalog`.
+- **Phase 2 Expansion (Tools #13–#15 — Active, 15-Tool Ceiling):** `artifacts_fetch`, `env_build`, `cas_export`.
 
-For complete tool schemas, `ToolAnnotations`, `manusift://` Resource Templates, the Fail-Closed Escalation Contract (`never_guessed: true`), and the 14-class failure taxonomy, see [`docs/MCP_CONTRACT.md`](MCP_CONTRACT.md).
+For complete tool schemas, `ToolAnnotations`, all 6 active `manusift://` Resource Templates, the Fail-Closed Escalation Contract (`never_guessed: true`), and the 14-class failure taxonomy, see [`docs/MCP_CONTRACT.md`](MCP_CONTRACT.md).

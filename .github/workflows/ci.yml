@@ -51,7 +51,7 @@ jobs:
       - name: Docs and ADR sync verification
         run: uv run --no-sync python scripts/lint/check_docs_sync.py
 
-      - name: Fresh-subprocess import isolation (manusift_primitives)
+      - name: Fresh-subprocess import isolation (L0 manusift_primitives)
         shell: bash
         run: |
           uv run --no-sync python - <<'PY'
@@ -78,6 +78,7 @@ jobs:
               m
               for m in (
                   "pydantic",
+                  "httpx",
                   "cv2",
                   "numpy",
                   "scipy",
@@ -91,11 +92,15 @@ jobs:
                   "torch",
                   "easyocr",
                   "imagehash",
+                  "sympy",
+                  "pint",
+                  "lxml",
                   "fastapi",
                   "uvicorn",
                   "mcp",
                   "manusift_core",
                   "manusift_runtime",
+                  "manusift_sandbox",
                   "manusift_mcp",
               )
               if m in sys.modules or any(k.startswith(f"{m}.") for k in sys.modules)
@@ -104,10 +109,10 @@ jobs:
           assert not explicitly_forbidden, (
               f"manusift_primitives loaded forbidden modules: {explicitly_forbidden}"
           )
-          print(f"OK: manusift_primitives stdlib-only isolation verified ({len(added)} modules added)")
+          print(f"OK: L0 manusift_primitives stdlib-only isolation verified ({len(added)} modules added)")
           PY
 
-      - name: Fresh-subprocess import isolation (manusift_core)
+      - name: Fresh-subprocess import isolation (L1 manusift_core)
         shell: bash
         run: |
           uv run --no-sync python - <<'PY'
@@ -130,10 +135,14 @@ jobs:
               "numpy",
               "PIL",
               "imagehash",
+              "sympy",
+              "pint",
+              "lxml",
               "mcp",
               "fastapi",
               "uvicorn",
               "manusift_runtime",
+              "manusift_sandbox",
               "manusift_mcp",
           )
           loaded = sorted(
@@ -142,10 +151,10 @@ jobs:
               if m in sys.modules or any(k.startswith(f"{m}.") for k in sys.modules)
           )
           assert not loaded, f"manusift_core eagerly loaded forbidden modules: {loaded}"
-          print("OK: manusift_core lazy-import isolation verified (zero heavy/framework eager imports)")
+          print("OK: L1 manusift_core lazy-import isolation verified (zero heavy/framework eager imports)")
           PY
 
-      - name: Fresh-subprocess import isolation (manusift_runtime)
+      - name: Fresh-subprocess import isolation (L2a manusift_runtime)
         shell: bash
         run: |
           uv run --no-sync python - <<'PY'
@@ -155,6 +164,9 @@ jobs:
 
           forbidden = (
               "manusift_core",
+              "manusift_sandbox",
+              "manusift_mcp",
+              "mcp",
               "cv2",
               "scipy",
               "skimage",
@@ -168,11 +180,15 @@ jobs:
               "numpy",
               "PIL",
               "imagehash",
+              "sympy",
+              "pint",
+              "lxml",
               "fastapi",
               "uvicorn",
               "pickle",
               "cPickle",
               "_pickle",
+              "shelve",
           )
           loaded = sorted(
               m
@@ -180,10 +196,64 @@ jobs:
               if m in sys.modules or any(k.startswith(f"{m}.") for k in sys.modules)
           )
           assert not loaded, f"manusift_runtime eagerly loaded forbidden modules: {loaded}"
-          print("OK: manusift_runtime isolation verified (zero manusift_core / heavy / pickle imports)")
+          assert "manusift_runtime.worker_entry" not in sys.modules, (
+              "manusift_runtime eagerly loaded worker_entry"
+          )
+          print(
+              "OK: L2a manusift_runtime isolation verified "
+              "(zero manusift_core / manusift_sandbox / heavy / pickle imports)"
+          )
           PY
 
-      - name: Fresh-subprocess import isolation and cold-boot check (manusift_mcp)
+      - name: Fresh-subprocess import isolation (L2b manusift_sandbox)
+        shell: bash
+        run: |
+          uv run --no-sync python - <<'PY'
+          import sys
+
+          import manusift_sandbox  # noqa: F401
+
+          forbidden = (
+              "manusift_core",
+              "manusift_runtime",
+              "manusift_mcp",
+              "mcp",
+              "cv2",
+              "scipy",
+              "skimage",
+              "pymupdf",
+              "fitz",
+              "openpyxl",
+              "pdfplumber",
+              "pikepdf",
+              "torch",
+              "easyocr",
+              "numpy",
+              "PIL",
+              "imagehash",
+              "sympy",
+              "pint",
+              "lxml",
+              "fastapi",
+              "uvicorn",
+              "pickle",
+              "cPickle",
+              "_pickle",
+              "shelve",
+          )
+          loaded = sorted(
+              m
+              for m in forbidden
+              if m in sys.modules or any(k.startswith(f"{m}.") for k in sys.modules)
+          )
+          assert not loaded, f"manusift_sandbox eagerly loaded forbidden modules: {loaded}"
+          print(
+              "OK: L2b manusift_sandbox isolation verified "
+              "(zero manusift_core / manusift_runtime / mcp / heavy / pickle imports)"
+          )
+          PY
+
+      - name: Fresh-subprocess import isolation and cold-boot check (L3 manusift_mcp)
         shell: bash
         run: |
           uv run --no-sync python - <<'PY'
@@ -209,11 +279,15 @@ jobs:
               "numpy",
               "PIL",
               "imagehash",
+              "sympy",
+              "pint",
+              "lxml",
               "fastapi",
               "uvicorn",
               "pickle",
               "cPickle",
               "_pickle",
+              "shelve",
           )
           loaded = sorted(
               m
@@ -221,8 +295,11 @@ jobs:
               if m in sys.modules or any(k.startswith(f"{m}.") for k in sys.modules)
           )
           assert not loaded, f"manusift_mcp eagerly loaded forbidden modules: {loaded}"
+          assert "manusift_runtime.worker_entry" not in sys.modules, (
+              "manusift_mcp eagerly loaded worker_entry"
+          )
           print(
-              f"OK: manusift_mcp isolation verified; cold-boot import = {boot_ms:.1f} ms "
+              f"OK: L3 manusift_mcp isolation verified; cold-boot import = {boot_ms:.1f} ms "
               "(local target < 250 ms, CI ceiling < 1000 ms)"
           )
           if boot_ms >= 250.0:

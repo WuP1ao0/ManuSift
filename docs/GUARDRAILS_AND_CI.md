@@ -9,10 +9,10 @@
 | Rule ID | Name | Primary Enforcement Scope | Historical Postmortem / Empirical Origin | Escape Hatch? |
 | :---: | :--- | :--- | :--- | :--- |
 | **`MS001`** | Path Safety | All `packages/` & `apps/` except `manusift_primitives/path_utils.py` | Commit `36b2daa`: `Path("")` -> `Path(".")` -> `PermissionError: [Errno 13] Permission denied: '.'` on `ExtractedImage(image_path=None)` | `# manusift: allow-exists: <reason>` (only for verified safe non-empty paths) |
-| **`MS002`** | Zero Heavy Imports & Stdlib Purity | L0 `manusift-primitives`, L1 `manusift_core/__init__.py`, L2 control plane, L3 `apps/mcp-server` | `engine.py:28` eager `runtime_cache` -> `cv2`/`numpy` import tax; `<250ms` MCP boot & `<45MB` RSS requirement | None (only `worker_entry.py` in L2 may import `manusift_core`) |
-| **`MS003`** | Strict Acyclic Layer DAG | All `packages/*/src` and `apps/*/src` | Prevents circular coupling and protocol/compute entanglement | None |
+| **`MS002`** | Zero Heavy Imports & Stdlib Purity | L0 `manusift-primitives`, L1 `manusift_core/__init__.py`, L2a `manusift-runtime` control plane, L2b `manusift-sandbox`, L3 `apps/mcp-server` | `engine.py:28` eager `runtime_cache` -> `cv2`/`numpy` import tax; `<250ms` MCP boot & `<45MB` RSS requirement | None (only `worker_entry.py` in L2a may import `manusift_core`) |
+| **`MS003`** | Strict Acyclic Layer DAG | All `packages/*/src` and `apps/*/src` | Prevents circular coupling and protocol/compute entanglement across all 5 workspace members (`L0`/`L1`/`L2a`/`L2b`/`L3`) | None |
 | **`MS004`** | Unsafe Deserialization Ban | All `packages/` & `apps/` | Legacy `parsed_doc.pkl` arbitrary-code-execution risk on untrusted manuscripts + brittle schema coupling | None (hard security ban) |
-| **`MS005`** | MCP `stdio` Framing Safety | `apps/mcp-server/src` & `packages/manusift-runtime/src` | Stray C/Python stdout bytes corrupt JSON-RPC framing over `stdio` | `# manusift: allow-stdout` ONLY on runtime CLI entrypoints (`cli.py`, `__main__.py`); **NEVER** in `apps/mcp-server/src` |
+| **`MS005`** | MCP `stdio` Framing Safety | `apps/mcp-server/src`, `packages/manusift-runtime/src`, `packages/manusift-sandbox/src` | Stray C/Python stdout bytes corrupt JSON-RPC framing over `stdio` | `# manusift: allow-stdout` ONLY on runtime CLI entrypoints (`cli.py`, `__main__.py`); **NEVER** in `apps/mcp-server/src` or `packages/manusift-sandbox/src` |
 | **`MS006`** | Zero Hidden LLM Ban | All `packages/` & `apps/` | JetBrains *The Complexity Trap* (`arXiv:2508.21433`: `+13%–15%` trajectory elongation & `+7.2%` non-cacheable overhead) + legacy `apps/backend` internal LLM loop | None (hard architectural ban) |
 | **`MS007`** | Deterministic Filesystem Traversal | All `packages/*/src` and `apps/*/src` | Commit `3cd78cc` (`image_dup` nondeterministic `set` iteration) & commit `e16c108` (unordered completion drift) | None (wrap directly in `sorted(...)`) |
 | **`MS008`** | Cross-Platform UTF-8 & PyMuPDF Hygiene | All `packages/*/src` and `apps/*/src` | Commit `69cba7e` (Windows vs. Ubuntu CI path/encoding drift) & `figure_table_ocr.py:30` / `figure_stat_text.py:65` `find_spec("fitz")` mismatch | None |
@@ -32,19 +32,20 @@
 
 ### `MS002` — Zero Heavy Imports & Stdlib Purity
 - **Postmortem (`engine.py:28` & Control-Plane Isolation):** In v0.3.2, `manusift_core/__init__.py` imported `engine.py`, which eagerly imported `runtime_cache.py` at line 28, pulling `cv2` and `numpy` on every lightweight import. For an MCP `stdio` server launched per harness session, eager heavy imports blow past the `<250ms` cold-boot and `<45MB` RSS budgets and expose the host session to native C-extension segfaults.
-- **Forbidden Heavy Module Set:** `cv2`, `scipy`, `skimage`, `pymupdf`, `fitz`, `openpyxl`, `pdfplumber`, `pikepdf`, `torch`, `easyocr`, `numpy`, `PIL`, `imagehash`, `fastapi`, `uvicorn`.
+- **Forbidden Heavy Module Set:** `cv2`, `scipy`, `skimage`, `pymupdf`, `fitz`, `openpyxl`, `pdfplumber`, `pikepdf`, `torch`, `easyocr`, `numpy`, `PIL`, `imagehash`, `sympy`, `pint`, `lxml`, `fastapi`, `uvicorn`.
 - **Automated AST Check:**
   1. `packages/manusift-primitives/src/` MUST import **Python 3.12 stdlib ONLY** (0 third-party imports, 0 workspace imports).
-  2. `packages/manusift-runtime/src/` (all modules **except** `worker_entry.py`) and `apps/mcp-server/src/` MUST have **ZERO** imports of `manusift_core` and **ZERO** imports from the Forbidden Heavy Module Set.
-  3. `packages/manusift-core/src/manusift_core/__init__.py` MUST have **ZERO** top-level eager imports from the Forbidden Heavy Module Set (heavy libraries must be imported lazily inside executing worker functions/submodules).
+  2. `packages/manusift-runtime/src/` (all modules **except** `worker_entry.py`), `packages/manusift-sandbox/src/`, and `apps/mcp-server/src/` MUST have **ZERO** imports of `manusift_core` and **ZERO** imports from the Forbidden Heavy Module Set.
+  3. `packages/manusift-core/src/manusift_core/__init__.py` MUST have **ZERO** top-level eager imports from the Forbidden Heavy Module Set (heavy libraries — including `sympy`, `pint`, and `lxml` — must be imported lazily inside executing worker functions/submodules).
 
 ### `MS003` — Strict Acyclic Layer DAG
-- **Rationale:** Prevents upward dependency leaks, protocol-to-compute coupling, and circular workspace imports across the 4 layers defined in [`ADR-0002`](adr/0002-layered-package-dag-and-zero-heavy-control-plane.md).
+- **Rationale:** Prevents upward dependency leaks, protocol-to-compute coupling, and circular workspace imports across the 5 workspace members and 4 layers defined in [`ADR-0002`](adr/0002-layered-package-dag-and-zero-heavy-control-plane.md).
 - **Automated AST Check:** Enforces exact directed workspace import edges:
   - `manusift_primitives` -> `{}`
-  - `manusift_core` -> `{manusift_primitives}` (and NEVER `mcp`, `fastapi`, `uvicorn`, `manusift_runtime`, `manusift_mcp`)
-  - `manusift_runtime` -> `{manusift_primitives}` (EXCEPT `worker_entry.py` -> `{manusift_primitives, manusift_core}`)
-  - `manusift_mcp` (`apps/mcp-server`) -> `{manusift_primitives, manusift_runtime}` (NEVER `manusift_core`)
+  - `manusift_core` -> `{manusift_primitives}` (and NEVER `mcp`, `fastapi`, `uvicorn`, `manusift_runtime`, `manusift_sandbox`, `manusift_mcp`)
+  - `manusift_runtime` -> `{manusift_primitives}` (EXCEPT `worker_entry.py` -> `{manusift_primitives, manusift_core}`; NEVER `manusift_sandbox`, `manusift_mcp`)
+  - `manusift_sandbox` -> `{manusift_primitives}` (and NEVER `manusift_core`, `manusift_runtime`, `manusift_mcp`, `mcp`, `fastapi`, `uvicorn`)
+  - `manusift_mcp` (`apps/mcp-server`) -> `{manusift_primitives, manusift_runtime, manusift_sandbox}` (NEVER `manusift_core`)
 
 ### `MS004` — Unsafe Deserialization Ban
 - **Postmortem (`parsed_doc.pkl`):** v0.3.2 persisted `ParsedDoc` to `cas/docs/{doc_hash}/parsed_doc.pkl` via Python `pickle`. Loading untrusted or tampered cache/bundle files executes arbitrary Python bytecode and breaks silently across Python/dataclass version upgrades ([`ADR-0003`](adr/0003-retire-pickle-ir-for-sqlite-fts-json-cas.md)).
@@ -55,8 +56,8 @@
 
 ### `MS005` — MCP `stdio` Framing Safety
 - **Postmortem (JSON-RPC Stream Corruption):** Over MCP `stdio` transport, any stray byte written to `stdout` (`print(...)`, `sys.stdout.write(...)`, C library debug banners) immediately corrupts JSON-RPC framing and terminates the client connection.
-- **Automated AST Check:** Bans `print(...)` and `sys.stdout.write(...)` in `apps/mcp-server/src` and `packages/manusift-runtime/src`.
-- **Allowed Escape Hatch:** `# manusift: allow-stdout` is permitted **ONLY** on explicit runtime CLI entrypoint files (`cli.py`, `__main__.py`) and is **NEVER** permitted anywhere inside `apps/mcp-server/src`. Use `logging` configured to `sys.stderr` or loopback TCP event channels instead.
+- **Automated AST Check:** Bans `print(...)` and `sys.stdout.write(...)` in `apps/mcp-server/src`, `packages/manusift-runtime/src`, and `packages/manusift-sandbox/src`.
+- **Allowed Escape Hatch:** `# manusift: allow-stdout` is permitted **ONLY** on explicit runtime CLI entrypoint files (`cli.py`, `__main__.py`) and is **NEVER** permitted anywhere inside `apps/mcp-server/src` or `packages/manusift-sandbox/src`. Use `logging` configured to `sys.stderr` or loopback TCP event channels instead.
 
 ### `MS006` — Zero Hidden LLM Ban
 - **Postmortem (JetBrains `arXiv:2508.21433` & Legacy `apps/backend` LLM Loop):** Empirical evaluation on SWE-agent/OpenHands proved that nesting a hidden LLM for observation summarization lengthens trajectories by **+13%–15%** (masking crisp failure signals) and adds **+7.2%** non-cacheable cost while invalidating the outer harness's prompt KV cache. Legacy v0.3.2 `apps/backend` embedded an internal OpenAI chat loop (`_run_llm_stream`) and VLM judge (`vlm_verifier.py`), which is architecturally incompatible with v0.4 ([`ADR-0004`](adr/0004-zero-hidden-llm-and-fail-closed-escalation.md)).
@@ -102,7 +103,7 @@ All pull requests and pushes to `feat/repro-mcp-v0.4` / `main` run `.github/work
 | **1. Ruff Static Lint & Format** | `uv run --no-sync ruff check .` & `uv run --no-sync ruff format --check .` | Python 3.12 syntax, import sorting, dead code, 100-char line length, Markdown code-block formatting. |
 | **2. Architecture AST Linter (`MS001`–`MS010`)** | `uv run --no-sync python scripts/lint/check_architecture.py` | All 10 architectural invariants across every `packages/` and `apps/` source file. |
 | **3. Docs, ADR & Lockfile Sync** | `uv run --no-sync python scripts/lint/check_docs_sync.py` & `uv lock --check` | Verifies workspace members (`pyproject.toml`), layer documentation (`docs/ARCHITECTURE.md`), ADR index (`docs/adr/README.md`), and `uv.lock` remain synchronized. |
-| **4. Fresh-Subprocess Layer Isolation (L0–L3)** | Fresh Python subprocess importing `manusift_primitives`, `manusift_core` + `manusift_core.api`, `manusift_runtime`, and `manusift_mcp` | Asserts L0 stdlib-only purity, L1 zero eager heavy/framework imports, L2/L3 zero `manusift_core`/heavy/`pickle` imports, `<250ms` local cold-boot target (`<1000ms` CI ceiling), and `<45MB` RSS. |
+| **4. Fresh-Subprocess Layer Isolation (L0, L1, L2a, L2b, L3)** | Fresh Python subprocess importing `manusift_primitives`, `manusift_core` + `manusift_core.api`, `manusift_runtime`, `manusift_sandbox`, and `manusift_mcp` | Asserts L0 stdlib-only purity, L1 zero eager heavy/framework imports (incl. `sympy`, `pint`, `lxml`), L2a/L2b/L3 zero `manusift_core`/heavy/`pickle` imports & L2a/L2b sibling isolation, `<250ms` local cold-boot target (`<1000ms` CI ceiling), and `<45MB` RSS. |
 | **5. Automated Test Suite** | `uv run --no-sync pytest -v` | Unit, AST guardrail, path-safety, worker-IPC fault-injection, live MCP `stdio` JSON-RPC framing smoke, and E2E workflow tests — 100% offline using synthetic fixtures (zero network calls, zero dependency on gitignored PDFs). |
 
 ---
@@ -112,5 +113,5 @@ All pull requests and pushes to `feat/repro-mcp-v0.4` / `main` run `.github/work
 1. **Zero Escape Hatches for Hard Security/Architecture Bans:** `MS002` (heavy imports), `MS003` (layer DAG), `MS004` (unsafe deserialization), `MS006` (hidden LLMs), `MS007` (sorted traversal), `MS008` (UTF-8 / `pymupdf`), and `MS009` (single-source primitives) allow **no inline suppression comments**.
 2. **Scoped Escape Hatches:**
    - `MS001`: `# manusift: allow-exists: <explicit justification>` only when checking known validated output/lock paths where `existing_file_path` semantics do not apply.
-   - `MS005`: `# manusift: allow-stdout` ONLY in runtime CLI entrypoint modules (`cli.py` / `__main__.py`), **never** inside `apps/mcp-server/src`.
+   - `MS005`: `# manusift: allow-stdout` ONLY in runtime CLI entrypoint modules (`cli.py` / `__main__.py`), **never** inside `apps/mcp-server/src` or `packages/manusift-sandbox/src`.
 3. **Zero Active Legacy Waivers (v0.4.0):** Legacy `apps/backend` and the monolithic v0.3.2 god-files (`xlsx_formula_forensics.py`, `stat_consistency.py`, `agent_primitives.py`) were directly retired in v0.4.0. Any temporary waiver required by a future migration MUST be explicitly enumerated in `scripts/lint/check_architecture.py` (never hidden via wildcard disables) and burned down as tracked in [`docs/PROGRESS.md`](PROGRESS.md).

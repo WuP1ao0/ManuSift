@@ -2,7 +2,7 @@
 
 > **Protocol Target:** Model Context Protocol (MCP `2025-11-25` through `2026-07-28`)  
 > **Transports:** `stdio` (default local harness mode) · `Streamable HTTP` (shared workstation / remote GPU mode)  
-> **Hard Ceilings:** **12 MVP v1 tools** -> **15-tool hard ceiling** (~2.6k total schema tokens) · `content <= 400 tokens` · `structuredContent <= 4 KB` default cap · `never_guessed: true`
+> **Hard Ceilings:** **15/15 active tools** (12 Phase 1 + 3 Phase 2 = exact **15-tool hard ceiling**, `<4.5k` schema tokens) · **6 active `manusift://` Resource Templates** · `content <= 400 tokens` · `structuredContent <= 4 KB` default cap · `never_guessed: true`
 
 ---
 
@@ -19,34 +19,34 @@ Poorly designed MCP servers trigger the "150k-token MCP paradox" by exposing doz
 
 ---
 
-## 2. Core MCP Tool Surface (12 MVP v1 + 3 Planned = 15-Tool Hard Ceiling)
+## 2. Core MCP Tool Surface (15/15 Active — Exact 15-Tool Hard Ceiling)
 
 Domain diversity (CS/ML, Math/Formal Proofs, Physics/Chem/Materials, Biomedicine/Clinical/Wet-Lab, Economics/Social Sciences, Engineering/EDA/Robotics, and optional external plugins via `entry_points("manusift_core.detectors")`) lives behind pluggable adapters discovered on demand via `adapter_catalog` — never by adding new top-level MCP tools beyond the 15-tool ceiling.
 
-### 2.1 MVP v1 Composable Tools (12 Tools — Phase 1 Spine)
+### 2.1 Phase 1 Spine (Tools #1–#12 — Active)
 
 | # | Tool Name | Stage | Sync / Async | MCP `ToolAnnotations` (`RO` / `Idem` / `OpenWorld` / `Destr`) | Key Inputs | Key `structuredContent` Outputs & `ResourceLink`s |
 | :-: | :--- | :--- | :--- | :---: | :--- | :--- |
-| 1 | **`paper_ingest`** | Ingest | Optional Async | `false` / `true` / `false` (`opt` Ph2) / `false` | Local PDF/LaTeX/folder `path` + optional `companion_paths`, `figure_mode` (`fast` \| `reproduction`), `check_prompt_injection`, `force_reparse`; Phase 2 adds DOI/arXiv `.tar.gz` & PMC JATS XML | `bundle_id`, `doc_hash`, `parser_tier`, `security_preflight` (mandatory `pdf_hidden_prompt_injection` result), `structure_counts`, `truncation_flags`, `manusift://bundle/{bundle_id}/outline` |
+| 1 | **`paper_ingest`** | Ingest | Optional Async | `false` / `true` / `false` / `false` | Local PDF / arXiv `.tar.gz`/`.tex` LaTeX / folder `path`, optional `jats_path` (PMC/bioRxiv/eLife JATS XML), `companion_paths`, `figure_mode` (`fast` \| `reproduction`), `check_prompt_injection`, `force_reparse` | `bundle_id`, `doc_hash`, `parser_tier`, `security_preflight` (mandatory `pdf_hidden_prompt_injection` result), `structure_counts`, `truncation_flags`, `manusift://bundle/{bundle_id}/outline` |
 | 2 | **`bundle_inspect`** | Ingest | Sync `<20ms` | `true` / `true` / `false` / `false` | `bundle_id` | Zero-reparse (`parse_calls=0`) bibliographic metadata, section outline, table/figure/equation inventories, extracted artifact/DAS/RRID links, honest coverage & truncation flags |
-| 3 | **`bundle_query`** | Ingest | Sync / Fast Worker | `true` / `true` / `false` / `false` | `bundle_id`, `mode` (`fts` \| `regex` \| `table_slice` \| `equation_ast` \| `page_render` \| `panel_crop` \| `curve_series`), query/coordinates, `offset`, `limit`, `col_filter` | Zero-reparse search snippets with `SourceAnchor`, paginated table slice (`<=50` rows inline, `ResourceLink` to `manusift://bundle/{bundle_id}/table/{table_id}`), equation AST, or CAS `ResourceLink` (`manusift://cas/{sha256}`) to rendered PNG / panel crops / digitized curve series |
+| 3 | **`bundle_query`** | Ingest | Sync / Fast Worker | `true` / `true` / `false` / `false` | `bundle_id`, `mode` (`fts` \| `regex` \| `table_slice` \| `equation_ast` \| `page_render` \| `panel_crop` \| `curve_series` \| `sci_data`), query/coordinates, `offset`, `limit`, `col_filter`, `file_path`, `key` | Zero-reparse search snippets with `SourceAnchor`, paginated table slice (`<=50` rows inline, `ResourceLink` to `manusift://bundle/{bundle_id}/table/{table_id}`), equation AST, bounded scientific data preview (`.csv.gz`/`.npy`/`.npz`/`.mat`/`.parquet`/`.h5`), or CAS `ResourceLink` (`manusift://cas/{sha256}`) to rendered PNG / panel crops / digitized curve series |
 | 4 | **`claims_extract`** | IR | Sync / Fast Worker | `true` / `true` / `false` / `false` | `bundle_id`, optional target filters (`table_ids`, `claim_types`) | `graph_id`, `claim_counts_by_type`, top `TargetTableCell`s (with `reported_decimals` for half-ULP bounds), `EquationNode`s, `FigureSeriesNode`s, `StatTestNode`s, CAS `ResourceLink` (`manusift://cas/{sha256}`) |
-| 5 | **`artifacts_resolve`** | Resolve | Sync / Bounded Async | `true` / `true` / `true` / `false` | `bundle_id` or explicit `urls_or_ids[]` (GitHub/GitLab/HF/Zenodo/Dataverse/OSF/Dryad/Figshare/DOI/SWHID/GEO/PDB/ICPSR/RRID), optional `verify_links`, `timeout_s` | `manifest_id`, `resolved[]` (canonical URL, registry, kind, optional HEAD status), `missing[]`, `restricted_gates[]` (`dua_nda_restricted` / `request_only` -> `BlockerCertificate` inputs) |
-| 6 | **`env_plan`** | Audit / Env | Sync `<500ms` | `true` / `true` / `false` / `false` | `repo_path`, optional `bundle_id`, `paper_params`, `include_workspace_scan` | **MVP v1:** Static `repo_audit` (AST import dependency union, hardcoded path/`setwd()` scanner, `.ipynb` out-of-order/hidden-state check, CLI/config index, paper-vs-code `SpecVsCodeDiff`) + host hardware/CUDA/compiler capability probe. **Phase 2:** Publication-date time-travel lockfile plan (`uv --exclude-newer`, Posit P3M, `pixi`, `renv`, `elan`/`lake`, Guix/Nix). |
-| 7 | **`run_execute`** | Exec | **Async** (Task + `job_id`) | `false` / `false` / `false` / `false` | `command[]`, optional `cwd`, `bundle_id`, `spec_id`, `profile` (`quick_smoke` \| `standard_repro` \| `formal_proof` \| `heavy_gpu_offload`), `param_overrides`, `decision_log_id`, `timeout_s`, `env_digest`, `code_hash`, `dry_run`, `background` | **MVP v1:** Managed isolated execution with stdout-immune IPC, wall-clock timeout watchdog, CAS log compaction (`<=4KB`), 14-class failure diagnosis, and `repeat_count >= 2` circuit breaker. **Phase 2:** `--network=none` sandboxing (Linux Podman+gVisor, Windows WSL2, macOS Lima, Slurm+Apptainer). Returns `run_id`, `job_id`, `sandbox_receipt`, and `manusift://run/{run_id}/logs/combined` + CAS `ResourceLink`s. |
+| 5 | **`artifacts_resolve`** | Resolve | Sync / Bounded Async | `true` / `true` / `true` / `false` | `bundle_id` or explicit `urls_or_ids[]` across 18 registries (GitHub/GitLab/HF/Zenodo/Dataverse/OSF/Dryad/Figshare/DOI/SWHID/GEO/PDB/ICPSR/RRID/etc.), optional `verify_links`, `timeout_s` | `manifest_id`, `resolved[]` (canonical URL, registry, kind, FAIR Signposting links, cached polite-pool status), `missing[]`, `restricted_gates[]` (`dua_nda_restricted` / `request_only` -> `E_POLICY_NDA_REQUIRED` `BlockerCertificate`) |
+| 6 | **`env_plan`** | Audit / Env | Sync `<500ms` | `true` / `true` / `false` / `false` | `repo_path`, optional `bundle_id`, `paper_params`, `include_workspace_scan`, `include_time_travel`, `pub_date`, `repo_commit_date` | Static `repo_audit` (AST import dependency union, hardcoded path/`setwd()` scanner, `.ipynb` out-of-order/hidden-state check, CLI/config index, paper-vs-code `SpecVsCodeDiff`), host hardware/CUDA & cross-OS sandbox capability probe, 7-ecosystem publication-date `time_travel_policy`, and auto-smoke planner. |
+| 7 | **`run_execute`** | Exec | **Async** (Task + `job_id`) | `false` / `false` / `false` / `false` | `command[]`, optional `cwd`, `bundle_id`, `spec_id`, `profile` (`quick_smoke` \| `standard_repro` \| `formal_proof` \| `heavy_gpu_offload`), `param_overrides`, `decision_log_id`, `timeout_s`, `env_digest`, `code_hash`, `dry_run`, `background`, `sandbox_mode` (`trusted_local` \| `sandbox_only` \| `dry_run_sandbox`), `sandbox_backend`, `image_ref`, `smoke_units`, `full_units`, `max_wall_s` | Managed or cross-OS `--network=none` sandbox execution (Podman+gVisor, WSL2, Lima, Apptainer; native Windows hard-blocked with `E_SANDBOX_WINDOWS_NATIVE_FORBIDDEN`), stdout-immune IPC, wall-clock watchdog, auto-smoke compute budget extrapolator (`COMPUTE_BUDGET_EXCEEDED`), CAS log compaction (`<=4KB`), 14-class failure diagnosis, and `repeat_count >= 2` circuit breaker. Returns `run_id`, `job_id`, `sandbox_receipt`, and `manusift://run/{run_id}/logs/combined` + CAS `ResourceLink`s. |
 | 8 | **`job_inspect`** | Ops | Sync / Bounded Wait (`<=wait_ms`) | `true` / `true` / `false` / `false` | `job_id`, `stream` (`combined` \| `stdout` \| `stderr`), `cursor`, `tail_lines`, `wait_ms` | `job_status`, `progress_pct`, `wall_ms`, `exit_code`, **14-class deterministic `error_diagnosis` & retry-loop circuit breaker** (`repeat_count >= 2`), cursor-paginated `log_slice`, CAS & stream `ResourceLink`s |
 | 9 | **`job_cancel`** | Ops | Sync | `false` / `true` / `false` / `true` | `job_id`, optional `reason` | Cleanly terminates entire process tree (Win32 Job Object `KILL_ON_JOB_CLOSE` / POSIX process-group kill / Phase 3 Slurm `scancel`), captures partial receipts, updates durable job state |
-| 10 | **`verify_run`** | Verify | Sync / Async | `false` / `true` / `false` / `false` | `adapter`, optional `bundle_id`, `run_id`, `claim_id`, `params`, `decision_log_id` | Dispatches pluggable deterministic verifiers and appends `VerificationRecord`s to `VerificationLedger`. **MVP v1 adapters:** `stat_recompute` (pure-stdlib `<1ms`: `t`/`F`/`chi2`/`z`/`r`/OR/HR/CI/GRIM/GRIMMER/DEBIT/`k_over_n`), `log_diagnose` (CAS compaction + 14-class failure diagnosis), `table_numeric_diff` (key-aligned half-ULP & tolerance diff), `xlsx_eval`, `bio_reagents`, `pdf_security`, `doc_stats`. **Phase 2:** `equation_symbolic_dim` (SymPy+Pint), `formal_proof_check` (Lean 4/Coq/Isabelle), `curve_visual_diff` (DTW/RMSE/SSIM). **Phase 3:** `wetlab_protocol_lint`. |
-| 11 | **`ledger_report`** | Report | Sync `<50ms` | `true` / `true` / `false` / `false` | `bundle_id`, optional `format` (`summary` \| `full_links`) | Deterministically computes achieved **L0–L5 coverage level**, objective epistemic ceiling $L_{\max}(P)$, **`BlockerCertificate`** for unreachable levels, **ACM v1.1 badges**, gap attribution (`author_artifact` \| `environment` \| `policy_gate` \| `compute_budget`), recorded `decision_log_id` overrides, and immutable `manusift://ledger/{ledger_id}/report` + CAS receipt `ResourceLink`s |
-| 12 | **`adapter_catalog`** | Meta | Sync `<5ms` | `true` / `true` / `false` / `false` | Optional `kind` (`resolver` \| `env_builder` \| `runner` \| `verifier` \| `forensic_detector`), optional `adapter_id` | Compact index of registered domain adapters (including optional `entry_points("manusift_core.detectors")` plugins) OR full JSON Schema & capability spec for one requested adapter without upfront tool-schema bloat |
+| 10 | **`verify_run`** | Verify | Sync / Async | `false` / `true` / `false` / `false` | `adapter`, optional `bundle_id`, `run_id`, `claim_id`, `params`, `decision_log_id` | Dispatches pluggable deterministic verifiers and appends `VerificationRecord`s to `VerificationLedger`. **Active Phase 1 & 2 adapters:** `stat_recompute` (pure-stdlib `<1ms`: `t`/`F`/`chi2`/`z`/`r`/OR/HR/CI/GRIM/GRIMMER/DEBIT/`k_over_n`), `log_diagnose`, `table_numeric_diff`, `xlsx_eval`, `bio_reagents`, `pdf_security`, `doc_stats`, **`equation_symbolic_dim`** (lazy SymPy + Pint + Schwarz-Zippel), **`formal_proof_check`** (Lean 4/Coq/Isabelle static `sorry`/axiom audit + optional kernel), and **`curve_visual_diff`** (DTW/RMSE/Fréchet/PDF-vector calibration/SSIM+pHash heatmap). **Phase 3:** `wetlab_protocol_lint`. |
+| 11 | **`ledger_report`** | Report | Sync `<50ms` | `true` / `true` / `false` / `false` | `bundle_id`, optional `format` (`summary` \| `full_links`) | Deterministically computes achieved **L0–L5 coverage level**, objective epistemic ceiling $L_{\max}(P)$, **`BlockerCertificate`** for unreachable levels, **ACM v1.1 badges**, gap attribution (`author_artifact` \| `environment` \| `policy_gate` \| `compute_budget`), recorded `decision_log_id` overrides, and immutable `manusift://ledger/{ledger_id}/report` + `manusift://ledger/{ledger_id}/rocrate` + CAS receipt `ResourceLink`s |
+| 12 | **`adapter_catalog`** | Meta | Sync `<5ms` | `true` / `true` / `false` / `false` | Optional `kind` (`resolver` \| `env_builder` \| `runner` \| `verifier` \| `exporter` \| `forensic_detector`), optional `adapter_id` | Compact index of registered domain adapters (including optional `entry_points("manusift_core.detectors")` plugins) OR full JSON Schema & capability spec for one requested adapter without upfront tool-schema bloat |
 
-### 2.2 Planned Phase 2/3 Expansion (+3 Tools -> Exact 15-Tool Hard Ceiling)
+### 2.2 Phase 2 Expansion (Tools #13–#15 — Active, Exact 15-Tool Hard Ceiling)
 
-| # | Tool Name | Target Phase | Sync / Async | MCP `ToolAnnotations` (`RO` / `Idem` / `OpenWorld` / `Destr`) | Key Inputs | Key `structuredContent` Outputs & `ResourceLink`s |
+| # | Tool Name | Phase | Sync / Async | MCP `ToolAnnotations` (`RO` / `Idem` / `OpenWorld` / `Destr`) | Key Inputs | Key `structuredContent` Outputs & `ResourceLink`s |
 | :-: | :--- | :---: | :--- | :---: | :--- | :--- |
-| 13 | **`artifacts_fetch`** | Phase 2 | **Async** (Task + `job_id`) | `false` / `true` / `true` / `false` | `manifest_id`, `artifact_ids[]`, `max_bytes_budget` | Budget-capped download over allowlisted egress proxy, SHA-256 checksum verification, zip-slip/symlink/bomb-safe unpack into CAS, static `picklescan` report, `fetched_artifacts[]` (`cas_uri`, `sha256`, `bytes`) |
-| 14 | **`env_build`** | Phase 2 | **Async** (Task + `job_id`) | `false` / `true` / `true` / `false` | `spec_id`, `backend` (`uv` \| `pixi` \| `renv` \| `elan` \| `guix` \| `nix` \| `oci` \| `apptainer`) | Builds immutable isolated environment under allowlisted build egress using publication-date time-travel pins; emits content-addressed `env_digest`, frozen `lockfile_uri`, and `build_log_uri` |
-| 15 | **`cas_export`** | Phase 2 / 3 | Sync | `false` / `true` / `false` / `false` | `source_uri` or `ledger_id`, `format` (`artifact` \| `lockfile` \| `container_recipe` \| `offline_replay_crate`), `dest_rel_path` | Strict path-jailed export (`resolve_safe_artifact`) of lockfiles, OCI/Apptainer recipes, or offline air-gapped **RO-Crate 1.1 / IEEE 2791 BCO** replay bundles |
+| 13 | **`artifacts_fetch`** | Phase 2 (Active) | **Async** (Task + `job_id`) | `false` / `true` / `true` / `false` | `url_or_ref`, optional `expected_sha256`, `max_bytes_budget` (default `524_288_000`), `allowed_domains[]`, `unpack`, `allow_network`, `bundle_id` | Allowlisted HTTPS streaming download with SSRF private/loopback/metadata IP guard, NDA/ICPSR fail-closed gate (`E_POLICY_NDA_REQUIRED`), SHA-256 verification, zip-slip/symlink/bomb-safe unpack (`<=10k` files, `<=100:1` ratio), pure-bytes pickle protocol 0..5 opcode scan (`scan_pickle_bytes`), and CAS `ResourceLink` (`manusift://cas/{sha256}`) |
+| 14 | **`env_build`** | Phase 2 (Active) | **Async** (Task + `job_id`) | `false` / `true` / `true` / `false` | Optional `bundle_id`, `repo_path`, `pub_date`, `repo_commit_date`, `backend` (`uv` \| `pixi` \| `renv` \| `julia` \| `elan` \| `guix` \| `nix` \| `oci` \| `apptainer`), `detected_languages[]`, `lockfiles[]`, `cuda_required`, `execute_solver`, `timeout_s` | Builds publication-date time-travel lockfile (`uv --exclude-newer`, Posit P3M, `pixi`, `renv`, Julia, `elan`/`lake`, Guix, Nix), non-root OCI `Dockerfile`, `Apptainer.def`, and SBOM in CAS; persists `env_builds` record and emits content-addressed `env_digest` + `manusift://cas/{sha256}` `ResourceLink`s |
+| 15 | **`cas_export`** | Phase 2 (Active) | Sync | `false` / `true` / `false` / `false` | `dest_rel_path`, `export_format` (`artifact` \| `lockfile` \| `container_recipe` \| `offline_replay_crate` \| `ro_crate` \| `bco`), optional `sha256`, `bundle_id`, `env_digest`, `export_root` | Strict path-jailed export (`resolve_jailed_export_path`, blocking `..`, absolute paths, drive letters, NUL bytes, symlink escapes) of CAS blobs, lockfiles, OCI/Apptainer recipes, **RO-Crate 1.1** JSON-LD bundles, or **IEEE 2791 BCO** skeletons with verified SHA-256 manifest |
 
 > **Hard Ceiling Governance:** Adding a 16th top-level tool is forbidden without an approved ADR explicitly superseding this contract. New scientific domains, file formats, registries, and verifiers MUST be implemented as adapters discoverable via `adapter_catalog`.
 
@@ -56,7 +56,7 @@ Domain diversity (CS/ML, Math/Formal Proofs, Physics/Chem/Materials, Biomedicine
 
 All bulk artifacts are exposed via MCP `resources/templates/list` and `resources/read` so harnesses pull exact windows on demand without re-invoking tools.
 
-### 3.1 Active MVP v1 Resource Templates (5 Templates in `apps/mcp-server`)
+### 3.1 Active Resource Templates (6 Templates in `apps/mcp-server`)
 
 ```text
 manusift://cas/{sha256}
@@ -64,17 +64,19 @@ manusift://bundle/{bundle_id}/outline
 manusift://bundle/{bundle_id}/table/{table_id}
 manusift://run/{run_id}/logs/{stream}
 manusift://ledger/{ledger_id}/report
+manusift://ledger/{ledger_id}/rocrate
 ```
 
 | URI Template | MIME Type | Purpose |
 | :--- | :--- | :--- |
-| `manusift://cas/{sha256}` | Artifact-specific (`application/json`, `text/plain`, `image/png`, `application/pdf`) | Raw immutable CAS blob (validated 64-hex SHA-256; path-traversal guarded). Also serves spilled >4 KB tool payloads, verification receipts, rendered page/panel PNGs, and digitized curve JSON in MVP v1. |
+| `manusift://cas/{sha256}` | Artifact-specific (`application/json`, `text/plain`, `image/png`, `application/pdf`) | Raw immutable CAS blob (validated 64-hex SHA-256; path-traversal guarded). Also serves spilled >4 KB tool payloads, verification receipts, rendered page/panel PNGs, lockfiles/recipes, and digitized curve JSON. |
 | `manusift://bundle/{bundle_id}/outline` | `application/json` | Compact zero-reparse bundle manifest, tables/links inventory, security preflight, and coverage (`parse_calls = 0`) |
 | `manusift://bundle/{bundle_id}/table/{table_id}` | `application/json` | Paginated zero-reparse table rows and headers (`bundle_query(mode="table_slice")` provides custom `offset`/`limit`/`col_filter`) |
 | `manusift://run/{run_id}/logs/{stream}` | `text/plain` | Paginated `stdout`, `stderr`, or `combined` log window for an execution run |
 | `manusift://ledger/{ledger_id}/report` | `application/json` | Immutable L0–L5 reproducibility ledger receipt JSON (also addressable by `bundle_id` for latest receipt) |
+| `manusift://ledger/{ledger_id}/rocrate` | `application/ld+json` | Live **RO-Crate 1.1 JSON-LD** provenance manifest built deterministically from StateDB + CAS for `ledger_id` or `bundle_id` |
 
-### 3.2 Planned Phase 2/3 Resource Templates
+### 3.2 Planned Phase 3 Resource Templates
 
 ```text
 manusift://bundle/{bundle_id}/figure/{figure_id}/series
@@ -82,17 +84,15 @@ manusift://bundle/{bundle_id}/figure/{figure_id}/image
 manusift://bundle/{bundle_id}/page/{page_0idx}?dpi=150
 manusift://graph/{graph_id}/claims?type={claim_type}&limit=50
 manusift://ledger/{ledger_id}/diff/{check_id}
-manusift://ledger/{ledger_id}/rocrate
 ```
 
 | URI Template | Target Phase | MIME Type | Purpose |
 | :--- | :---: | :--- | :--- |
-| `manusift://bundle/{bundle_id}/figure/{figure_id}/series` | Phase 2 | `application/json` / `text/csv` | Extracted source-data or digitized vector/raster `(x, y)` series |
-| `manusift://bundle/{bundle_id}/figure/{figure_id}/image` | Phase 2 | `image/png` | Cropped figure or segmented multi-panel PNG |
-| `manusift://bundle/{bundle_id}/page/{page_0idx}?dpi=150` | Phase 2 | `image/png` | On-demand rendered PDF page PNG |
-| `manusift://graph/{graph_id}/claims?type={claim_type}&limit=50` | Phase 2 | `application/json` | Filtered `ClaimAndTargetGraph` slice |
-| `manusift://ledger/{ledger_id}/diff/{check_id}` | Phase 2 | `application/json` / `image/png` | Full cell-by-cell numerical diff or curve/visual residual overlay |
-| `manusift://ledger/{ledger_id}/rocrate` | Phase 3 | `application/ld+json` | Machine-readable RO-Crate 1.1 JSON-LD provenance manifest |
+| `manusift://bundle/{bundle_id}/figure/{figure_id}/series` | Phase 3 | `application/json` / `text/csv` | Direct URI address for extracted source-data or digitized vector/raster `(x, y)` series (served via `manusift://cas/{sha256}` in Phase 2) |
+| `manusift://bundle/{bundle_id}/figure/{figure_id}/image` | Phase 3 | `image/png` | Direct URI address for cropped figure or segmented multi-panel PNG (served via `manusift://cas/{sha256}` in Phase 2) |
+| `manusift://bundle/{bundle_id}/page/{page_0idx}?dpi=150` | Phase 3 | `image/png` | Direct URI address for on-demand rendered PDF page PNG (served via `manusift://cas/{sha256}` in Phase 2) |
+| `manusift://graph/{graph_id}/claims?type={claim_type}&limit=50` | Phase 3 | `application/json` | Filtered `ClaimAndTargetGraph` slice (served via `claims_extract` + `manusift://cas/{sha256}` in Phase 2) |
+| `manusift://ledger/{ledger_id}/diff/{check_id}` | Phase 3 | `application/json` / `image/png` | Direct URI address for full cell-by-cell numerical diff or curve/visual residual overlay (served via `manusift://cas/{sha256}` in Phase 2) |
 
 ---
 
@@ -380,6 +380,7 @@ For protocol-level or policy-level non-success tool returns, `structuredContent`
 | `E_POLICY_BUDGET_EXCEEDED` | `policy_gate` | No | Predicted bytes, VRAM, disk, or compute exceeds policy cap; request approval or downgrade to L3 proxy smoke run. |
 | `E_ENV_SOLVE_CONFLICT` | `author_artifact` | Yes | Time-travel lockfile solve unsatisfiable; inspect `conflict_graph` and escalate constraint override. |
 | `E_SANDBOX_NETWORK_BLOCKED` | `author_artifact` | Yes | Code attempted live network fetch inside `--network=none` run; extract attempted URL, fetch via `artifacts_fetch`, re-run air-gapped. |
+| `E_SANDBOX_WINDOWS_NATIVE_FORBIDDEN` | `environment` | No | Untrusted paper code execution refused natively on Windows host; route into WSL2 Linux container (`Podman`/`Docker`) or emit `BlockerCertificate`. |
 | `E_SANDBOX_OOM_HOST` | `environment` | Yes | Container/worker exceeded host RAM quota (`cgroup oom_kill`); lower concurrency/batch size or raise profile cap. |
 | `E_SANDBOX_OOM_CUDA` | `environment` | Yes | GPU VRAM ceiling exceeded; downscale batch/precision or request `heavy_gpu_offload` profile. |
 | `E_SANDBOX_TIMEOUT` | `environment` | Yes | Wall or idle-output timeout hit; inspect `job_inspect` log tail and telemetry for hang vs. slow convergence. |

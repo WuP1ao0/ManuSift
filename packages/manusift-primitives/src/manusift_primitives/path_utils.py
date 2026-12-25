@@ -53,7 +53,7 @@ def _coerce_non_empty_path(raw: str | os.PathLike[str] | None) -> Path | None:
     if not fs_val or not fs_val.strip() or "\x00" in fs_val:
         return None
     cleaned = fs_val.strip() if isinstance(raw, str) else fs_val
-    if cleaned in _TRIVIAL_PATHS:
+    if cleaned in _TRIVIAL_PATHS or cleaned.replace("\\", "/").rstrip("/") in {".", ".."}:
         return None
     try:
         candidate = Path(cleaned)

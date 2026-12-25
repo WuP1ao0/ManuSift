@@ -4,11 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "manusift-core"
-version = "0.3.2"
-description = "Deterministic offline academic-integrity forensic kernel with 59 detector specs across image, statistical, tabular, PDF structural, biomedical reagent, and citation checks."
+version = "0.4.0"
+description = "Deterministic Layer 1 paper-reproduction extraction, repository auditing, and verification kernel."
 requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = [
+    "manusift-primitives",
     "pymupdf>=1.24",
     "pdfplumber>=0.10",
     "pikepdf>=9.0",
@@ -16,17 +17,12 @@ dependencies = [
     "Pillow>=10.0",
     "numpy>=1.26",
     "opencv-python-headless>=4.8",
-    "imagehash>=4.3",
     "scipy>=1.11",
-    "scikit-image>=0.22",
 ]
 
 [project.optional-dependencies]
 network = [
     "httpx>=0.27",
-]
-ocr = [
-    "easyocr>=1.7",
 ]
 dev = [
     "pytest>=8.0",

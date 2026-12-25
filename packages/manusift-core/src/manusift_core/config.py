@@ -1,71 +1,57 @@
-"""Explicit, scoped configuration for manusift-core (zero pydantic-settings or global singletons)."""
+"""Context-scoped configuration for ``manusift-core`` (zero global mutable singletons)."""
+
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterator
+from typing import Literal
+
+from manusift_primitives.path_utils import coerce_concrete_path
+
+FigureMode = Literal["fast", "reproduction"]
 
 
 @dataclass(frozen=True)
 class CoreConfig:
-    """Immutable configuration controlling deterministic forensic detectors."""
+    """Immutable configuration controlling deterministic ingestion and verification."""
 
-    # Paths (explicitly scoped; never ambient ./data/jobs unless passed by caller)
     cache_dir: Path | None = None
-    fingerprint_index_path: Path | None = None
-
-    # Image forensics thresholds
-    image_duplicate_hamming_threshold: int = 8
-    ela_quality: int = 90
-    ela_std_threshold: float = 3.0
-    copy_move_grid: int = 8
-    copy_move_hamming_threshold: int = 6
-
-    # Text pattern thresholds
-    text_check_placeholders: bool = True
-    text_check_chatbot_disclaimer: bool = True
-    text_check_citation_anomaly: bool = True
-    text_check_duplicate_passage: bool = True
-    text_check_template_phrase: bool = True
-    text_duplicate_min_tokens: int = 30
-    text_duplicate_min_repeats: int = 2
-    text_max_findings_per_check: int = 5
-
-    # External network checks (strictly opt-in; offline by default in v2)
-    crossref_enabled: bool = False
-    crossref_email: str = ""
-    openalex_enabled: bool = False
-    das_resolution_enabled: bool = False
-
-    # Calibration toggle
-    finding_calibrate: bool = True
+    figure_mode: FigureMode = "reproduction"
+    check_prompt_injection: bool = True
+    max_table_rows: int = 2_000
+    max_table_cols: int = 64
+    max_scan_depth: int = 4
+    max_scan_entries: int = 2_000
 
     @property
     def workspace_dir(self) -> Path:
-        """Backward-compatible helper for network cache paths."""
+        """Return configured cache/workspace root without ambient unsafe empty paths."""
         if self.cache_dir is not None:
             return self.cache_dir
         env_ws = os.environ.get("MANUSIFT_CACHE_DIR") or os.environ.get("MANUSIFT_WORKSPACE_DIR")
-        return Path(env_ws) if env_ws else Path.cwd() / ".manusift_cache"
+        coerced = coerce_concrete_path(env_ws)
+        if coerced is not None:
+            return coerced
+        return Path.cwd() / ".manusift_cache"
 
 
-# Backward-compatible type alias inside core detectors
-Settings = CoreConfig
-
-_ACTIVE_CONFIG: ContextVar[CoreConfig] = ContextVar("manusift_core_config", default=CoreConfig())
+_DEFAULT_CONFIG = CoreConfig()
+_ACTIVE_CONFIG: ContextVar[CoreConfig | None] = ContextVar("manusift_core_config", default=None)
 
 
 def get_settings() -> CoreConfig:
-    """Return the active context-scoped CoreConfig."""
-    return _ACTIVE_CONFIG.get()
+    """Return the active context-scoped :class:`CoreConfig`."""
+    cfg = _ACTIVE_CONFIG.get()
+    return _DEFAULT_CONFIG if cfg is None else cfg
 
 
 @contextmanager
 def use_config(config: CoreConfig) -> Iterator[CoreConfig]:
-    """Scope a CoreConfig for the duration of a screening or detector call."""
+    """Scope a :class:`CoreConfig` for the duration of a call."""
     token = _ACTIVE_CONFIG.set(config)
     try:
         yield config
@@ -74,7 +60,17 @@ def use_config(config: CoreConfig) -> Iterator[CoreConfig]:
 
 
 def resolve_cache_dir(config: CoreConfig | None = None) -> Path:
+    """Return and ensure the active cache directory."""
     cfg = config or get_settings()
     base = cfg.cache_dir if cfg.cache_dir is not None else cfg.workspace_dir / "cache"
     base.mkdir(parents=True, exist_ok=True)
     return base
+
+
+__all__ = [
+    "CoreConfig",
+    "FigureMode",
+    "get_settings",
+    "resolve_cache_dir",
+    "use_config",
+]

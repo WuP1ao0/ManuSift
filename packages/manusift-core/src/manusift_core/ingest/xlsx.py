@@ -1,103 +1,31 @@
-"""Companion-data-file ingest (R-audit, 2026-06).
+"""Companion tabular data ingestion (.xlsx, .xlsm, .csv, .tsv, .json, .zip)."""
 
-The PDF is not the whole
-story. Many manuscripts
-ship their raw numbers in
-companion XLSX / CSV / TSV
-files: ``Source_Data_Fig1.xlsx``,
-``MOESM3_supplementary_data.xlsx``,
-``data.csv`` and so on.
-The four table-statistics
-detectors (``BenfordDetector``,
-``DuplicateRowDetector``,
-``OutlierDetector``,
-``RoundBiasDetector``) all
-read ``doc.tables`` -- and
-before this module existed
-``doc.tables`` was always
-empty because nothing ever
-populated it.
-
-This module turns a path
-into a list of
-``ExtractedTable`` records.
-It supports three input
-formats:
-
-  1. ``.xlsx`` -- via
-     ``openpyxl`` (3.1.x).
-     Each sheet becomes one
-     ``ExtractedTable``. Empty
-     sheets and sheets with
-     no header row are
-     skipped.
-
-  2. ``.csv`` / ``.tsv`` --
-     ``csv`` from the standard
-     library. Each file
-     becomes one
-     ``ExtractedTable``.
-
-  3. ``.json`` -- a
-     ``{"headers": [...],
-     "rows": [[...]]}`` shape.
-     Useful when the user has
-     already exported data via
-     the ``extract_table_from_image``
-     tool.
-
-The module is deliberately
-*filesystem-only*. Callers
-point it at a path and get
-back records; it does not
-decide *which* files to read
-or *when*. The web upload
-flow uses
-``ingest.discover_companion_files``
-to find the right files for a
-given job, then calls
-``parse_data_file`` on each
-one. CLI callers use the
-public ``iter_data_files_in``
-helper.
-"""
 from __future__ import annotations
 
 import csv
 import hashlib
 import io
+import json
 import logging
 import math
 import re
 import time
 import zipfile
-from pathlib import Path, PurePosixPath
-from typing import Any, Iterable
+from collections.abc import Iterable
+from pathlib import Path
+from typing import Any
+
+from manusift_primitives.cas import validate_archive_member_path
+from manusift_primitives.path_utils import existing_dir_path, existing_file_path
 
 from ..contracts import ExtractedTable
-from ..path_utils import existing_dir_path, existing_file_path
 
 log = logging.getLogger(__name__)
 
-
-# File extensions we
-# know how to parse.
-# Anything else is
-# silently skipped --
-# the caller's loop
-# iterates many
-# files and the
-# vast majority are
-# images / PDFs we
-# do not want to
-# false-positive on.
-SUPPORTED_EXTENSIONS: frozenset[str] = frozenset(
-    {".xlsx", ".xlsm", ".csv", ".tsv", ".json"}
-)
+SUPPORTED_EXTENSIONS: frozenset[str] = frozenset({".xlsx", ".xlsm", ".csv", ".tsv", ".json"})
 ARCHIVE_EXTENSIONS: frozenset[str] = frozenset({".zip"})
 MAX_ARCHIVE_MEMBER_BYTES = 25 * 1024 * 1024
 
-# Companion spreadsheet ingestion caps (giant-workbook stability & latency budgets).
 MAX_SHEETS_PER_WORKBOOK = 16
 MAX_ROWS_PER_SHEET = 2_000
 MAX_EMPTY_ROW_PROBE = 5_000
@@ -110,10 +38,9 @@ MAX_FULL_DOM_CELLS = 50_000
 MAX_FULL_DOM_UNCOMPRESSED_XML_BYTES = 4_000_000
 MAX_CSV_BYTES = 25 * 1024 * 1024
 
-_DIM_REF_RE = re.compile(
-    rb'dimension\s+ref="([A-Za-z]+)(\d+)(?::([A-Za-z]+)(\d+))?"'
-)
+_DIM_REF_RE = re.compile(rb'dimension\s+ref="([A-Za-z]+)(\d+)(?::([A-Za-z]+)(\d+))?"')
 _GBK_COMMON_PAIR_RE = re.compile(rb"[\xb0-\xf7][\xa1-\xfe]")
+_EXCEL_DEC_ZERO_RE = re.compile(r"\.(0+)(#*)")
 
 
 def _cell_is_numeric_like(s: str) -> bool:
@@ -131,7 +58,6 @@ def _cell_is_numeric_like(s: str) -> bool:
 
 
 def _row_is_header_like(cells: list[str]) -> bool:
-    """True when strictly more than half of non-empty cells are non-numeric labels."""
     non_empty = [c.strip() for c in cells if c.strip()]
     if not non_empty:
         return False
@@ -140,14 +66,11 @@ def _row_is_header_like(cells: list[str]) -> bool:
 
 
 def _is_single_cell_banner(cells: list[str]) -> str | None:
-    """Return stripped banner text if row has exactly 1 non-empty non-numeric cell."""
     non_empty = [c.strip() for c in cells if c.strip()]
     if len(non_empty) != 1:
         return None
     text = non_empty[0]
-    if _cell_is_numeric_like(text):
-        return None
-    return text
+    return None if _cell_is_numeric_like(text) else text
 
 
 def _effective_row_width(cells: list[str]) -> int:
@@ -158,7 +81,6 @@ def _effective_row_width(cells: list[str]) -> int:
 
 
 def _decode_csv_bytes(raw: bytes) -> tuple[str, str]:
-    """Decode CSV/TSV bytes with fallback: utf-8-sig -> gb18030(CJK) -> cp1252 -> gb18030 -> latin-1."""
     try:
         return raw.decode("utf-8-sig"), "utf-8-sig"
     except UnicodeDecodeError:
@@ -178,21 +100,13 @@ def _decode_csv_bytes(raw: bytes) -> tuple[str, str]:
     return raw.decode("latin-1", errors="replace"), "latin-1"
 
 
-_EXCEL_DEC_ZERO_RE = re.compile(r"\.(0+)(#*)")
-
-
-def _format_excel_number(value: int | float, number_format: str) -> str:
-    """Format an Excel numeric value using ``cell.number_format`` to preserve
-    displayed trailing zeros (e.g. ``102.30`` under ``0.00``)."""
+def _format_excel_number(value: float, number_format: str) -> str:
     fmt = (number_format or "").strip()
     if not fmt or fmt.lower() in ("general", "@"):
         return str(value)
-    # Positive format section (before first ';')
     sec = fmt.split(";", 1)[0]
-    # Remove quoted literal text and bracketed color/locale tokens
     sec = re.sub(r'"[^"]*"', "", sec)
     sec = re.sub(r"\[[^\]]*\]", "", sec)
-    # Skip scientific notation and date/time formats
     if re.search(r"[eE][+-]|(?:yy|mm|dd|hh|ss)", sec):
         return str(value)
     is_pct = "%" in sec
@@ -207,7 +121,6 @@ def _format_excel_number(value: int | float, number_format: str) -> str:
     opt_dec = len(m.group(2))
     if opt_dec == 0:
         return f"{float(value):.{min_dec}f}"
-    # Format to max decimals, then trim trailing zeros down to min_dec
     s = f"{float(value):.{min_dec + opt_dec}f}"
     if "." in s:
         head, frac = s.split(".", 1)
@@ -231,10 +144,7 @@ def _raw_value_text(value: object) -> str:
 
 
 def _row_has_non_empty_value(raw_row: Iterable[object]) -> bool:
-    for v in raw_row:
-        if v is not None and _raw_value_text(v).strip():
-            return True
-    return False
+    return any(v is not None and _raw_value_text(v).strip() for v in raw_row)
 
 
 def _cell_text(cell: object) -> str:
@@ -251,7 +161,7 @@ def _cell_text(cell: object) -> str:
     return str(value)
 
 
-def _col_letters_to_index(letters: bytes) -> int:
+def _col_letters_to_index_bytes(letters: bytes) -> int:
     idx = 0
     for ch in letters.upper():
         if 65 <= ch <= 90:
@@ -260,13 +170,6 @@ def _col_letters_to_index(letters: bytes) -> int:
 
 
 def _should_use_read_only_xlsx(path: Path) -> bool:
-    """Return True when an .xlsx/.xlsm should be streamed with ``read_only=True``.
-
-    Full-DOM openpyxl loading (needed for fill highlights & multi-fig bbox scan)
-    is strictly gated to small workbooks (compressed <= 2.5 MB, uncompressed
-    sheet XML <= 4 MB, estimated cells <= 50,000, sheets <= 16). Giant omics
-    workbooks fall back to fast streaming so ingestion never blows up latency.
-    """
     try:
         if path.stat().st_size > MAX_FULL_DOM_BYTES:
             return True
@@ -296,17 +199,15 @@ def _should_use_read_only_xlsx(path: Path) -> bool:
                 try:
                     with zf.open(info, "r") as fh:
                         head = fh.read(2048)
-                except Exception:  # noqa: BLE001
+                except (KeyError, OSError, zipfile.BadZipFile):
                     continue
                 m = _DIM_REF_RE.search(head)
                 if m:
-                    c1 = _col_letters_to_index(m.group(1))
+                    c1 = _col_letters_to_index_bytes(m.group(1))
                     r1 = int(m.group(2))
-                    c2 = _col_letters_to_index(m.group(3)) if m.group(3) else c1
+                    c2 = _col_letters_to_index_bytes(m.group(3)) if m.group(3) else c1
                     r2 = int(m.group(4)) if m.group(4) else r1
-                    rows_n = max(0, r2 - r1 + 1)
-                    cols_n = max(0, c2 - c1 + 1)
-                    est_cells += rows_n * cols_n
+                    est_cells += max(0, r2 - r1 + 1) * max(0, c2 - c1 + 1)
                     if est_cells > MAX_FULL_DOM_CELLS:
                         return True
     except (zipfile.BadZipFile, OSError):
@@ -315,7 +216,6 @@ def _should_use_read_only_xlsx(path: Path) -> bool:
 
 
 def _cell_fill(cell: object) -> str | None:
-    """Return a compact fill marker for visibly highlighted cells."""
     fill = getattr(cell, "fill", None)
     if fill is None or getattr(fill, "fill_type", None) in (None, "none"):
         return None
@@ -337,13 +237,7 @@ def _cell_fill(cell: object) -> str | None:
     return None
 
 
-def _highlight_entry(
-    cell: object,
-    *,
-    row: int,
-    col: int,
-    value: str,
-) -> dict[str, object] | None:
+def _highlight_entry(cell: object, *, row: int, col: int, value: str) -> dict[str, object] | None:
     fill = _cell_fill(cell)
     if fill is None:
         return None
@@ -358,152 +252,48 @@ def _highlight_entry(
 
 
 def _short_id(*parts: str) -> str:
-    """Stable, short
-    identifier for a
-    table -- the
-    renderer's
-    ``markdown_path``
-    uses this so the
-    LLM can quote
-    a specific table
-    in its report
-    without
-    re-discovering
-    it.
-
-    Hash the joined
-    parts (file path
-    + sheet name +
-    index) with the
-    first 12 hex
-    chars of
-    ``sha1``. Avoids
-    PII in the
-    table id while
-    still being
-    reproducible
-    across runs.
-    """
-    h = hashlib.sha1("|".join(parts).encode("utf-8")).hexdigest()
-    return h[:12]
+    return hashlib.sha1("|".join(parts).encode("utf-8")).hexdigest()[:12]
 
 
-def parse_xlsx(
-    path: str | Path,
-    *,
-    source_path: str | None = None,
-) -> list[ExtractedTable]:
-    """Turn an ``.xlsx`` file
-    into a list of
-    ``ExtractedTable``
-    (one per non-empty
-    sheet, or
-    **one per
-    fig** if a
-    sheet
-    contains
-    multiple
-    fig
-    panels).
+def _fig_name_from_path(path: str) -> str:
+    stem = Path(path).stem
+    m_ed = re.search(
+        r"(?:ed|extended[_\s-]?data)[_\s-]?fig(?:ure)?[_\s.-]*(\d+[a-zA-Z]?)", stem, re.IGNORECASE
+    )
+    if m_ed:
+        return f"ED_Fig.{m_ed.group(1)}"
+    m = re.search(r"fig(?:ure)?[_\s.-]*([sS]?\d+[a-zA-Z]?)", stem, re.IGNORECASE)
+    if m:
+        tag = m.group(1)
+        return f"Fig.S{tag[1:]}" if tag.lower().startswith("s") else f"Fig.{tag}"
+    return ""
 
-    OpenPyXL is imported
-    lazily so the rest of
-    the package loads even
-    if ``openpyxl`` is not
-    installed -- the
-    upload endpoint still
-    works for PDF-only
-    jobs.
 
-    **R-2026-06-19 (Phase
-    C, per-fig
-    xlsx):** a sheet like
-    ``Sfig.2`` containing
-    6 side-by-side figs
-    (``Fig.S1a`` ...
-    ``Fig.S1f``) now
-    produces **6
-    ``ExtractedTable``
-    records** instead of
-    one big flattened
-    table. Each
-    ``ExtractedTable``
-    carries the matched
-    fig name in
-    ``fig_name`` and the
-    (top, bottom, left, right)
-    bbox in ``bbox`` so
-    detectors can emit
-    fig-aware finding
-    titles and the user
-    can pass precise
-    ranges to a
-    detector.
-
-    Sheets with **no
-    detected fig
-    headers** (the
-    common single-table
-    case) still produce
-    **one
-    ``ExtractedTable``**
-    with the full sheet
-    as before.
-
-    Empty sheets (zero rows
-    after the header row)
-    are skipped. Sheets
-    where the header row is
-    entirely ``None`` are
-    also skipped (they
-    usually indicate an
-    image-only sheet).
-    """
-    import openpyxl  # type: ignore
+def parse_xlsx(path: str | Path, *, source_path: str | None = None) -> list[ExtractedTable]:
+    """Parse an ``.xlsx``/``.xlsm`` workbook into bounded :class:`ExtractedTable` records."""
+    import openpyxl
 
     p = existing_file_path(path)
     if p is None:
         raise FileNotFoundError(str(path))
     out: list[ExtractedTable] = []
     sp = source_path or str(p)
-    t_start = time.perf_counter()
-    deadline = t_start + MAX_SECONDS_PER_WORKBOOK
+    deadline = time.perf_counter() + MAX_SECONDS_PER_WORKBOOK
     remaining_cells = MAX_TOTAL_CELLS_PER_FILE
     use_read_only = _should_use_read_only_xlsx(p)
 
-    wb = openpyxl.load_workbook(
-        str(p),
-        read_only=use_read_only,
-        data_only=True,
-    )
+    wb = openpyxl.load_workbook(str(p), read_only=use_read_only, data_only=True)
     sheets_total = 0
     sheets_parsed = 0
     workbook_deadline_hit = False
     try:
         all_sheet_names = list(wb.sheetnames)
         sheets_total = len(all_sheet_names)
-        sheet_names = all_sheet_names[:MAX_SHEETS_PER_WORKBOOK]
-        for s_index, sheet_name in enumerate(sheet_names):
+        for s_index, sheet_name in enumerate(all_sheet_names[:MAX_SHEETS_PER_WORKBOOK]):
             if time.perf_counter() >= deadline:
                 workbook_deadline_hit = True
-                log.info(
-                    "xlsx parse cap reached for %s at sheet %d/%d (remaining_cells=%d, elapsed=%.2fs)",
-                    p.name,
-                    s_index,
-                    sheets_total,
-                    remaining_cells,
-                    time.perf_counter() - t_start,
-                )
                 break
             if remaining_cells <= 0:
-                log.info(
-                    "xlsx parse cap reached for %s at sheet %d/%d (remaining_cells=%d, elapsed=%.2fs)",
-                    p.name,
-                    s_index,
-                    sheets_total,
-                    remaining_cells,
-                    time.perf_counter() - t_start,
-                )
                 break
             ws = wb[sheet_name]
             try:
@@ -526,11 +316,7 @@ def parse_xlsx(
                         deadline=deadline,
                     )
             except Exception as exc:  # noqa: BLE001
-                log.info(
-                    "xlsx sheet %r failed: %s",
-                    sheet_name,
-                    exc,
-                )
+                log.info("xlsx sheet %r failed: %s", sheet_name, exc)
                 continue
             sheets_parsed += 1
             remaining_cells = max(0, remaining_cells - cells_used)
@@ -542,8 +328,10 @@ def parse_xlsx(
         wb.close()
 
     truncated_sheets = sheets_parsed < sheets_total
+    file_fig = _fig_name_from_path(sp)
+    final_tables: list[ExtractedTable] = []
     for t in out:
-        info = t.truncation_info
+        info = dict(t.truncation_info)
         if use_read_only:
             info["streamed_no_highlights"] = True
             info["fig_split_skipped"] = True
@@ -554,39 +342,26 @@ def parse_xlsx(
         if info:
             info["sheets_total"] = sheets_total
             info["sheets_parsed"] = sheets_parsed
-    # Stamp figure key from filename when sheet-level fig headers
-    # were not detected (Nature Source_Data_Fig3.xlsx style).
-    file_fig = _fig_name_from_path(sp)
-    if file_fig:
-        for t in out:
-            if not (getattr(t, "fig_name", None) or "").strip():
-                try:
-                    object.__setattr__(t, "fig_name", file_fig)
-                except Exception:
-                    try:
-                        t.fig_name = file_fig  # type: ignore[misc]
-                    except Exception:
-                        pass
-    return out
-
-
-def _fig_name_from_path(path: str) -> str:
-    """``Source_Data_Fig3_MOESM6.xlsx`` → ``Fig.3``; ED_Fig2 → ``ED_Fig.2``."""
-    stem = Path(path).stem
-    m_ed = re.search(
-        r"(?:ed|extended[_\s-]?data)[_\s-]?fig(?:ure)?[_\s.-]*(\d+[a-zA-Z]?)",
-        stem,
-        re.I,
-    )
-    if m_ed:
-        return f"ED_Fig.{m_ed.group(1)}"
-    m = re.search(r"fig(?:ure)?[_\s.-]*([sS]?\d+[a-zA-Z]?)", stem, re.I)
-    if m:
-        tag = m.group(1)
-        if tag.lower().startswith("s"):
-            return f"Fig.S{tag[1:]}"
-        return f"Fig.{tag}"
-    return ""
+        eff_fig = t.fig_name.strip() or file_fig
+        final_tables.append(
+            ExtractedTable(
+                table_id=t.table_id,
+                source_kind=t.source_kind,
+                source_path=t.source_path,
+                sheet_name=t.sheet_name,
+                source_index=t.source_index,
+                headers=t.headers,
+                rows=t.rows,
+                fig_name=eff_fig,
+                bbox=t.bbox,
+                highlighted_cells=t.highlighted_cells,
+                pdf_page=t.pdf_page,
+                truncation_info=info,
+                row_source_numbers=t.row_source_numbers,
+                col_source_offset=t.col_source_offset,
+            )
+        )
+    return final_tables
 
 
 def _parse_xlsx_sheet_streaming(
@@ -598,12 +373,6 @@ def _parse_xlsx_sheet_streaming(
     remaining_cells: int = MAX_TOTAL_CELLS_PER_FILE,
     deadline: float | None = None,
 ) -> tuple[list[ExtractedTable], int]:
-    """Stream one worksheet in ``read_only=True, values_only=True`` mode with strict caps.
-
-    Preserves full non-empty column width (up to ``MAX_COLS_PER_SHEET``), detects
-    single-cell title banners (promoting the following wider row to ``headers``
-    and recording the banner text as ``fig_name``), and populates ``truncation_info``.
-    """
     if remaining_cells <= 0:
         return [], 0
     headers: list[str] = []
@@ -633,11 +402,7 @@ def _parse_xlsx_sheet_streaming(
     rows_beyond_window_unverified = False
     probe_deadline: float | None = None
     for i, raw_row in enumerate(
-        ws.iter_rows(
-            max_row=probe_max_row + 1,
-            max_col=effective_max_col,
-            values_only=True,
-        )
+        ws.iter_rows(max_row=probe_max_row + 1, max_col=effective_max_col, values_only=True)
     ):
         if i >= max_scan_rows:
             if _row_has_non_empty_value(raw_row):
@@ -680,8 +445,7 @@ def _parse_xlsx_sheet_streaming(
             cells_used += row_w
             continue
         if banner_candidate is not None and not rows:
-            non_empty_cnt = sum(1 for c in cells if c.strip())
-            if non_empty_cnt >= 2:
+            if sum(1 for c in cells if c.strip()) >= 2:
                 fig_name = banner_candidate
                 banner_candidate = None
                 if _row_is_header_like(cells):
@@ -710,13 +474,9 @@ def _parse_xlsx_sheet_streaming(
         else (headers + [""] * target_width)[:target_width]
     )
     norm_rows = [
-        (r + [""] * target_width)[:target_width] if len(r) != target_width else r
-        for r in rows
+        (r + [""] * target_width)[:target_width] if len(r) != target_width else r for r in rows
     ]
-    trunc_info: dict[str, Any] = {
-        "streamed_no_highlights": True,
-        "fig_split_skipped": True,
-    }
+    trunc_info: dict[str, Any] = {"streamed_no_highlights": True, "fig_split_skipped": True}
     if truncated_rows:
         trunc_info["truncated_rows"] = True
     elif rows_beyond_window_unverified:
@@ -754,34 +514,6 @@ def _parse_xlsx_sheet(
     remaining_cells: int = MAX_TOTAL_CELLS_PER_FILE,
     deadline: float | None = None,
 ) -> tuple[list[ExtractedTable], int]:
-    """Parse one xlsx worksheet into one or more ``ExtractedTable``.
-
-    R-2026-06-19 (Phase C):
-    splits the sheet into
-    one ``ExtractedTable``
-    per fig (when multiple
-    fig headers are
-    detected), or one
-    ``ExtractedTable`` for
-    the whole sheet when
-    no fig headers are
-    found.
-
-    The bbox stored on each
-    ``ExtractedTable`` uses
-    0-indexed
-    [top..bottom] rows
-    (inclusive) and
-    [left..right] columns
-    (right is exclusive on
-    the slice but
-    inclusive in the
-    stored ``bbox`` dict
-    so the renderer can
-    show "rows 1-6, cols
-    1-3" without +1
-    arithmetic).
-    """
     out: list[ExtractedTable] = []
     if remaining_cells <= 0:
         return out, 0
@@ -793,12 +525,6 @@ def _parse_xlsx_sheet(
 
         bboxes = detect_xlsx_figs(ws)
     if not bboxes:
-        # No fig headers --
-        # emit the sheet as
-        # one table (legacy
-        # behavior, preserves
-        # the single-table
-        # case).
         used = _append_sheet_as_one_table(
             ws,
             sp,
@@ -811,17 +537,6 @@ def _parse_xlsx_sheet(
         return out, used
 
     if len(bboxes) == 1:
-        # One fig header but
-        # the sheet also has
-        # data below it -- a
-        # "single-fig sheet".
-        # Emit one table for
-        # the whole sheet
-        # but tag it with
-        # ``fig_name`` so the
-        # detector title can
-        # still mention the
-        # fig.
         bb = bboxes[0]
         used = _append_sheet_as_one_table(
             ws,
@@ -829,24 +544,18 @@ def _parse_xlsx_sheet(
             sheet_name,
             s_index,
             out,
-            fig_name=bb["name"],
+            fig_name=str(bb["name"]),
             bbox={
-                "top": bb["top"],
-                "bottom": bb["bottom"],
-                "left": bb["left"],
-                "right": bb["right"],
+                "top": int(bb["top"]),
+                "bottom": int(bb["bottom"]),
+                "left": int(bb["left"]),
+                "right": int(bb["right"]),
             },
             remaining_cells=remaining_cells,
             deadline=deadline,
         )
         return out, used
 
-    # Multi-fig sheet:
-    # emit one
-    # ``ExtractedTable``
-    # per fig, each
-    # bounded to its
-    # (rows, cols) bbox.
     total_used = 0
     for bb in bboxes:
         if total_used >= remaining_cells:
@@ -865,7 +574,12 @@ def _parse_xlsx_sheet(
         bb_truncated_rows = row_bottom < orig_bottom
         bb_deadline_hit = False
         for r_idx, r in enumerate(range(int(bb["top"]), row_bottom + 1)):
-            if deadline is not None and r_idx > 0 and (r_idx % 200 == 0) and time.perf_counter() >= deadline:
+            if (
+                deadline is not None
+                and r_idx > 0
+                and (r_idx % 200 == 0)
+                and time.perf_counter() >= deadline
+            ):
                 bb_deadline_hit = True
                 bb_truncated_rows = True
                 break
@@ -875,28 +589,15 @@ def _parse_xlsx_sheet(
                 cell = ws.cell(row=r + 1, column=c + 1)
                 value = _cell_text(cell)
                 row_cells.append(value)
-                entry = _highlight_entry(
-                    cell,
-                    row=len(rows),
-                    col=c - int(bb["left"]),
-                    value=value,
-                )
+                entry = _highlight_entry(cell, row=len(rows), col=c - int(bb["left"]), value=value)
                 if entry is not None:
                     row_highlights.append(entry)
             if r == int(bb["top"]):
-                non_empty = [
-                    c for c in row_cells if c.strip()
-                ]
-                if non_empty and all(
-                    self_str_is_label(c)
-                    for c in non_empty[:3]
-                ):
+                non_empty = [c for c in row_cells if c.strip()]
+                if non_empty and all(self_str_is_label(c) for c in non_empty[:3]):
                     headers = row_cells
                 else:
-                    headers = [
-                        f"col_{i + 1}"
-                        for i in range(len(row_cells))
-                    ]
+                    headers = [f"col_{i + 1}" for i in range(len(row_cells))]
                     rows.append(row_cells)
                     row_source_numbers.append(r + 1)
                     highlighted_cells.extend(row_highlights)
@@ -922,20 +623,18 @@ def _parse_xlsx_sheet(
             bb_trunc_info["deadline_hit"] = True
         out.append(
             ExtractedTable(
-                table_id=_short_id(
-                    sp, sheet_name, str(s_index), bb["name"],
-                ),
+                table_id=_short_id(sp, sheet_name, str(s_index), str(bb["name"])),
                 source_kind="xlsx",
                 source_path=sp,
                 sheet_name=sheet_name,
                 source_index=s_index,
                 headers=headers,
                 rows=rows,
-                fig_name=bb["name"],
+                fig_name=str(bb["name"]),
                 bbox={
-                    "top": bb["top"],
+                    "top": int(bb["top"]),
                     "bottom": row_bottom,
-                    "left": bb["left"],
+                    "left": int(bb["left"]),
                     "right": col_right,
                 },
                 highlighted_cells=highlighted_cells,
@@ -959,7 +658,6 @@ def _append_sheet_as_one_table(
     remaining_cells: int = MAX_TOTAL_CELLS_PER_FILE,
     deadline: float | None = None,
 ) -> int:
-    """Append the whole sheet as one ``ExtractedTable`` (legacy / single-fig path)."""
     if remaining_cells <= 0:
         return 0
     headers: list[str] = []
@@ -993,12 +691,7 @@ def _append_sheet_as_one_table(
     )
     scanned_rows = 0
     rows_beyond_window_unverified = False
-    for i, row in enumerate(
-        ws.iter_rows(
-            max_row=iter_max_row,
-            max_col=iter_max_col,
-        )
-    ):
+    for i, row in enumerate(ws.iter_rows(max_row=iter_max_row, max_col=iter_max_col)):
         if i >= max_scan_rows:
             if any(_cell_text(cell).strip() for cell in row):
                 truncated_rows = True
@@ -1025,8 +718,7 @@ def _append_sheet_as_one_table(
             cells_used += row_w
             continue
         if banner_candidate is not None and not rows:
-            non_empty_cnt = sum(1 for c in cells if c.strip())
-            if non_empty_cnt >= 2:
+            if sum(1 for c in cells if c.strip()) >= 2:
                 if not eff_fig_name:
                     eff_fig_name = banner_candidate
                 banner_candidate = None
@@ -1044,20 +736,14 @@ def _append_sheet_as_one_table(
             break
         table_row = len(rows)
         for j, cell in enumerate(row[:row_w]):
-            entry = _highlight_entry(
-                cell,
-                row=table_row,
-                col=j,
-                value=cells[j],
-            )
+            entry = _highlight_entry(cell, row=table_row, col=j, value=cells[j])
             if entry is not None:
                 highlighted_cells.append(entry)
         rows.append(cells)
-        row_source_numbers.append(
-            int(getattr(row[0], "row", 0) or (i + 1)) if row else (i + 1)
-        )
+        row_source_numbers.append(int(getattr(row[0], "row", 0) or (i + 1)) if row else (i + 1))
         max_width = max(max_width, row_w)
         cells_used += max(row_w, max_width)
+
     if (
         not truncated_rows
         and not deadline_hit
@@ -1089,9 +775,8 @@ def _append_sheet_as_one_table(
                 break
         if not truncated_rows and (probe_timed_out or int(ws_max_row) > probe_end_row):
             rows_beyond_window_unverified = True
-    if not rows:
-        return cells_used
-    if not any(h.strip() for h in headers):
+
+    if not rows or not any(h.strip() for h in headers):
         return cells_used
     target_width = min(max_width, MAX_COLS_PER_SHEET)
     norm_headers = (
@@ -1100,8 +785,7 @@ def _append_sheet_as_one_table(
         else (headers + [""] * target_width)[:target_width]
     )
     norm_rows = [
-        (r + [""] * target_width)[:target_width] if len(r) != target_width else r
-        for r in rows
+        (r + [""] * target_width)[:target_width] if len(r) != target_width else r for r in rows
     ]
     trunc_info: dict[str, Any] = {}
     if truncated_rows:
@@ -1114,9 +798,7 @@ def _append_sheet_as_one_table(
         trunc_info["deadline_hit"] = True
     out.append(
         ExtractedTable(
-            table_id=_short_id(
-                sp, sheet_name, str(s_index), eff_fig_name,
-            ),
+            table_id=_short_id(sp, sheet_name, str(s_index), eff_fig_name),
             source_kind="xlsx",
             source_path=sp,
             sheet_name=sheet_name,
@@ -1135,29 +817,6 @@ def _append_sheet_as_one_table(
 
 
 def self_str_is_label(s: str) -> bool:
-    """Return True if ``s`` looks like a column header (text) not a data cell.
-
-    R-2026-06-19 (Phase C):
-    heuristic used by
-    ``_parse_xlsx_sheet`` to
-    decide whether the first
-    row of a fig bbox is a
-    header (use as
-    ``ExtractedTable.headers``)
-    or already a data row
-    (wrap with generic
-    ``col_N`` headers so the
-    detector has something
-    to reference).
-
-    The heuristic: a string
-    "looks like a label" if
-    it (a) cannot be parsed
-    as a float and (b) is
-    short (≤ 40 chars) and
-    (c) contains at least one
-    non-digit character.
-    """
     s = s.strip()
     if not s or len(s) > 40:
         return False
@@ -1175,35 +834,12 @@ def parse_csv(
     delimiter: str | None = None,
     source_path: str | None = None,
 ) -> list[ExtractedTable]:
-    """Turn a CSV / TSV
-    file into one
-    ``ExtractedTable``.
-
-    The delimiter is
-    auto-detected (``csv.Sniffer``)
-    if not provided. If the
-    sniffer fails -- or
-    returns an ambiguous
-    single-column result on
-    a file that visually
-    contains commas -- we
-    fall back to
-    ``","`` so a manual
-    retry is only needed
-    for genuinely exotic
-    separators.
-    The caller can force
-    ``"\\t"`` via
-    ``delimiter=...`` for
-    TSV files that confuse
-    the sniffer.
-    """
     p = existing_file_path(path)
     if p is None:
         raise FileNotFoundError(str(path))
     sp = source_path or str(p)
     truncated_bytes = False
-    with open(p, "rb") as bf:
+    with p.open("rb") as bf:
         raw_bytes = bf.read(MAX_CSV_BYTES + 1)
     if len(raw_bytes) > MAX_CSV_BYTES:
         truncated_bytes = True
@@ -1216,49 +852,25 @@ def parse_csv(
     f = io.StringIO(decoded_text, newline="")
     sample = f.read(8192)
     f.seek(0)
-    resolved_delimiter: str | None = delimiter
+    resolved_delimiter = delimiter
     if resolved_delimiter is None:
         try:
-            dialect = csv.Sniffer().sniff(
-                sample, delimiters=",;\t|"
-            )
-            resolved_delimiter = dialect.delimiter
+            resolved_delimiter = csv.Sniffer().sniff(sample, delimiters=",;\t|").delimiter
         except csv.Error:
             resolved_delimiter = ","
     if delimiter is None:
-        first_guess = next(
-            csv.reader(
-                io.StringIO(sample),
-                delimiter=resolved_delimiter,
-            ),
-            None,
-        )
-        if (
-            first_guess is not None
-            and len(first_guess) == 1
-            and resolved_delimiter in sample
-        ):
+        first_guess = next(csv.reader(io.StringIO(sample), delimiter=resolved_delimiter), None)
+        if first_guess is not None and len(first_guess) == 1 and resolved_delimiter in sample:
             for alt in (",", "\t", ";", "|"):
                 if alt == resolved_delimiter:
                     continue
-                alt_guess = next(
-                    csv.reader(
-                        io.StringIO(sample),
-                        delimiter=alt,
-                    ),
-                    None,
-                )
-                if (
-                    alt_guess is not None
-                    and len(alt_guess) > 1
-                ):
+                alt_guess = next(csv.reader(io.StringIO(sample), delimiter=alt), None)
+                if alt_guess is not None and len(alt_guess) > 1:
                     resolved_delimiter = alt
                     break
-    t_start = time.perf_counter()
-    deadline = t_start + MAX_SECONDS_PER_WORKBOOK
-    reader = csv.reader(
-        f, delimiter=resolved_delimiter
-    )
+
+    deadline = time.perf_counter() + MAX_SECONDS_PER_WORKBOOK
+    reader = csv.reader(f, delimiter=resolved_delimiter)
     first_row = next(reader, None)
     if first_row is None:
         return []
@@ -1317,8 +929,7 @@ def parse_csv(
         else (headers + [""] * target_width)[:target_width]
     )
     norm_rows = [
-        (r + [""] * target_width)[:target_width] if len(r) != target_width else r
-        for r in rows
+        (r + [""] * target_width)[:target_width] if len(r) != target_width else r for r in rows
     ]
     trunc_info: dict[str, Any] = {}
     if truncated_rows:
@@ -1349,42 +960,59 @@ def parse_json_table(
     *,
     source_path: str | None = None,
 ) -> list[ExtractedTable]:
-    """Read a JSON file of
-    the form
-    ``{"headers": [...],
-    "rows": [[...]]}`` and
-    return one
-    ``ExtractedTable``.
-
-    This is the format the
-    ``extract_table_from_image``
-    tool emits. Reusing the
-    same shape means the
-    table-statistics
-    detectors can analyse
-    OCR'd data without
-    changing their input
-    contract.
-    """
-    import json
-
     p = existing_file_path(path)
     if p is None:
         raise FileNotFoundError(str(path))
     try:
         if p.stat().st_size > MAX_ARCHIVE_MEMBER_BYTES:
-            log.info("json table skipped as too large: %s", p.name)
             return []
     except OSError:
         return []
     sp = source_path or str(p)
     payload = json.loads(p.read_text(encoding="utf-8"))
-    raw_headers = payload.get("headers") or []
+    if isinstance(payload, list) and payload and isinstance(payload[0], dict):
+        # Support list-of-records JSON tables cleanly in addition to {"headers", "rows"}.
+        key_order: list[str] = []
+        for rec in payload[:MAX_ROWS_PER_SHEET]:
+            if isinstance(rec, dict):
+                for k in rec:
+                    ks = str(k)
+                    if ks not in key_order:
+                        key_order.append(ks)
+        headers = key_order[:MAX_COLS_PER_SHEET]
+        rows = [
+            ["" if rec.get(h) is None else str(rec.get(h)) for h in headers]
+            for rec in payload[:MAX_ROWS_PER_SHEET]
+            if isinstance(rec, dict)
+        ]
+        if not headers or not rows:
+            return []
+        trunc_info: dict[str, Any] = {}
+        if len(payload) > MAX_ROWS_PER_SHEET:
+            trunc_info["truncated_rows"] = True
+        if len(key_order) > MAX_COLS_PER_SHEET:
+            trunc_info["truncated_cols"] = True
+        return [
+            ExtractedTable(
+                table_id=_short_id(sp, "", "0"),
+                source_kind="json",
+                source_path=sp,
+                sheet_name="",
+                source_index=0,
+                headers=headers,
+                rows=rows,
+                truncation_info=trunc_info,
+            )
+        ]
+
+    if not isinstance(payload, dict):
+        return []
+    raw_headers = payload.get("headers") or payload.get("columns") or []
     truncated_cols = len(raw_headers) > MAX_COLS_PER_SHEET
     truncated_rows = False
     headers = [str(h) for h in raw_headers[:MAX_COLS_PER_SHEET]]
-    rows_raw = payload.get("rows") or []
-    rows: list[list[str]] = []
+    rows_raw = payload.get("rows") or payload.get("data") or []
+    rows = []
     total_cells = len(headers)
     for r in rows_raw:
         if not isinstance(r, list):
@@ -1401,7 +1029,7 @@ def parse_json_table(
         total_cells += len(cells)
     if not rows:
         return []
-    trunc_info: dict[str, Any] = {}
+    trunc_info = {}
     if truncated_rows:
         trunc_info["truncated_rows"] = True
     if truncated_cols:
@@ -1420,28 +1048,7 @@ def parse_json_table(
     ]
 
 
-def parse_data_file(
-    path: str | Path,
-) -> list[ExtractedTable]:
-    """Parse a single file
-    by extension.
-
-    Returns an empty list
-    if the extension is not
-    one of
-    ``SUPPORTED_EXTENSIONS``.
-    Raises
-    ``FileNotFoundError``
-    if the path does not
-    exist and ``ValueError``
-    if openpyxl is not
-    installed but the file
-    is an .xlsx (so the
-    caller can surface a
-    helpful error to the
-    user rather than a
-    bare ``ModuleNotFoundError``).
-    """
+def parse_data_file(path: str | Path) -> list[ExtractedTable]:
     p = existing_file_path(path)
     if p is None:
         raise FileNotFoundError(str(path))
@@ -1452,68 +1059,54 @@ def parse_data_file(
         try:
             return parse_xlsx(p)
         except ModuleNotFoundError as exc:
-            raise ValueError(
-                "XLSX parsing requires the openpyxl package; "
-                "run `pip install openpyxl`."
-            ) from exc
+            raise ValueError("XLSX parsing requires openpyxl.") from exc
     if ext == ".csv":
         return parse_csv(p)
     if ext == ".tsv":
         return parse_csv(p, delimiter="\t")
     if ext == ".json":
         return parse_json_table(p)
-    # unreachable
     return []
 
 
 def _safe_archive_base(zip_path: Path) -> str:
-    stem = "".join(
-        c if c.isalnum() or c in ("_", "-") else "_"
-        for c in zip_path.stem
-    )
+    stem = "".join(c if c.isalnum() or c in ("_", "-") else "_" for c in zip_path.stem)
     return f"{stem}_{_short_id(str(zip_path.resolve()))}"
 
 
-def _iter_zip_data_files(
-    zip_path: Path,
-    extract_root: Path,
-) -> Iterable[Path]:
-    dest_root = extract_root / _safe_archive_base(zip_path)
+def _iter_zip_data_files(zip_path: Path, extract_root: Path) -> Iterable[Path]:
+    dest_root = (extract_root / _safe_archive_base(zip_path)).resolve()
     try:
         archive = zipfile.ZipFile(zip_path)
     except zipfile.BadZipFile:
-        log.info(
-            "supplementary archive is not a valid zip",
-            extra={"file": str(zip_path)},
-        )
+        log.info("supplementary archive is not a valid zip", extra={"file": str(zip_path)})
         return
     with archive:
-        for info in archive.infolist():
+        for info in sorted(archive.infolist(), key=lambda i: i.filename):
             if info.is_dir():
                 continue
-            member = PurePosixPath(info.filename.replace("\\", "/"))
-            if (
-                member.is_absolute()
-                or ".." in member.parts
-                or member.suffix.lower() not in SUPPORTED_EXTENSIONS
-            ):
+            try:
+                rel_member = validate_archive_member_path(info.filename)
+            except (TypeError, ValueError):
+                continue
+            if rel_member.suffix.lower() not in SUPPORTED_EXTENSIONS:
                 continue
             if info.file_size > MAX_ARCHIVE_MEMBER_BYTES:
-                log.info(
-                    "supplementary archive member skipped as too large",
-                    extra={
-                        "file": str(zip_path),
-                        "member": info.filename,
-                        "size": info.file_size,
-                    },
-                )
                 continue
-            target = dest_root.joinpath(*member.parts)
+            target = (dest_root / Path(*rel_member.parts)).resolve()
+            try:
+                target.relative_to(dest_root)
+            except ValueError:
+                continue
             target.parent.mkdir(parents=True, exist_ok=True)
             with archive.open(info) as src, target.open("wb") as dst:
+                remaining = MAX_ARCHIVE_MEMBER_BYTES
                 while True:
-                    chunk = src.read(1024 * 1024)
+                    chunk = src.read(min(1024 * 1024, remaining + 1))
                     if not chunk:
+                        break
+                    remaining -= len(chunk)
+                    if remaining < 0:
                         break
                     dst.write(chunk)
             yield target
@@ -1525,60 +1118,26 @@ def iter_data_files_in(
     max_depth: int = 3,
     extract_archives_to: str | Path | None = None,
 ) -> Iterable[Path]:
-    """Yield every supported
-    data file under
-    ``root`` up to
-    ``max_depth`` levels
-    deep.
-
-    The companion-file
-    discovery uses this
-    helper to enumerate
-    every XLSX / CSV /
-    TSV / JSON it can find
-    without recursing
-    indefinitely. Hidden
-    directories (``\\.name``)
-    are skipped so the
-    helper does not pick
-    up ``.git`` /
-    ``__pycache__`` etc.
-    """
     root_p = existing_dir_path(root)
     if root_p is None:
         return
     base_depth = len(root_p.resolve().parts)
-    for p in root_p.rglob("*"):
+    for p in sorted(root_p.rglob("*")):
         if p.is_dir():
             continue
-        # Skip
-        # hidden
-        # dirs
-        # by
-        # looking
-        # at
-        # any
-        # parent
-        # part.
         try:
             depth = len(p.resolve().parts) - base_depth
         except OSError:
             continue
         if depth > max_depth:
             continue
-        if any(
-            part.startswith(".")
-            for part in p.relative_to(root_p).parts[:-1]
-        ):
+        if any(part.startswith(".") for part in p.relative_to(root_p).parts[:-1]):
             continue
         suffix = p.suffix.lower()
         if suffix in SUPPORTED_EXTENSIONS:
             yield p
-            continue
-        if suffix in ARCHIVE_EXTENSIONS and extract_archives_to is not None:
-            yield from _iter_zip_data_files(
-                p, Path(extract_archives_to)
-            )
+        elif suffix in ARCHIVE_EXTENSIONS and extract_archives_to is not None:
+            yield from _iter_zip_data_files(p, Path(extract_archives_to))
 
 
 def discover_companion_files(
@@ -1586,25 +1145,16 @@ def discover_companion_files(
     *,
     extract_archives_to: str | Path | None = None,
 ) -> list[Path]:
-    """Find every XLSX /
-    CSV / TSV / JSON in the
-    user's upload
-    directory.
+    return list(iter_data_files_in(upload_dir, extract_archives_to=extract_archives_to))
 
-    The web upload endpoint
-    stores companion files
-    in ``<job_dir>/materials/``
-    (see the upload
-    handler in
-    ``manusift/web/app.py``);
-    the CLI expects them in
-    the same dir as the
-    PDF. This helper
-    abstracts over both.
-    """
-    return list(
-        iter_data_files_in(
-            upload_dir,
-            extract_archives_to=extract_archives_to,
-        )
-    )
+
+__all__ = [
+    "ARCHIVE_EXTENSIONS",
+    "SUPPORTED_EXTENSIONS",
+    "discover_companion_files",
+    "iter_data_files_in",
+    "parse_csv",
+    "parse_data_file",
+    "parse_json_table",
+    "parse_xlsx",
+]

@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "manusift-mcp"
+version = "0.4.0"
+description = "Layer 3 thin MCP protocol shell for ManuSift v0.4: 12 composable deterministic paper-reproduction tools and manusift:// resources over stdio and Streamable HTTP."
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "manusift-primitives",
+    "manusift-runtime",
+    "mcp>=1.6.0",
+    "pydantic>=2.9",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.6",
+    "psutil>=6.0",
+]
+
+[project.scripts]
+manusift-mcp = "manusift_mcp.server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/manusift_mcp"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

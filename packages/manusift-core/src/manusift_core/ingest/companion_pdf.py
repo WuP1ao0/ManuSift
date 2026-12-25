@@ -1,103 +1,83 @@
-"""Merge figures from companion SI PDFs into the main ParsedDoc (P6.3).
+"""Merge figures from companion supplementary PDFs into a ParsedDoc (lazy PyMuPDF)."""
 
-When ``inputs/materials/`` contains supplementary PDFs
-(``*Supplementary*``, ``*MOESM*``, ``SI*.pdf``, …), extract their
-images into ``steps/images/`` with a page offset so detectors see
-main + SI figures in one pass (within-paper SI vs main reuse).
-"""
 from __future__ import annotations
 
+import logging
 import re
 from pathlib import Path
-from typing import Any
+
+from manusift_primitives.path_utils import existing_dir_path, existing_file_path
 
 from ..contracts import ExtractedImage, ParsedDoc
-from ..path_utils import existing_file_path
-import logging
 
-get_logger = logging.getLogger
+log = logging.getLogger(__name__)
 
-log = get_logger(__name__)
-
-_SI_PDF_RE = re.compile(
-    r"(supplement|si[_-]|moesm|supporting.?info|appendix)",
-    re.IGNORECASE,
-)
-# Virtual page offset so SI pages do not collide with main text pages.
+_SI_PDF_RE = re.compile(r"(supplement|si[_-]|moesm|supporting.?info|appendix)", re.IGNORECASE)
 _SI_PAGE_BASE = 10_000
 
 
-def list_companion_pdfs(materials_dir: Path) -> list[Path]:
-    if not materials_dir.is_dir():
+def list_companion_pdfs(materials_dir: str | Path) -> list[Path]:
+    mdir = existing_dir_path(materials_dir)
+    if mdir is None:
         return []
     out: list[Path] = []
-    for p in sorted(materials_dir.iterdir()):
+    for p in sorted(mdir.iterdir()):
         if not p.is_file():
             continue
-        if p.suffix.lower() != ".pdf":
-            continue
-        if _SI_PDF_RE.search(p.name):
+        if p.suffix.lower() == ".pdf" and _SI_PDF_RE.search(p.name):
             out.append(p)
     return out
 
 
 def extract_images_from_pdf(
-    pdf_path: Path,
+    pdf_path: str | Path,
     *,
     images_dir: Path,
     page_base: int,
     source_tag: str,
 ) -> list[ExtractedImage]:
-    """Best-effort image extract; empty list on failure."""
+    """Best-effort raster extraction from a supplementary PDF."""
+    resolved_pdf = existing_file_path(pdf_path)
+    if resolved_pdf is None:
+        return []
     try:
-        import pymupdf as fitz  # PyMuPDF
+        import pymupdf
     except Exception:  # noqa: BLE001
         return []
     from .pdf import _compute_phash, _extract_exif
 
-    resolved_pdf = existing_file_path(pdf_path)
-    if resolved_pdf is None:
-        return []
     images: list[ExtractedImage] = []
     images_dir.mkdir(parents=True, exist_ok=True)
     try:
-        doc = fitz.open(resolved_pdf)
+        doc = pymupdf.open(resolved_pdf)
     except Exception as exc:  # noqa: BLE001
-        log.info(
-            "companion pdf open failed",
-            extra={"path": str(pdf_path), "err": str(exc)},
-        )
+        log.info("companion pdf open failed", extra={"path": str(pdf_path), "err": str(exc)})
         return []
     try:
         for page_index in range(len(doc)):
             page = doc[page_index]
             for img_index, img_info in enumerate(page.get_images(full=True)):
-                xref = img_info[0]
+                xref = int(img_info[0])
                 try:
                     base = doc.extract_image(xref)
-                except Exception:  # noqa: BLE001
+                except Exception as exc:  # noqa: BLE001
+                    log.debug("extract_image failed for xref=%d: %s", xref, exc)
                     continue
                 img_bytes = base["image"]
                 width = int(base.get("width", 0) or 0)
                 height = int(base.get("height", 0) or 0)
-                if width < 64 or height < 64:
+                if width < 64 or height < 64 or len(img_bytes) < 5 * 1024:
                     continue
-                if len(img_bytes) < 5 * 1024:
-                    continue
-                phash = _compute_phash(img_bytes)
-                exif = _extract_exif(img_bytes) or {}
-                exif = dict(exif)
+                phash = _compute_phash(img_bytes, width=width, height=height)
+                exif: dict[str, object] = dict(_extract_exif(img_bytes) or {})
                 exif["source_pdf"] = source_tag
                 exif["source_page"] = page_index
-                ext = base.get("ext", "png")
+                ext = str(base.get("ext", "png") or "png")
                 safe = re.sub(r"[^\w.\-]+", "_", source_tag)[:40]
-                out = (
-                    images_dir
-                    / f"si_{safe}_p{page_index:03d}_{img_index:03d}.{ext}"
-                )
+                out = images_dir / f"si_{safe}_p{page_index:03d}_{img_index:03d}.{ext}"
                 try:
                     out.write_bytes(img_bytes)
-                    image_path = str(out)
+                    image_path: str | None = str(out)
                 except OSError:
                     image_path = None
                 images.append(
@@ -120,12 +100,11 @@ def extract_images_from_pdf(
 
 def merge_companion_pdf_images(
     doc: ParsedDoc,
-    materials_dir: Path,
+    materials_dir: str | Path,
     images_dir: Path,
 ) -> ParsedDoc:
-    """Return a new ParsedDoc with SI figures appended (if any)."""
-    materials = materials_dir
-    pdfs = list_companion_pdfs(materials)
+    """Return a new :class:`ParsedDoc` with supplementary PDF figures appended."""
+    pdfs = list_companion_pdfs(materials_dir)
     if not pdfs:
         return doc
     extra: list[ExtractedImage] = []
@@ -141,11 +120,6 @@ def merge_companion_pdf_images(
         )
     if not extra:
         return doc
-    log.info(
-        "merged companion SI images",
-        extra={"n_pdfs": len(pdfs), "n_images": len(extra)},
-    )
-    # ParsedDoc may be a dataclass — rebuild with extended images
     return ParsedDoc(
         trace_id=doc.trace_id,
         source_path=doc.source_path,
@@ -154,3 +128,10 @@ def merge_companion_pdf_images(
         metadata=dict(doc.metadata or {}),
         tables=list(doc.tables or []),
     )
+
+
+__all__ = [
+    "extract_images_from_pdf",
+    "list_companion_pdfs",
+    "merge_companion_pdf_images",
+]

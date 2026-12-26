@@ -134,9 +134,196 @@ async def test_exact_15_tools_annotations_and_schema_budget(tmp_path: Path) -> N
 
         raw_schema_json = json.dumps(dumped_schemas, ensure_ascii=False)
         approx_tokens = len(raw_schema_json) / 4.0
-        assert approx_tokens < 4500.0, (
-            f"Tool schema token estimate exceeded 4500-token cap: {approx_tokens:.1f} tokens"
+        assert approx_tokens <= 2000.0, (
+            f"Tool schema token estimate exceeded 2000-token target: {approx_tokens:.1f} tokens"
         )
+
+        # Compacted wire inputSchema must drop redundant anyOf:[T, null] and additionalProperties:true
+        def _assert_no_redundant_additional_props(node: object, ctx_name: str) -> None:
+            if isinstance(node, dict):
+                assert node.get("additionalProperties") is not True, (
+                    f"{ctx_name}: redundant additionalProperties=true in compacted wire schema"
+                )
+                for k, v in node.items():
+                    _assert_no_redundant_additional_props(v, f"{ctx_name}.{k}")
+            elif isinstance(node, list):
+                for idx, item in enumerate(node):
+                    _assert_no_redundant_additional_props(item, f"{ctx_name}[{idx}]")
+
+        for tool in tools:
+            schema = tool.input_schema
+            assert isinstance(schema, dict)
+            _assert_no_redundant_additional_props(schema, tool.name)
+            required = set(schema.get("required") or ())
+            props = schema.get("properties") or {}
+            for pname, prop in props.items():
+                if pname in required or not isinstance(prop, dict):
+                    continue
+                variants = prop.get("anyOf")
+                if isinstance(variants, list):
+                    assert not any(
+                        isinstance(v, dict) and v.get("type") == "null" for v in variants
+                    ), f"{tool.name}.{pname}: redundant null branch in compacted anyOf"
+    finally:
+        await ctx.close()
+
+
+@pytest.mark.asyncio
+async def test_runtime_accepts_explicit_null_optional_params(tmp_path: Path) -> None:
+    """Compacted wire inputSchema must NOT reject explicit JSON null for optional args."""
+    ctx = ManuSiftContext(tmp_path)
+    try:
+        server = create_mcp_server(context=ctx)
+
+        # paper_ingest with explicit null optional fields (reaches validation, not schema error)
+        ing_res = await server.call_tool(
+            "paper_ingest",
+            {"path": None, "companion_paths": None, "jats_path": None},
+        )
+        assert ing_res.structured_content["tool"] == "paper_ingest"
+        assert ing_res.structured_content["status"] == "failed_deterministic"
+        assert ing_res.structured_content["payload"]["error"]["code"] == "INVALID_PATH"
+
+        # bundle_query with explicit null optional fields
+        q_res = await server.call_tool(
+            "bundle_query",
+            {
+                "bundle_id": "bndl_missing",
+                "mode": "fts",
+                "query": None,
+                "table_id": None,
+                "page_0idx": None,
+                "bbox": None,
+                "col_filter": None,
+                "file_path": None,
+                "key": None,
+            },
+        )
+        assert q_res.structured_content["tool"] == "bundle_query"
+        assert q_res.structured_content["payload"]["error"]["code"] == "BUNDLE_NOT_FOUND"
+
+        # env_plan with explicit null optional fields
+        ep_res = await server.call_tool(
+            "env_plan",
+            {
+                "repo_path": str(tmp_path / "does_not_exist"),
+                "bundle_id": None,
+                "paper_params": None,
+                "pub_date": None,
+                "repo_commit_date": None,
+            },
+        )
+        assert ep_res.structured_content["tool"] == "env_plan"
+        assert ep_res.structured_content["payload"]["error"]["code"] == "INVALID_PATH"
+    finally:
+        await ctx.close()
+
+
+def test_to_mcp_call_tool_result_contract_and_excludes_media_type(tmp_path: Path) -> None:
+    """Verify docs/MCP_CONTRACT.md §4.1 required fields and media_type exclusion."""
+    from manusift_mcp.envelope import build_dual_channel_result, to_mcp_call_tool_result
+    from manusift_primitives.cas import CasStore
+
+    cas = CasStore(tmp_path / "cas")
+    summary, resp = build_dual_channel_result(
+        tool="bundle_inspect",
+        status="ok",
+        summary_text="bundle ok",
+        payload={"bundle_id": "bndl_test"},
+        cas=cas,
+        adapter_versions={"ir_store": "0.4.0"},
+        handles=[
+            {
+                "uri": "manusift://bundle/bndl_test/outline",
+                "kind": "pdf_section",
+                "sha256": "abc123",
+                "bytes": 42,
+                "summary": "outline bndl_test",
+                "media_type": "application/json",
+            }
+        ],
+    )
+    result = to_mcp_call_tool_result(summary, resp)
+    sc = result.structured_content
+    assert isinstance(sc, dict)
+    for req_key in (
+        "schema_version",
+        "tool",
+        "status",
+        "run_id",
+        "never_guessed",
+        "provenance",
+        "payload",
+        "escalations",
+        "budget_telemetry",
+    ):
+        assert req_key in sc, f"Missing required §4.1 field: {req_key}"
+    assert sc["schema_version"] == "1.0"
+    assert sc["never_guessed"] is True
+    assert "ir_schema_version" in sc["provenance"]
+    assert "adapter_versions" in sc["provenance"]
+    assert "decision_log_ids" not in sc["provenance"]
+    for tel_key in ("wall_ms", "cache_hit", "raw_bytes_suppressed", "parse_calls"):
+        assert tel_key in sc["budget_telemetry"]
+    assert len(sc["handles"]) == 1
+    assert "media_type" not in sc["handles"][0]
+
+    # ResourceLink still receives mimeType from excluded media_type
+    links = [b for b in result.content if getattr(b, "type", None) == "resource_link"]
+    assert len(links) == 1
+    assert links[0].mime_type == "application/json"
+
+    # Empty handles are omitted from structuredContent
+    s2, r2 = build_dual_channel_result(
+        tool="adapter_catalog",
+        status="ok",
+        summary_text="catalog ok",
+        payload={"count": 0},
+    )
+    sc2 = to_mcp_call_tool_result(s2, r2).structured_content
+    assert "handles" not in sc2
+
+
+@pytest.mark.asyncio
+async def test_ledger_report_emits_single_canonical_ledger_handle(tmp_path: Path) -> None:
+    """ledger_report avoids duplicating receipt blob handle while retaining URIs in payload."""
+    ctx = ManuSiftContext(tmp_path)
+    try:
+        bundle_id = "bndl_dedup_test"
+        ctx.ir_store.save_bundle(
+            bundle_id,
+            {
+                "bundle_id": bundle_id,
+                "doc_hash": "deadbeef" * 2,
+                "title": "Dedup Handle Test",
+                "pages": [],
+                "text_blocks": [{"page": 0, "text": "hello world"}],
+                "tables": [],
+                "figures": [],
+                "artifact_links": [],
+                "metadata": {"parser_tier": "latex_source", "coverage": {}},
+            },
+        )
+        server = create_mcp_server(context=ctx)
+        res = await server.call_tool("ledger_report", {"bundle_id": bundle_id})
+        sc = res.structured_content
+        assert sc["status"] == "ok"
+        payload = sc["payload"]
+        assert payload["receipt_uri"].startswith("manusift://cas/")
+        assert payload["ledger_uri"].startswith("manusift://ledger/")
+        assert payload["graph_uri"] == f"manusift://graph/{bundle_id}/claims"
+        handle_uris = [h["uri"] for h in sc["handles"]]
+        assert handle_uris == [payload["ledger_uri"]]
+        assert payload["receipt_uri"] not in handle_uris
+
+        res_g = await server.call_tool(
+            "ledger_report", {"bundle_id": bundle_id, "include_graph": True}
+        )
+        sc_g = res_g.structured_content
+        assert [h["uri"] for h in sc_g["handles"]] == [
+            sc_g["payload"]["ledger_uri"],
+            sc_g["payload"]["graph_uri"],
+        ]
     finally:
         await ctx.close()
 

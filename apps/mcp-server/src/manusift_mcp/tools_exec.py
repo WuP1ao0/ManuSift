@@ -190,15 +190,16 @@ async def handle_env_plan(
             cli_flags=cli_flags,
         )
 
-    sandbox_compact = {
+    sandbox_compact: dict[str, Any] = {
         "host_os": sandbox_probe["host_os"],
         "host_arch": sandbox_probe["host_arch"],
         "available_backends": list(sandbox_probe["available_backends"]),
         "recommended_backend": sandbox_probe["recommended_backend"],
-        "arch_drift_warning": sandbox_probe["arch_drift_warning"],
         "windows_native_forbidden": sandbox_probe["windows_native_forbidden"],
         "hpc_slurm_available": sandbox_probe["hpc_slurm_available"],
     }
+    if sandbox_probe.get("arch_drift_warning") is not None:
+        sandbox_compact["arch_drift_warning"] = sandbox_probe["arch_drift_warning"]
 
     full_plan = {
         "bundle_id": bundle_id,
@@ -213,7 +214,7 @@ async def handle_env_plan(
     plan_handle = ctx.store_json_artifact(
         full_plan,
         kind="receipt",
-        summary=f"Full env_plan & static repo_audit for {resolved_repo.name}",
+        summary=f"env_plan {resolved_repo.name}",
     )
     spec_id = f"spec_{plan_handle['sha256'][:12]}"
 
@@ -231,12 +232,33 @@ async def handle_env_plan(
             },
         )
 
+    host_caps_compact: dict[str, Any] = {
+        "os": host_caps["os"],
+        "os_release": host_caps["os_release"],
+        "machine": host_caps["machine"],
+        "python_version": host_caps["python_version"],
+        "cpu_count": host_caps["cpu_count"],
+        "has_gpu_cli": host_caps["has_gpu_cli"],
+        "available_tools": sorted(k for k, v in host_caps["tools"].items() if v),
+    }
+
+    smoke_compact: dict[str, Any] | None = None
+    if smoke_plan is not None:
+        smoke_compact = dict(smoke_plan)
+        if smoke_compact.get("original_cmd") == smoke_compact.get("smoke_cmd"):
+            smoke_compact.pop("original_cmd", None)
+        if not smoke_compact.get("applied_overrides"):
+            smoke_compact.pop("applied_overrides", None)
+
+    ws_compact: dict[str, Any] | None = None
+    if ws_summary is not None:
+        ws_compact = {k: v for k, v in ws_summary.items() if k != "warnings" or v}
+
     spec_diff = dict(audit.get("spec_vs_code_diff") or {})
     raw_escalations = list(audit.get("escalations") or ())
-    payload = {
+    payload: dict[str, Any] = {
         "spec_id": spec_id,
         "repo_path": str(resolved_repo),
-        "commit_sha": audit.get("commit_sha"),
         "languages": list(audit.get("languages") or ()),
         "entrypoints": entrypoints[:10],
         "dependency_files": list(audit.get("dependency_files") or ())[:10],
@@ -254,17 +276,20 @@ async def handle_env_plan(
         },
         "time_travel_policy": tt_compact,
         "sandbox_backends": sandbox_compact,
-        "smoke_plan": smoke_plan,
-        "host_capabilities": host_caps,
-        "workspace_scan": ws_summary,
+        "smoke_plan": smoke_compact,
+        "host_capabilities": host_caps_compact,
+        "workspace_scan": ws_compact,
         "plan_uri": plan_handle["uri"],
     }
+    if audit.get("commit_sha") is not None:
+        payload["commit_sha"] = audit.get("commit_sha")
 
     wall_ms = int((time.perf_counter() - t0) * 1000)
     summary = (
-        f"Audited {resolved_repo.name} ({spec_id}): {len(audit.get('undeclared_imports') or ())} "
-        f"undeclared imports, {len(audit.get('hardcoded_path_details') or ())} hardcoded paths, "
-        f"{len(raw_escalations)} escalation(s)."
+        f"env_plan {resolved_repo.name} ({spec_id}) "
+        f"undeclared={len(audit.get('undeclared_imports') or ())} "
+        f"hardcoded={len(audit.get('hardcoded_path_details') or ())} "
+        f"esc={len(raw_escalations)}"
     )
     return build_dual_channel_result(
         tool="env_plan",

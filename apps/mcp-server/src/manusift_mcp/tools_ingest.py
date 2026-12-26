@@ -262,8 +262,8 @@ async def handle_paper_ingest(
                 tool="paper_ingest",
                 status="ok",
                 summary_text=(
-                    f"Cache hit for {bundle_id} ({existing_manifest.get('page_count', 0)} pages, "
-                    f"{existing_manifest.get('table_count', 0)} tables, parse_calls=0)."
+                    f"hit {bundle_id} p={existing_manifest.get('page_count', 0)} "
+                    f"t={existing_manifest.get('table_count', 0)} parse=0"
                 ),
                 payload=cached_payload,
                 cas=ctx.cas,
@@ -275,7 +275,7 @@ async def handle_paper_ingest(
                         "kind": "pdf_section",
                         "sha256": doc_hash,
                         "bytes": 0,
-                        "summary": f"Bundle outline for {bundle_id}",
+                        "summary": f"outline {bundle_id}",
                         "media_type": "application/json",
                     }
                 ],
@@ -380,12 +380,11 @@ async def handle_paper_ingest(
             payload=prompt_injection,
         )
 
+    doi_val = str(doc_meta_raw.get("doi") or "").strip() or None
     payload: dict[str, Any] = {
         "bundle_id": bundle_id,
         "doc_hash": doc_hash,
         "title": title,
-        "pub_date": pub_date_val,
-        "doi": str(doc_meta_raw.get("doi") or "") or None,
         "parser_tier": parser_tier,
         "figure_mode": eff_mode,
         "structure_counts": {
@@ -401,18 +400,23 @@ async def handle_paper_ingest(
             "stealth_spans_found": int(prompt_injection.get("stealth_spans_found", 0)),
             "alert_count": len(prompt_injection.get("alerts") or ()),
         },
-        "truncation_flags": trunc_flags,
         "coverage_status": str(coverage.get("sufficiency_status", "sufficient")),
         "ceiling_tier": str(coverage.get("ceiling_tier", "L1_INTERNAL_CONSISTENCY")),
     }
+    if pub_date_val is not None:
+        payload["pub_date"] = pub_date_val
+    if doi_val is not None:
+        payload["doi"] = doi_val
+    if trunc_flags:
+        payload["truncation_flags"] = trunc_flags
     ctx.state_db.cache_set(cache_key, "paper_ingest", payload)
 
     wall_ms = int((time.perf_counter() - t0) * 1000)
-    sec_note = " [PROMPT_INJECTION_FLAGGED]" if prompt_injection.get("flagged") else ""
+    sec_note = " INJECTION_FLAGGED" if prompt_injection.get("flagged") else ""
     summary = (
-        f"Ingested {bundle_id} ({parser_tier}): {manifest.get('page_count', 0)} pages, "
-        f"{manifest.get('table_count', 0)} tables, {manifest.get('figure_count', 0)} figures, "
-        f"{len(artifact_links)} links{sec_note}."
+        f"ingested {bundle_id} ({parser_tier}) p={manifest.get('page_count', 0)} "
+        f"t={manifest.get('table_count', 0)} f={manifest.get('figure_count', 0)} "
+        f"links={len(artifact_links)}{sec_note}"
     )
     return build_dual_channel_result(
         tool="paper_ingest",
@@ -428,7 +432,7 @@ async def handle_paper_ingest(
                 "kind": "pdf_section",
                 "sha256": doc_hash,
                 "bytes": 0,
-                "summary": f"Zero-reparse outline for {bundle_id}",
+                "summary": f"outline {bundle_id}",
                 "media_type": "application/json",
             }
         ],
@@ -485,11 +489,26 @@ async def handle_bundle_inspect(
     coverage = dict(meta.get("coverage") or {})
     trunc_flags = list(meta.get("truncation_flags") or ())
 
+    cov_compact: dict[str, Any] = {
+        k: coverage[k]
+        for k in (
+            "sufficiency_status",
+            "achieved_tier",
+            "ceiling_tier",
+            "can_claim_verified_match",
+            "abstention_recommended",
+        )
+        if k in coverage and coverage[k] is not None
+    }
+    for list_key in ("blockers", "abstention_reasons"):
+        val = coverage.get(list_key)
+        if val:
+            cov_compact[list_key] = list(val)
+
     payload: dict[str, Any] = {
         "bundle_id": bundle_id,
         "doc_hash": manifest.get("doc_hash"),
         "title": manifest.get("title", ""),
-        "pub_date": manifest.get("pub_date"),
         "parser_tier": meta.get("parser_tier", "unknown"),
         "counts": {
             "pages": int(manifest.get("page_count", 0)),
@@ -504,15 +523,18 @@ async def handle_bundle_inspect(
             "flagged": bool(prompt_inj.get("flagged", False)),
             "risk_level": str(prompt_inj.get("risk_level", "none")),
         },
-        "truncation_flags": trunc_flags,
-        "coverage": coverage,
+        "coverage": cov_compact,
     }
+    if manifest.get("pub_date") is not None:
+        payload["pub_date"] = manifest.get("pub_date")
+    if trunc_flags:
+        payload["truncation_flags"] = trunc_flags
 
     wall_ms = int((time.perf_counter() - t0) * 1000)
     summary = (
-        f"Bundle {bundle_id}: {manifest.get('page_count', 0)} pages, "
-        f"{manifest.get('table_count', 0)} tables, {manifest.get('figure_count', 0)} figures, "
-        f"{len(links)} artifact links (coverage={coverage.get('sufficiency_status', 'unknown')})."
+        f"bundle {bundle_id} p={manifest.get('page_count', 0)} "
+        f"t={manifest.get('table_count', 0)} f={manifest.get('figure_count', 0)} "
+        f"links={len(links)} cov={cov_compact.get('sufficiency_status', 'unknown')}"
     )
     return build_dual_channel_result(
         tool="bundle_inspect",
@@ -528,7 +550,7 @@ async def handle_bundle_inspect(
                 "kind": "pdf_section",
                 "sha256": str(manifest.get("doc_hash") or ""),
                 "bytes": 0,
-                "summary": f"Full outline JSON for {bundle_id}",
+                "summary": f"outline {bundle_id}",
                 "media_type": "application/json",
             }
         ],

@@ -1134,7 +1134,7 @@ async def handle_ledger_report(
     receipt_handle = ctx.store_json_artifact(
         full_receipt,
         kind="receipt",
-        summary=f"Immutable verification ledger receipt for {bundle_id}",
+        summary=f"ledger receipt {bundle_id}",
     )
     ledger_id = f"ldgr_{receipt_handle['sha256'][:12]}"
     receipt_ref = {
@@ -1172,13 +1172,12 @@ async def handle_ledger_report(
         payload["provenance_graph"] = compact_graph_summary
 
     ledger_handles: list[dict[str, Any]] = [
-        receipt_handle,
         {
             "uri": ledger_uri,
             "kind": "receipt",
             "sha256": receipt_handle["sha256"],
             "bytes": receipt_handle["bytes"],
-            "summary": f"Ledger report resource for {ledger_id}",
+            "summary": f"ledger {ledger_id}",
             "media_type": "application/json",
         },
     ]
@@ -1193,16 +1192,16 @@ async def handle_ledger_report(
                 "kind": "receipt",
                 "sha256": "",
                 "bytes": 0,
-                "summary": f"Provenance graph claims snapshot for {bundle_id}",
+                "summary": f"graph {bundle_id}",
                 "media_type": "application/json",
             }
         )
 
     wall_ms = int((time.perf_counter() - t0) * 1000)
     summary = (
-        f"Ledger {ledger_id} for {bundle_id}: achieved={achieved.value} "
-        f"(ceiling={ceiling.value}), checks={check_counts['passed']}/{check_counts['total']} passed, "
-        f"runs={successful_runs}/{len(runs)} succeeded, blockers={len(blockers)}."
+        f"ledger {ledger_id} ({bundle_id}) tier={achieved.value} ceil={ceiling.value} "
+        f"checks={check_counts['passed']}/{check_counts['total']} "
+        f"runs={successful_runs}/{len(runs)} blockers={len(blockers)}"
     )
     return build_dual_channel_result(
         tool="ledger_report",

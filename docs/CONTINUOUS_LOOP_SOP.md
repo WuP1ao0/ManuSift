@@ -11,7 +11,7 @@
 
 | Role | Harness / Agent | Model | Workspace | Responsibility |
 | :--- | :--- | :--- | :--- | :--- |
-| **A/B Prototypers** | `opencode` | `opencode/muse-ember-1.1-free` | `--worktree new-child --base-branch feat/repro-mcp-v0.4` | Fast parallel exploration of 2–3 competing fix strategies against the #1 real failure cluster. |
+| **A/B Prototypers** | `opencode` | `opencode/hy4-flash-free` | 2-step Orca worktree creation (see §3 step 5) | Fast parallel exploration of 2–3 competing fix strategies against the #1 real failure cluster. |
 | **Production Engineer** | `antigravity` | `gemini-helium` | Dedicated clean child worktree | Minimal, clean, architecture-compliant production implementation of the winning prototype. |
 | **Independent QA / Gatekeeper** | `antigravity` | `gemini-4-neon` | Read-only review + clean verification | Independent acceptance audit (zero regressions, sealed holdout integrity, `MS001`–`MS010` compliance). |
 
@@ -35,7 +35,10 @@ Exit `0` (`{"ready": true, "reason": "ok", ...}`) allows the tick to proceed. Ex
 2. **Run Dev Benchmark:** Execute `uv run --no-sync python scripts/eval/run_benchmark.py --split dev --json`. Verify `gates_ok == true` and capture exact `composite_score` and ranked `top_failure_clusters[]`.
 3. **Select #1 Failure Cluster:** Pick the single highest recoverable-point cluster from `top_failure_clusters[]` on Dev. Never peek at sealed Holdout per-paper details.
 4. **Targeted Research:** Inspect the exact implicated module/parser/schema and run targeted upstream/documentation checks when needed (zero speculative rewrites).
-5. **Parallel Prototypes & Keep-or-Revert Ratchet:** Launch 2–3 parallel `opencode/muse-ember-1.1-free` prototypes in isolated child worktrees (`--worktree new-child --base-branch feat/repro-mcp-v0.4`). Score each on `--split dev`. Keep only a strict gain (`new_dev_score > best_dev_score` and `gates_ok == true`); otherwise revert and increment `consecutive_no_gain`.
+5. **Parallel Prototypes & Keep-or-Revert Ratchet:** Launch 2–3 parallel `opencode/hy4-flash-free` prototypes in isolated child worktrees using the required 2-step Orca worktree creation pattern for OpenCode model selection:
+   1. `orca worktree create --environment local --name <name> --parent-worktree active --base-branch feat/repro-mcp-v0.4 --json`
+   2. `orca orchestration worker-start --environment local --worktree "id:<worktreeId>" --agent opencode --model opencode/hy4-flash-free ...`
+   Score each on `--split dev`. Keep only a strict gain (`new_dev_score > best_dev_score` and `gates_ok == true`); otherwise revert and increment `consecutive_no_gain`.
 6. **Helium Polish + Neon Accept:** Have `gemini-helium` land the clean production change (tests + docs sync + Ruff + `MS001`–`MS010`). Every `holdout_every_k` (default `3`) accepted cycles, run `uv run --no-sync python scripts/eval/run_benchmark.py --split holdout --summary-only --json` to detect overfitting. Have `gemini-4-neon` independently verify and approve.
 7. **Publish, Auto-PR, Auto-Merge & Release Lock:** Update `experiments/loop_state.json` and append one JSON line to `experiments/ledger.jsonl`. Push branch, open PR automatically, wait for dual-OS CI (`ubuntu-latest` + `windows-latest`) gates green, auto-merge to `feat/repro-mcp-v0.4`, and **always** run `python scripts/eval/check_loop_gate.py --release-lock` in a `finally` path.
 

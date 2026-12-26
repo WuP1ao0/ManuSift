@@ -239,6 +239,28 @@ def _cell_has_highlight(cell_el: Any) -> str | None:
     return None
 
 
+def _clean_jats_cell_text(raw: str) -> str:
+    """Strip embedded standalone LaTeX preambles and stray TeX tokens from JATS cells.
+
+    PMC ``<table-wrap>`` cells sometimes carry a complete
+    ``\\documentclass[12pt]{minimal} \\usepackage{...}`` preamble around their
+    math payload; keeping it would leak raw TeX markup into downstream numeric
+    table extraction.
+    """
+    s = _norm_ws(raw)
+    m = re.search(r"\\begin\{document\}", s)
+    if m is not None:
+        s = s[m.end() :]
+        end_m = re.search(r"\\end\{document\}", s)
+        if end_m is not None:
+            s = s[: end_m.start()]
+    s = re.sub(r"\\documentclass\b(?:\[[^\]]*\])?\s*\{[^}]*\}", " ", s)
+    s = re.sub(r"\\(?:usepackage|RequirePackage)\b(?:\[[^\]]*\])?\s*\{[^}]*\}", " ", s)
+    s = re.sub(r"\\(?:begin|end)\{[A-Za-z]+\*?\}", " ", s)
+    s = s.replace("$", "").replace("\\", " ")
+    return _norm_ws(s)
+
+
 def _expand_html_table(
     table_el: Any,
 ) -> tuple[list[str], list[list[str]], list[dict[str, Any]], dict[str, Any]] | None:
@@ -287,7 +309,7 @@ def _expand_html_table(
                 c_idx += 1
             colspan = _parse_int_attr(cell, "colspan", default=1)
             rowspan = _parse_int_attr(cell, "rowspan", default=1)
-            text = _inner_text(cell)
+            text = _clean_jats_cell_text(_inner_text(cell))
             hl_style = _cell_has_highlight(cell)
             for dr in range(rowspan):
                 rr = r_idx + dr
@@ -400,6 +422,36 @@ def _extract_tables(
     return tables, tables_meta
 
 
+def _unwrap_tex_math(raw: str) -> str:
+    """Unwrap a full-document preamble and ``$$`` / ``\\[\\]`` display wrappers.
+
+    PMC ``<tex-math>`` payloads commonly embed a complete stand-alone LaTeX
+    document (``\\documentclass...\\begin{document}$$...$$\\end{document}``);
+    only the document body is the equation.
+    """
+    s = (raw or "").strip()
+    m = re.search(r"\\begin\{document\}", s)
+    if m is not None:
+        s = s[m.end() :]
+        end_m = re.search(r"\\end\{document\}", s)
+        if end_m is not None:
+            s = s[: end_m.start()]
+        s = s.strip()
+    for _ in range(4):
+        t = s.strip()
+        if (
+            (t.startswith("$$") and t.endswith("$$") and len(t) >= 4)
+            or (t.startswith(r"\[") and t.endswith(r"\]"))
+            or (t.startswith(r"\(") and t.endswith(r"\)"))
+        ):
+            s = t[2:-2].strip()
+        elif t.startswith("$") and t.endswith("$") and len(t) >= 3 and t.count("$") == 2:
+            s = t[1:-1].strip()
+        else:
+            break
+    return s
+
+
 def _extract_equations(root: Any, etree_mod: Any) -> list[dict[str, Any]]:
     equations: list[dict[str, Any]] = []
     for df in _iter_by_local(root, "disp-formula"):
@@ -409,13 +461,12 @@ def _extract_equations(root: Any, etree_mod: Any) -> list[dict[str, Any]]:
 
         tex_el = _first_by_local(df, "tex-math")
         raw_latex = ""
+        clean_latex = ""
         if tex_el is not None:
             raw_latex = _norm_ws("".join(tex_el.itertext()))
-            # Strip outer LaTeX display wrappers if present
-            if (raw_latex.startswith(r"\[") and raw_latex.endswith(r"\]")) or (
-                raw_latex.startswith("$$") and raw_latex.endswith("$$")
-            ):
-                raw_latex = raw_latex[2:-2].strip()
+            # ``clean_latex`` drops any embedded-document preamble and outer
+            # display wrappers; ``raw_latex`` keeps the original payload.
+            clean_latex = _unwrap_tex_math(raw_latex)
 
         math_el = _first_by_local(df, "math")
         mathml_xml = ""
@@ -425,12 +476,15 @@ def _extract_equations(root: Any, etree_mod: Any) -> list[dict[str, Any]]:
             mathml_text = _inner_text(math_el)
 
         fallback_text = _inner_text(df)
+        effective_clean = clean_latex if clean_latex else mathml_text
         equations.append(
             {
                 "id": eq_id,
                 "env": "disp-formula",
                 "label": label or eq_id,
                 "raw_latex": raw_latex[:500] if raw_latex else mathml_text[:500],
+                "clean_latex": effective_clean[:500],
+                "latex": effective_clean[:500],
                 "mathml": mathml_xml,
                 "text": fallback_text[:500],
                 "line": line_no,

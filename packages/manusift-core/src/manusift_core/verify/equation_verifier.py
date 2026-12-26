@@ -22,10 +22,11 @@ import ast
 import logging
 import math
 import random
-import re
 from dataclasses import dataclass
 from fractions import Fraction
 from typing import Any
+
+from ._latex_math_norm import normalize_math_expr
 
 log = logging.getLogger(__name__)
 
@@ -45,6 +46,10 @@ _KNOWN_FUNCS: frozenset[str] = frozenset(
         "ln",
         "sqrt",
         "abs",
+        "min",
+        "max",
+        "factorial",
+        "Eq",
     }
 )
 
@@ -52,211 +57,54 @@ _TRANSCENDENTAL_FUNCS: frozenset[str] = frozenset(
     {"exp", "log", "ln", "sin", "cos", "tan", "sinh", "cosh", "tanh", "asin", "acos", "atan"}
 )
 
-_GREEK_REPLACEMENTS: tuple[tuple[str, str], ...] = (
-    (r"\alpha", "alpha"),
-    (r"\beta", "beta"),
-    (r"\gamma", "gamma"),
-    (r"\delta", "delta"),
-    (r"\epsilon", "epsilon"),
-    (r"\varepsilon", "epsilon"),
-    (r"\zeta", "zeta"),
-    (r"\eta", "eta"),
-    (r"\theta", "theta"),
-    (r"\vartheta", "theta"),
-    (r"\iota", "iota"),
-    (r"\kappa", "kappa"),
-    (r"\lambda", "lam"),
-    (r"\mu", "mu"),
-    (r"\nu", "nu"),
-    (r"\xi", "xi"),
-    (r"\pi", "pi"),
-    (r"\rho", "rho"),
-    (r"\sigma", "sigma"),
-    (r"\tau", "tau"),
-    (r"\phi", "phi"),
-    (r"\varphi", "phi"),
-    (r"\chi", "chi"),
-    (r"\psi", "psi"),
-    (r"\omega", "omega"),
-    (r"\Delta", "Delta"),
-    (r"\Gamma", "Gamma"),
-    (r"\Lambda", "Lambda"),
-    (r"\Omega", "Omega"),
-    (r"\Phi", "Phi"),
-    (r"\Psi", "Psi"),
-    (r"\Sigma", "Sigma"),
-    (r"\Theta", "Theta"),
-)
-
 _SCHWARZ_ZIPPEL_POINTS = 32
 _SCHWARZ_ZIPPEL_SEED = 42
 
 
-def _extract_brace_arg(text: str, open_idx: int) -> tuple[str, int] | None:
-    if open_idx >= len(text) or text[open_idx] != "{":
-        return None
-    depth = 0
-    i = open_idx
-    while i < len(text):
-        ch = text[i]
-        if ch == "\\":
-            i += 2
-            continue
-        if ch == "{":
-            depth += 1
-        elif ch == "}":
-            depth -= 1
-            if depth == 0:
-                return text[open_idx + 1 : i], i + 1
-        i += 1
-    return None
-
-
-def _replace_latex_fracs(expr: str) -> str:
-    """Iteratively rewrite ``\\frac{num}{den}`` (incl. nested) to ``((num)/(den))``."""
-    out = expr
-    for _ in range(16):
-        m = re.search(r"\\(?:d|t)?frac\s*\{", out)
-        if m is None:
-            break
-        num_res = _extract_brace_arg(out, m.end() - 1)
-        if num_res is None:
-            break
-        num, after_num = num_res
-        cur = after_num
-        while cur < len(out) and out[cur] in " \t":
-            cur += 1
-        den_res = _extract_brace_arg(out, cur)
-        if den_res is None:
-            break
-        den, after_den = den_res
-        out = f"{out[: m.start()]}(({num})/({den})){out[after_den:]}"
-    return out
-
-
-def _replace_latex_sqrts(expr: str) -> str:
-    """Rewrite ``\\sqrt[n]{x}`` and ``\\sqrt{x}`` into Python/SymPy expressions."""
-    out = expr
-    for _ in range(16):
-        m = re.search(r"\\sqrt\s*(?:\[([^\]]+)\])?\s*\{", out)
-        if m is None:
-            break
-        arg_res = _extract_brace_arg(out, m.end() - 1)
-        if arg_res is None:
-            break
-        arg, end_pos = arg_res
-        root_n = (m.group(1) or "").strip()
-        repl = f"(({arg})**(1/({root_n})))" if root_n else f"sqrt({arg})"
-        out = f"{out[: m.start()]}{repl}{out[end_pos:]}"
-    return out
-
-
-def _replace_latex_powers(expr: str) -> str:
-    """Rewrite ``^{...}`` to ``**(...)`` and ``^x`` to ``**x``."""
-    out = expr
-    for _ in range(32):
-        idx = out.find("^{")
-        if idx == -1:
-            break
-        arg_res = _extract_brace_arg(out, idx + 1)
-        if arg_res is None:
-            break
-        arg, end_pos = arg_res
-        out = f"{out[:idx]}**({arg}){out[end_pos:]}"
-    out = re.sub(r"\^([A-Za-z0-9_]+)", r"**\1", out)
-    out = out.replace("^", "**")
-    return out
-
-
-def _insert_implicit_mul(expr: str) -> str:
-    """Insert ``*`` for standard math implicit multiplication without breaking scientific notation."""
-    # Protect scientific notation like 1e-5 or 2.5E+3 temporarily
-    sci_tokens: list[str] = []
-
-    def _stash_sci(m: re.Match[str]) -> str:
-        sci_tokens.append(m.group(0))
-        return f"__SCI_{len(sci_tokens) - 1}__"
-
-    s = re.sub(r"(?<![A-Za-z0-9_])\d+(?:\.\d+)?[eE][+-]?\d+", _stash_sci, expr)
-    # 2x -> 2*x (but not __SCI_0__)
-    s = re.sub(r"(\d)\s*([A-Za-z])", r"\1*\2", s)
-    # 2(x) -> 2*(x), )( -> )*(, )x -> )*x
-    s = re.sub(r"(\d)\s*\(", r"\1*(", s)
-    s = re.sub(r"\)\s*\(", ")*(", s)
-    s = re.sub(r"\)\s*([A-Za-z0-9])", r")*\1", s)
-    for i, tok in enumerate(sci_tokens):
-        s = s.replace(f"__SCI_{i}__", tok)
-    return s
-
-
-def normalize_math_expr(raw: str) -> str:
-    """Normalize LaTeX or plain-text mathematical expression into Python/SymPy syntax."""
-    s = str(raw or "").strip()
-    s = re.sub(r"\\label\s*\{[^}]*\}", "", s)
-    s = s.replace("$", "").replace("&", " ").replace(r"\\", " ")
-    s = s.replace("−", "-").replace("–", "-").replace("×", "*").replace("·", "*")
-    s = re.sub(r"\\(?:left|right|big|Big|bigg|Bigg)\b", "", s)
-    s = re.sub(r"\\(?:quad|qquad|,|;|!)\b", " ", s)
-    s = re.sub(r"\\(?:mathrm|mathbf|mathit|text|textbf|mathcal)\s*\{([^{}]*)\}", r"\1", s)
-
-    s = _replace_latex_fracs(s)
-    s = _replace_latex_sqrts(s)
-
-    s = re.sub(r"\\(?:cdot|times)\b", "*", s)
-    for fn in (
-        "sin",
-        "cos",
-        "tan",
-        "sinh",
-        "cosh",
-        "tanh",
-        "arcsin",
-        "arccos",
-        "arctan",
-        "exp",
-        "ln",
-        "log",
-    ):
-        target = {"arcsin": "asin", "arccos": "acos", "arctan": "atan"}.get(fn, fn)
-        s = re.sub(rf"\\{fn}\b\s*\{{([^{{}}]*)\}}", rf"{target}(\1)", s)
-        s = re.sub(rf"\\{fn}\b\s*\(", f"{target}(", s)
-        s = re.sub(rf"\\{fn}\b\s+([A-Za-z0-9_]+)", rf"{target}(\1)", s)
-        s = re.sub(rf"\\{fn}\b", target, s)
-
-    for latex_tok, ident in _GREEK_REPLACEMENTS:
-        s = re.sub(re.escape(latex_tok) + r"(?![A-Za-z])", f" {ident} ", s)
-
-    # Convert simple subscripts like x_{1} or x_i -> x_1 / x_i
-    s = re.sub(r"([A-Za-z])_\{([A-Za-z0-9]+)\}", r"\1_\2", s)
-    s = _replace_latex_powers(s)
-    s = s.replace("{", "(").replace("}", ")")
-    s = re.sub(r"\s+", " ", s).strip()
-    s = _insert_implicit_mul(s)
-    return s
-
-
 def _split_equation_sides(eq_str: str) -> tuple[str, str] | None:
-    """Split an equation string ``lhs = rhs`` (or ``==``) at top-level parentheses."""
+    """Split ``lhs = rhs`` at top-level ``=`` (chain: first vs last segment).
+
+    Chained equalities (``h = W_0 x + BA x = ...``) are collapsed to their
+    first and last segments by transitivity so each side stays a single
+    parseable expression.
+    """
     s = eq_str.strip()
+    segments: list[str] = []
     depth = 0
+    start = 0
     i = 0
+    seen_eq = False
     while i < len(s):
         ch = s[i]
         if ch in "([{":
             depth += 1
         elif ch in ")]}" and depth > 0:
             depth -= 1
+        elif depth == 0 and ch == "&":
+            # ``&&`` side conditions and later alignment columns terminate
+            # the main equation (their ``=`` signs are not chain links).
+            if s[i + 1 : i + 2] == "&" or seen_eq:
+                s = s[:i].rstrip()
+                break
         elif depth == 0 and ch == "=":
             prev_ch = s[i - 1] if i > 0 else ""
             next_ch = s[i + 1] if i + 1 < len(s) else ""
             if prev_ch in ("<", ">", "!", ":"):
                 i += 1
                 continue
-            if next_ch == "=":
-                return s[:i].strip(), s[i + 2 :].strip()
-            return s[:i].strip(), s[i + 1 :].strip()
+            seen_eq = True
+            segments.append(s[start:i].strip())
+            i += 2 if next_ch == "=" else 1
+            start = i
+            continue
         i += 1
-    return None
+    if not segments:
+        return None
+    segments.append(s[start:].strip())
+    segments = [seg for seg in segments if seg]
+    if len(segments) < 2:
+        return None
+    return segments[0], segments[-1]
 
 
 def _parse_safe_ast(expr: str) -> ast.Expression:
@@ -274,6 +122,7 @@ def _parse_safe_ast(expr: str) -> ast.Expression:
         ast.Mult,
         ast.Div,
         ast.Pow,
+        ast.Mod,
         ast.UAdd,
         ast.USub,
     )
@@ -281,9 +130,12 @@ def _parse_safe_ast(expr: str) -> ast.Expression:
         if not isinstance(node, allowed_nodes):
             raise ValueError(f"Unsupported math AST construct: {type(node).__name__}")
         if isinstance(node, ast.Call):
-            if not isinstance(node.func, ast.Name) or node.func.id not in _KNOWN_FUNCS:
-                fn_name = node.func.id if isinstance(node.func, ast.Name) else "<expr>"
-                raise ValueError(f"Unsupported math function call: {fn_name!r}")
+            # Any plain identifier callee is syntactically safe (operators are
+            # whitelisted above); unknown symbolic functions (``Attention``,
+            # ``softmax``, ...) are handled by the SymPy backend and simply
+            # cannot be numerically evaluated by the AST fallback.
+            if not isinstance(node.func, ast.Name):
+                raise ValueError("Unsupported math function call: '<expr>'")
             if node.keywords:
                 raise ValueError("Keyword arguments are not allowed in math expressions")
         if isinstance(node, ast.Constant) and not isinstance(node.value, (int, float)):
@@ -292,9 +144,14 @@ def _parse_safe_ast(expr: str) -> ast.Expression:
 
 
 def _collect_ast_symbols(tree: ast.AST) -> set[str]:
+    callees: set[str] = {
+        node.func.id
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+    }
     names: set[str] = set()
     for node in ast.walk(tree):
-        if isinstance(node, ast.Name) and node.id not in _KNOWN_FUNCS:
+        if isinstance(node, ast.Name) and node.id not in _KNOWN_FUNCS and node.id not in callees:
             names.add(node.id)
     return names
 
@@ -332,13 +189,19 @@ def _eval_ast_node(node: ast.AST, env: dict[str, float]) -> float:
             return left / right
         if isinstance(node.op, ast.Pow):
             return left**right
+        if isinstance(node.op, ast.Mod):
+            return left % right
         raise ValueError(f"Unsupported binary op: {type(node.op).__name__}")
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
         args = [_eval_ast_node(a, env) for a in node.args]
-        if len(args) != 1:
-            raise ValueError(f"Function {node.func.id} expects 1 argument, got {len(args)}")
-        x = args[0]
         fn = node.func.id
+        if fn in ("min", "max"):
+            if not args:
+                raise ValueError(f"Function {fn} expects at least 1 argument")
+            return float(min(args) if fn == "min" else max(args))
+        if len(args) != 1:
+            raise ValueError(f"Function {fn} expects 1 argument, got {len(args)}")
+        x = args[0]
         func_map = {
             "sin": math.sin,
             "cos": math.cos,
@@ -354,7 +217,10 @@ def _eval_ast_node(node: ast.AST, env: dict[str, float]) -> float:
             "ln": math.log,
             "sqrt": math.sqrt,
             "abs": abs,
+            "factorial": math.factorial,
         }
+        if fn not in func_map:
+            raise ValueError(f"Unsupported math function call: {fn!r}")
         return float(func_map[fn](x))
     raise ValueError(f"Unsupported node in evaluator: {type(node).__name__}")
 
@@ -547,13 +413,28 @@ def _parse_sympy_expr(sympy_mod: Any, norm_expr: str) -> Any:
         "ln": sympy_mod.log,
         "sqrt": sympy_mod.sqrt,
         "abs": sympy_mod.Abs,
+        "min": sympy_mod.Min,
+        "max": sympy_mod.Max,
+        "factorial": sympy_mod.factorial,
+        "Eq": sympy_mod.Eq,
         "pi": sympy_mod.pi,
         "e": sympy_mod.E,
     }
-    # Bind all free identifiers explicitly as SymPy Symbols so names like E, I, N, S,
-    # Q, O, beta, gamma, or zeta are never shadowed by SymPy built-in singletons/functions.
+    # Bind every callee that is not a known builtin as an undefined SymPy
+    # ``Function`` (``Attention``, ``softmax``, ``Concat``, ``FFN``, ``F``,
+    # ``Pr``, ...) so calls parse instead of multiplying a Symbol by a tuple.
+    # Bind all remaining free identifiers explicitly as SymPy Symbols so names
+    # like E, I, N, S, Q, O, beta, gamma, or zeta are never shadowed by SymPy
+    # built-in singletons/functions.
     try:
         parsed_ast = ast.parse(norm_expr, mode="eval")
+        for node in sorted(ast.walk(parsed_ast), key=lambda nd: getattr(nd, "col_offset", 0)):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id not in local_dict
+            ):
+                local_dict[node.func.id] = sympy_mod.Function(node.func.id)
         for sym_name in sorted(_collect_ast_symbols(parsed_ast)):
             if sym_name not in local_dict:
                 local_dict[sym_name] = sympy_mod.Symbol(sym_name)
@@ -573,7 +454,43 @@ def _check_equivalence_sympy(
 ) -> dict[str, Any]:
     lhs_sym = _parse_sympy_expr(sympy_mod, lhs_norm)
     rhs_sym = _parse_sympy_expr(sympy_mod, rhs_norm)
-    diff_sym = sympy_mod.simplify(lhs_sym - rhs_sym)
+    if isinstance(lhs_sym, tuple) or isinstance(rhs_sym, tuple):
+        # Tuple-valued sides (explicit ``(a, b)`` vectors): compare elementwise.
+        tuple_equiv = False
+        if (
+            isinstance(lhs_sym, tuple)
+            and isinstance(rhs_sym, tuple)
+            and len(lhs_sym) == len(rhs_sym)
+        ):
+            try:
+                tuple_equiv = all(
+                    sympy_mod.simplify(sympy_mod.sympify(a) - sympy_mod.sympify(b)) == 0
+                    for a, b in zip(lhs_sym, rhs_sym, strict=True)
+                )
+            except Exception as exc:  # noqa: BLE001
+                log.debug("Tuple simplification failed: %s", exc)
+                tuple_equiv = False
+        return {
+            "status": "reproduced_exact" if tuple_equiv else "discrepant",
+            "backend": "sympy",
+            "method": "sympy_tuple_elementwise",
+            "equivalent": tuple_equiv,
+            "simplified_diff": "0" if tuple_equiv else str(lhs_sym)[:200],
+        }
+    try:
+        diff_sym = sympy_mod.simplify(lhs_sym - rhs_sym)
+    except Exception as exc:  # noqa: BLE001
+        # Both sides parsed successfully; only simplification failed (e.g.
+        # relational or otherwise non-arithmetic results).  That is a parsed
+        # but non-equivalent expression, not a parse error.
+        return {
+            "status": "discrepant",
+            "backend": "sympy",
+            "method": "sympy_parse_ok_simplify_failed",
+            "equivalent": False,
+            "simplified_diff": str(lhs_sym)[:200],
+            "error": f"{type(exc).__name__}: {exc}",
+        }
     if diff_sym == 0:
         return {
             "status": "reproduced_exact",
@@ -582,7 +499,11 @@ def _check_equivalence_sympy(
             "equivalent": True,
             "simplified_diff": "0",
         }
-    expanded_diff = sympy_mod.simplify(sympy_mod.expand(diff_sym))
+    try:
+        expanded_diff = sympy_mod.simplify(sympy_mod.expand(diff_sym))
+    except Exception as exc:  # noqa: BLE001
+        log.debug("SymPy expand failed, keeping unexpanded diff: %s", exc)
+        expanded_diff = diff_sym
     if expanded_diff == 0:
         return {
             "status": "reproduced_exact",
@@ -964,6 +885,8 @@ def _check_dimensional_ast(
                     return dimless
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
                 fn = node.func.id
+                if not node.args:
+                    return dimless
                 ad = _walk_pint(node.args[0])
                 if fn in _TRANSCENDENTAL_FUNCS:
                     if ad != dimless:
@@ -978,8 +901,11 @@ def _check_dimensional_ast(
                     return dimless
                 if fn == "sqrt":
                     return ad**0.5
-                if fn == "abs":
+                if fn in ("abs", "min", "max", "factorial"):
                     return ad
+                # Unknown symbolic function: result shares its first argument's
+                # dimension (best deterministic approximation available).
+                return ad
             return dimless
 
         lhs_dim = _walk_pint(lhs_tree)
@@ -1073,6 +999,8 @@ def _check_dimensional_ast(
                 return dimless_si
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             fn = node.func.id
+            if not node.args:
+                return dimless_si
             ad = _walk_si(node.args[0])
             if fn in _TRANSCENDENTAL_FUNCS:
                 if not ad.is_dimensionless:
@@ -1087,8 +1015,9 @@ def _check_dimensional_ast(
                 return dimless_si
             if fn == "sqrt":
                 return ad.power(Fraction(1, 2))
-            if fn == "abs":
+            if fn in ("abs", "min", "max", "factorial"):
                 return ad
+            return ad
         return dimless_si
 
     lhs_si = _walk_si(lhs_tree)
@@ -1119,6 +1048,46 @@ def _is_single_defining_symbol(lhs_tree: ast.Expression, rhs_tree: ast.Expressio
     return False
 
 
+def _check_standalone_parse(norm_expr: str, sympy_mod: Any | None) -> dict[str, Any]:
+    """Parse-check a standalone expression that has no top-level ``=``.
+
+    Real corpus objectives such as ``\\max_\\Phi \\sum ... \\log(...)`` have no
+    equality; a successful parse is reported as ``parsed_unverified`` (never
+    as a passing equivalence) so callers can distinguish parseability from
+    verification.
+    """
+    if not norm_expr.strip():
+        return {
+            "status": "unverifiable_parse_error",
+            "backend": "sympy" if sympy_mod is not None else "ast_fallback",
+            "equivalent": None,
+            "error": "Empty expression after normalization",
+        }
+    try:
+        if sympy_mod is not None:
+            parsed = _parse_sympy_expr(sympy_mod, norm_expr)
+            return {
+                "status": "parsed_unverified",
+                "backend": "sympy",
+                "equivalent": None,
+                "parsed_expr": str(parsed)[:200],
+            }
+        _parse_safe_ast(norm_expr)
+        return {
+            "status": "parsed_unverified",
+            "backend": "ast_fallback",
+            "equivalent": None,
+            "parsed_expr": norm_expr[:200],
+        }
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "status": "unverifiable_parse_error",
+            "backend": "sympy" if sympy_mod is not None else "ast_fallback",
+            "equivalent": None,
+            "error": f"{type(exc).__name__}: {exc}",
+        }
+
+
 def _evaluate_single_item(
     item: dict[str, Any],
     idx: int,
@@ -1136,13 +1105,24 @@ def _evaluate_single_item(
     lhs_raw = item.get("lhs")
     rhs_raw = item.get("rhs")
     expr_raw = (
-        item.get("expr") or item.get("clean_latex") or item.get("raw_latex") or item.get("equation")
+        item.get("expr")
+        or item.get("clean_latex")
+        or item.get("raw_latex")
+        or item.get("latex")
+        or item.get("raw_text")
+        or item.get("equation")
+        or item.get("text")
     )
 
+    norm_from_full: tuple[str, str] | None = None
     if (lhs_raw is None or rhs_raw is None) and isinstance(expr_raw, str) and "=" in expr_raw:
-        split = _split_equation_sides(expr_raw)
+        # Normalize first so nested equality conditions (``f(x=y)``) become
+        # ``Eq(x, y)`` and trailing parameter assignments are stripped before
+        # splitting the defining ``lhs = rhs`` pair.
+        split = _split_equation_sides(normalize_math_expr(expr_raw))
         if split is not None:
             lhs_raw, rhs_raw = split
+            norm_from_full = split
 
     result: dict[str, Any] = {"eq_id": eq_id, "checks": {}}
     sub_statuses: list[str] = []
@@ -1179,8 +1159,11 @@ def _evaluate_single_item(
 
     # 2. Equivalence and/or Dimensional checks when LHS and RHS exist
     if lhs_raw is not None and rhs_raw is not None:
-        lhs_norm = normalize_math_expr(str(lhs_raw))
-        rhs_norm = normalize_math_expr(str(rhs_raw))
+        if norm_from_full is not None:
+            lhs_norm, rhs_norm = norm_from_full
+        else:
+            lhs_norm = normalize_math_expr(str(lhs_raw))
+            rhs_norm = normalize_math_expr(str(rhs_raw))
         result["normalized"] = {"lhs": lhs_norm, "rhs": rhs_norm}
 
         lhs_ast: ast.Expression | None = None
@@ -1249,12 +1232,23 @@ def _evaluate_single_item(
             result["checks"]["dimensional"] = dim_res
             sub_statuses.append(str(dim_res["status"]))
 
+    # 3. Standalone expression without a top-level ``=`` (e.g. a ``\max``
+    #    objective whose only ``=`` sits in a subscript): parse-check only.
+    if not sub_statuses and isinstance(expr_raw, str) and expr_raw.strip():
+        expr_norm = normalize_math_expr(expr_raw)
+        result["normalized"] = {"expr": expr_norm}
+        parse_res = _check_standalone_parse(expr_norm, sympy_mod)
+        result["checks"]["parse"] = parse_res
+        sub_statuses.append(str(parse_res["status"]))
+
     if not sub_statuses:
         result["status"] = "unverifiable_missing_equation"
     elif any(s == "discrepant" for s in sub_statuses):
         result["status"] = "discrepant"
     elif any(s.startswith("unverifiable") for s in sub_statuses):
         result["status"] = next(s for s in sub_statuses if s.startswith("unverifiable"))
+    elif all(s == "parsed_unverified" for s in sub_statuses):
+        result["status"] = "parsed_unverified"
     elif all(s == "reproduced_exact" for s in sub_statuses):
         result["status"] = "reproduced_exact"
     else:

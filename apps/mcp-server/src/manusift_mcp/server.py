@@ -152,10 +152,7 @@ def create_mcp_server(
     ctx = context if context is not None else ManuSiftContext(workspace_dir)
     server = ServerCls(
         name="manusift",
-        instructions=(
-            "Deterministic reproduction MCP; never guesses (never_guessed=true), "
-            "bulk data via manusift:// URIs."
-        ),
+        instructions="Deterministic repro MCP (never_guessed=true; manusift://).",
         **server_kwargs,
     )
     server._manusift_context = ctx
@@ -163,7 +160,7 @@ def create_mcp_server(
     # 1. paper_ingest
     @server.tool(
         name="paper_ingest",
-        description="Ingest PDF/LaTeX/JATS into CAS IR with injection preflight.",
+        description="Ingest paper to CAS.",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=True,
@@ -193,7 +190,7 @@ def create_mcp_server(
     # 2. bundle_inspect
     @server.tool(
         name="bundle_inspect",
-        description="Zero-reparse bundle manifest, inventory & coverage.",
+        description="Inspect cached bundle.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -208,7 +205,7 @@ def create_mcp_server(
     # 3. bundle_query
     @server.tool(
         name="bundle_query",
-        description="Query cached bundle: fts, table, equation, render, sci_data.",
+        description="Query bundle IR/data.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -250,7 +247,7 @@ def create_mcp_server(
     # 4. claims_extract
     @server.tool(
         name="claims_extract",
-        description="Extract anchored table cells, stats, equations & charts.",
+        description="Extract paper claims.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -274,7 +271,7 @@ def create_mcp_server(
     # 5. artifacts_resolve
     @server.tool(
         name="artifacts_resolve",
-        description="Classify scholarly links across 18 registries; gate NDA data.",
+        description="Resolve artifact links.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -300,7 +297,7 @@ def create_mcp_server(
     # 6. env_plan
     @server.tool(
         name="env_plan",
-        description="Static repo audit, time-travel policy & smoke plan.",
+        description="Plan repo env/sandbox.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -332,7 +329,7 @@ def create_mcp_server(
     # 7. run_execute
     @server.tool(
         name="run_execute",
-        description="Run managed, air-gapped sandbox or gated HPC/GPU command.",
+        description="Run in sandbox or HPC.",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=False,
@@ -388,7 +385,7 @@ def create_mcp_server(
     # 8. job_inspect
     @server.tool(
         name="job_inspect",
-        description="Inspect job status, telemetry, logs & failure diagnosis.",
+        description="Inspect job & logs.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -416,7 +413,7 @@ def create_mcp_server(
     # 9. job_cancel
     @server.tool(
         name="job_cancel",
-        description="Terminate an active job process tree.",
+        description="Cancel active job.",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=True,
@@ -434,7 +431,7 @@ def create_mcp_server(
     # 10. verify_run
     @server.tool(
         name="verify_run",
-        description="Dispatch deterministic verifiers & record receipts.",
+        description="Run verifier adapter.",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=True,
@@ -464,7 +461,7 @@ def create_mcp_server(
     # 11. ledger_report
     @server.tool(
         name="ledger_report",
-        description="Compute L0-L5 tier, blockers, badges & provenance.",
+        description="Compute L0-L5 ledger.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -492,7 +489,7 @@ def create_mcp_server(
     # 12. adapter_catalog
     @server.tool(
         name="adapter_catalog",
-        description="List adapters or get one adapter's JSON Schema.",
+        description="List/inspect adapters.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -510,7 +507,7 @@ def create_mcp_server(
     # 13. artifacts_fetch
     @server.tool(
         name="artifacts_fetch",
-        description="Fetch allowlisted artifact to CAS with security guards.",
+        description="Fetch artifact to CAS.",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=True,
@@ -542,7 +539,7 @@ def create_mcp_server(
     # 14. env_build
     @server.tool(
         name="env_build",
-        description="Build date-anchored lockfile, OCI/Apptainer & SBOM.",
+        description="Build time-travel env.",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=True,
@@ -580,7 +577,7 @@ def create_mcp_server(
     # 15. cas_export
     @server.tool(
         name="cas_export",
-        description="Path-jailed CAS/RO-Crate/BCO export.",
+        description="Export CAS/RO-Crate.",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=True,

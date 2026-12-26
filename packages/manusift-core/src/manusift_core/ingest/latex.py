@@ -50,23 +50,20 @@ _TABLE_ENV_RE = re.compile(
     r"\\begin\{(?P<env>table\*?|sidewaystable\*?|longtable)\}(?P<body>.*?)\\end\{(?P=env)\}",
     re.DOTALL,
 )
-_TABULAR_ENV_RE = re.compile(
-    r"\\begin\{(?P<env>tabular\*?|tabularx|tabulary|longtable)\}"
-    r"(?:\s*\{[^}]*\})?(?:\s*\[[^\]]*\])?(?:\s*\{[^}]*\})?"
-    r"(?P<body>.*?)\\end\{(?P=env)\}",
-    re.DOTALL,
-)
+_TABULAR_BEGIN_RE = re.compile(r"\\begin\{(tabular\*?|tabularx|tabulary|longtable)\}")
 _FIGURE_ENV_RE = re.compile(
     r"\\begin\{(?P<env>figure\*?|wrapfigure)\}(?P<body>.*?)\\end\{(?P=env)\}",
     re.DOTALL,
 )
 _EQ_ENV_RE = re.compile(
-    r"\\begin\{(?P<env>equation\*?|align\*?|gather\*?|eqnarray\*?|multline\*?)\}"
+    r"\\begin\{(?P<env>equation\*?|align\*?|alignat\*?|flalign\*?|gather\*?|"
+    r"eqnarray\*?|multline\*?|displaymath\*?)\}"
     r"(?P<body>.*?)\\end\{(?P=env)\}",
     re.DOTALL,
 )
 _DISPLAY_BRACKET_EQ_RE = re.compile(r"\\\[(?P<body>.*?)\\\]", re.DOTALL)
 _DISPLAY_DOLLAR_EQ_RE = re.compile(r"\$\$(?P<body>.+?)\$\$", re.DOTALL)
+_INLINE_EQ_RE = re.compile(r"(?<!\\)(?<!\$)\$(?!\$)(?P<body>[^$\n]{10,400}?)(?<!\\)(?<!\$)\$(?!\$)")
 _ABSTRACT_RE = re.compile(r"\\begin\{abstract\}(?P<body>.*?)\\end\{abstract\}", re.DOTALL)
 _URL_CMD_RE = re.compile(r"\\(?:url|href)\s*\{([^}]+)\}")
 _BARE_URL_RE = re.compile(r"https?://[^\s<>\"'{}\[\])]+", re.IGNORECASE)
@@ -400,10 +397,56 @@ def _detect_cell_highlight(raw_cell: str) -> str | None:
     return None
 
 
+def _replace_command_with_arg(text: str, name: str, nargs: int, keep_idx: int | None) -> str:
+    """Replace ``\\name{a}{b}...`` with argument ``keep_idx`` (or a space to drop)."""
+    out = text
+    for _ in range(16):
+        m = re.search(rf"\\{re.escape(name)}\*?\s*[\[\(]?\s*\{{", out)
+        if m is None:
+            return out
+        cur = m.end() - 1
+        args: list[str] = []
+        ok = True
+        for _arg in range(nargs):
+            cur = _skip_ws(out, cur)
+            if cur >= len(out) or out[cur] != "{":
+                ok = False
+                break
+            res = _extract_brace_arg(out, cur)
+            if res is None:
+                ok = False
+                break
+            args.append(res[0])
+            cur = res[1]
+        if not ok or len(args) != nargs:
+            return out
+        replacement = args[keep_idx] if keep_idx is not None else " "
+        out = f"{out[: m.start()]}{replacement}{out[cur:]}"
+    return out
+
+
 def _clean_latex_inline(raw: str) -> str:
     """Convert common inline LaTeX markup to plain UTF-8 text for downstream diffing."""
     s = raw.replace("\r\n", "\n").replace("\r", "\n")
     s = s.replace(r"\%", "%").replace(r"\_", "_").replace(r"\&", "&").replace(r"\#", "#")
+    # Escaped literal braces (``\{16,32\}``) become plain braces that are
+    # removed below; without this they leak a stray ``\`` into table cells.
+    s = s.replace(r"\{", "{").replace(r"\}", "}")
+    # Balanced-argument structural commands first (nested braces in args such
+    # as ``\multirow{2}{*}{\vspace{-2mm}Model}`` defeat ``[^{}]*`` regexes).
+    s = _replace_command_with_arg(s, "multicolumn", 3, 2)
+    s = _replace_command_with_arg(s, "multirow", 3, 2)
+    s = _replace_command_with_arg(s, "tabincell", 2, 1)
+    s = _replace_command_with_arg(s, "makecell", 1, 0)
+    for _drop_name, _drop_nargs in (
+        ("rule", 2),
+        ("vspace", 1),
+        ("hspace", 1),
+        ("color", 1),
+        ("label", 1),
+    ):
+        s = _replace_command_with_arg(s, _drop_name, _drop_nargs, None)
+    s = s.replace(r"\\", " ")
     s = re.sub(r"\\pm\b", "±", s)
     s = re.sub(r"\\times\b", "×", s)
     s = re.sub(r"\\leq\b|\\le\b", "<=", s)
@@ -416,21 +459,12 @@ def _clean_latex_inline(raw: str) -> str:
     # Strip old-style font switches like {\bf 88.5} or {\bfseries 88.5}
     s = re.sub(r"\\(?:bf|bfseries|it|itshape|rm|sc|tt)\b\s*", "", s)
 
-    # Unwrap \multicolumn{N}{align}{content} and \multirow{N}{w}{content}
+    # Unwrap simple text-formatting commands (balanced multirow/multicolumn
+    # and dropped-arg commands were already handled above).
     for _ in range(4):
         prev = s
         s = re.sub(
-            r"\\multicolumn\s*\{[^}]*\}\s*\{[^}]*\}\s*\{([^{}]*)\}",
-            r"\1",
-            s,
-        )
-        s = re.sub(
-            r"\\multirow\s*\{[^}]*\}\s*\{[^}]*\}\s*\{([^{}]*)\}",
-            r"\1",
-            s,
-        )
-        s = re.sub(
-            r"\\(?:textbf|textit|emph|mathrm|mathbf|bm|mathit|text|texttt|underline|ul|hl|color\{[^}]*\})\s*\{([^{}]*)\}",
+            r"\\(?:textbf|textit|emph|mathrm|mathbf|bm|mathit|text|texttt|ct|underline|ul|hl|color\{[^}]*\})\s*\{([^{}]*)\}",
             r"\1",
             s,
         )
@@ -439,8 +473,12 @@ def _clean_latex_inline(raw: str) -> str:
 
     s = s.replace("$", "")
     s = re.sub(r"\\[A-Za-z]+\*?(?:\[[^\]]*\])?", "", s)
-    s = s.replace("{", "").replace("}", "")
-    return re.sub(r"\s+", " ", s).strip()
+    s = s.replace("{", "").replace("}", "").replace("\\", " ")
+    # Normalize ``87.1±.0`` -> ``87.1±0.0`` so numeric TargetTableCell parsing
+    # accepts the cell without changing its mathematical value.
+    s = re.sub(r"(±|\+/-|\+-|\+)\s*\.(\d)", r"\g<1>0.\g<2>", s)
+    s = re.sub(r"\s+", " ", s).strip(" .;,\\")
+    return s
 
 
 def _split_unescaped(text: str, sep: str) -> list[str]:
@@ -480,6 +518,76 @@ def _split_unescaped(text: str, sep: str) -> list[str]:
         i += 1
     parts.append("".join(buf))
     return parts
+
+
+def _iter_tabular_envs(text: str) -> list[dict[str, Any]]:
+    """Scan tabular-like environments, skipping balanced width/spec arguments.
+
+    Column specs routinely contain nested braces (``x{42}``, ``p{1.6cm}``,
+    ``@{\\extracolsep{\\fill}}``, ``!{\\color{lightgray}\\vline}``), which a
+    ``\\{[^}]*\\}`` regex truncates mid-spec and leaks into the first row.
+    ``tabular``/``longtable`` take one braced spec argument;
+    ``tabular*``/``tabularx``/``tabulary`` take ``{width}{spec}`` (with an
+    optional ``[pos]`` bracket before/between them).  Nested occurrences of
+    the same environment are depth-matched.
+    """
+    results: list[dict[str, Any]] = []
+    pos = 0
+    n = len(text)
+    while True:
+        m = _TABULAR_BEGIN_RE.search(text, pos)
+        if m is None:
+            break
+        env = m.group(1)
+        cur = m.end()
+        brace_needed = 2 if env in ("tabular*", "tabularx", "tabulary") else 1
+        braces = 0
+        brackets = 0
+        for _ in range(6):
+            cur = _skip_ws(text, cur)
+            if cur < n and text[cur] == "[" and brackets < 1 and braces < brace_needed:
+                br = _extract_bracket_arg(text, cur)
+                if br is None:
+                    break
+                cur = br[1]
+                brackets += 1
+                continue
+            if cur < n and text[cur] == "{" and braces < brace_needed:
+                br = _extract_brace_arg(text, cur)
+                if br is None:
+                    break
+                cur = br[1]
+                braces += 1
+                continue
+            break
+        body_start = cur
+        token_re = re.compile(rf"\\(?:begin|end)\{{{re.escape(env)}\}}")
+        depth = 1
+        body_end = -1
+        end_end = -1
+        for tm in token_re.finditer(text, body_start):
+            if tm.group(0).startswith(r"\begin"):
+                depth += 1
+            else:
+                depth -= 1
+                if depth == 0:
+                    body_end = tm.start()
+                    end_end = tm.end()
+                    break
+        if body_end == -1:
+            pos = m.end()
+            continue
+        results.append(
+            {
+                "env": env,
+                "start": m.start(),
+                "end": end_end,
+                "body": text[body_start:body_end],
+                "body_start": body_start,
+            }
+        )
+        pos = end_end
+    return results
 
 
 def _parse_tabular_body(
@@ -742,6 +850,73 @@ def _try_latexml_enhance(tex_path: Path, *, timeout_s: int = 15) -> dict[str, An
         }
 
 
+_MULTILINE_EQ_ENVS: frozenset[str] = frozenset(
+    {"align", "align*", "eqnarray", "eqnarray*", "gather", "gather*", "multline", "multline*"}
+)
+
+
+def _split_top_level_lines(body: str) -> list[tuple[int, str]]:
+    """Split an align-like body on top-level ``\\\\`` rows, keeping offsets."""
+    parts: list[tuple[int, str]] = []
+    buf: list[str] = []
+    start = 0
+    depth = 0
+    i = 0
+    n = len(body)
+    while i < n:
+        ch = body[i]
+        if ch == "\\" and i + 1 < n:
+            if body[i : i + 2] == r"\\" and depth == 0:
+                parts.append((start, "".join(buf)))
+                buf = []
+                i += 2
+                while i < n and body[i] in " \t":
+                    i += 1
+                if i < n and body[i] == "[":
+                    end_br = body.find("]", i)
+                    if end_br != -1:
+                        i = end_br + 1
+                start = i
+                continue
+            buf.append(body[i : i + 2])
+            i += 2
+            continue
+        if ch == "{":
+            depth += 1
+        elif ch == "}" and depth > 0:
+            depth -= 1
+        buf.append(ch)
+        i += 1
+    parts.append((start, "".join(buf)))
+    return parts
+
+
+def _clean_equation_line(raw: str) -> tuple[str, str]:
+    """Return ``(raw_line, clean_line)`` for one displayed equation row."""
+    line = raw.strip()
+    clean = _LABEL_RE.sub("", line)
+    clean = re.sub(r"\\(?:tag|eqref)\s*\{[^}]*\}", "", clean)
+    clean = re.sub(r"\\(?:nonumber|notag)\b", "", clean)
+    clean = re.sub(
+        r"\\(?:begin|end)\{(?:split|aligned|gathered|alignedat|multlined)\*?\}", " ", clean
+    )
+    clean = re.sub(
+        r"^\\(?:text|mathrm|textbf|textit)\s*\{\s*(?:where|for|such\s+that)\s*\}\s*[~ ]*",
+        "",
+        clean.strip(),
+        flags=re.IGNORECASE,
+    )
+    clean = clean.strip().rstrip("\\").strip()
+    # Alignment markers: ``&=`` -> ``=``; ``&&`` side conditions and later
+    # ``&`` columns terminate the primary equation of this row.
+    clean = re.sub(r"(?<!&)&(?!&)\s*=", "=", clean)
+    amp = clean.find("&&")
+    if amp != -1:
+        clean = clean[:amp]
+    clean = re.sub(r"(?<!&)&(?!&)", " ", clean)
+    return re.sub(r"\s+", " ", line).strip(), re.sub(r"\s+", " ", clean).strip()
+
+
 def extract_latex_structure(
     tex_source: str,
     *,
@@ -783,9 +958,9 @@ def extract_latex_structure(
         lbl_m = _LABEL_RE.search(env_body)
         label = lbl_m.group(1).strip() if lbl_m else ""
         line_no = _line_number_at(expanded_source, env_m.start())
-        tab_matches = list(_TABULAR_ENV_RE.finditer(env_body))
+        tab_matches = _iter_tabular_envs(env_body)
         bodies = (
-            [tm.group("body") for tm in tab_matches]
+            [str(tm["body"]) for tm in tab_matches]
             if tab_matches
             else ([env_body] if env_m.group("env") == "longtable" else [])
         )
@@ -822,14 +997,14 @@ def extract_latex_structure(
             t_counter += 1
 
     # Also catch standalone tabular environments outside \begin{table}
-    for tm in _TABULAR_ENV_RE.finditer(expanded_source):
-        if any(s <= tm.start() and tm.end() <= e for s, e in covered_table_spans):
+    for tm in _iter_tabular_envs(expanded_source):
+        if any(s <= int(tm["start"]) and int(tm["end"]) <= e for s, e in covered_table_spans):
             continue
-        parsed = _parse_tabular_body(tm.group("body"))
+        parsed = _parse_tabular_body(str(tm["body"]))
         if parsed is None:
             continue
         headers, rows, highlighted = parsed
-        line_no = _line_number_at(expanded_source, tm.start())
+        line_no = _line_number_at(expanded_source, int(tm["start"]))
         tid_seed = f"{source_path}|latex_tab|{t_counter}"
         tid = f"latex-t{t_counter}-{hashlib.sha1(tid_seed.encode('utf-8')).hexdigest()[:8]}"
         tables.append(
@@ -857,47 +1032,109 @@ def extract_latex_structure(
         )
         t_counter += 1
 
+    covered_fig_spans: list[tuple[int, int]] = [
+        fm.span() for fm in _FIGURE_ENV_RE.finditer(expanded_source)
+    ]
     equations: list[dict[str, Any]] = []
-    for eq_m in _EQ_ENV_RE.finditer(expanded_source):
-        env_name = eq_m.group("env")
-        body = eq_m.group("body").strip()
-        lbl_m = _LABEL_RE.search(body)
-        clean_eq = _LABEL_RE.sub("", body).strip()
+
+    def _add_eq(
+        env_name: str,
+        numbered: bool,
+        label: str,
+        line_no: int,
+        raw_line: str,
+        clean_line: str,
+    ) -> None:
+        if not clean_line or len(re.sub(r"[\s&\\]", "", clean_line)) < 3:
+            return
         equations.append(
             {
                 "env": env_name,
-                "numbered": not env_name.endswith("*"),
-                "label": lbl_m.group(1).strip() if lbl_m else "",
-                "raw_latex": re.sub(r"\s+", " ", body)[:500],
-                "clean_latex": re.sub(r"\s+", " ", clean_eq)[:500],
-                "line": _line_number_at(expanded_source, eq_m.start()),
+                "numbered": numbered,
+                "label": label,
+                "raw_latex": raw_line[:500],
+                "clean_latex": clean_line[:500],
+                "latex": clean_line[:500],
+                "line": line_no,
             }
         )
+
+    covered_eq_spans: list[tuple[int, int]] = []
+    for eq_m in _EQ_ENV_RE.finditer(expanded_source):
+        covered_eq_spans.append(eq_m.span())
+        env_name = eq_m.group("env")
+        body = eq_m.group("body")
+        lbl_m = _LABEL_RE.search(body)
+        label = lbl_m.group(1).strip() if lbl_m else ""
+        numbered = not env_name.endswith("*")
+        if env_name in _MULTILINE_EQ_ENVS:
+            # Multi-line align/eqnarray/gather/multline blocks contain one
+            # independent equation per ``\\`` row; splitting them both boosts
+            # recall and makes each record parseable by SymPy.
+            for offset, line_body in _split_top_level_lines(body):
+                raw_line, clean_line = _clean_equation_line(line_body)
+                _add_eq(
+                    env_name,
+                    numbered,
+                    label,
+                    _line_number_at(expanded_source, eq_m.start() + offset),
+                    raw_line,
+                    clean_line,
+                )
+        else:
+            raw_line, clean_line = _clean_equation_line(body)
+            _add_eq(
+                env_name,
+                numbered,
+                label,
+                _line_number_at(expanded_source, eq_m.start()),
+                raw_line,
+                clean_line,
+            )
     for pat, env_name in (
         (_DISPLAY_BRACKET_EQ_RE, "display_bracket"),
         (_DISPLAY_DOLLAR_EQ_RE, "display_dollar"),
     ):
         for eq_m in pat.finditer(expanded_source):
-            body = eq_m.group("body").strip()
-            if body:
-                lbl_m = _LABEL_RE.search(body)
-                clean_eq = _LABEL_RE.sub("", body).strip()
-                equations.append(
-                    {
-                        "env": env_name,
-                        "numbered": False,
-                        "label": lbl_m.group(1).strip() if lbl_m else "",
-                        "raw_latex": re.sub(r"\s+", " ", body)[:500],
-                        "clean_latex": re.sub(r"\s+", " ", clean_eq)[:500],
-                        "line": _line_number_at(expanded_source, eq_m.start()),
-                    }
+            covered_eq_spans.append(eq_m.span())
+            body = eq_m.group("body")
+            lbl_m = _LABEL_RE.search(body)
+            label = lbl_m.group(1).strip() if lbl_m else ""
+            for offset, line_body in _split_top_level_lines(body):
+                raw_line, clean_line = _clean_equation_line(line_body)
+                _add_eq(
+                    env_name,
+                    False,
+                    label,
+                    _line_number_at(expanded_source, eq_m.start() + offset),
+                    raw_line,
+                    clean_line,
                 )
+
+    # Inline math assigning a value or defining a relation is also a genuine
+    # paper equation (e.g. ``$\mathbf{z} = (z_1, ..., z_n)$``); skip matches
+    # inside tables, figures, or display equation spans so math is never
+    # double-counted.
+    covered_math_spans = covered_table_spans + covered_fig_spans + covered_eq_spans
+    for eq_m in _INLINE_EQ_RE.finditer(expanded_source):
+        if any(s <= eq_m.start() and eq_m.end() <= e for s, e in covered_math_spans):
+            continue
+        body = eq_m.group("body").strip()
+        if "=" not in body or body.startswith("=") or r"\label" in body or "$$" in body:
+            continue
+        raw_line, clean_line = _clean_equation_line(body)
+        _add_eq(
+            "inline_math",
+            False,
+            "",
+            _line_number_at(expanded_source, eq_m.start()),
+            raw_line,
+            clean_line,
+        )
     equations.sort(key=lambda e: int(e["line"]))
 
     figures: list[dict[str, Any]] = []
-    covered_fig_spans: list[tuple[int, int]] = []
     for fm in _FIGURE_ENV_RE.finditer(expanded_source):
-        covered_fig_spans.append(fm.span())
         body = fm.group("body")
         caption = _extract_command_arg(body, "caption")
         lbl_m = _LABEL_RE.search(body)

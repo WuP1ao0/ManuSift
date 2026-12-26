@@ -1,0 +1,162 @@
+{
+  "manifest_version": "1.0.0",
+  "split": "dev",
+  "description": "Public OA development benchmark corpus (4 arXiv LaTeX, 1 arXiv PDF, 2 PMC JATS XML, 2 pinned GitHub repos).",
+  "artifacts": [
+    {
+      "id": "arxiv_1706_03762",
+      "kind": "arxiv_latex",
+      "discipline": "cs_ml",
+      "title": "Attention Is All You Need",
+      "arxiv_id": "1706.03762",
+      "url": "https://export.arxiv.org/e-print/1706.03762",
+      "filename": "1706.03762.tar.gz",
+      "size_bytes": 1150988,
+      "sha256": "2e7a7d9ee2520d22eb23dae0cb148e167be02a30d6cb3f11b1c67723194339c6",
+      "ground_truth": {
+        "min_tables": 7,
+        "min_equations": 11,
+        "expected_cells": ["28.4", "41.8", "27.3"],
+        "expected_urls_contain": ["github.com/tensorflow/tensor2tensor"]
+      }
+    },
+    {
+      "id": "arxiv_1706_03762_pdf",
+      "kind": "arxiv_pdf",
+      "discipline": "cs_ml",
+      "title": "Attention Is All You Need (PDF)",
+      "arxiv_id": "1706.03762",
+      "url": "https://export.arxiv.org/pdf/1706.03762.pdf",
+      "filename": "1706.03762.pdf",
+      "size_bytes": 2215244,
+      "sha256": "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697",
+      "ground_truth": {
+        "min_tables": 4,
+        "min_equations": 0,
+        "expected_cells": ["28.4", "41.8", "27.3", "92.7"],
+        "expected_urls_contain": ["github.com/tensorflow/tensor2tensor"]
+      }
+    },
+    {
+      "id": "arxiv_1512_03385",
+      "kind": "arxiv_latex",
+      "discipline": "cs_cv",
+      "title": "Deep Residual Learning for Image Recognition",
+      "arxiv_id": "1512.03385",
+      "url": "https://export.arxiv.org/e-print/1512.03385",
+      "filename": "1512.03385.tar.gz",
+      "size_bytes": 506177,
+      "sha256": "a975e8b798fb4c447551bffd4e74a3abf169b151e4435390ab6d16bf88cef880",
+      "ground_truth": {
+        "min_tables": 17,
+        "min_equations": 2,
+        "expected_cells": ["3.57"],
+        "expected_urls_contain": []
+      }
+    },
+    {
+      "id": "arxiv_2106_09685",
+      "kind": "arxiv_latex",
+      "discipline": "cs_ml",
+      "title": "LoRA: Low-Rank Adaptation of Large Language Models",
+      "arxiv_id": "2106.09685",
+      "url": "https://export.arxiv.org/e-print/2106.09685",
+      "filename": "2106.09685.tar.gz",
+      "size_bytes": 916950,
+      "sha256": "27fa519827c168c565f05dc3905f7bc4191e73b2abce1f154672a6128c500805",
+      "ground_truth": {
+        "min_tables": 18,
+        "min_equations": 4,
+        "expected_cells": ["73.4", "90.6", "88.2"],
+        "expected_urls_contain": ["github.com/microsoft/LoRA"]
+      }
+    },
+    {
+      "id": "arxiv_2010_11929",
+      "kind": "arxiv_latex",
+      "discipline": "cs_cv",
+      "title": "An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale",
+      "arxiv_id": "2010.11929",
+      "url": "https://export.arxiv.org/e-print/2010.11929",
+      "filename": "2010.11929.tar.gz",
+      "size_bytes": 3105369,
+      "sha256": "43ee59f7cc943bb373e28a6d166fe2d16461be0ff0e483939949e16a1e52f3ea",
+      "ground_truth": {
+        "min_tables": 10,
+        "min_equations": 3,
+        "expected_cells": ["88.55"],
+        "expected_urls_contain": ["github.com/google-research/vision_transformer"]
+      }
+    },
+    {
+      "id": "pmc_pmc10900599",
+      "kind": "pmc_jats",
+      "discipline": "biomed_stats",
+      "pmcid": "PMC10900599",
+      "title": "Selecting a randomization method for a multi-center clinical trial with stochastic recruitment considerations",
+      "url": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pmc&id=PMC10900599&retmode=xml",
+      "filename": "PMC10900599.nxml",
+      "size_bytes": 548105,
+      "sha256": "ea7ded60d0f50fef6d471cf98f143d82d47d2f680eb1a6f9f747643bf695bf14",
+      "ground_truth": {
+        "min_tables": 3,
+        "min_equations": 22,
+        "expected_cells": ["1.10", "0.95", "1.14"],
+        "expected_urls_contain": []
+      }
+    },
+    {
+      "id": "pmc_pmc6462539",
+      "kind": "pmc_jats",
+      "discipline": "biomed_stats",
+      "pmcid": "PMC6462539",
+      "title": "How to maintain the maximal level of blinding in randomisation for a placebo-controlled drug trial",
+      "url": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pmc&id=PMC6462539&retmode=xml",
+      "filename": "PMC6462539.nxml",
+      "size_bytes": 52067,
+      "sha256": "2dac70e9f60e3bbb877809e6f631d6a5513bed4ef291ae26be30bde733b50868",
+      "ground_truth": {
+        "min_tables": 6,
+        "min_equations": 0,
+        "expected_cells": ["1001"],
+        "expected_urls_contain": []
+      }
+    },
+    {
+      "id": "gh_karpathy_nanogpt",
+      "kind": "github_repo",
+      "discipline": "cs_ml",
+      "repo": "karpathy/nanoGPT",
+      "commit_sha": "3adf61e154c3fe3fca428ad6bc3818b27a3b8291",
+      "commit_date": "2025-11-12",
+      "url": "https://codeload.github.com/karpathy/nanoGPT/tar.gz/3adf61e154c3fe3fca428ad6bc3818b27a3b8291",
+      "filename": "karpathy__nanoGPT__3adf61e154c3.tar.gz",
+      "size_bytes": 435351,
+      "sha256": "d2826e3acf7e86204daa0e471d938218f90d7c2064bb51dd7dbd36186c14a8a7",
+      "ground_truth": {
+        "expected_imports": ["torch", "numpy", "tiktoken", "tqdm"],
+        "expected_files": ["train.py", "sample.py"],
+        "expected_risk_flags": ["missing_dependency_manifest", "no_lockfile", "undeclared_imports"],
+        "expect_uv_solve": true
+      }
+    },
+    {
+      "id": "gh_karpathy_micrograd",
+      "kind": "github_repo",
+      "discipline": "cs_ml",
+      "repo": "karpathy/micrograd",
+      "commit_sha": "7bc720e951fe422b8f8814aa5aa1b64121d26b4c",
+      "commit_date": "2026-08-03",
+      "url": "https://codeload.github.com/karpathy/micrograd/tar.gz/7bc720e951fe422b8f8814aa5aa1b64121d26b4c",
+      "filename": "karpathy__micrograd__7bc720e951fe.tar.gz",
+      "size_bytes": 107955,
+      "sha256": "fe569e42440ba9d6cca56958591c52d12ec6ed0bd53af778a2bdfdc1d4246c28",
+      "ground_truth": {
+        "expected_imports": ["torch"],
+        "expected_files": ["setup.py", "demo.ipynb"],
+        "expected_risk_flags": ["no_lockfile", "notebook_state_hazard", "undeclared_imports"],
+        "expect_uv_solve": true
+      }
+    }
+  ]
+}

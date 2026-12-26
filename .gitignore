@@ -18,6 +18,11 @@ build/
 legacy/
 spikes/
 
+# Eval corpus caches & runtime lock
+evals/cache/
+evals/.sealed_holdout/
+experiments/.loop.lock
+
 # OS / Editor
 .DS_Store
 Thumbs.db

@@ -30,6 +30,7 @@ testpaths = [
     "packages/manusift-sandbox/tests",
     "apps/mcp-server/tests",
     "tests/lint",
+    "tests/eval",
 ]
 
 [tool.ruff]

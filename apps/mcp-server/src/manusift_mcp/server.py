@@ -66,6 +66,60 @@ PHASE2_TOOL_NAMES: tuple[str, ...] = (
 ALL_TOOL_NAMES: tuple[str, ...] = MVP_V1_TOOL_NAMES + PHASE2_TOOL_NAMES
 
 
+def _compact_input_schema(schema: dict[str, Any]) -> dict[str, Any]:
+    """Strip JSON Schema redundancies for lean ``tools/list`` without changing call semantics.
+
+    Pydantic ``fn_metadata.arg_model`` still validates and accepts ``null`` for optional
+    arguments; only the advertised wire schema drops redundant ``anyOf: [T, null]``,
+    ``default``/``title``/``description`` hints, and JSON Schema default
+    ``additionalProperties: true``.
+    """
+
+    def _clean(node: Any) -> Any:
+        if isinstance(node, dict):
+            return {
+                k: _clean(v)
+                for k, v in node.items()
+                if k not in ("default", "title", "description")
+                and not (k == "additionalProperties" and v is True)
+            }
+        if isinstance(node, list):
+            return [_clean(item) for item in node]
+        return node
+
+    compacted = _clean(schema)
+    required = set(compacted.get("required") or ())
+    props = compacted.get("properties")
+    if isinstance(props, dict):
+        for pname, prop in list(props.items()):
+            if pname in required or not isinstance(prop, dict):
+                continue
+            variants = prop.get("anyOf")
+            if (
+                isinstance(variants, list)
+                and len(variants) == 2
+                and any(isinstance(v, dict) and v.get("type") == "null" for v in variants)
+            ):
+                non_null = [
+                    v for v in variants if not (isinstance(v, dict) and v.get("type") == "null")
+                ]
+                if len(non_null) == 1:
+                    props[pname] = _clean(non_null[0])
+    return compacted
+
+
+def _compact_registered_tools(server: Any) -> None:
+    """Apply wire-only schema compaction to every registered MCP tool."""
+    tool_manager = getattr(server, "_tool_manager", None)
+    tools = getattr(tool_manager, "_tools", None)
+    if not isinstance(tools, dict):
+        return
+    for tool in tools.values():
+        params = getattr(tool, "parameters", None)
+        if isinstance(params, dict):
+            tool.parameters = _compact_input_schema(params)
+
+
 def configure_stderr_logging(level_name: str = "WARNING") -> None:
     """Route all ManuSift MCP logging strictly to ``sys.stderr`` (MS005 stdio safety)."""
     level = getattr(logging, level_name.upper(), logging.WARNING)
@@ -99,8 +153,8 @@ def create_mcp_server(
     server = ServerCls(
         name="manusift",
         instructions=(
-            "Deterministic paper-reproduction MCP server. Never guesses on ambiguity "
-            "(never_guessed=true); fetch bulk artifacts via manusift:// resource URIs."
+            "Deterministic reproduction MCP; never guesses (never_guessed=true), "
+            "bulk data via manusift:// URIs."
         ),
         **server_kwargs,
     )
@@ -109,7 +163,7 @@ def create_mcp_server(
     # 1. paper_ingest
     @server.tool(
         name="paper_ingest",
-        description="Ingest PDF, LaTeX, JATS XML, or paper folder into zero-pickle CAS IR with prompt-injection preflight.",
+        description="Ingest PDF/LaTeX/JATS into CAS IR with injection preflight.",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=True,
@@ -139,7 +193,7 @@ def create_mcp_server(
     # 2. bundle_inspect
     @server.tool(
         name="bundle_inspect",
-        description="Return zero-reparse bundle manifest, tables/figures/links inventory, security preflight, and coverage.",
+        description="Zero-reparse bundle manifest, inventory & coverage.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -154,7 +208,7 @@ def create_mcp_server(
     # 3. bundle_query
     @server.tool(
         name="bundle_query",
-        description="Query cached bundle via fts, regex, table_slice, equation_ast, page_render, panel_crop, curve_series, or sci_data.",
+        description="Query cached bundle: fts, table, equation, render, sci_data.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -196,7 +250,7 @@ def create_mcp_server(
     # 4. claims_extract
     @server.tool(
         name="claims_extract",
-        description="Extract anchored target table cells (half-ULP decimals), stat triples, equations, and chart targets.",
+        description="Extract anchored table cells, stats, equations & charts.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -220,7 +274,7 @@ def create_mcp_server(
     # 5. artifacts_resolve
     @server.tool(
         name="artifacts_resolve",
-        description="Classify scholarly links across 18 registries, block NDA/ICPSR gates, and optionally run cached polite-pool lookup.",
+        description="Classify scholarly links across 18 registries; gate NDA data.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -246,7 +300,7 @@ def create_mcp_server(
     # 6. env_plan
     @server.tool(
         name="env_plan",
-        description="Static repo_audit, time-travel policy, cross-OS sandbox probe, and smoke-test planner.",
+        description="Static repo audit, time-travel policy & smoke plan.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -278,7 +332,7 @@ def create_mcp_server(
     # 7. run_execute
     @server.tool(
         name="run_execute",
-        description="Run managed, --network=none sandbox, or budget-gated remote HPC/GPU command with CAS log compaction & diagnosis.",
+        description="Run managed, air-gapped sandbox or gated HPC/GPU command.",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=False,
@@ -334,7 +388,7 @@ def create_mcp_server(
     # 8. job_inspect
     @server.tool(
         name="job_inspect",
-        description="Inspect job status, telemetry, paginated CAS log slice, 14-class failure diagnosis, and loop breaker.",
+        description="Inspect job status, telemetry, logs & failure diagnosis.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -362,7 +416,7 @@ def create_mcp_server(
     # 9. job_cancel
     @server.tool(
         name="job_cancel",
-        description="Cleanly terminate an active worker or managed command process tree and update job state.",
+        description="Terminate an active job process tree.",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=True,
@@ -380,7 +434,7 @@ def create_mcp_server(
     # 10. verify_run
     @server.tool(
         name="verify_run",
-        description="Run deterministic verifiers (stat_recompute, table_numeric_diff, xlsx_eval, equation_symbolic_dim, formal_proof_check, curve_visual_diff, wetlab_protocol_lint).",
+        description="Dispatch deterministic verifiers & record receipts.",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=True,
@@ -410,7 +464,7 @@ def create_mcp_server(
     # 11. ledger_report
     @server.tool(
         name="ledger_report",
-        description="Compute L0-L5 reproducibility tier, BlockerCertificates, ACM badges, provenance claim lineage/impact, and CAS receipt.",
+        description="Compute L0-L5 tier, blockers, badges & provenance.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -438,7 +492,7 @@ def create_mcp_server(
     # 12. adapter_catalog
     @server.tool(
         name="adapter_catalog",
-        description="List registered deterministic adapters by kind or return the full JSON Schema for a single adapter_id.",
+        description="List adapters or get one adapter's JSON Schema.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -456,7 +510,7 @@ def create_mcp_server(
     # 13. artifacts_fetch
     @server.tool(
         name="artifacts_fetch",
-        description="Fetch allowlisted scholarly artifact to CAS with SSRF, NDA/ICPSR, SHA-256, zip-bomb & pickle opcode guards.",
+        description="Fetch allowlisted artifact to CAS with security guards.",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=True,
@@ -488,7 +542,7 @@ def create_mcp_server(
     # 14. env_build
     @server.tool(
         name="env_build",
-        description="Build date-anchored time-travel lockfile, OCI Dockerfile, Apptainer .def & SBOM persisted in CAS.",
+        description="Build date-anchored lockfile, OCI/Apptainer & SBOM.",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=True,
@@ -526,7 +580,7 @@ def create_mcp_server(
     # 15. cas_export
     @server.tool(
         name="cas_export",
-        description="Path-jailed export of CAS artifacts, lockfiles, container recipes, RO-Crate 1.1 crates, or IEEE 2791 BCO.",
+        description="Path-jailed CAS/RO-Crate/BCO export.",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=True,
@@ -553,6 +607,7 @@ def create_mcp_server(
         )
         return to_mcp_call_tool_result(text, resp)
 
+    _compact_registered_tools(server)
     register_resources(server, ctx)
     return server
 

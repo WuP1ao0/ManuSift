@@ -90,7 +90,7 @@ def test_fresh_subprocess_import_purity_and_cold_boot() -> None:
     data = json.loads(proc.stdout.strip())
     assert data["version"] == "0.4.0"
     assert data["worker_entry_loaded"] is False
-    assert data["boot_ms"] < 250.0, f"Cold-boot exceeded 250ms budget: {data['boot_ms']}ms"
+    assert data["boot_ms"] < 100.0, f"Cold-boot exceeded 100ms budget: {data['boot_ms']}ms"
 
     loaded_roots = set(data["loaded_roots"])
     leaked = sorted(loaded_roots & FORBIDDEN_COLD_BOOT_MODULES)
@@ -123,6 +123,18 @@ def test_fresh_subprocess_server_creation_never_imports_core_or_heavy_libs(tmp_p
     assert data["worker_entry_loaded"] is False
     leaked = sorted(set(data["loaded_roots"]) & FORBIDDEN_SERVER_HEAVY_MODULES)
     assert leaked == [], f"Server creation imported forbidden heavy/core modules: {leaked}"
+
+
+def test_init_does_not_import_typing() -> None:
+    """Keep manusift_mcp.__init__ free of eager typing imports for sub-5ms cold boot."""
+    init_path = SRC_DIR / "__init__.py"
+    tree = ast.parse(init_path.read_text(encoding="utf-8"), filename="__init__.py")
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                assert alias.name != "typing", "__init__.py must not import typing"
+        elif isinstance(node, ast.ImportFrom):
+            assert node.module != "typing", "__init__.py must not import from typing"
 
 
 def test_static_ast_guards_across_mcp_src() -> None:

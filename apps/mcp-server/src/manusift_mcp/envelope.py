@@ -53,7 +53,7 @@ class HandleRecord(BaseModel):
     sha256: str = ""
     bytes: int = Field(default=0, ge=0)
     summary: str = ""
-    media_type: str = "application/json"
+    media_type: str = Field(default="application/json", exclude=True)
 
 
 class ProvenanceRecord(BaseModel):
@@ -403,13 +403,17 @@ def to_mcp_call_tool_result(summary_text: str, response: ManuSiftMcpResponse) ->
             ResourceLink(
                 name=handle.kind,
                 uri=handle.uri,
-                description=handle.summary,
                 mimeType=handle.media_type,
                 size=handle.bytes if handle.bytes > 0 else None,
             )
         )
 
-    structured = response.model_dump(mode="json")
+    structured = response.model_dump(mode="json", exclude_none=True)
+    if not structured.get("handles"):
+        structured.pop("handles", None)
+    prov = structured.get("provenance")
+    if isinstance(prov, dict) and not prov.get("decision_log_ids"):
+        prov.pop("decision_log_ids", None)
     return CallToolResult(
         content=content_blocks,
         structuredContent=structured,

@@ -7,13 +7,7 @@ budget and avoid eagerly importing optional HTTP transport dependencies
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
-
 __version__ = "0.4.0"
-
-if TYPE_CHECKING:
-    from .context import ManuSiftContext
-    from .server import create_mcp_server
 
 __all__ = [
     "ManuSiftContext",
@@ -22,7 +16,7 @@ __all__ = [
 ]
 
 
-def __getattr__(name: str) -> Any:
+def __getattr__(name: str) -> object:
     if name == "ManuSiftContext":
         from .context import ManuSiftContext
 

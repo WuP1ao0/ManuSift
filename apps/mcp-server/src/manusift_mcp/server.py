@@ -160,7 +160,7 @@ def create_mcp_server(
     # 1. paper_ingest
     @server.tool(
         name="paper_ingest",
-        description="Ingest paper to CAS.",
+        description="Ingest paper to IR.",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=True,
@@ -190,7 +190,7 @@ def create_mcp_server(
     # 2. bundle_inspect
     @server.tool(
         name="bundle_inspect",
-        description="Inspect cached bundle.",
+        description="Inspect bundle.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -205,7 +205,7 @@ def create_mcp_server(
     # 3. bundle_query
     @server.tool(
         name="bundle_query",
-        description="Query bundle IR/data.",
+        description="Query bundle IR.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -247,7 +247,7 @@ def create_mcp_server(
     # 4. claims_extract
     @server.tool(
         name="claims_extract",
-        description="Extract paper claims.",
+        description="Extract claims.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -271,7 +271,7 @@ def create_mcp_server(
     # 5. artifacts_resolve
     @server.tool(
         name="artifacts_resolve",
-        description="Resolve artifact links.",
+        description="Resolve artifacts.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -297,7 +297,7 @@ def create_mcp_server(
     # 6. env_plan
     @server.tool(
         name="env_plan",
-        description="Plan repo env/sandbox.",
+        description="Plan repo env.",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             idempotentHint=True,
@@ -329,7 +329,7 @@ def create_mcp_server(
     # 7. run_execute
     @server.tool(
         name="run_execute",
-        description="Run in sandbox or HPC.",
+        description="Run sandbox/HPC job.",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=False,
@@ -413,7 +413,7 @@ def create_mcp_server(
     # 9. job_cancel
     @server.tool(
         name="job_cancel",
-        description="Cancel active job.",
+        description="Cancel job.",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=True,
@@ -431,7 +431,7 @@ def create_mcp_server(
     # 10. verify_run
     @server.tool(
         name="verify_run",
-        description="Run verifier adapter.",
+        description="Run verifier.",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=True,
@@ -539,7 +539,7 @@ def create_mcp_server(
     # 14. env_build
     @server.tool(
         name="env_build",
-        description="Build time-travel env.",
+        description="Build env & SBOM.",
         annotations=ToolAnnotations(
             readOnlyHint=False,
             idempotentHint=True,

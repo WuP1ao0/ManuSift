@@ -1159,12 +1159,14 @@ async def handle_ledger_report(
         "bundle_id": bundle_id,
         "achieved_tier": achieved.value,
         "ceiling_tier": ceiling.value,
-        "check_counts": chk_compact,
-        "run_counts": run_compact,
         "receipt_uri": receipt_handle["uri"],
         "ledger_uri": ledger_uri,
         "graph_uri": graph_uri,
     }
+    if check_counts["total"] > 0:
+        payload["check_counts"] = chk_compact
+    if runs:
+        payload["run_counts"] = run_compact
     if coverage.can_claim_verified_match:
         payload["can_claim_verified_match"] = True
     earned_badges = {k: True for k, v in acm_badges.items() if v}
@@ -1219,7 +1221,7 @@ async def handle_ledger_report(
     return build_dual_channel_result(
         tool="ledger_report",
         status="ok",
-        summary_text=f"ledger {ledger_id} {achieved.value}",
+        summary_text=f"{ledger_id} {achieved.value[:2]}/{ceiling.value[:2]}",
         payload=payload,
         cas=ctx.cas,
         bundle_id=bundle_id,

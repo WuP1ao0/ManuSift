@@ -472,3 +472,160 @@ def test_cli_arg_parser_and_console_script_help() -> None:
     )
     assert "--offline" in replay_help.stdout
     assert "--crate" in replay_help.stdout
+
+
+@pytest.mark.asyncio
+async def test_compact_schema_budget_preserves_surface_and_annotations(tmp_path: Path) -> None:
+    """Compact tool schemas stay under 1750 tokens with all 15 tools, annotations & 7 templates."""
+    ctx = ManuSiftContext(tmp_path / "ws_schema_budget")
+    try:
+        server = create_mcp_server(context=ctx)
+        tools = await server.list_tools()
+        assert len(tools) == 15
+
+        serialized_tools = []
+        for tool in tools:
+            assert tool.description and len(tool.description) <= 36
+            ann = tool.annotations
+            assert ann is not None
+            for attr in (
+                "read_only_hint",
+                "idempotent_hint",
+                "destructive_hint",
+                "open_world_hint",
+            ):
+                assert getattr(ann, attr) is not None
+            serialized_tools.append(
+                {
+                    "name": tool.name,
+                    "description": tool.description,
+                    "inputSchema": tool.input_schema,
+                }
+            )
+
+        schema_json = json.dumps(serialized_tools, ensure_ascii=False, separators=(",", ":"))
+        schema_tokens = (len(schema_json) + 3) // 4
+        assert schema_tokens < 1750, f"schema_tokens={schema_tokens} exceeded 1750"
+
+        templates = await server.list_resource_templates()
+        assert len(templates) == 7
+    finally:
+        await ctx.close()
+
+
+@pytest.mark.asyncio
+async def test_cas_first_lossless_wire_pruning_preserves_full_resources(tmp_path: Path) -> None:
+    """Pruned inline defaults omit zero/empty bloat while full CAS/outline/ledger data remains intact."""
+    repo_dir = tmp_path / "mini_repo"
+    repo_dir.mkdir()
+    (repo_dir / "train.py").write_text("import math\nprint(math.pi)\n", encoding="utf-8")
+
+    ctx = ManuSiftContext(tmp_path / "ws_prune")
+    try:
+        bundle_id = "bndl_prune0001"
+        ctx.ir_store.save_bundle(
+            bundle_id,
+            {
+                "bundle_id": bundle_id,
+                "doc_hash": "0123456789abcdef",
+                "title": "mini_paper",
+                "pages": [],
+                "text_blocks": [{"page_0idx": 0, "block_id": "b0", "text": "Accuracy table row"}],
+                "tables": [],
+                "figures": [],
+                "artifact_links": [],
+                "metadata": {
+                    "primary_path": str(tmp_path / "mini_paper.pdf"),
+                    "parser_tier": "pdf_pymupdf",
+                    "prompt_injection": {"flagged": False, "risk_level": "none"},
+                    "coverage": {
+                        "sufficiency_status": "sufficient",
+                        "achieved_tier": "L1_INTERNAL_CONSISTENCY",
+                        "ceiling_tier": "L1_INTERNAL_CONSISTENCY",
+                        "abstention_recommended": False,
+                    },
+                },
+            },
+        )
+        server = create_mcp_server(context=ctx)
+
+        # 1. bundle_inspect omits empty tables/links & doc_hash inline; outline resource keeps full coverage
+        insp = (
+            await server.call_tool("bundle_inspect", {"bundle_id": bundle_id})
+        ).structured_content
+        assert insp["run_id"].startswith("run_") and len(insp["run_id"]) == 12
+        assert "doc_hash" not in insp["payload"]
+        assert "tables" not in insp["payload"]
+        assert "artifact_links_preview" not in insp["payload"]
+        assert insp["handles"][0]["summary"] == "outline"
+        outline = json.loads(
+            str(
+                next(
+                    iter(await server.read_resource(f"manusift://bundle/{bundle_id}/outline"))
+                ).content
+            )
+        )
+        assert outline["doc_hash"] == "0123456789abcdef"
+        assert outline["tables"] == []
+        assert outline["coverage"]["achieved_tier"] == "L1_INTERNAL_CONSISTENCY"
+        assert outline["coverage"]["sufficiency_status"] == "sufficient"
+
+        # 2. bundle_query(fts): miss omits offset=0/truncated=false/hits=[]; hit projects anchor+snippet
+        miss_q = (
+            await server.call_tool(
+                "bundle_query", {"bundle_id": bundle_id, "mode": "fts", "query": "nonexistent_xyz"}
+            )
+        ).structured_content
+        assert miss_q["payload"]["returned"] == 0
+        assert "offset" not in miss_q["payload"]
+        assert "truncated" not in miss_q["payload"]
+        assert "hits" not in miss_q["payload"]
+
+        hit_q = (
+            await server.call_tool(
+                "bundle_query", {"bundle_id": bundle_id, "mode": "fts", "query": "Accuracy"}
+            )
+        ).structured_content
+        assert hit_q["payload"]["returned"] == 1
+        assert set(hit_q["payload"]["hits"][0]) == {"page_0idx", "block_id", "snippet"}
+
+        # 3. ledger_report omits zero/false defaults inline; full receipt resource keeps all
+        ldgr = (
+            await server.call_tool("ledger_report", {"bundle_id": bundle_id})
+        ).structured_content
+        for omitted in (
+            "blockers",
+            "blocker_count",
+            "gap_attribution",
+            "acm_badges",
+            "decision_log_ids",
+        ):
+            assert omitted not in ldgr["payload"]
+        assert ldgr["payload"]["check_counts"] == {"total": 0}
+        assert ldgr["payload"]["run_counts"] == {"total": 0}
+        full_ldgr = json.loads(
+            str(next(iter(await server.read_resource(ldgr["payload"]["ledger_uri"]))).content)
+        )
+        for req_key in ("acm_badges", "gap_attribution", "blockers", "coverage"):
+            assert req_key in full_ldgr
+
+        # 4. env_plan spills host_capabilities/workspace_scan/repo_path to CAS plan handle
+        plan = (await server.call_tool("env_plan", {"repo_path": str(repo_dir)})).structured_content
+        for spilled in ("host_capabilities", "workspace_scan", "repo_path", "plan_uri"):
+            assert spilled not in plan["payload"]
+        for req_h in ("uri", "kind", "sha256", "bytes", "summary"):
+            assert req_h in plan["handles"][0]
+        full_plan = json.loads(
+            str(next(iter(await server.read_resource(plan["handles"][0]["uri"]))).content)
+        )
+        assert full_plan["repo_path"] == str(repo_dir.resolve())
+        for req_key in (
+            "host_capabilities",
+            "workspace_scan",
+            "repo_path",
+            "time_travel_plan",
+            "sandbox_backends",
+        ):
+            assert req_key in full_plan
+    finally:
+        await ctx.close()

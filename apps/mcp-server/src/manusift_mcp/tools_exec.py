@@ -169,12 +169,13 @@ async def handle_env_plan(
         )
         pol = dict(tt_full.get("time_travel_policy") or {})
         tt_compact = {
-            "spec_id": tt_full["spec_id"],
             "anchor_date": pol.get("anchor_date"),
             "anchor_source": pol.get("anchor_source"),
             "exclude_newer": pol.get("exclude_newer"),
-            "active_ecosystems": list(tt_full.get("active_ecosystems") or ()),
         }
+        ecos = list(tt_full.get("active_ecosystems") or ())
+        if ecos:
+            tt_compact["active_ecosystems"] = ecos
 
     entrypoints = list(audit.get("entrypoints") or ())
     smoke_plan: dict[str, Any] | None = None
@@ -191,13 +192,14 @@ async def handle_env_plan(
         )
 
     sandbox_compact: dict[str, Any] = {
-        "host_os": sandbox_probe["host_os"],
-        "host_arch": sandbox_probe["host_arch"],
-        "available_backends": list(sandbox_probe["available_backends"]),
+        "windows_native_forbidden": bool(sandbox_probe["windows_native_forbidden"]),
         "recommended_backend": sandbox_probe["recommended_backend"],
-        "windows_native_forbidden": sandbox_probe["windows_native_forbidden"],
-        "hpc_slurm_available": sandbox_probe["hpc_slurm_available"],
     }
+    avail_backends = list(sandbox_probe.get("available_backends") or ())
+    if avail_backends:
+        sandbox_compact["available_backends"] = avail_backends
+    if sandbox_probe.get("hpc_slurm_available"):
+        sandbox_compact["hpc_slurm_available"] = True
     if sandbox_probe.get("arch_drift_warning") is not None:
         sandbox_compact["arch_drift_warning"] = sandbox_probe["arch_drift_warning"]
 
@@ -214,7 +216,7 @@ async def handle_env_plan(
     plan_handle = ctx.store_json_artifact(
         full_plan,
         kind="receipt",
-        summary=f"env_plan {resolved_repo.name}",
+        summary="plan",
     )
     spec_id = f"spec_{plan_handle['sha256'][:12]}"
 
@@ -232,73 +234,75 @@ async def handle_env_plan(
             },
         )
 
-    host_caps_compact: dict[str, Any] = {
-        "os": host_caps["os"],
-        "os_release": host_caps["os_release"],
-        "machine": host_caps["machine"],
-        "python_version": host_caps["python_version"],
-        "cpu_count": host_caps["cpu_count"],
-        "has_gpu_cli": host_caps["has_gpu_cli"],
-        "available_tools": sorted(k for k, v in host_caps["tools"].items() if v),
-    }
-
     smoke_compact: dict[str, Any] | None = None
     if smoke_plan is not None:
-        smoke_compact = dict(smoke_plan)
-        if smoke_compact.get("original_cmd") == smoke_compact.get("smoke_cmd"):
-            smoke_compact.pop("original_cmd", None)
-        if not smoke_compact.get("applied_overrides"):
-            smoke_compact.pop("applied_overrides", None)
-
-    ws_compact: dict[str, Any] | None = None
-    if ws_summary is not None:
-        ws_compact = {k: v for k, v in ws_summary.items() if k != "warnings" or v}
+        smoke_compact = {
+            "smoke_cmd": smoke_plan.get("smoke_cmd"),
+            "smoke_units": smoke_plan.get("smoke_units"),
+        }
+        if smoke_plan.get("applied_overrides"):
+            smoke_compact["applied_overrides"] = smoke_plan["applied_overrides"]
 
     spec_diff = dict(audit.get("spec_vs_code_diff") or {})
     raw_escalations = list(audit.get("escalations") or ())
-    payload: dict[str, Any] = {
-        "spec_id": spec_id,
-        "repo_path": str(resolved_repo),
-        "languages": list(audit.get("languages") or ()),
-        "entrypoints": entrypoints[:10],
-        "dependency_files": list(audit.get("dependency_files") or ())[:10],
-        "has_lockfile": bool(audit.get("has_lockfile")),
-        "has_container_spec": bool(audit.get("has_container_spec")),
-        "undeclared_imports": list(audit.get("undeclared_imports") or ())[:20],
-        "hardcoded_paths": list(audit.get("hardcoded_path_details") or ())[:8],
-        "notebook_hazard_count": len(audit.get("notebook_audit") or ()),
-        "gpu_required": bool(audit.get("gpu_required")),
-        "risk_flags": list(audit.get("risk_flags") or ()),
-        "spec_vs_code_summary": {
-            "matched_params": len(spec_diff.get("matched_params") or ()),
-            "conflicting_params": len(spec_diff.get("conflicting_params") or ()),
-            "unspecified_in_code": len(spec_diff.get("unspecified_in_code") or ()),
-        },
-        "time_travel_policy": tt_compact,
-        "sandbox_backends": sandbox_compact,
-        "smoke_plan": smoke_compact,
-        "host_capabilities": host_caps_compact,
-        "workspace_scan": ws_compact,
-        "plan_uri": plan_handle["uri"],
+    payload: dict[str, Any] = {"spec_id": spec_id}
+    langs = list(audit.get("languages") or ())
+    if langs:
+        payload["languages"] = langs
+    if entrypoints:
+        payload["entrypoints"] = entrypoints[:8]
+    dep_files = list(audit.get("dependency_files") or ())[:8]
+    if dep_files:
+        payload["dependency_files"] = dep_files
+    if audit.get("has_lockfile"):
+        payload["has_lockfile"] = True
+    if audit.get("has_container_spec"):
+        payload["has_container_spec"] = True
+    undeclared = list(audit.get("undeclared_imports") or ())[:20]
+    if undeclared:
+        payload["undeclared_imports"] = undeclared
+    hardcoded = list(audit.get("hardcoded_path_details") or ())[:8]
+    if hardcoded:
+        payload["hardcoded_paths"] = hardcoded
+    nb_hazards = len(audit.get("notebook_audit") or ())
+    if nb_hazards > 0:
+        payload["notebook_hazard_count"] = nb_hazards
+    if audit.get("gpu_required"):
+        payload["gpu_required"] = True
+    risk_flags = list(audit.get("risk_flags") or ())
+    if risk_flags:
+        payload["risk_flags"] = risk_flags
+    svc = {
+        k: v
+        for k, v in (
+            ("matched_params", len(spec_diff.get("matched_params") or ())),
+            ("conflicting_params", len(spec_diff.get("conflicting_params") or ())),
+            ("unspecified_in_code", len(spec_diff.get("unspecified_in_code") or ())),
+        )
+        if v > 0
     }
+    if svc:
+        payload["spec_vs_code_summary"] = svc
+    if tt_compact is not None:
+        payload["time_travel_policy"] = tt_compact
+    payload["sandbox_backends"] = sandbox_compact
+    if smoke_compact is not None:
+        payload["smoke_plan"] = smoke_compact
     if audit.get("commit_sha") is not None:
         payload["commit_sha"] = audit.get("commit_sha")
 
     wall_ms = int((time.perf_counter() - t0) * 1000)
-    summary = (
-        f"env_plan {resolved_repo.name} ({spec_id}) "
-        f"undeclared={len(audit.get('undeclared_imports') or ())} "
-        f"hardcoded={len(audit.get('hardcoded_path_details') or ())} "
-        f"esc={len(raw_escalations)}"
-    )
+    adapters = {"python_repo_audit": "0.4.0"}
+    if include_time_travel:
+        adapters["time_travel_uv_pixi"] = "0.4.0"
     return build_dual_channel_result(
         tool="env_plan",
         status="ok",
-        summary_text=summary,
+        summary_text=f"plan {spec_id}",
         payload=payload,
         cas=ctx.cas,
         bundle_id=bundle_id,
-        adapter_versions={"python_repo_audit": "0.4.0", "time_travel_uv_pixi": "0.4.0"},
+        adapter_versions=adapters,
         handles=[plan_handle],
         escalations=raw_escalations,
         wall_ms=wall_ms,
@@ -1013,7 +1017,7 @@ async def handle_run_execute(
                     "kind": "log_full",
                     "sha256": comp.raw_sha256,
                     "bytes": comp.raw_bytes,
-                    "summary": f"Full sandbox combined log for {run_id}",
+                    "summary": "log",
                     "media_type": "text/plain",
                 }
             ],
@@ -1122,7 +1126,7 @@ async def handle_run_execute(
             "kind": "log_full",
             "sha256": outcome["combined_sha256"],
             "bytes": outcome["raw_bytes"],
-            "summary": f"Full raw combined log for {run_id} ({outcome['raw_bytes']} B)",
+            "summary": "log",
             "media_type": "text/plain",
         },
         {
@@ -1130,7 +1134,7 @@ async def handle_run_execute(
             "kind": "log_full",
             "sha256": outcome["combined_sha256"],
             "bytes": outcome["raw_bytes"],
-            "summary": f"Paginated log stream for {run_id}",
+            "summary": "stream",
             "media_type": "text/plain",
         },
     ]
@@ -1246,7 +1250,7 @@ async def handle_job_inspect(
                 "kind": "log_full",
                 "sha256": sha,
                 "bytes": int(run_tel.get("raw_bytes", 0)),
-                "summary": f"CAS raw log ({stream}) for {job_id}",
+                "summary": "log",
                 "media_type": "text/plain",
             }
         )
@@ -1257,7 +1261,7 @@ async def handle_job_inspect(
                     "kind": "log_full",
                     "sha256": sha,
                     "bytes": int(run_tel.get("raw_bytes", 0)),
-                    "summary": f"Stream {stream} for run {run_id}",
+                    "summary": "stream",
                     "media_type": "text/plain",
                 }
             )

@@ -142,7 +142,7 @@ def cap_summary_text(text: str) -> str:
     """Cap human/LLM summary text strictly within ``<= 400`` tokens."""
     cleaned = " ".join(text.split())
     if not cleaned:
-        return "Completed."
+        return "ok"
     words = cleaned.split(" ")
     if len(words) > MAX_SUMMARY_WORDS:
         cleaned = " ".join(words[:MAX_SUMMARY_WORDS]) + " ..."
@@ -282,14 +282,14 @@ def normalize_handle(raw: HandleRecord | Mapping[str, Any]) -> HandleRecord | No
     size = raw.get("bytes")
     if size is None:
         size = raw.get("byte_size")
-    summary = str(raw.get("summary") or raw.get("title") or uri)
+    summary = str(raw.get("summary") or raw.get("title") or kind)
     media_type = str(raw.get("media_type") or raw.get("mimeType") or "application/json")
     return HandleRecord(
         uri=uri,
         kind=kind,
         sha256=str(raw.get("sha256") or ""),
         bytes=max(0, int(size or 0)),
-        summary=summary[:200],
+        summary=summary[:80],
         media_type=media_type,
     )
 
@@ -353,7 +353,7 @@ def build_dual_channel_result(
                         kind="receipt",
                         sha256=spill_sha,
                         bytes=len(raw_payload_bytes),
-                        summary=f"Full {tool} payload ({len(raw_payload_bytes)} B)",
+                        summary=f"spill {tool}",
                         media_type="application/json",
                     )
                 )
@@ -363,7 +363,7 @@ def build_dual_channel_result(
     else:
         capped_payload = raw_payload
 
-    eff_run_id = run_id or f"run_{uuid.uuid4().hex[:12]}"
+    eff_run_id = run_id or f"run_{uuid.uuid4().hex[:8]}"
     clean_decisions = sorted({str(d) for d in decision_log_ids if d})
 
     response = ManuSiftMcpResponse(

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -261,10 +262,7 @@ async def handle_paper_ingest(
             return build_dual_channel_result(
                 tool="paper_ingest",
                 status="ok",
-                summary_text=(
-                    f"hit {bundle_id} p={existing_manifest.get('page_count', 0)} "
-                    f"t={existing_manifest.get('table_count', 0)} parse=0"
-                ),
+                summary_text=f"hit {bundle_id}",
                 payload=cached_payload,
                 cas=ctx.cas,
                 bundle_id=bundle_id,
@@ -275,7 +273,7 @@ async def handle_paper_ingest(
                         "kind": "pdf_section",
                         "sha256": doc_hash,
                         "bytes": 0,
-                        "summary": f"outline {bundle_id}",
+                        "summary": "outline",
                         "media_type": "application/json",
                     }
                 ],
@@ -381,28 +379,41 @@ async def handle_paper_ingest(
         )
 
     doi_val = str(doc_meta_raw.get("doi") or "").strip() or None
+    structure_counts: dict[str, int] = {"tables": int(manifest.get("table_count", 0))}
+    for ck, mv in (
+        ("pages", int(manifest.get("page_count", 0))),
+        ("text_blocks", int(manifest.get("text_block_count", 0))),
+        ("figures", int(manifest.get("figure_count", 0))),
+        ("artifact_links", len(artifact_links)),
+    ):
+        if mv > 0:
+            structure_counts[ck] = mv
+
+    flagged = bool(prompt_injection.get("flagged", False))
+    sec_preflight: dict[str, Any] = {
+        "flagged": flagged,
+        "risk_level": str(prompt_injection.get("risk_level", "none")),
+    }
+    stealth_n = int(prompt_injection.get("stealth_spans_found", 0))
+    if stealth_n > 0:
+        sec_preflight["stealth_spans_found"] = stealth_n
+    alert_n = len(prompt_injection.get("alerts") or ())
+    if alert_n > 0:
+        sec_preflight["alert_count"] = alert_n
+
     payload: dict[str, Any] = {
         "bundle_id": bundle_id,
-        "doc_hash": doc_hash,
-        "title": title,
         "parser_tier": parser_tier,
-        "figure_mode": eff_mode,
-        "structure_counts": {
-            "pages": int(manifest.get("page_count", 0)),
-            "text_blocks": int(manifest.get("text_block_count", 0)),
-            "tables": int(manifest.get("table_count", 0)),
-            "figures": int(manifest.get("figure_count", 0)),
-            "artifact_links": len(artifact_links),
-        },
-        "security_preflight": {
-            "flagged": bool(prompt_injection.get("flagged", False)),
-            "risk_level": str(prompt_injection.get("risk_level", "none")),
-            "stealth_spans_found": int(prompt_injection.get("stealth_spans_found", 0)),
-            "alert_count": len(prompt_injection.get("alerts") or ()),
-        },
-        "coverage_status": str(coverage.get("sufficiency_status", "sufficient")),
-        "ceiling_tier": str(coverage.get("ceiling_tier", "L1_INTERNAL_CONSISTENCY")),
+        "structure_counts": structure_counts,
+        "security_preflight": sec_preflight,
     }
+    if title and title != resolved_primary.stem:
+        payload["title"] = title[:120]
+    if eff_mode != "reproduction":
+        payload["figure_mode"] = eff_mode
+    cov_ceil = coverage.get("ceiling_tier")
+    if cov_ceil and cov_ceil != "L1_INTERNAL_CONSISTENCY":
+        payload["ceiling_tier"] = str(cov_ceil)
     if pub_date_val is not None:
         payload["pub_date"] = pub_date_val
     if doi_val is not None:
@@ -412,12 +423,10 @@ async def handle_paper_ingest(
     ctx.state_db.cache_set(cache_key, "paper_ingest", payload)
 
     wall_ms = int((time.perf_counter() - t0) * 1000)
-    sec_note = " INJECTION_FLAGGED" if prompt_injection.get("flagged") else ""
-    summary = (
-        f"ingested {bundle_id} ({parser_tier}) p={manifest.get('page_count', 0)} "
-        f"t={manifest.get('table_count', 0)} f={manifest.get('figure_count', 0)} "
-        f"links={len(artifact_links)}{sec_note}"
-    )
+    summary = f"ok {bundle_id}" + (" FLAGGED" if flagged else "")
+    ingest_adapters = {"paper_ingest": "0.4.0"}
+    if check_prompt_injection:
+        ingest_adapters["pdf_security"] = "0.4.0"
     return build_dual_channel_result(
         tool="paper_ingest",
         status="ok",
@@ -425,14 +434,14 @@ async def handle_paper_ingest(
         payload=payload,
         cas=ctx.cas,
         bundle_id=bundle_id,
-        adapter_versions={"paper_ingest": "0.4.0", "pdf_security": "0.4.0"},
+        adapter_versions=ingest_adapters,
         handles=[
             {
                 "uri": outline_uri,
                 "kind": "pdf_section",
                 "sha256": doc_hash,
                 "bytes": 0,
-                "summary": f"outline {bundle_id}",
+                "summary": "outline",
                 "media_type": "application/json",
             }
         ],
@@ -464,25 +473,27 @@ async def handle_bundle_inspect(
         )
 
     meta = dict(manifest.get("metadata") or {})
-    tables_compact = [
-        {
+    tables_compact: list[dict[str, Any]] = []
+    for t in (manifest.get("tables") or ())[:10]:
+        if not isinstance(t, Mapping):
+            continue
+        t_item: dict[str, Any] = {
             "table_id": t.get("table_id"),
-            "title": str(t.get("title") or "")[:80],
             "row_count": int(t.get("row_count", 0)),
             "col_count": int(t.get("col_count", 0)),
-            "headers": list(t.get("headers") or ())[:8],
         }
-        for t in (manifest.get("tables") or ())[:15]
-        if isinstance(t, Mapping)
-    ]
+        t_title = str(t.get("title") or "").strip()
+        if t_title:
+            t_item["title"] = t_title[:48]
+        tables_compact.append(t_item)
+
     links = list(manifest.get("artifact_links") or ())
     links_preview = [
         {
             "kind": lk.get("kind"),
-            "label": lk.get("label"),
             "url_or_path": lk.get("url_or_path"),
         }
-        for lk in links[:10]
+        for lk in links[:5]
         if isinstance(lk, Mapping)
     ]
     prompt_inj = dict(meta.get("prompt_injection") or {})
@@ -495,51 +506,52 @@ async def handle_bundle_inspect(
             "sufficiency_status",
             "achieved_tier",
             "ceiling_tier",
-            "can_claim_verified_match",
-            "abstention_recommended",
         )
         if k in coverage and coverage[k] is not None
     }
-    for list_key in ("blockers", "abstention_reasons"):
-        val = coverage.get(list_key)
-        if val:
-            cov_compact[list_key] = list(val)
+    if coverage.get("blockers"):
+        cov_compact["blockers"] = list(coverage["blockers"])
 
+    counts_map: dict[str, int] = {"tables": int(manifest.get("table_count", 0))}
+    for ck, mv in (
+        ("pages", int(manifest.get("page_count", 0))),
+        ("text_blocks", int(manifest.get("text_block_count", 0))),
+        ("figures", int(manifest.get("figure_count", 0))),
+        ("artifact_links", len(links)),
+    ):
+        if mv > 0:
+            counts_map[ck] = mv
+
+    primary_stem = os.path.splitext(os.path.basename(str(meta.get("primary_path") or "")))[0]
+    raw_title = str(manifest.get("title") or "").strip()
     payload: dict[str, Any] = {
         "bundle_id": bundle_id,
-        "doc_hash": manifest.get("doc_hash"),
-        "title": manifest.get("title", ""),
         "parser_tier": meta.get("parser_tier", "unknown"),
-        "counts": {
-            "pages": int(manifest.get("page_count", 0)),
-            "text_blocks": int(manifest.get("text_block_count", 0)),
-            "tables": int(manifest.get("table_count", 0)),
-            "figures": int(manifest.get("figure_count", 0)),
-            "artifact_links": len(links),
-        },
-        "tables": tables_compact,
-        "artifact_links_preview": links_preview,
-        "security_preflight": {
-            "flagged": bool(prompt_inj.get("flagged", False)),
-            "risk_level": str(prompt_inj.get("risk_level", "none")),
-        },
-        "coverage": cov_compact,
+        "counts": counts_map,
     }
+    if raw_title and raw_title != primary_stem:
+        payload["title"] = raw_title[:80]
+    if tables_compact:
+        payload["tables"] = tables_compact
+    if links_preview:
+        payload["artifact_links_preview"] = links_preview
+    if prompt_inj.get("flagged"):
+        payload["security_preflight"] = {
+            "flagged": True,
+            "risk_level": str(prompt_inj.get("risk_level", "low")),
+        }
+    if cov_compact:
+        payload["coverage"] = cov_compact
     if manifest.get("pub_date") is not None:
         payload["pub_date"] = manifest.get("pub_date")
     if trunc_flags:
         payload["truncation_flags"] = trunc_flags
 
     wall_ms = int((time.perf_counter() - t0) * 1000)
-    summary = (
-        f"bundle {bundle_id} p={manifest.get('page_count', 0)} "
-        f"t={manifest.get('table_count', 0)} f={manifest.get('figure_count', 0)} "
-        f"links={len(links)} cov={cov_compact.get('sufficiency_status', 'unknown')}"
-    )
     return build_dual_channel_result(
         tool="bundle_inspect",
         status="ok",
-        summary_text=summary,
+        summary_text=f"{bundle_id} t={counts_map['tables']}",
         payload=payload,
         cas=ctx.cas,
         bundle_id=bundle_id,
@@ -550,7 +562,7 @@ async def handle_bundle_inspect(
                 "kind": "pdf_section",
                 "sha256": str(manifest.get("doc_hash") or ""),
                 "bytes": 0,
-                "summary": f"outline {bundle_id}",
+                "summary": "outline",
                 "media_type": "application/json",
             }
         ],
@@ -638,7 +650,7 @@ async def handle_bundle_query(
         sci_handle = ctx.store_json_artifact(
             sci_data,
             kind="data_profile",
-            summary=f"Scientific data profile for {data_file.name}",
+            summary="sci_data",
         )
         preview_rows = list(sci_data.get("preview_rows") or ())[:20]
         payload = {
@@ -661,10 +673,7 @@ async def handle_bundle_query(
         return build_dual_channel_result(
             tool="bundle_query",
             status="ok",
-            summary_text=(
-                f"Inspected {data_file.name} ({sci_data.get('format')}): "
-                f"{len(preview_rows)} preview row(s), truncated={payload['truncated']}."
-            ),
+            summary_text=f"sci_data {data_file.name} rows={len(preview_rows)}",
             payload=payload,
             cas=ctx.cas,
             bundle_id=bundle_id if manifest is not None else None,
@@ -707,20 +716,33 @@ async def handle_bundle_query(
         )
         window = hits[safe_offset : safe_offset + capped_limit]
         truncated = len(hits) > safe_offset + capped_limit
+        compact_hits = [
+            {
+                "page_0idx": h.get("page_0idx"),
+                "block_id": h.get("block_id"),
+                "snippet": str(h.get("snippet") or "")[:140],
+            }
+            for h in window
+            if isinstance(h, Mapping)
+        ]
+        fts_payload: dict[str, Any] = {
+            "mode": eff_mode,
+            "query": query,
+            "limit": capped_limit,
+            "returned": len(compact_hits),
+        }
+        if safe_offset > 0:
+            fts_payload["offset"] = safe_offset
+        if truncated:
+            fts_payload["truncated"] = True
+        if compact_hits:
+            fts_payload["hits"] = compact_hits
         wall_ms = int((time.perf_counter() - t0) * 1000)
         return build_dual_channel_result(
             tool="bundle_query",
             status="ok",
-            summary_text=f"{eff_mode.upper()} query {query!r} on {bundle_id}: {len(window)} hit(s).",
-            payload={
-                "mode": eff_mode,
-                "query": query,
-                "offset": safe_offset,
-                "limit": capped_limit,
-                "returned": len(window),
-                "truncated": truncated,
-                "hits": window,
-            },
+            summary_text=f"{eff_mode} {len(compact_hits)}",
+            payload=fts_payload,
             cas=ctx.cas,
             bundle_id=bundle_id,
             adapter_versions={"ir_store": "0.4.0"},
@@ -774,10 +796,7 @@ async def handle_bundle_query(
         return build_dual_channel_result(
             tool="bundle_query",
             status="ok",
-            summary_text=(
-                f"Table {eff_tid} slice [{safe_offset}:{safe_offset + sliced['returned_rows']}] "
-                f"of {sliced['total_rows']} rows ({sliced['total_cols']} cols)."
-            ),
+            summary_text=f"table {eff_tid} {sliced['returned_rows']}/{sliced['total_rows']}",
             payload={"mode": "table_slice", **sliced},
             cas=ctx.cas,
             bundle_id=bundle_id,
@@ -788,7 +807,7 @@ async def handle_bundle_query(
                     "kind": "table_slice",
                     "sha256": str(manifest.get("doc_hash") or ""),
                     "bytes": 0,
-                    "summary": f"Table {eff_tid} ({sliced['total_rows']} rows)",
+                    "summary": "table",
                     "media_type": "application/json",
                 }
             ],
@@ -897,7 +916,7 @@ async def handle_bundle_query(
                 "kind": "image_crop",
                 "sha256": sha,
                 "bytes": nbytes,
-                "summary": f"Rendered page {target_page} PNG at {dpi} DPI",
+                "summary": "page",
                 "media_type": "image/png",
             }
             payload = {
@@ -915,7 +934,7 @@ async def handle_bundle_query(
             return build_dual_channel_result(
                 tool="bundle_query",
                 status="ok",
-                summary_text=f"Rendered {bundle_id} page {target_page} ({nbytes} B) to {uri}.",
+                summary_text=f"page {target_page} ({nbytes}B)",
                 payload=payload,
                 cas=ctx.cas,
                 bundle_id=bundle_id,
@@ -1011,7 +1030,7 @@ async def handle_bundle_query(
         curve_handle = ctx.store_json_artifact(
             wres.result,
             kind="data_profile",
-            summary=f"Extracted vector curves for {bundle_id}",
+            summary="curves",
         )
         polylines = list(wres.result.get("polylines") or wres.result.get("curves") or ())
         payload = {
@@ -1027,7 +1046,7 @@ async def handle_bundle_query(
         return build_dual_channel_result(
             tool="bundle_query",
             status="ok",
-            summary_text=f"Extracted {len(polylines)} vector curve(s) from {bundle_id}.",
+            summary_text=f"curves {len(polylines)}",
             payload=payload,
             cas=ctx.cas,
             bundle_id=bundle_id,
@@ -1149,7 +1168,7 @@ async def handle_claims_extract(
     graph_handle = ctx.store_json_artifact(
         full_graph,
         kind="receipt",
-        summary=f"Full ClaimAndTargetGraph for {bundle_id}",
+        summary="claims",
     )
     graph_id = f"grph_{graph_handle['sha256'][:12]}"
 
@@ -1189,14 +1208,10 @@ async def handle_claims_extract(
     ctx.cache_set_json("graph_bundle", graph_id, {"bundle_id": bundle_id})
 
     wall_ms = int((time.perf_counter() - t0) * 1000)
-    summary = (
-        f"Extracted {graph_id} for {bundle_id}: {counts['table_cells']} target cells, "
-        f"{counts['stat_claims']} stat claims, {counts['equations']} equations."
-    )
     return build_dual_channel_result(
         tool="claims_extract",
         status="ok",
-        summary_text=summary,
+        summary_text=f"claims {graph_id} cells={counts['table_cells']}",
         payload=payload,
         cas=ctx.cas,
         bundle_id=bundle_id,

@@ -115,10 +115,8 @@ async def handle_verify_run(
             return build_dual_channel_result(
                 tool="verify_run",
                 status="failed_deterministic",
-                summary_text="stat_recompute requires params.test_type.",
-                payload={
-                    "error": {"code": "UNSUPPORTED_INPUT", "message": "test_type is required"}
-                },
+                summary_text="need test_type",
+                payload={"error": {"code": "UNSUPPORTED_INPUT", "message": "test_type required"}},
                 bundle_id=bundle_id,
                 wall_ms=wall_ms,
             )
@@ -185,7 +183,7 @@ async def handle_verify_run(
                 "kind": "log_full",
                 "sha256": compacted.raw_sha256,
                 "bytes": compacted.raw_bytes,
-                "summary": f"Full diagnosed raw log ({compacted.raw_bytes} B)",
+                "summary": "log",
                 "media_type": "text/plain",
             }
         )
@@ -634,7 +632,7 @@ async def handle_verify_run(
                     "kind": "image_crop",
                     "sha256": str(full_result.get("overlay_sha256") or ""),
                     "bytes": ov_bytes,
-                    "summary": "Curve/figure residual heatmap overlay PNG",
+                    "summary": "overlay",
                     "media_type": "image/png",
                 }
             )
@@ -740,7 +738,7 @@ async def handle_verify_run(
             "result": full_result,
         },
         kind="receipt",
-        summary=f"Full {eff_adapter} verification record ({check_id})",
+        summary="receipt",
     )
     handles.append(receipt_handle)
     suppressed += receipt_handle["bytes"]
@@ -823,9 +821,9 @@ async def handle_verify_run(
         compact_payload["claim_id"] = eff_claim_id
 
     wall_ms = int((time.perf_counter() - t0) * 1000)
-    summary = f"Verifier {eff_adapter} ({check_id}): verdict={verdict_status}."
+    summary = f"{eff_adapter} {verdict_status}"
     if escalations:
-        summary += f" {len(escalations)} fail-closed escalation(s) emitted."
+        summary += f" esc={len(escalations)}"
 
     return build_dual_channel_result(
         tool="verify_run",
@@ -1134,7 +1132,7 @@ async def handle_ledger_report(
     receipt_handle = ctx.store_json_artifact(
         full_receipt,
         kind="receipt",
-        summary=f"ledger receipt {bundle_id}",
+        summary="receipt",
     )
     ledger_id = f"ldgr_{receipt_handle['sha256'][:12]}"
     receipt_ref = {
@@ -1146,24 +1144,40 @@ async def handle_ledger_report(
     ctx.cache_set_json("ledger_latest", bundle_id, receipt_ref)
 
     ledger_uri = f"manusift://ledger/{ledger_id}/report"
+    chk_compact: dict[str, int] = {"total": check_counts["total"]}
+    for ck in ("passed", "failed", "escalated", "flagged"):
+        if check_counts[ck] > 0:
+            chk_compact[ck] = check_counts[ck]
+    run_compact: dict[str, int] = {"total": len(runs)}
+    if successful_runs > 0:
+        run_compact["succeeded"] = successful_runs
+    if failed_runs > 0:
+        run_compact["failed"] = failed_runs
+
     payload: dict[str, Any] = {
         "ledger_id": ledger_id,
         "bundle_id": bundle_id,
         "achieved_tier": achieved.value,
         "ceiling_tier": ceiling.value,
-        "can_claim_verified_match": coverage.can_claim_verified_match,
-        "sufficiency_status": coverage.sufficiency_status,
-        "acm_badges": acm_badges,
-        "gap_attribution": gap_attribution,
-        "blocker_count": len(blockers),
-        "blockers": [b.to_dict() for b in blockers[:4]],
-        "check_counts": check_counts,
-        "run_counts": {"total": len(runs), "succeeded": successful_runs, "failed": failed_runs},
-        "decision_log_ids": sorted(decision_ids),
+        "check_counts": chk_compact,
+        "run_counts": run_compact,
         "receipt_uri": receipt_handle["uri"],
         "ledger_uri": ledger_uri,
         "graph_uri": graph_uri,
     }
+    if coverage.can_claim_verified_match:
+        payload["can_claim_verified_match"] = True
+    earned_badges = {k: True for k, v in acm_badges.items() if v}
+    if earned_badges:
+        payload["acm_badges"] = earned_badges
+    nonzero_gaps = {k: v for k, v in gap_attribution.items() if v > 0}
+    if nonzero_gaps:
+        payload["gap_attribution"] = nonzero_gaps
+    if blockers:
+        payload["blocker_count"] = len(blockers)
+        payload["blockers"] = [b.to_dict() for b in blockers[:4]]
+    if decision_ids:
+        payload["decision_log_ids"] = sorted(decision_ids)
     if compact_claim_lineage is not None:
         payload["claim_lineage"] = compact_claim_lineage
     if compact_artifact_impact is not None:
@@ -1177,40 +1191,39 @@ async def handle_ledger_report(
             "kind": "receipt",
             "sha256": receipt_handle["sha256"],
             "bytes": receipt_handle["bytes"],
-            "summary": f"ledger {ledger_id}",
+            "summary": "ledger",
             "media_type": "application/json",
         },
     ]
-    if (
+    has_graph_query = (
         compact_claim_lineage is not None
         or compact_artifact_impact is not None
         or compact_graph_summary is not None
-    ):
+    )
+    if has_graph_query:
         ledger_handles.append(
             {
                 "uri": graph_uri,
                 "kind": "receipt",
                 "sha256": "",
                 "bytes": 0,
-                "summary": f"graph {bundle_id}",
+                "summary": "graph",
                 "media_type": "application/json",
             }
         )
 
     wall_ms = int((time.perf_counter() - t0) * 1000)
-    summary = (
-        f"ledger {ledger_id} ({bundle_id}) tier={achieved.value} ceil={ceiling.value} "
-        f"checks={check_counts['passed']}/{check_counts['total']} "
-        f"runs={successful_runs}/{len(runs)} blockers={len(blockers)}"
-    )
+    ledger_adapters = {"ledger_report": "0.4.0"}
+    if has_graph_query:
+        ledger_adapters["provenance_graph"] = "0.4.0"
     return build_dual_channel_result(
         tool="ledger_report",
         status="ok",
-        summary_text=summary,
+        summary_text=f"ledger {ledger_id} {achieved.value}",
         payload=payload,
         cas=ctx.cas,
         bundle_id=bundle_id,
-        adapter_versions={"ledger_report": "0.4.0", "provenance_graph": "0.4.0"},
+        adapter_versions=ledger_adapters,
         decision_log_ids=sorted(decision_ids),
         handles=ledger_handles,
         wall_ms=wall_ms,
@@ -1247,7 +1260,7 @@ async def handle_adapter_catalog(
         return build_dual_channel_result(
             tool="adapter_catalog",
             status="ok",
-            summary_text=f"Adapter {spec['adapter_id']} ({spec['kind']}, {spec['status']}): {spec['summary']}",
+            summary_text=f"adapter {spec['adapter_id']} ({spec['status']})",
             payload={"mode": "detail", "adapter": spec},
             cas=ctx.cas,
             adapter_versions={"adapter_catalog": "0.4.0"},
@@ -1261,7 +1274,7 @@ async def handle_adapter_catalog(
     return build_dual_channel_result(
         tool="adapter_catalog",
         status="ok",
-        summary_text=f"Adapter catalog ({kind or 'all'}): {len(items)} adapter(s) registered.",
+        summary_text=f"adapters {len(items)}",
         payload={"mode": "index", "kind_filter": kind, "count": len(items), "adapters": items},
         cas=ctx.cas,
         adapter_versions={"adapter_catalog": "0.4.0"},

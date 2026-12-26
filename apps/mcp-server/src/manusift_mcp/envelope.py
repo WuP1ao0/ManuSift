@@ -412,8 +412,17 @@ def to_mcp_call_tool_result(summary_text: str, response: ManuSiftMcpResponse) ->
     if not structured.get("handles"):
         structured.pop("handles", None)
     prov = structured.get("provenance")
-    if isinstance(prov, dict) and not prov.get("decision_log_ids"):
-        prov.pop("decision_log_ids", None)
+    if isinstance(prov, dict):
+        if not prov.get("decision_log_ids"):
+            prov.pop("decision_log_ids", None)
+        payload_dict = structured.get("payload")
+        prov_bundle_id = prov.get("bundle_id")
+        if (
+            prov_bundle_id is not None
+            and isinstance(payload_dict, dict)
+            and payload_dict.get("bundle_id") == prov_bundle_id
+        ):
+            prov.pop("bundle_id", None)
     return CallToolResult(
         content=content_blocks,
         structuredContent=structured,

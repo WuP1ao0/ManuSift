@@ -173,9 +173,6 @@ async def handle_env_plan(
             "anchor_source": pol.get("anchor_source"),
             "exclude_newer": pol.get("exclude_newer"),
         }
-        ecos = list(tt_full.get("active_ecosystems") or ())
-        if ecos:
-            tt_compact["active_ecosystems"] = ecos
 
     entrypoints = list(audit.get("entrypoints") or ())
     smoke_plan: dict[str, Any] | None = None
@@ -195,9 +192,6 @@ async def handle_env_plan(
         "windows_native_forbidden": bool(sandbox_probe["windows_native_forbidden"]),
         "recommended_backend": sandbox_probe["recommended_backend"],
     }
-    avail_backends = list(sandbox_probe.get("available_backends") or ())
-    if avail_backends:
-        sandbox_compact["available_backends"] = avail_backends
     if sandbox_probe.get("hpc_slurm_available"):
         sandbox_compact["hpc_slurm_available"] = True
     if sandbox_probe.get("arch_drift_warning") is not None:

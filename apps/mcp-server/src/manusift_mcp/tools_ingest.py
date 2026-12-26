@@ -257,26 +257,16 @@ async def handle_paper_ingest(
                         "parser_tier": parser_tier,
                     },
                 )
-            cached_payload = dict(cached_entry.get("result") or {})
             wall_ms = int((time.perf_counter() - t0) * 1000)
             return build_dual_channel_result(
                 tool="paper_ingest",
                 status="ok",
                 summary_text=f"hit {bundle_id}",
-                payload=cached_payload,
+                payload={"bundle_id": bundle_id},
                 cas=ctx.cas,
                 bundle_id=bundle_id,
                 adapter_versions={"paper_ingest": "0.4.0"},
-                handles=[
-                    {
-                        "uri": outline_uri,
-                        "kind": "pdf_section",
-                        "sha256": doc_hash,
-                        "bytes": 0,
-                        "summary": "outline",
-                        "media_type": "application/json",
-                    }
-                ],
+                handles=(),
                 escalations=escalations,
                 wall_ms=wall_ms,
                 cache_hit=True,
@@ -390,16 +380,15 @@ async def handle_paper_ingest(
             structure_counts[ck] = mv
 
     flagged = bool(prompt_injection.get("flagged", False))
-    sec_preflight: dict[str, Any] = {
-        "flagged": flagged,
-        "risk_level": str(prompt_injection.get("risk_level", "none")),
-    }
-    stealth_n = int(prompt_injection.get("stealth_spans_found", 0))
-    if stealth_n > 0:
-        sec_preflight["stealth_spans_found"] = stealth_n
-    alert_n = len(prompt_injection.get("alerts") or ())
-    if alert_n > 0:
-        sec_preflight["alert_count"] = alert_n
+    sec_preflight: dict[str, Any] = {"flagged": flagged}
+    if flagged:
+        sec_preflight["risk_level"] = str(prompt_injection.get("risk_level", "none"))
+        stealth_n = int(prompt_injection.get("stealth_spans_found", 0))
+        if stealth_n > 0:
+            sec_preflight["stealth_spans_found"] = stealth_n
+        alert_n = len(prompt_injection.get("alerts") or ())
+        if alert_n > 0:
+            sec_preflight["alert_count"] = alert_n
 
     payload: dict[str, Any] = {
         "bundle_id": bundle_id,
@@ -502,11 +491,7 @@ async def handle_bundle_inspect(
 
     cov_compact: dict[str, Any] = {
         k: coverage[k]
-        for k in (
-            "sufficiency_status",
-            "achieved_tier",
-            "ceiling_tier",
-        )
+        for k in ("sufficiency_status", "ceiling_tier")
         if k in coverage and coverage[k] is not None
     }
     if coverage.get("blockers"):
@@ -556,16 +541,7 @@ async def handle_bundle_inspect(
         cas=ctx.cas,
         bundle_id=bundle_id,
         adapter_versions={"ir_store": "0.4.0"},
-        handles=[
-            {
-                "uri": f"manusift://bundle/{bundle_id}/outline",
-                "kind": "pdf_section",
-                "sha256": str(manifest.get("doc_hash") or ""),
-                "bytes": 0,
-                "summary": "outline",
-                "media_type": "application/json",
-            }
-        ],
+        handles=(),
         wall_ms=wall_ms,
         cache_hit=True,
         parse_calls=0,

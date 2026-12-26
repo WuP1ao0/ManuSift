@@ -263,6 +263,8 @@ def test_to_mcp_call_tool_result_contract_and_excludes_media_type(tmp_path: Path
     assert "ir_schema_version" in sc["provenance"]
     assert "adapter_versions" in sc["provenance"]
     assert "decision_log_ids" not in sc["provenance"]
+    assert sc["run_id"].startswith("run_")
+    assert "bundle_id" not in sc["provenance"]
     for tel_key in ("wall_ms", "cache_hit", "raw_bytes_suppressed", "parse_calls"):
         assert tel_key in sc["budget_telemetry"]
     assert len(sc["handles"]) == 1
@@ -282,6 +284,30 @@ def test_to_mcp_call_tool_result_contract_and_excludes_media_type(tmp_path: Path
     )
     sc2 = to_mcp_call_tool_result(s2, r2).structured_content
     assert "handles" not in sc2
+
+    # provenance.bundle_id is retained when absent from payload or different
+    s3, r3 = build_dual_channel_result(
+        tool="bundle_query",
+        status="ok",
+        summary_text="query ok",
+        payload={"mode": "fts", "returned": 0},
+        bundle_id="bndl_keep",
+        adapter_versions={"ir_store": "0.4.0"},
+    )
+    sc3 = to_mcp_call_tool_result(s3, r3).structured_content
+    assert sc3["run_id"].startswith("run_")
+    assert sc3["provenance"]["bundle_id"] == "bndl_keep"
+
+    s4, r4 = build_dual_channel_result(
+        tool="bundle_query",
+        status="ok",
+        summary_text="query diff",
+        payload={"bundle_id": "bndl_other"},
+        bundle_id="bndl_keep",
+        adapter_versions={"ir_store": "0.4.0"},
+    )
+    sc4 = to_mcp_call_tool_result(s4, r4).structured_content
+    assert sc4["provenance"]["bundle_id"] == "bndl_keep"
 
 
 @pytest.mark.asyncio
@@ -549,7 +575,7 @@ async def test_cas_first_lossless_wire_pruning_preserves_full_resources(tmp_path
         )
         server = create_mcp_server(context=ctx)
 
-        # 1. bundle_inspect omits empty tables/links & doc_hash inline; outline resource keeps full coverage
+        # 1. bundle_inspect omits empty tables/links, doc_hash & redundant outline handle inline; outline resource keeps full coverage
         insp = (
             await server.call_tool("bundle_inspect", {"bundle_id": bundle_id})
         ).structured_content
@@ -557,7 +583,8 @@ async def test_cas_first_lossless_wire_pruning_preserves_full_resources(tmp_path
         assert "doc_hash" not in insp["payload"]
         assert "tables" not in insp["payload"]
         assert "artifact_links_preview" not in insp["payload"]
-        assert insp["handles"][0]["summary"] == "outline"
+        assert "handles" not in insp
+        assert "bundle_id" not in insp["provenance"]
         outline = json.loads(
             str(
                 next(
@@ -599,14 +626,15 @@ async def test_cas_first_lossless_wire_pruning_preserves_full_resources(tmp_path
             "gap_attribution",
             "acm_badges",
             "decision_log_ids",
+            "check_counts",
+            "run_counts",
         ):
             assert omitted not in ldgr["payload"]
-        assert ldgr["payload"]["check_counts"] == {"total": 0}
-        assert ldgr["payload"]["run_counts"] == {"total": 0}
+        assert "bundle_id" not in ldgr["provenance"]
         full_ldgr = json.loads(
             str(next(iter(await server.read_resource(ldgr["payload"]["ledger_uri"]))).content)
         )
-        for req_key in ("acm_badges", "gap_attribution", "blockers", "coverage"):
+        for req_key in ("acm_badges", "gap_attribution", "blockers", "coverage", "check_counts"):
             assert req_key in full_ldgr
 
         # 4. env_plan spills host_capabilities/workspace_scan/repo_path to CAS plan handle
@@ -627,5 +655,27 @@ async def test_cas_first_lossless_wire_pruning_preserves_full_resources(tmp_path
             "sandbox_backends",
         ):
             assert req_key in full_plan
+
+        # 5. paper_ingest cache hit returns lean payload without re-emitting outline handle
+        tex_path = tmp_path / "mini.tex"
+        tex_path.write_text(
+            "\\documentclass{article}\n\\begin{document}\nHello.\n\\end{document}\n",
+            encoding="utf-8",
+        )
+        ing_miss = (
+            await server.call_tool("paper_ingest", {"path": str(tex_path)})
+        ).structured_content
+        assert ing_miss["budget_telemetry"]["cache_hit"] is False
+        assert ing_miss["handles"][0]["summary"] == "outline"
+        ing_bid = ing_miss["payload"]["bundle_id"]
+
+        ing_hit = (
+            await server.call_tool("paper_ingest", {"path": str(tex_path)})
+        ).structured_content
+        assert ing_hit["budget_telemetry"]["cache_hit"] is True
+        assert ing_hit["budget_telemetry"]["parse_calls"] == 0
+        assert ing_hit["payload"] == {"bundle_id": ing_bid}
+        assert "handles" not in ing_hit
+        assert "bundle_id" not in ing_hit["provenance"]
     finally:
         await ctx.close()

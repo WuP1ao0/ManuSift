@@ -209,3 +209,147 @@ def test_parse_data_files_xlsx_csv_json_and_zip_slip_guard(tmp_path: Path) -> No
     names = {p.name for p in extracted}
     assert "safe.csv" in names
     assert "escaped.csv" not in names
+
+
+def test_parse_pdf_uri_links_anchor_text_and_json_roundtrip(tmp_path: Path) -> None:
+    from manusift_core.contracts import ParsedDoc
+    from manusift_core.extract.artifact_links import extract_artifact_links
+
+    pdf_path = tmp_path / "uri_links.pdf"
+    doc = pymupdf.open()
+    page = doc.new_page(width=600, height=800)
+    page.insert_text((72, 100), "See our code for reproduction.")
+    link_rect = pymupdf.Rect(108, 86, 138, 106)
+    page.insert_link(
+        {
+            "kind": pymupdf.LINK_URI,
+            "from": link_rect,
+            "uri": "https://github.com/org/repo",
+        }
+    )
+    # Duplicate annotation on the same page with empty anchor region should not duplicate entry
+    page.insert_link(
+        {
+            "kind": pymupdf.LINK_URI,
+            "from": pymupdf.Rect(400, 700, 420, 710),
+            "uri": "https://github.com/org/repo",
+        }
+    )
+    doc.save(pdf_path)
+    doc.close()
+
+    parsed = parse_pdf(pdf_path, "trace_uri", workspace_dir=tmp_path / "ws")
+    uri_links = parsed.metadata["pdf_uri_links"]
+    assert len(uri_links) == 1
+    assert uri_links[0]["uri"] == "https://github.com/org/repo"
+    assert uri_links[0]["page"] == 0
+    assert isinstance(uri_links[0]["bbox"], list) and len(uri_links[0]["bbox"]) == 4
+    assert "code" in uri_links[0]["anchor_text"].lower()
+
+    roundtripped = ParsedDoc.from_dict(json.loads(json.dumps(parsed.to_dict())))
+    assert roundtripped.metadata["pdf_uri_links"] == uri_links
+
+    res = extract_artifact_links(roundtripped)
+    gh_links = [lk for lk in res["links"] if lk["url_or_path"] == "https://github.com/org/repo"]
+    assert len(gh_links) == 1
+    assert gh_links[0]["anchor"]["page"] == 0
+    assert gh_links[0]["anchor"]["bbox"] == uri_links[0]["bbox"]
+    assert "code" in gh_links[0]["anchor"]["excerpt"].lower()
+
+
+def test_extract_artifact_links_rejoins_wrapped_urls_and_dois_without_gluing_prose() -> None:
+    from manusift_core.contracts import ParsedDoc, TextBlock
+    from manusift_core.extract.artifact_links import extract_artifact_links
+
+    doc = ParsedDoc(
+        trace_id="trace_wrap",
+        source_path="paper.pdf",
+        images=[],
+        metadata={"source_kind": "pdf"},
+        text_blocks=[
+            TextBlock(
+                page=0,
+                bbox=(10.0, 10.0, 300.0, 40.0),
+                text="Code at https://example.org/data/\narchive-v2/results. Next sentence starts.",
+            ),
+            TextBlock(
+                page=0,
+                bbox=(10.0, 50.0, 300.0, 80.0),
+                text="Dataset DOI 10.5281/\nzenodo.987654 is available.",
+            ),
+            TextBlock(
+                page=0,
+                bbox=(10.0, 90.0, 300.0, 110.0),
+                text="Implementation hosted at https://github.com/",
+            ),
+            TextBlock(
+                page=0,
+                bbox=(10.0, 112.0, 300.0, 130.0),
+                text="tensorflow/tensor2tensor. We train for 100k steps.",
+            ),
+            TextBlock(
+                page=0,
+                bbox=(10.0, 140.0, 300.0, 160.0),
+                text="Complete URL https://huggingface.co/org/model\nAnd then ordinary prose continues.",
+            ),
+        ],
+    )
+
+    res = extract_artifact_links(doc)
+    urls = [lk["url_or_path"] for lk in res["links"]]
+    assert "https://example.org/data/archive-v2/results" in urls
+    assert "https://doi.org/10.5281/zenodo.987654" in urls
+    assert "https://github.com/tensorflow/tensor2tensor" in urls
+    assert "https://huggingface.co/org/model" in urls
+    assert "https://github.com" not in urls
+    assert "https://github.com/" not in urls
+
+
+def test_extract_artifact_links_canonical_dedup_and_prefix_stub_suppression() -> None:
+    from manusift_core.contracts import ParsedDoc, TextBlock
+    from manusift_core.extract.artifact_links import extract_artifact_links
+
+    doc = ParsedDoc(
+        trace_id="trace_dedup",
+        source_path="paper.pdf",
+        images=[],
+        metadata={
+            "source_kind": "pdf",
+            "pdf_uri_links": [
+                {
+                    "uri": "http://arxiv.org/abs/1607.06450",
+                    "page": 0,
+                    "bbox": [10.0, 10.0, 80.0, 20.0],
+                    "anchor_text": "LayerNorm",
+                },
+                {
+                    "uri": "https://doi.org/10.5281/zenodo.12345",
+                    "page": 0,
+                    "bbox": [10.0, 30.0, 90.0, 40.0],
+                    "anchor_text": "Zenodo archive",
+                },
+            ],
+        },
+        text_blocks=[
+            TextBlock(
+                page=0,
+                bbox=(10.0, 50.0, 300.0, 80.0),
+                text="Refs: arXiv:1607.06450 and 10.5281/zenodo.12345.",
+            ),
+            TextBlock(
+                page=0,
+                bbox=(10.0, 90.0, 300.0, 110.0),
+                text="See https://github.com/ and also https://github.com/org/repo.",
+            ),
+        ],
+    )
+
+    res = extract_artifact_links(doc)
+    urls = [lk["url_or_path"] for lk in res["links"]]
+    assert urls == [
+        "http://arxiv.org/abs/1607.06450",
+        "https://doi.org/10.5281/zenodo.12345",
+        "https://github.com/org/repo",
+    ]
+    assert res["links"][0]["anchor"]["excerpt"] == "LayerNorm"
+    assert res["links"][1]["anchor"]["excerpt"] == "Zenodo archive"

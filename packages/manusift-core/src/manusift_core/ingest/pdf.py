@@ -84,6 +84,49 @@ def _extract_exif(image_bytes: bytes) -> dict[str, str]:
         return {}
 
 
+def _extract_page_uri_links(page: Any, page_index: int) -> list[dict[str, Any]]:
+    """Extract HTTP(S) PDF ``/URI`` annotations with rounded bbox and visible anchor text."""
+    try:
+        raw_links = page.get_links() or ()
+    except Exception:  # noqa: BLE001
+        return []
+
+    collected: list[dict[str, Any]] = []
+    for link in raw_links:
+        if not isinstance(link, dict):
+            continue
+        uri = str(link.get("uri") or "").strip()
+        if not uri.lower().startswith(("http://", "https://")):
+            continue
+
+        bbox: list[float] | None = None
+        anchor_text = ""
+        rect = link.get("from")
+        if rect is not None:
+            try:
+                coords = tuple(rect)
+                if len(coords) == 4:
+                    bbox = [round(float(c), 2) for c in coords]
+                    try:
+                        raw_tb = page.get_textbox(rect)
+                        if raw_tb:
+                            anchor_text = " ".join(str(raw_tb).split())[:120]
+                    except Exception:  # noqa: BLE001
+                        anchor_text = ""
+            except Exception:  # noqa: BLE001
+                bbox = None
+
+        collected.append(
+            {
+                "uri": uri,
+                "page": page_index,
+                "bbox": bbox,
+                "anchor_text": anchor_text,
+            }
+        )
+    return collected
+
+
 def parse_pdf(
     pdf_path: str | Path,
     trace_id: str,
@@ -111,6 +154,7 @@ def parse_pdf(
     repro_mode = effective_mode == "reproduction"
 
     text_blocks: list[TextBlock] = []
+    raw_uri_links: list[dict[str, Any]] = []
     images: list[ExtractedImage] = []
     images_dir: Path | None = (
         _images_dir(trace_id, workspace_dir) if workspace_dir is not None else None
@@ -137,6 +181,8 @@ def parse_pdf(
                         text=str(text).strip(),
                     )
                 )
+
+            raw_uri_links.extend(_extract_page_uri_links(page, page_index))
 
             page_imgs = page.get_images(full=True)
             fill_rects: list[tuple[float, float, float, float]] = []
@@ -292,9 +338,30 @@ def parse_pdf(
                     )
                 )
 
+        raw_uri_links.sort(
+            key=lambda e: (
+                int(e["page"]),
+                float(e["bbox"][1]) if e["bbox"] else 0.0,
+                float(e["bbox"][0]) if e["bbox"] else 0.0,
+                str(e["uri"]),
+            )
+        )
+        pdf_uri_links: list[dict[str, Any]] = []
+        seen_page_uris: dict[tuple[int, str], dict[str, Any]] = {}
+        for entry in raw_uri_links:
+            dedup_key = (int(entry["page"]), str(entry["uri"]).lower())
+            existing = seen_page_uris.get(dedup_key)
+            if existing is None:
+                seen_page_uris[dedup_key] = entry
+                pdf_uri_links.append(entry)
+            elif not existing["anchor_text"] and entry["anchor_text"]:
+                existing["anchor_text"] = entry["anchor_text"]
+
         metadata: dict[str, Any] = dict(doc.metadata or {})
         metadata["figure_mode"] = effective_mode
         metadata["source_kind"] = "pdf"
+        if pdf_uri_links:
+            metadata["pdf_uri_links"] = pdf_uri_links
         if skipped_rasters_capped > 0:
             metadata["rasters_capped_count"] = skipped_rasters_capped
 

@@ -30,8 +30,11 @@ _SAMPLE_JATS = """<?xml version="1.0" encoding="UTF-8"?>
         \\begin{document}$$\\phi_{m+1}=F\\left(D(m)\\right),$$\\end{document}]]></tex-math>
     </disp-formula>
     <table-wrap id="t1"><label>Table 1</label>
-      <table><thead><tr><th>Metric</th></tr></thead>
-      <tbody><tr><td>U-PBD \\documentclass[12pt]{minimal} \\usepackage{amsmath} 87.1</td></tr></tbody>
+      <table><thead><tr><th>Metric</th><th>Mixed</th></tr></thead>
+      <tbody><tr>
+        <td>U-PBD \\documentclass[12pt]{minimal} \\usepackage{amsmath} 87.1</td>
+        <td>Score \\documentclass[12pt]{minimal} \\usepackage{amsmath} \\setlength{\\oddsidemargin}{-69pt} \\begin{document}$87.1$\\end{document} (%) vs \\documentclass[12pt]{minimal} \\begin{document}$85.0$\\end{document}</td>
+      </tr></tbody>
       </table>
     </table-wrap>
   </sec></body>
@@ -50,6 +53,7 @@ def test_latex_multi_line_align_and_display_math_splitting() -> None:
       PE_{(pos,2i+1)} = \cos(pos / 10000^{2i/d_{\text{model}}})
     \]
     $$\mathrm{FFN}(x)=\max(0, xW_1 + b_1) W_2 + b_2$$
+    We define $y_{\text{inline}} = a x + b$ in prose.
     \begin{figure}[t]
       \caption{Curve with inline math $z_{\text{fig}} = a_{\text{fig}} + b_{\text{fig}}$ ignored.}
     \end{figure}
@@ -63,6 +67,8 @@ def test_latex_multi_line_align_and_display_math_splitting() -> None:
     struct = extract_latex_structure(tex, source_path="demo.tex")
     eqs = struct["equations"]
     assert len(eqs) == 6
+    assert sum(1 for e in eqs if "FFN" in e["clean_latex"]) == 1
+    assert any(e["env"] == "inline_math" and "y_{\\text{inline}}" in e["clean_latex"] for e in eqs)
     for eq in eqs:
         assert eq["latex"] == eq["clean_latex"]
         assert eq["clean_latex"]
@@ -86,6 +92,7 @@ def test_jats_math_unwrapping_and_table_cell_cleanup(tmp_path: Path) -> None:
     assert "documentclass" not in eq3["clean_latex"]
     assert "$$" not in eq3["clean_latex"]
     assert doc.tables[0].rows[0][0] == "U-PBD 87.1"
+    assert doc.tables[0].rows[0][1] == "Score 87.1 (%) vs 85.0"
 
 
 def test_normalizer_nested_macros_scripts_and_side_conditions() -> None:

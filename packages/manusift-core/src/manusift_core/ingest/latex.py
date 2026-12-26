@@ -63,7 +63,7 @@ _EQ_ENV_RE = re.compile(
 )
 _DISPLAY_BRACKET_EQ_RE = re.compile(r"\\\[(?P<body>.*?)\\\]", re.DOTALL)
 _DISPLAY_DOLLAR_EQ_RE = re.compile(r"\$\$(?P<body>.+?)\$\$", re.DOTALL)
-_INLINE_EQ_RE = re.compile(r"(?<!\\)\$(?P<body>[^$\n]{10,400}?)(?<!\\)\$")
+_INLINE_EQ_RE = re.compile(r"(?<!\\)(?<!\$)\$(?!\$)(?P<body>[^$\n]{10,400}?)(?<!\\)(?<!\$)\$(?!\$)")
 _ABSTRACT_RE = re.compile(r"\\begin\{abstract\}(?P<body>.*?)\\end\{abstract\}", re.DOTALL)
 _URL_CMD_RE = re.compile(r"\\(?:url|href)\s*\{([^}]+)\}")
 _BARE_URL_RE = re.compile(r"https?://[^\s<>\"'{}\[\])]+", re.IGNORECASE)
@@ -1059,7 +1059,9 @@ def extract_latex_structure(
             }
         )
 
+    covered_eq_spans: list[tuple[int, int]] = []
     for eq_m in _EQ_ENV_RE.finditer(expanded_source):
+        covered_eq_spans.append(eq_m.span())
         env_name = eq_m.group("env")
         body = eq_m.group("body")
         lbl_m = _LABEL_RE.search(body)
@@ -1094,6 +1096,7 @@ def extract_latex_structure(
         (_DISPLAY_DOLLAR_EQ_RE, "display_dollar"),
     ):
         for eq_m in pat.finditer(expanded_source):
+            covered_eq_spans.append(eq_m.span())
             body = eq_m.group("body")
             lbl_m = _LABEL_RE.search(body)
             label = lbl_m.group(1).strip() if lbl_m else ""
@@ -1110,8 +1113,9 @@ def extract_latex_structure(
 
     # Inline math assigning a value or defining a relation is also a genuine
     # paper equation (e.g. ``$\mathbf{z} = (z_1, ..., z_n)$``); skip matches
-    # inside tables/figures so tabular math is never double-counted.
-    covered_math_spans = covered_table_spans + covered_fig_spans
+    # inside tables, figures, or display equation spans so math is never
+    # double-counted.
+    covered_math_spans = covered_table_spans + covered_fig_spans + covered_eq_spans
     for eq_m in _INLINE_EQ_RE.finditer(expanded_source):
         if any(s <= eq_m.start() and eq_m.end() <= e for s, e in covered_math_spans):
             continue

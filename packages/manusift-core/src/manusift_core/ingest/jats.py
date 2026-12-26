@@ -248,12 +248,8 @@ def _clean_jats_cell_text(raw: str) -> str:
     table extraction.
     """
     s = _norm_ws(raw)
-    m = re.search(r"\\begin\{document\}", s)
-    if m is not None:
-        s = s[m.end() :]
-        end_m = re.search(r"\\end\{document\}", s)
-        if end_m is not None:
-            s = s[: end_m.start()]
+    s = re.sub(r"\\documentclass\b.*?\\begin\{document\}", " ", s)
+    s = re.sub(r"\\end\{document\}", " ", s)
     s = re.sub(r"\\documentclass\b(?:\[[^\]]*\])?\s*\{[^}]*\}", " ", s)
     s = re.sub(r"\\(?:usepackage|RequirePackage)\b(?:\[[^\]]*\])?\s*\{[^}]*\}", " ", s)
     s = re.sub(r"\\(?:begin|end)\{[A-Za-z]+\*?\}", " ", s)

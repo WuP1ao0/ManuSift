@@ -7,133 +7,92 @@
 </picture>
 
 <p>
-  <strong>Deterministic Paper-Reproduction MCP Server.</strong><br />
-  Zero-decision mechanical offload for AI coding harnesses · Parse-once SQLite WAL + FTS5 + CAS IR · 15/15 active tools (15-tool ceiling) · 7 <code>manusift://</code> Resource Templates · Offline Replay CLI
+  <strong>确定性论文复现 MCP Server</strong><br />
+  为 AI Coding Agent 卸下论文复现中零决策、纯机械的解析、审计、执行与校验工作
 </p>
 
 <p>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-0f766e?style=flat-square" /></a>
-  <img alt="Version: v0.4.0-dev" src="https://img.shields.io/badge/Version-v0.4.0--dev-17557a?style=flat-square" />
-  <img alt="Python 3.12+" src="https://img.shields.io/badge/Python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white" />
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" />
   <img alt="MCP Protocol" src="https://img.shields.io/badge/MCP-stdio%20%7C%20Streamable%20HTTP-0f766e?style=flat-square" />
-  <img alt="Zero Hidden LLM" src="https://img.shields.io/badge/Zero_Hidden_LLM-Enforced_by_CI-b45309?style=flat-square" />
+  <img alt="15 Tools · 1,655 Schema Tokens" src="https://img.shields.io/badge/MCP_Tools-15_Tools_%C2%B7_1655_Tokens-17557a?style=flat-square" />
+  <img alt="Zero Hidden LLM" src="https://img.shields.io/badge/Zero_Hidden_LLM-CI_Enforced-b45309?style=flat-square" />
   <img alt="Platform: Windows | Linux | macOS" src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-475569?style=flat-square" />
 </p>
 
-[Why ManuSift v0.4](#why-manusift-v04) · [Architecture](#4-layer-architecture) · [MCP Tools](#mcp-tool-surface-1515-active--15-tool-ceiling) · [Quickstart](#quickstart-mcp-client-configuration) · [Verification](#verification--guardrails) · [Docs](#documentation-index)
+<p>
+  <strong>简体中文</strong> · <a href="README_EN.md">English</a>
+</p>
+
+<p>
+  <a href="#这是什么">这是什么</a> ·
+  <a href="#如何安装">如何安装</a> ·
+  <a href="#怎么使用">怎么使用</a> ·
+  <a href="#提供了什么工具">提供了什么工具</a> ·
+  <a href="#深入文档">深入文档</a>
+</p>
 
 </div>
 
 ---
 
-**ManuSift v0.4** is a local-first, **deterministic Model Context Protocol (MCP) server** built to serve external AI Agent Harnesses (**Claude Code**, **Codex CLI**, **Cursor**, **OpenHands**, **Antigravity**) during scientific paper reproduction across all disciplines.
+## 这是什么
 
-Treat ManuSift like **`rustc` + `cargo` + `pytest` + `jq` + `statcheck` combined** — never like another nested LLM agent. External frontier models keep 100% of scientific judgment, algorithmic reasoning, and code synthesis; ManuSift deterministically absorbs the high-entropy mechanical plumbing (lossless ingest, structured claim/table anchoring, static repo/notebook auditing, isolated execution telemetry, CAS log compaction, numerical/statistical diffing, and 14-class failure attribution) with **zero hidden LLM calls** and **fail-closed escalation (`never_guessed: true`)**.
+**ManuSift** 是一个本地优先的 **确定性论文复现 MCP Server（Model Context Protocol）**，专为外部 AI Agent Harness（**Claude Code**、**Cursor**、**Codex CLI**、**OpenHands**、**Antigravity** 等）设计。
+
+把 ManuSift 当作 **`rustc` + `cargo` + `pytest` + `jq` + `statcheck` 的组合编译器工具链**，而不是再套一层嵌套大模型 Agent：
+
+- **科学判断留在外部模型**：算法理解、代码改写、实验权衡 100% 交由你的外部大模型决定；ManuSift 内部 **零隐藏 LLM 调用**（CI 强制拦截 `MS006`）。
+- **机械脏活 100% 确定性卸载**：一次解析、零重复解析（SQLite WAL + FTS5 + SHA-256 CAS，零 `pickle`）；覆盖 arXiv LaTeX / PMC JATS XML / PDF / 科学数据解析、静态仓库与 Notebook 审计、按发表日期锁定的时光机依赖求解、无网沙箱 / HPC 遥测执行、数值/统计/符号/形式化/曲线/湿实验校验，以及 RO-Crate 1.1 离线回放打包。
+- **遇歧义绝不瞎猜（Fail-Closed）**：单位、分支、超参冲突或受限数据/预算门禁触发时立即返回带 `never_guessed: true` 与候选证据的结构化上报（`escalations[]`），对客观不可达的闭源/湿实验/隐私墙输出可机验的 `BlockerCertificate`（`L0`–`L5` 分级）。
+- **极致上下文压缩**：大文件（PDF、超长表、日志、图像）全部落在 `manusift://` 资源链接中，MCP 控制面仅返回紧凑双通道摘要（`content <= 400 tokens`，`structuredContent <= 4 KB`）。
+
+| 实测指标（真实 arXiv / PMC / GitHub 语料） | 实测结果 |
+| :--- | :--- |
+| MCP 工具面规模 | **15 个组合工具**（硬上限 15）· **7 个 `manusift://` 资源模板** · **26 个可插拔适配器** |
+| 工具 Schema 上下文占用 | **1,655 tokens**（全部 15 个工具） |
+| 真实论文复现 Wire Token 压缩率 | **91.30%**（Dev）/ **92.16%**（Sealed Holdout 盲测，对比裸跑） |
+| L3 MCP 控制面冷启动耗时 | **~2 ms**（零重型科学库热导入，隔离验证覆盖全部 5 层包） |
+| 双平台回归与架构门禁 | **467/467 `pytest`**（Ubuntu + Windows）· **`MS001`–`MS010` 0 违规** |
 
 ---
 
-## Why ManuSift v0.4
+## 如何安装
 
-Empirical evaluations across **PaperBench**, **CORE-Bench**, **ScienceAgentBench**, **The Complexity Trap**, **AEA Data Editor**, **Samuel & Mietchen (2024)**, and **Trisovic et al. (2022)** show that **50%–85% of paper-reproduction failures and 60%–85% of agent token waste stem from pure mechanical friction**, not reasoning deficits:
+### 环境要求
 
-- **Observation & Retry-Loop Tax:** Raw build/install logs, PDF dumps, and stack traces make up **~84%** of coding-agent turn tokens (JetBrains `arXiv:2508.21433`); failed runs on CORE-Bench cost **4.8x** more than successful runs (`$2.59` vs. `$0.54`) because harnesses repeat identical dependency/path errors.
-- **Zero Hidden LLM Invariant:** JetBrains empirically demonstrated that nesting a secondary LLM to summarize observations elongates trajectories by **+13%–15%** and adds up to **7.2%** non-cacheable overhead while masking crisp failure signals. ManuSift enforces **zero generative LLM calls** in CI (`MS006`).
-- **The Mechanical Hygiene Cliff:** Pre-configured environments nearly triple CORE-Bench accuracy (`21.5% -> 57.8%`, `+36.3 pp`). In the wild, **41.65%** of PubMed Central notebook failures are `ModuleNotFoundError`/`ImportError`, **74%** of Dataverse R scripts fail on first run, and **58%–60%** of ScienceAgentBench failures are silent semantic errors (code exits `0` while computing wrong metrics).
-- **Ceiling-Bounded 100% Coverage (`L0`–`L5`):** Literal end-to-end re-execution of every published paper is impossible due to 5 hard walls (closed data/APIs, IRB/NDA privacy gates, exascale compute, physical wet-lab craft, commercial EDA/PDK licenses). ManuSift deterministically reaches every paper's objective epistemic ceiling $L_{\max}(P)$ across six coverage tiers (**L0** Epistemic Audit -> **L1** Internal Math/Stat/Reagent Verification -> **L2** Artifact Provenance & Hermetic Build -> **L3** Proxy/Downscaled Run -> **L4** Full Computational/Formal Reproduction -> **L5** Enclave/Cloud-Lab/RO-Crate Handoff) and emits a machine-verifiable **`BlockerCertificate`** for every irreducible wall.
+- **Python 3.11+**（推荐并由双平台 CI 验证：**Python 3.12**）
+- **[`uv`](https://docs.astral.sh/uv/)** 包管理器
 
----
+### 1. 克隆并安装（推荐用户方式）
 
-## 4-Layer Architecture
-
-ManuSift v0.4 enforces a **strict 4-layer acyclic package DAG** verified by AST and fresh-subprocess CI checks ([`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`ADR-0002`](docs/adr/0002-layered-package-dag-and-zero-heavy-control-plane.md)):
-
-```mermaid
-flowchart TB
-    Harness["External Agent Harnesses (Claude Code / Codex / Cursor / OpenHands / Antigravity)"]
-
-    subgraph L3["Layer 3: apps/mcp-server (manusift_mcp)"]
-        MCP["Thin MCP Shell: stdio + Streamable HTTP + replay --offline CLI | 15/15 Tools & 7 manusift:// Templates | <250ms boot | <45MB RSS | ZERO heavy imports"]
-    end
-
-    subgraph L2["Layer 2: Control Plane & Sandbox (ZERO heavy imports)"]
-        RT["L2a manusift-runtime: Loopback TCP IPC (127.0.0.1:0) | SQLite WAL + FTS5 + ProvenanceGraph | 14-Class Failure Classifier"]
-        WE["L2a Isolated Child Subprocess: worker_entry.py (ONLY bridge allowed to import manusift_core)"]
-        SB["L2b manusift-sandbox: 18-Registry Resolver | CAS Fetch | Time-Travel | --network=none & HPC Runners | RO-Crate/BCO Export & Offline Replay"]
-    end
-
-    subgraph L1["Layer 1: packages/manusift-core (manusift_core)"]
-        CORE["Heavy Deterministic Engine: PDF/LaTeX/JATS/Sci-Data Ingest, Extraction, Repo Audit, Verifiers (SymPy/Pint/Formal/Curve/Stat/Wet-Lab), packs/bio/"]
-        PLUG["Optional External Plugins via entry_points(manusift_core.detectors)"]
-    end
-
-    subgraph L0["Layer 0: packages/manusift-primitives (manusift_primitives)"]
-        PRIM["Pure Python 3.12 Stdlib ONLY (0 third-party deps): path_utils, table_coords, stats_math, cas, coverage"]
-    end
-
-    Harness <-->|"JSON-RPC stdio / Streamable HTTP"| MCP
-    MCP --> RT
-    MCP --> SB
-    MCP --> PRIM
-    RT --> PRIM
-    SB --> PRIM
-    RT -->|"127.0.0.1:0 TCP IPC"| WE
-    WE --> CORE
-    CORE --> PRIM
-    PLUG -.->|"entry_points(manusift_core.detectors)"| CORE
+```bash
+git clone https://github.com/WuP1ao0/ManuSift.git
+cd ManuSift
+uv sync --all-packages
 ```
 
-### Core Engineering Invariants
-- **Thin, Fast MCP Control Plane:** `apps/mcp-server` (L3), `packages/manusift-runtime` control plane (L2a, excluding child `worker_entry.py`), and `packages/manusift-sandbox` (L2b) forbid all heavy scientific/PDF/CV/symbolic imports (`cv2`, `scipy`, `skimage`, `pymupdf`, `fitz`, `openpyxl`, `pdfplumber`, `pikepdf`, `torch`, `easyocr`, `numpy`, `PIL`, `imagehash`, `sympy`, `pint`, `lxml`) for **`<250ms` cold boot** and **`<45MB` RSS**.
-- **Stdout-Immune Out-of-Band Worker IPC:** Child workers stream progress over ephemeral loopback TCP (`127.0.0.1:0`) and write results atomically, ensuring stray native C/Python logs can **never** corrupt MCP `stdio` JSON-RPC framing (`MS005`).
-- **Safe Canonical IR (No `pickle`):** Retires legacy `parsed_doc.pkl` (`MS004`) in favor of schema-versioned **SQLite WAL + FTS5 + JSON CAS** (`parse_calls = 0` on every subsequent query), with pure-bytes pickle opcode scanning in `manusift-sandbox`.
-- **Dual-Channel Token Hygiene & Fail-Closed Escalation:** Every tool returns `<= 400 tokens` in `content`, `<= 4 KB` Pydantic-validated JSON in `structuredContent`, `manusift://` `ResourceLink`s for all bulk data, and `never_guessed: true` structured escalations on ambiguity.
+> 为什么需要 `--all-packages`：ManuSift 采用严格 4 层隔离架构，MCP 协议壳（`manusift-mcp`）保持极速零重依赖启动，而重量级解析与验证由同工作区的隔离工作进程（`manusift-core`）按需执行。实测 `uv sync --all-packages` 仅安装全部 5 层运行所需依赖（不含测试工具），即可完整支持所有 15 个工具。
+>
+> 如果你需要参与开发或本地运行测试与 lint，可改为：`uv sync --all-packages --extra dev`。
 
----
+### 2. 验证安装
 
-## MCP Tool Surface (15/15 Active — 15-Tool Ceiling)
-
-All domain diversity lives behind pluggable adapters discovered on demand via `adapter_catalog` (exact **15-tool hard ceiling**, `<4.5k` schema tokens across all 15 tools). Full wire schemas, all **7 active `manusift://` Resource Templates**, and the air-gapped `manusift-mcp replay --offline` CLI are specified in [`docs/MCP_CONTRACT.md`](docs/MCP_CONTRACT.md).
-
-### Phase 1 Spine (Tools #1–#12 — Active)
-
-| # | Tool | Phase | Mode | Deterministic Offload |
-| :-: | :--- | :--- | :--- | :--- |
-| 1 | `paper_ingest` | Ingest | Sync / Async | Source-first ingest (PDF, arXiv `.tar.gz`/`.tex` LaTeX, PMC/bioRxiv/eLife JATS XML, companion XLSX/CSV/PDF) into SHA-256 CAS + SQLite WAL + FTS5 with mandatory `pdf_hidden_prompt_injection` preflight. |
-| 2 | `bundle_inspect` | Ingest | Sync `<20ms` | Zero-reparse (`parse_calls=0`) outline, metadata, table/figure/equation inventories, extracted artifact/DAS links, and coverage/truncation honesty flags. |
-| 3 | `bundle_query` | Ingest | Sync / Worker | Zero-reparse FTS5/regex search, paginated table slices, equation AST lookup, page/panel crop PNGs, vector/raster curve series, and bounded `sci_data` inspection (`.csv.gz`/`.npy`/`.npz`/`.mat`/`.parquet`/`.h5`) with `ResourceLink`s when >50 rows or binary. |
-| 4 | `claims_extract` | IR | Sync / Worker | Deterministically extract & anchor `ClaimAndTargetGraph` (target table cells w/ half-ULP precision, equations, figure series, stat triples, `SourceAnchor` coordinates). |
-| 5 | `artifacts_resolve` | Resolve | Sync / Async | 18-registry polite-pool & FAIR Signposting resolver (GitHub/GitLab/HF/Zenodo/Dataverse/OSF/Dryad/Figshare/DOI/SWHID/GEO/PDB/ICPSR/RRID); classifies licenses, liveness, and blocks NDA/restricted gates (`E_POLICY_NDA_REQUIRED` `BlockerCertificate`). |
-| 6 | `env_plan` | Audit / Env | Sync `<500ms` | Static `repo_audit` (AST import union, hardcoded path/`setwd()` scanner, `.ipynb` execution-order/hidden-state check, CLI/config index, paper-vs-code `SpecVsCodeDiff`), host hardware/CUDA & sandbox probe, 7-ecosystem publication-date time-travel policy, and auto-smoke planner. |
-| 7 | `run_execute` | Exec | Async Task | Managed, cross-OS `--network=none` sandbox (Podman+gVisor / WSL2 / Lima / Apptainer; native Windows forbidden), or budget-gated remote HPC/GPU (`hpc_slurm` Slurm+Apptainer `.sif` & `hpc_ssh_gpu` with `E_POLICY_BUDGET_EXCEEDED` escalation) execution with stdout-immune loopback TCP IPC, auto-smoke budget extrapolator, CAS log compaction, and retry circuit breaker. |
-| 8 | `job_inspect` | Ops | Sync / Poll | Poll job progress, CPU/RAM/VRAM telemetry, **14-class deterministic error diagnosis & retry-loop circuit breaker**, and cursor-paginated log tails. |
-| 9 | `job_cancel` | Ops | Sync | Cleanly terminate running process trees (Win32 Job Object `KILL_ON_JOB_CLOSE` / POSIX PGID kill), capture partial receipts, and release locks/GPU. |
-| 10 | `verify_run` | Verify | Sync / Async | Dispatch pluggable verifiers: `table_numeric_diff` (key-aligned half-ULP/tolerance diff), pure-stdlib `stat_recompute` (`t`/`F`/`chi2`/`z`/`r`/OR/HR/CI/GRIM/GRIMMER/DEBIT/SPRITE), `doc_stats`, `xlsx_eval`, `bio_reagents`, `pdf_security`, `log_diagnose`, `equation_symbolic_dim` (SymPy+Pint), `formal_proof_check` (Lean 4/Coq/Isabelle), `curve_visual_diff` (DTW/RMSE/Fréchet/SSIM/pHash), and `wetlab_protocol_lint` (`wetlab_static_lint_only`: Autoprotocol/LabOP/Protocols.io/prose, Pint stoichiometry, instrument bounds, RRID/ICLAC, ARRIVE/MDAR/CONSORT). |
-| 11 | `ledger_report` | Report | Sync `<50ms` | Deterministically compute L0–L5 level, `BlockerCertificate` for unreachable levels, ACM v1.1 badges, gap attribution (`author_artifact` \| `environment` \| `policy_gate` \| `compute_budget`), SQLite `ProvenanceGraph` claim lineage (`claim_id`) & artifact impact (`impact_node_id`), and immutable receipt (`manusift://graph/{graph_id}/claims`). |
-| 12 | `adapter_catalog` | Meta | Sync `<5ms` | Progressive discovery of registered domain adapters (`resolver`, `env_builder`, `runner`, `verifier`, `exporter`, `forensic_detector` — incl. active `wetlab_protocol_lint`, `hpc_slurm_apptainer`, `hpc_ssh_gpu`, `provenance_graph`, `offline_replay`) and on-demand schema inspection without tool-bloat. |
-
-### Phase 2 Expansion (Tools #13–#15 — Active, Exact 15-Tool Hard Ceiling)
-
-| # | Tool | Phase | Deterministic Offload |
-| :-: | :--- | :---: | :--- |
-| 13 | `artifacts_fetch` | Phase 2 (Active) | Allowlisted HTTPS streaming download into CAS with SSRF IP guard, NDA/ICPSR gate, SHA-256 verification, zip-slip/bomb-safe unpack, and pure-bytes pickle protocol 0..5 opcode scanning. |
-| 14 | `env_build` | Phase 2 (Active) | Publication-date time-travel lockfile & recipe builder (`uv --exclude-newer`, Posit P3M, `pixi`, `renv`, Julia, `elan`/`lake`, Guix, Nix, OCI `Dockerfile`, `Apptainer.def`, SBOM) emitting content-addressed `env_digest`. |
-| 15 | `cas_export` | Phase 2 (Active) | Strict path-jailed export of CAS artifacts, lockfiles, OCI/Apptainer container recipes, **RO-Crate 1.1** JSON-LD crates, and **IEEE 2791 BCO** skeletons (paired with live `manusift://ledger/{ledger_id}/rocrate`). |
-
----
-
-## Quickstart & MCP Client Configuration
-
-### 1. Install Workspace Dependencies
-
-Requires **Python 3.12+** and **`uv`**:
-
-```powershell
-uv sync --all-packages --extra dev
+```bash
+uv run --no-sync manusift-mcp --help
 ```
 
-### 2. Run Over `stdio` (Default — Local Harnesses)
+看到 `ManuSift v0.4 Deterministic Paper-Reproduction MCP Server.` 即表示安装就绪。
 
-#### Claude Code (`.mcp.json`)
+---
+
+## 怎么使用
+
+### 1. 接入主流 AI Coding Harness（默认 `stdio` 模式）
+
+将 `/path/to/ManuSift` 替换为你本地克隆仓库的绝对路径（`MANUSIFT_WORKSPACE` 用于存放 CAS 缓存与 SQLite 索引，缺省为 `.manusift_cas`）：
+
+#### Claude Code（`.mcp.json`）
 
 ```json
 {
@@ -149,14 +108,22 @@ uv sync --all-packages --extra dev
 }
 ```
 
-#### Cursor (`.cursor/mcp.json`)
+#### Cursor（`.cursor/mcp.json`）
 
 ```json
 {
   "mcpServers": {
     "manusift": {
       "command": "uv",
-      "args": ["run", "--directory", "/path/to/ManuSift", "--no-sync", "manusift-mcp", "--transport", "stdio"],
+      "args": [
+        "run",
+        "--directory",
+        "/path/to/ManuSift",
+        "--no-sync",
+        "manusift-mcp",
+        "--transport",
+        "stdio"
+      ],
       "env": {
         "MANUSIFT_WORKSPACE": "/path/to/ManuSift/.manusift_repro"
       }
@@ -165,7 +132,7 @@ uv sync --all-packages --extra dev
 }
 ```
 
-#### Codex CLI (`~/.codex/config.toml`)
+#### Codex CLI（`~/.codex/config.toml`）
 
 ```toml
 [mcp_servers.manusift]
@@ -176,60 +143,119 @@ args = ["run", "--directory", "/path/to/ManuSift", "--no-sync", "manusift-mcp"]
 MANUSIFT_WORKSPACE = "/path/to/ManuSift/.manusift_repro"
 ```
 
-### 3. Run Over Streamable HTTP (Shared Workstation / Remote GPU)
+### 2. 共享工作站 / 远程 GPU（Streamable HTTP 模式）
 
-```powershell
+```bash
 uv run --no-sync manusift-mcp --transport streamable-http --host 127.0.0.1 --port 18765
 ```
 
-### 4. Air-Gapped Offline RO-Crate / BCO Replay Verification (L5 CLI)
+常用 CLI 参数：`--workspace <DIR>`（指定 CAS/SQLite 目录）、`--log-level {DEBUG,INFO,WARNING,ERROR,CRITICAL}`（仅写 `stderr`，绝不污染 `stdio` JSON-RPC 帧）。
 
-Cryptographically verify an exported RO-Crate 1.1 & IEEE 2791 BCO bundle 100% offline (exits `0` iff `status == "verified_intact"`, else `2`):
+### 3. 典型论文复现调用链路
 
-```powershell
+接入后，外部 Agent 通常按以下零重复解析闭环调用 ManuSift：
+
+1. **摄取与检索**：`paper_ingest(path="paper.tar.gz")` 一次解析入库 → `bundle_inspect(bundle_id=...)` / `bundle_query(bundle_id=..., mode="table_slice"|"search"|"crop")` / `claims_extract(bundle_id=...)` 按需读取表格、公式与目标断言。
+2. **获取关联制品**：`artifacts_resolve(bundle_id=...)` 识别 18 个学术仓库/DOI/SWHID 与 NDA 门禁 → `artifacts_fetch(url_or_ref=...)` 校验 SHA-256 与安全解包入 CAS。
+3. **审计与构建环境**：`env_plan(repo_path=..., bundle_id=...)` 静态扫描 AST 依赖、硬编码路径与 Notebook 隐藏状态 → `env_build(repo_path=..., pub_date=...)` 按论文发表日期生成时光机锁文件与容器配方。
+4. **隔离执行与诊断**：`run_execute(command=..., cwd=..., sandbox_mode=...)` 在 `--network=none` 沙箱或预算受控 HPC 上运行 → `job_inspect(job_id=...)` 拉取压缩日志与 14 类故障归因（需要中止时调用 `job_cancel`）。
+5. **验证与归档**：`verify_run(adapter="table_numeric_diff"|"stat_recompute"|"equation_symbolic_dim"|...)` 执行确定性核验 → `ledger_report(bundle_id=...)` 生成 L0–L5 复现等级、血缘图与 `BlockerCertificate` → `cas_export(dest_rel_path=..., export_format="rocrate")` 导出可审计包。
+
+### 4. 离线气隙回放校验 CLI
+
+针对 `cas_export` 导出的 **RO-Crate 1.1 / IEEE 2791 BCO** 复现包，可在完全断网环境下执行密码学完整性校验（校验完整返回退出码 `0`，篡改或缺失返回 `2`）：
+
+```bash
 uv run --no-sync manusift-mcp replay --offline --crate ./exports/study_crate [--output replay_report.json] [--no-verify-bco] [--strict-extra]
 ```
 
 ---
 
-## Verification & Guardrails
+## 提供了什么工具
 
-ManuSift enforces **10 automated AST architecture rules (`MS001`–`MS010`)**, documentation sync, fresh-subprocess zero-heavy-import checks, and cross-platform (`ubuntu-latest` + `windows-latest`) `pytest` runs:
+所有能力严格收敛在 **15 个组合工具**（按复现工作流组织）、**7 个 `manusift://` 资源模板** 与 **26 个按需发现的可插拔适配器** 中。
 
-```powershell
-# Ruff lint & format check
-uv run --no-sync ruff check .
-uv run --no-sync ruff format --check .
+### 一、15 个 MCP 工具（按使用阶段）
 
-# Architecture & Boundary AST Linter (MS001-MS010)
-uv run --no-sync python scripts/lint/check_architecture.py
+#### 1. 论文摄取与零重解析查询
 
-# Documentation & workspace sync check
-uv run --no-sync python scripts/lint/check_docs_sync.py
+| 工具名 | 关键参数 | 确定性卸载能力 |
+| :--- | :--- | :--- |
+| `paper_ingest` | `path`, `jats_path`, `companion_paths`, `figure_mode` | 源码优先解析（arXiv `.tar.gz`/`.tex` LaTeX、PMC/bioRxiv/eLife JATS XML、PDF 及随附表格），写入 SHA-256 CAS + SQLite WAL + FTS5，并强制执行隐藏 Prompt 注入安检。 |
+| `bundle_inspect` | `bundle_id` | 零重复解析（`parse_calls=0`）读取论文大纲、元数据、表/图/公式清单、提取的外部制品链接与覆盖度标记。 |
+| `bundle_query` | `bundle_id`, `mode`, `query`, `table_id`, `page_0idx`, `file_path` | FTS5/正则检索、分页表格切片、公式查询、PDF 页面/子图裁剪 PNG、矢量曲线提取，以及有界科学数据预览（`.csv.gz`/`.npy`/`.npz`/`.mat`/`.parquet`/`.h5`）。 |
+| `claims_extract` | `bundle_id`, `table_ids`, `claim_types` | 确定性提取带精确坐标（`SourceAnchor`）的 `ClaimAndTargetGraph`：目标数值单元格（含半 ULP 精度）、公式、图表序列与统计量三元组。 |
 
-# Lockfile check & full test suite
-uv lock --check
-uv run --no-sync pytest -v
-```
+#### 2. 外部代码与数据解析、安全抓取
+
+| 工具名 | 关键参数 | 确定性卸载能力 |
+| :--- | :--- | :--- |
+| `artifacts_resolve` | `bundle_id`, `urls_or_ids`, `verify_links` | 跨 18 个学术注册表与 FAIR Signposting（GitHub/GitLab/HF/Zenodo/Dataverse/OSF/Dryad/Figshare/DOI/SWHID/GEO/PDB/ICPSR/RRID）解析链接活性、许可证，并拦截 NDA/受限数据门禁。 |
+| `artifacts_fetch` | `url_or_ref`, `expected_sha256`, `max_bytes_budget`, `allowed_domains` | 白名单域名流式下载入 CAS，内置 SSRF IP 防护、SHA-256 校验、防 zip-slip/压缩炸弹解包及纯字节 pickle opcode 扫描（零 `import pickle`）。 |
+
+#### 3. 仓库静态审计与时光机环境构建
+
+| 工具名 | 关键参数 | 确定性卸载能力 |
+| :--- | :--- | :--- |
+| `env_plan` | `repo_path`, `bundle_id`, `pub_date`, `paper_params` | 静态仓库审计（AST 依赖并集、硬编码路径/`setwd()` 检测、`.ipynb` 乱序执行与隐藏状态审计、论文超参 vs 代码对比）、宿主机硬件/CUDA 探测与 7 生态发表日期时光机方案规划。 |
+| `env_build` | `repo_path`, `bundle_id`, `pub_date`, `backend`, `execute_solver` | 按发表日期生成时光机锁文件、容器配方与 SBOM（`uv --exclude-newer`、Posit P3M、`pixi`、`renv`、Julia、`elan`/`lake`、Guix/Nix、OCI `Dockerfile`、`Apptainer.def`），输出内容寻址 `env_digest`。 |
+
+#### 4. 隔离执行与作业控制
+
+| 工具名 | 关键参数 | 确定性卸载能力 |
+| :--- | :--- | :--- |
+| `run_execute` | `command`, `cwd`, `sandbox_mode`, `smoke_units`, `hpc_spec` | 在跨平台 `--network=none` 沙箱（Podman+gVisor/Docker/bwrap/WSL2/Lima/Apptainer，禁止原生 Windows 裸跑）或带预算硬审批的远程 HPC/GPU（Slurm+Apptainer / SSH GPU）上执行任务，支持冒烟外推预算估算与 CAS 日志压缩。 |
+| `job_inspect` | `job_id`, `stream`, `cursor`, `tail_lines` | 查询作业进度、CPU/RAM/VRAM 遥测、分页日志尾，并输出 **14 类确定性故障分类与重试熔断器** 诊断。 |
+| `job_cancel` | `job_id`, `reason` | 干净终止整棵子进程树（Win32 Job Object / POSIX PGID），回收局部回执并释放锁与 GPU。 |
+
+#### 5. 确定性多学科验证、溯源报告与导出
+
+| 工具名 | 关键参数 | 确定性卸载能力 |
+| :--- | :--- | :--- |
+| `verify_run` | `adapter`, `bundle_id`, `run_id`, `claim_id`, `params` | 调度 12 类确定性验证器：键对齐表格容差比对、纯标准库统计重算、表格公式求值、SymPy+Pint 方程与量纲核验、Lean 4/Coq/Isabelle 形式化证明检查、曲线 DTW/RMSE/SSIM 比对、湿实验协议静态 Lint、生物试剂/细胞系核验、PDF 安检、日志诊断与离线回放核验。 |
+| `ledger_report` | `bundle_id`, `claim_id`, `impact_node_id`, `include_graph` | 计算 L0–L5 复现等级、不可达项 `BlockerCertificate`、ACM v1.1 徽章、缺口归因，并支持 SQLite `ProvenanceGraph` 的断言血缘与制品影响面追踪。 |
+| `cas_export` | `dest_rel_path`, `export_format`, `bundle_id`, `sha256` | 严格路径越狱防护（Path-Jailed）导出 CAS 制品、锁文件、容器配方、**RO-Crate 1.1** JSON-LD 复现包及 **IEEE 2791 BCO** 骨架。 |
+| `adapter_catalog` | `kind`, `adapter_id` | 渐进式发现全部 26 个已注册适配器及其按需参数 Schema，避免主工具面膨胀。 |
+
+### 二、7 个 `manusift://` 只读资源模板
+
+大体积正文、表格、日志与血缘图均通过以下 URI 按需拉取，不直接撑爆对话上下文：
+
+- `manusift://cas/{sha256}` — 按 SHA-256 读取不可变内容寻址制品
+- `manusift://bundle/{bundle_id}/outline` — 零重解析读取论文清单、大纲、表格索引、链接与覆盖度
+- `manusift://bundle/{bundle_id}/table/{table_id}` — 分页读取指定表格的表头与数据行
+- `manusift://run/{run_id}/logs/{stream}` — 分页读取 `stdout` / `stderr` / `combined` 日志窗口
+- `manusift://ledger/{ledger_id}/report` — 读取不可变 L0–L5 复现账本回执 JSON
+- `manusift://ledger/{ledger_id}/rocrate` — 读取实时生成的 RO-Crate 1.1 JSON-LD 溯源清单
+- `manusift://graph/{graph_id}/claims` — 读取确定性 SQLite 断言血缘图快照
+
+### 三、26 个可插拔适配器（通过 `adapter_catalog` 发现）
+
+| 类别（`kind`） | 数量 | 已注册适配器 ID |
+| :--- | :---: | :--- |
+| `verifier` | 12 | `table_numeric_diff`, `stat_recompute`, `doc_stats`, `xlsx_eval`, `equation_symbolic_dim`, `formal_proof_check`, `curve_visual_diff`, `wetlab_protocol_lint`, `bio_reagents`, `pdf_security`, `log_diagnose`, `offline_replay` |
+| `resolver` | 7 | `arxiv_latex`, `jats_xml_ingest`, `sci_data_reader`, `doi_links`, `cas_hardened_fetcher`, `local_workspace`, `provenance_graph` |
+| `runner` | 4 | `local_managed_subprocess`, `airgapped_container_runner`, `hpc_slurm_apptainer`, `hpc_ssh_gpu` |
+| `env_builder` | 2 | `python_repo_audit`, `time_travel_uv_pixi` |
+| `exporter` | 1 | `cas_rocrate_exporter` |
 
 ---
 
-## Documentation Index
+## 深入文档
 
-| Document | Purpose |
+如需了解 4 层无环包架构、完整 MCP 线协议契约、10 条 AST 架构门禁（`MS001`–`MS010`）及持续评测闭环规范，请查阅：
+
+| 文档 | 内容 |
 | :--- | :--- |
-| [`AGENTS.md`](AGENTS.md) | Root AI agent handbook, pre-flight reading order, 10 laws, and verification commands. |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Setup, branching, conventional commits, ADR policy, CI matrix, and security reporting. |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 4-layer acyclic DAG across 5 workspace members (`L0`/`L1`/`L2a`/`L2b`/`L3`), Canonical IR, sandbox runner, and worker IPC. |
-| [`docs/MCP_CONTRACT.md`](docs/MCP_CONTRACT.md) | 15/15 active composable tool specs (15-tool ceiling), 7 `manusift://` Resource Templates, offline replay CLI, Fail-Closed Escalation schema, 14 failure classes. |
-| [`docs/AGENT_GUIDELINES.md`](docs/AGENT_GUIDELINES.md) | Code placement rules, 7-Gate Filter, MS001–MS010 Bad-vs-Good examples, tool/verifier SOPs. |
-| [`docs/GUARDRAILS_AND_CI.md`](docs/GUARDRAILS_AND_CI.md) | Complete `MS001`–`MS010` rulebook mapped 1:1 to real historical postmortems & CI gates. |
-| [`docs/ROADMAP.md`](docs/ROADMAP.md) | Ceiling-Bounded 100% Coverage (`L0`–`L5`), 6 domain toolchains, ROI `M01`–`M15`, Phase 0–3 milestones. |
-| [`docs/PROGRESS.md`](docs/PROGRESS.md) | Living implementation tracker and verification log for `feat/repro-mcp-v0.4`. |
-| [`docs/adr/README.md`](docs/adr/README.md) | Architectural Decision Records (`ADR-0001` through `ADR-0004`). |
+| [`docs/MCP_CONTRACT.md`](docs/MCP_CONTRACT.md) | 15 工具完整输入输出契约、Fail-Closed 上报结构、14 类故障码与离线回放规范 |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 4 层无环依赖 DAG（`L0`/`L1`/`L2a`/`L2b`/`L3`）、Canonical IR 与 TCP Worker 隔离机制 |
+| [`docs/GUARDRAILS_AND_CI.md`](docs/GUARDRAILS_AND_CI.md) | `MS001`–`MS010` AST 架构规则与双平台 CI 门禁说明 |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) & [`docs/PROGRESS.md`](docs/PROGRESS.md) | L0–L5 覆盖模型、里程碑进展与实测验证日志 |
+| [`AGENTS.md`](AGENTS.md) & [`CONTRIBUTING.md`](CONTRIBUTING.md) | 面向贡献者与 AI Agent 的工程规范、验证命令与提交约定 |
+| [`docs/adr/README.md`](docs/adr/README.md) | 架构决策记录（`ADR-0001`–`ADR-0004`） |
 
 ---
 
 ## License
 
-Released under the [MIT License](LICENSE).
+基于 [MIT License](LICENSE) 开源发布。
